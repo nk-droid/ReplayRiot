@@ -1182,18 +1182,1133 @@ const HANDCRAFTED_LEVELS: LevelDef[] = [
   },
 ];
 
+type BiomeTheme = {
+  region: string;
+  bgKey: string;
+  bgAssetUrl: string;
+  relicId: RelicId;
+};
+
+const BIOME_THEMES: BiomeTheme[] = [
+  {
+    region: 'Courtyard',
+    bgKey: 'clocktower-bg',
+    bgAssetUrl: 'assets/clocktower-bg.png',
+    relicId: 'echo-hourglass',
+  },
+  {
+    region: 'Bell Sanctum',
+    bgKey: 'bg-bell-sanctum',
+    bgAssetUrl: 'assets/bg-bell-sanctum.jpg',
+    relicId: 'time-shard',
+  },
+  {
+    region: 'Arcane Archives',
+    bgKey: 'bg-arcane-archives',
+    bgAssetUrl: 'assets/bg-arcane-archives.jpg',
+    relicId: 'arcane-grimoire',
+  },
+  {
+    region: 'Gearwork Foundry',
+    bgKey: 'bg-gearwork-foundry',
+    bgAssetUrl: 'assets/bg-gearwork-foundry.jpg',
+    relicId: 'foundry-core',
+  },
+  {
+    region: 'Crystal Caverns',
+    bgKey: 'bg-crystal-caverns',
+    bgAssetUrl: 'assets/bg-crystal-caverns.jpg',
+    relicId: 'clockwork-key',
+  },
+  {
+    region: 'Observatory',
+    bgKey: 'bg-starlight-observatory',
+    bgAssetUrl: 'assets/bg-starlight-observatory.jpg',
+    relicId: 'astral-compass',
+  },
+  {
+    region: 'Catacombs',
+    bgKey: 'bg-phantom-catacombs',
+    bgAssetUrl: 'assets/bg-phantom-catacombs.jpg',
+    relicId: 'phantom-lantern',
+  },
+  {
+    region: 'Spirit Aqueduct',
+    bgKey: 'bg-neon-aqueduct',
+    bgAssetUrl: 'assets/bg-neon-aqueduct.jpg',
+    relicId: 'alchemical-vial',
+  },
+  {
+    region: 'Void Causeway',
+    bgKey: 'bg-rift-bridge',
+    bgAssetUrl: 'assets/bg-rift-bridge.jpg',
+    relicId: 'starlight-lens',
+  },
+  {
+    region: 'Sovereign Throne',
+    bgKey: 'bg-sovereign-throne',
+    bgAssetUrl: 'assets/bg-sovereign-throne.jpg',
+    relicId: 'sovereign-crown',
+  },
+];
+
+const buildTier2Level = (
+  num: number,
+  v: number,
+  theme: BiomeTheme,
+  title: string
+): LevelDef => {
+  const dy = (v % 3) * 10;
+  const dx = (v % 4) * 10;
+  const startTop = 420 - dy;
+  const midTop = 355 - dy;
+  const upperTop = 282 - dy;
+  const exitTop = 295 - dy;
+  const swX = 378 + dx;
+
+  return {
+    id: `chamber-${num}`,
+    dayLabel: `Lv ${num} • ${theme.region}`,
+    title,
+    subtitle:
+      'Hold the elevated terrace plate with a clone to cut the sanctum laser.',
+    bgKey: theme.bgKey,
+    bgAssetUrl: theme.bgAssetUrl,
+    maxClones: 1,
+    parAttempts: 2,
+    parTimeMs: 18000,
+    parMoves: 10,
+    rewardRelicId: theme.relicId,
+    spawn: { x: 75, y: startTop - 38 },
+    platforms: [
+      { id: 't2-start', x: 25, y: startTop, width: 205, height: 105 + dy, style: 'stone' },
+      { id: 't2-step1', x: 245 + dx, y: midTop, width: 120, height: 24, style: 'ledge' },
+      { id: 't2-pit', x: 230, y: 475, width: 205 + dx, height: 50, style: 'stone' },
+      { id: 't2-mid', x: 435 + dx, y: midTop, width: 185, height: 170 + dy, style: 'stone' },
+      { id: 't2-upper', x: 340 + dx, y: upperTop, width: 130, height: 24, style: 'ledge' },
+      { id: 't2-ceil', x: 525 + dx, y: 120, width: 110, height: 26, style: 'ledge' },
+      {
+        id: 't2-exit',
+        x: 685 + Math.floor(dx / 2),
+        y: exitTop,
+        width: 245 - Math.floor(dx / 2),
+        height: 230 + dy,
+        style: 'stone',
+      },
+    ],
+    switches: [
+      {
+        id: 'sw-t2-1',
+        x: swX,
+        y: upperTop,
+        width: 48,
+        color: 'cyan',
+        label: 'Cuts Sanctum Laser',
+        wirePoints: [
+          { x: swX + 24, y: upperTop + 12 },
+          { x: swX + 80, y: upperTop + 12 },
+          { x: swX + 80, y: midTop + 4 },
+        ],
+      },
+    ],
+    lasers: [
+      {
+        id: 'laser-t2-1',
+        x1: 575 + dx,
+        y1: 146,
+        x2: 575 + dx,
+        y2: midTop,
+        controlledBySwitchIds: ['sw-t2-1'],
+      },
+    ],
+    spikes: [{ id: 'sp-t2-1', x: 242, y: 475, width: 170 + dx, orientation: 'up' }],
+    crates: [],
+    sentinels: [],
+    key: null,
+    exit: {
+      x: 825,
+      y: exitTop,
+      width: 68,
+      height: 86,
+      requiredSwitchIds: ['sw-t2-1'],
+      requiresKey: false,
+    },
+    hints: [
+      'Climb the floating step to hold the cyan switch above the laser pit.',
+      'Once your clone cuts the laser, leap across the mid terrace into the exit!',
+    ],
+  };
+};
+
+const buildTier3Level = (
+  num: number,
+  v: number,
+  theme: BiomeTheme,
+  title: string
+): LevelDef => {
+  const dy = (v % 3) * 10;
+  const pitW = 165 + (v % 4) * 14;
+  const mainTop = 390 - dy;
+  const hopTop = 335 - dy;
+  const exitTop = 295 - dy;
+  const swX = 305 + (v % 3) * 14;
+
+  return {
+    id: `chamber-${num}`,
+    dayLabel: `Lv ${num} • ${theme.region}`,
+    title,
+    subtitle:
+      'Power the disappearing stone causeway over the spike pit and clear the beam.',
+    bgKey: theme.bgKey,
+    bgAssetUrl: theme.bgAssetUrl,
+    maxClones: 1,
+    parAttempts: 2,
+    parTimeMs: 20000,
+    parMoves: 11,
+    rewardRelicId: theme.relicId,
+    spawn: { x: 75, y: mainTop - 38 },
+    platforms: [
+      { id: 't3-start', x: 25, y: mainTop, width: 195, height: 135 + dy, style: 'stone' },
+      { id: 't3-low', x: 220, y: 470, width: 230, height: 55, style: 'stone' },
+      {
+        id: 't3-bridge',
+        x: 220,
+        y: mainTop,
+        width: 230,
+        height: 22,
+        style: 'bridge',
+        controlledBySwitchId: 'sw-t3-1',
+        behavior: 'extend',
+      },
+      { id: 't3-mid', x: 450, y: mainTop, width: 135, height: 135 + dy, style: 'stone' },
+      { id: 't3-pit2', x: 585, y: 475, width: pitW, height: 50, style: 'stone' },
+      { id: 't3-hop', x: 605, y: hopTop, width: 100, height: 24, style: 'ledge' },
+      { id: 't3-ceil', x: 475, y: 120, width: 100, height: 26, style: 'ledge' },
+      {
+        id: 't3-exit',
+        x: 585 + pitW,
+        y: exitTop,
+        width: 935 - (585 + pitW),
+        height: 230 + dy,
+        style: 'stone',
+      },
+    ],
+    switches: [
+      {
+        id: 'sw-t3-1',
+        x: swX,
+        y: 470,
+        width: 48,
+        color: 'amber',
+        label: 'Extends Bridge & Cuts Laser',
+        wirePoints: [
+          { x: swX + 24, y: 474 },
+          { x: swX + 24, y: 500 },
+          { x: 515, y: 500 },
+          { x: 515, y: mainTop + 4 },
+        ],
+      },
+    ],
+    lasers: [
+      {
+        id: 'laser-t3-1',
+        x1: 525,
+        y1: 146,
+        x2: 525,
+        y2: mainTop,
+        controlledBySwitchIds: ['sw-t3-1'],
+      },
+    ],
+    spikes: [{ id: 'sp-t3-1', x: 598, y: 475, width: pitW - 26, orientation: 'up' }],
+    crates: [],
+    sentinels: [],
+    key: null,
+    exit: {
+      x: 845,
+      y: exitTop,
+      width: 68,
+      height: 86,
+      requiredSwitchIds: ['sw-t3-1'],
+      requiresKey: false,
+    },
+    hints: [
+      'Drop into the lower alcove and hold the amber switch.',
+      'Your clone materializes the bridge and cuts the laser—cross the floating step to the exit!',
+    ],
+  };
+};
+
+const buildTier4Level = (
+  num: number,
+  v: number,
+  theme: BiomeTheme,
+  title: string
+): LevelDef => {
+  const dy = (v % 3) * 8;
+  const off = (v % 4) * 10;
+  const baseTop = 410 - dy;
+  const highTop = 338 - dy;
+  const bridgeTop = 335 - dy;
+  const exitTop = 300 - dy;
+  const sw1X = 148 + off;
+  const sw2X = 468 + Math.floor(off / 2);
+
+  return {
+    id: `chamber-${num}`,
+    dayLabel: `Lv ${num} • ${theme.region}`,
+    title,
+    subtitle:
+      'Chain two clones: cut the laser on the upper terrace, then power the phase bridge.',
+    bgKey: theme.bgKey,
+    bgAssetUrl: theme.bgAssetUrl,
+    maxClones: 2,
+    parAttempts: 3,
+    parTimeMs: 22000,
+    parMoves: 13,
+    rewardRelicId: theme.relicId,
+    spawn: { x: 70, y: baseTop - 38 },
+    platforms: [
+      { id: 't4-start', x: 25, y: baseTop, width: 190, height: 115 + dy, style: 'stone' },
+      { id: 't4-lhigh', x: 115 + off, y: highTop, width: 120, height: 24, style: 'ledge' },
+      { id: 't4-pit1', x: 215, y: 475, width: 115, height: 50, style: 'stone' },
+      { id: 't4-mid', x: 330, y: baseTop, width: 225, height: 115 + dy, style: 'stone' },
+      { id: 't4-mhigh', x: 455, y: bridgeTop, width: 100, height: 24, style: 'ledge' },
+      { id: 't4-ceil', x: 335, y: 120, width: 120, height: 26, style: 'ledge' },
+      { id: 't4-pit2', x: 555, y: 475, width: 185, height: 50, style: 'stone' },
+      {
+        id: 't4-bridge',
+        x: 555,
+        y: bridgeTop,
+        width: 185,
+        height: 22,
+        style: 'bridge',
+        controlledBySwitchId: 'sw-t4-2',
+        behavior: 'extend',
+      },
+      { id: 't4-exit', x: 740, y: exitTop, width: 195, height: 225 + dy, style: 'stone' },
+    ],
+    switches: [
+      {
+        id: 'sw-t4-1',
+        x: sw1X,
+        y: highTop,
+        width: 48,
+        color: 'cyan',
+        label: 'Disables Relay Laser',
+        wirePoints: [
+          { x: sw1X + 24, y: highTop + 12 },
+          { x: sw1X + 75, y: highTop + 12 },
+        ],
+      },
+      {
+        id: 'sw-t4-2',
+        x: sw2X,
+        y: baseTop,
+        width: 48,
+        color: 'amber',
+        label: 'Extends Causeway & Exit',
+        wirePoints: [
+          { x: sw2X + 24, y: baseTop + 4 },
+          { x: sw2X + 24, y: 498 },
+          { x: 845, y: 498 },
+          { x: 845, y: exitTop + 4 },
+        ],
+      },
+    ],
+    lasers: [
+      {
+        id: 'laser-t4-1',
+        x1: 385,
+        y1: 146,
+        x2: 385,
+        y2: baseTop,
+        controlledBySwitchIds: ['sw-t4-1'],
+      },
+    ],
+    spikes: [
+      { id: 'sp-t4-1', x: 228, y: 475, width: 88, orientation: 'up' },
+      { id: 'sp-t4-2', x: 570, y: 475, width: 155, orientation: 'up' },
+    ],
+    crates: [],
+    sentinels: [],
+    key: null,
+    exit: {
+      x: 845,
+      y: exitTop,
+      width: 68,
+      height: 86,
+      requiredSwitchIds: ['sw-t4-1', 'sw-t4-2'],
+      requiresKey: false,
+    },
+    hints: [
+      'Clone 1 holds the cyan upper-left plate to shut off the center laser.',
+      'Clone 2 runs past the laser to hold the amber plate, extending the phase bridge to the exit!',
+    ],
+  };
+};
+
+const buildTier5Level = (
+  num: number,
+  v: number,
+  theme: BiomeTheme,
+  title: string
+): LevelDef => {
+  const dy = (v % 3) * 8;
+  const crateX = 165 + (v % 4) * 14;
+  const startTop = 415 - dy;
+  const midTop = 365 - dy;
+  const exitTop = 300 - dy;
+  const sw2X = 548 + (v % 3) * 10;
+
+  return {
+    id: `chamber-${num}`,
+    dayLabel: `Lv ${num} • ${theme.region}`,
+    title,
+    subtitle:
+      'Push the arcane crate onto the lower switch while your clone lowers the barrier gate.',
+    bgKey: theme.bgKey,
+    bgAssetUrl: theme.bgAssetUrl,
+    maxClones: 2,
+    parAttempts: 3,
+    parTimeMs: 24000,
+    parMoves: 14,
+    rewardRelicId: theme.relicId,
+    spawn: { x: 65, y: startTop - 38 },
+    platforms: [
+      { id: 't5-start', x: 25, y: startTop, width: 350, height: 110 + dy, style: 'stone' },
+      { id: 't5-pit', x: 375, y: 475, width: 90, height: 50, style: 'stone' },
+      { id: 't5-mid', x: 465, y: midTop, width: 225, height: 160 + dy, style: 'stone' },
+      { id: 't5-ceil', x: 585, y: 120, width: 120, height: 26, style: 'ledge' },
+      { id: 't5-gcap', x: 690, y: 179 - dy, width: 70, height: 26, style: 'ledge' },
+      {
+        id: 't5-gate',
+        x: 710,
+        y: 205 - dy,
+        width: 30,
+        height: 95,
+        style: 'bridge',
+        controlledBySwitchId: 'sw-t5-2',
+        behavior: 'retract',
+      },
+      { id: 't5-exit', x: 690, y: exitTop, width: 245, height: 225 + dy, style: 'stone' },
+    ],
+    switches: [
+      {
+        id: 'sw-t5-1',
+        x: 305,
+        y: startTop,
+        width: 48,
+        color: 'amber',
+        label: 'Cuts Guard Laser',
+        wirePoints: [
+          { x: 329, y: startTop + 4 },
+          { x: 329, y: 500 },
+          { x: 645, y: 500 },
+          { x: 645, y: midTop + 4 },
+        ],
+      },
+      {
+        id: 'sw-t5-2',
+        x: sw2X,
+        y: midTop,
+        width: 48,
+        color: 'cyan',
+        label: 'Retracts Portal Gate',
+        wirePoints: [
+          { x: sw2X + 24, y: midTop + 4 },
+          { x: sw2X + 24, y: 496 },
+          { x: 845, y: 496 },
+          { x: 845, y: exitTop + 4 },
+        ],
+      },
+    ],
+    lasers: [
+      {
+        id: 'laser-t5-1',
+        x1: 645,
+        y1: 146,
+        x2: 645,
+        y2: midTop,
+        controlledBySwitchIds: ['sw-t5-1'],
+      },
+    ],
+    spikes: [{ id: 'sp-t5-1', x: 385, y: 475, width: 70, orientation: 'up' }],
+    crates: [{ id: 'crate-t5-1', x: crateX, y: startTop - 38, size: 38 }],
+    sentinels: [],
+    key: null,
+    exit: {
+      x: 845,
+      y: exitTop,
+      width: 68,
+      height: 86,
+      requiredSwitchIds: ['sw-t5-1', 'sw-t5-2'],
+      requiresKey: false,
+    },
+    hints: [
+      'Push the brass crate right onto the amber switch so it stays held across replays.',
+      'Hold the cyan switch with a clone to retract the barrier gate before dashing into the exit!',
+    ],
+  };
+};
+
+const buildTier6Level = (
+  num: number,
+  v: number,
+  theme: BiomeTheme,
+  title: string
+): LevelDef => {
+  const dy = (v % 3) * 8;
+  const keyX = 480 + (v % 4) * 18;
+  const startTop = 415 - dy;
+  const midTop = 350 - dy;
+  const perchTop = 274 - dy;
+  const exitTop = 290 - dy;
+
+  return {
+    id: `chamber-${num}`,
+    dayLabel: `Lv ${num} • ${theme.region}`,
+    title,
+    subtitle:
+      'Shut down the security beam, claim the hovering Chrono-Key, and synchronize both switches.',
+    bgKey: theme.bgKey,
+    bgAssetUrl: theme.bgAssetUrl,
+    maxClones: 2,
+    parAttempts: 3,
+    parTimeMs: 25000,
+    parMoves: 15,
+    rewardRelicId: theme.relicId,
+    spawn: { x: 70, y: startTop - 38 },
+    platforms: [
+      { id: 't6-start', x: 25, y: startTop, width: 215, height: 110 + dy, style: 'stone' },
+      { id: 't6-step1', x: 255, y: midTop, width: 115, height: 24, style: 'ledge' },
+      { id: 't6-pit', x: 240, y: 475, width: 155, height: 50, style: 'stone' },
+      { id: 't6-mid', x: 395, y: midTop, width: 280, height: 175 + dy, style: 'stone' },
+      { id: 't6-perch', x: 445, y: perchTop, width: 130, height: 24, style: 'ledge' },
+      { id: 't6-ceil', x: 525, y: 115, width: 120, height: 26, style: 'ledge' },
+      { id: 't6-exit', x: 725, y: exitTop, width: 210, height: 235 + dy, style: 'stone' },
+    ],
+    switches: [
+      {
+        id: 'sw-t6-1',
+        x: 412,
+        y: midTop,
+        width: 48,
+        color: 'cyan',
+        label: 'Disables Vault Laser',
+        wirePoints: [
+          { x: 436, y: midTop + 4 },
+          { x: 436, y: 495 },
+          { x: 585, y: 495 },
+          { x: 585, y: midTop + 4 },
+        ],
+      },
+      {
+        id: 'sw-t6-2',
+        x: 612,
+        y: midTop,
+        width: 48,
+        color: 'magenta',
+        label: 'Unlocks Vault Portal',
+        wirePoints: [
+          { x: 636, y: midTop + 4 },
+          { x: 636, y: 498 },
+          { x: 840, y: 498 },
+          { x: 840, y: exitTop + 4 },
+        ],
+      },
+    ],
+    lasers: [
+      {
+        id: 'laser-t6-1',
+        x1: 585,
+        y1: 141,
+        x2: 585,
+        y2: midTop,
+        controlledBySwitchIds: ['sw-t6-1'],
+      },
+    ],
+    spikes: [{ id: 'sp-t6-1', x: 255, y: 475, width: 125, orientation: 'up' }],
+    crates: [],
+    sentinels: [],
+    key: { id: `key-${num}`, x: keyX, y: perchTop - 36 },
+    exit: {
+      x: 840,
+      y: exitTop,
+      width: 68,
+      height: 86,
+      requiredSwitchIds: ['sw-t6-1', 'sw-t6-2'],
+      requiresKey: true,
+    },
+    hints: [
+      'Hold the cyan switch with Clone 1, then send Clone 2 past the disabled laser onto the magenta switch.',
+      'Climb onto the middle perch to snatch the Chrono-Key before jumping to the exit!',
+    ],
+  };
+};
+
+const buildTier7Level = (
+  num: number,
+  v: number,
+  theme: BiomeTheme,
+  title: string
+): LevelDef => {
+  const dy = (v % 3) * 8;
+  const spd = 95 + (v % 5) * 12;
+  const startTop = 415 - dy;
+  const terTop = 345 - dy;
+  const bypassTop = 272 - dy;
+  const exitTop = 300 - dy;
+
+  return {
+    id: `chamber-${num}`,
+    dayLabel: `Lv ${num} • ${theme.region}`,
+    title,
+    subtitle:
+      'Bait the Clockwork Sentinel with a clone, cut the vault beam, and slip past the gate.',
+    bgKey: theme.bgKey,
+    bgAssetUrl: theme.bgAssetUrl,
+    maxClones: 2,
+    parAttempts: 3,
+    parTimeMs: 26000,
+    parMoves: 15,
+    rewardRelicId: theme.relicId,
+    spawn: { x: 65, y: startTop - 38 },
+    platforms: [
+      { id: 't7-start', x: 25, y: startTop, width: 225, height: 110 + dy, style: 'stone' },
+      { id: 't7-step1', x: 130, y: terTop, width: 110, height: 24, style: 'ledge' },
+      { id: 't7-ter', x: 290, y: terTop, width: 355, height: 180 + dy, style: 'stone' },
+      { id: 't7-bypass', x: 400, y: bypassTop, width: 165, height: 24, style: 'ledge' },
+      { id: 't7-ceil', x: 565, y: 115, width: 95, height: 26, style: 'ledge' },
+      { id: 't7-gcap', x: 675, y: 179 - dy, width: 60, height: 26, style: 'ledge' },
+      {
+        id: 't7-gate',
+        x: 690,
+        y: 205 - dy,
+        width: 30,
+        height: 95,
+        style: 'bridge',
+        controlledBySwitchId: 'sw-t7-2',
+        behavior: 'retract',
+      },
+      { id: 't7-exit', x: 690, y: exitTop, width: 245, height: 225 + dy, style: 'stone' },
+    ],
+    switches: [
+      {
+        id: 'sw-t7-1',
+        x: 165,
+        y: startTop,
+        width: 48,
+        color: 'amber',
+        label: 'Cuts Exit Beam',
+        wirePoints: [
+          { x: 189, y: startTop + 4 },
+          { x: 189, y: 498 },
+          { x: 605, y: 498 },
+          { x: 605, y: terTop + 4 },
+        ],
+      },
+      {
+        id: 'sw-t7-2',
+        x: 310,
+        y: terTop,
+        width: 48,
+        color: 'cyan',
+        label: 'Lifts Gate & Baits Sentinel',
+        wirePoints: [
+          { x: 334, y: terTop + 4 },
+          { x: 334, y: 495 },
+          { x: 845, y: 495 },
+          { x: 845, y: exitTop + 4 },
+        ],
+      },
+    ],
+    lasers: [
+      {
+        id: 'laser-t7-1',
+        x1: 605,
+        y1: 141,
+        x2: 605,
+        y2: terTop,
+        controlledBySwitchIds: ['sw-t7-1'],
+      },
+    ],
+    spikes: [],
+    crates: [],
+    sentinels: [
+      {
+        id: `sen-${num}`,
+        x: 500,
+        y: terTop - 26,
+        minX: 355,
+        maxX: 590,
+        speed: spd,
+        radius: 22,
+      },
+    ],
+    key: null,
+    exit: {
+      x: 845,
+      y: exitTop,
+      width: 68,
+      height: 86,
+      requiredSwitchIds: ['sw-t7-1', 'sw-t7-2'],
+      requiresKey: false,
+    },
+    hints: [
+      'Hold the starting amber plate with Clone 1, then send Clone 2 onto the terrace cyan switch.',
+      'Clone 2 retracts the exit gate and lures the Sentinel left—leap across the overhead bypass to escape!',
+    ],
+  };
+};
+
+const buildTier8Level = (
+  num: number,
+  v: number,
+  theme: BiomeTheme,
+  title: string
+): LevelDef => {
+  const dy = (v % 3) * 8;
+  const shift = (v % 4) * 8;
+  const startTop = 405 - dy;
+  const islandTop = 350 - dy;
+  const bridge2Top = 330 - dy;
+  const exitTop = 285 - dy;
+  const sw2X = 455 + shift;
+
+  return {
+    id: `chamber-${num}`,
+    dayLabel: `Lv ${num} • ${theme.region}`,
+    title,
+    subtitle:
+      'Chain twin disappearing bridges across the abyss while silencing the center beam.',
+    bgKey: theme.bgKey,
+    bgAssetUrl: theme.bgAssetUrl,
+    maxClones: 2,
+    parAttempts: 3,
+    parTimeMs: 26000,
+    parMoves: 15,
+    rewardRelicId: theme.relicId,
+    spawn: { x: 68, y: startTop - 38 },
+    platforms: [
+      { id: 't8-start', x: 25, y: startTop, width: 170, height: 120 + dy, style: 'stone' },
+      { id: 't8-pit1', x: 195, y: 475, width: 190, height: 50, style: 'stone' },
+      {
+        id: 't8-b1',
+        x: 195,
+        y: islandTop,
+        width: 190,
+        height: 22,
+        style: 'bridge',
+        controlledBySwitchId: 'sw-t8-1',
+        behavior: 'extend',
+      },
+      { id: 't8-island', x: 385, y: islandTop, width: 165, height: 175 + dy, style: 'stone' },
+      { id: 't8-ceil', x: 390, y: 120, width: 120, height: 26, style: 'ledge' },
+      { id: 't8-pit2', x: 550, y: 475, width: 190, height: 50, style: 'stone' },
+      {
+        id: 't8-b2',
+        x: 550,
+        y: bridge2Top,
+        width: 190,
+        height: 22,
+        style: 'bridge',
+        controlledBySwitchId: 'sw-t8-2',
+        behavior: 'extend',
+      },
+      { id: 't8-exit', x: 740, y: exitTop, width: 195, height: 240 + dy, style: 'stone' },
+    ],
+    switches: [
+      {
+        id: 'sw-t8-1',
+        x: 265,
+        y: 475,
+        width: 48,
+        color: 'cyan',
+        label: 'Extends Bridge 1 & Cuts Beam',
+        wirePoints: [
+          { x: 289, y: 479 },
+          { x: 289, y: 500 },
+          { x: 425, y: 500 },
+          { x: 425, y: islandTop + 4 },
+        ],
+      },
+      {
+        id: 'sw-t8-2',
+        x: sw2X,
+        y: islandTop,
+        width: 48,
+        color: 'magenta',
+        label: 'Extends Bridge 2 & Exit',
+        wirePoints: [
+          { x: sw2X + 24, y: islandTop + 4 },
+          { x: sw2X + 24, y: 498 },
+          { x: 845, y: 498 },
+          { x: 845, y: exitTop + 4 },
+        ],
+      },
+    ],
+    lasers: [
+      {
+        id: 'laser-t8-1',
+        x1: 425,
+        y1: 146,
+        x2: 425,
+        y2: islandTop,
+        controlledBySwitchIds: ['sw-t8-1'],
+      },
+    ],
+    spikes: [{ id: 'sp-t8-1', x: 565, y: 475, width: 160, orientation: 'up' }],
+    crates: [],
+    sentinels: [],
+    key: null,
+    exit: {
+      x: 845,
+      y: exitTop,
+      width: 68,
+      height: 86,
+      requiredSwitchIds: ['sw-t8-1', 'sw-t8-2'],
+      requiresKey: false,
+    },
+    hints: [
+      'Drop into the first chasm to stabilize Bridge 1 and silence the island laser.',
+      'Send Clone 2 across Bridge 1 to the magenta plate so both bridges materialize for your final dash!',
+    ],
+  };
+};
+
+const buildTier9Level = (
+  num: number,
+  v: number,
+  theme: BiomeTheme,
+  title: string
+): LevelDef => {
+  const dy = (v % 3) * 8;
+  const startTop = 415 - dy;
+  const mid1Top = 365 - dy;
+  const mid2Top = 345 - dy;
+  const exitTop = 285 - dy;
+
+  return {
+    id: `chamber-${num}`,
+    dayLabel: `Lv ${num} • ${theme.region}`,
+    title,
+    subtitle:
+      'Triple-clone relay: unite three switches to stabilize two bridges and cut two lasers.',
+    bgKey: theme.bgKey,
+    bgAssetUrl: theme.bgAssetUrl,
+    maxClones: 3,
+    parAttempts: 4,
+    parTimeMs: 30000,
+    parMoves: 18,
+    rewardRelicId: theme.relicId,
+    spawn: { x: 65, y: startTop - 38 },
+    platforms: [
+      { id: 't9-start', x: 25, y: startTop, width: 165, height: 110 + dy, style: 'stone' },
+      { id: 't9-pit1', x: 190, y: 475, width: 165, height: 50, style: 'stone' },
+      {
+        id: 't9-b1',
+        x: 190,
+        y: mid1Top,
+        width: 165,
+        height: 22,
+        style: 'bridge',
+        controlledBySwitchId: 'sw-t9-1',
+        behavior: 'extend',
+      },
+      { id: 't9-mid1', x: 355, y: mid1Top, width: 170, height: 160 + dy, style: 'stone' },
+      { id: 't9-ceil1', x: 365, y: 120, width: 95, height: 26, style: 'ledge' },
+      { id: 't9-pit2', x: 525, y: 475, width: 165, height: 50, style: 'stone' },
+      {
+        id: 't9-b2',
+        x: 525,
+        y: mid2Top,
+        width: 165,
+        height: 22,
+        style: 'bridge',
+        controlledBySwitchId: 'sw-t9-2',
+        behavior: 'extend',
+      },
+      { id: 't9-mid2', x: 690, y: mid2Top, width: 110, height: 180 + dy, style: 'stone' },
+      { id: 't9-ceil2', x: 660, y: 120, width: 95, height: 26, style: 'ledge' },
+      { id: 't9-exit', x: 800, y: exitTop, width: 135, height: 240 + dy, style: 'stone' },
+    ],
+    switches: [
+      {
+        id: 'sw-t9-1',
+        x: 248,
+        y: 475,
+        width: 48,
+        color: 'cyan',
+        label: 'Bridge 1 & Laser 1',
+        wirePoints: [
+          { x: 272, y: 479 },
+          { x: 272, y: 500 },
+          { x: 405, y: 500 },
+          { x: 405, y: mid1Top + 4 },
+        ],
+      },
+      {
+        id: 'sw-t9-2',
+        x: 445,
+        y: mid1Top,
+        width: 48,
+        color: 'amber',
+        label: 'Bridge 2 & Laser 2',
+        wirePoints: [
+          { x: 469, y: mid1Top + 4 },
+          { x: 469, y: 500 },
+          { x: 705, y: 500 },
+          { x: 705, y: mid2Top + 4 },
+        ],
+      },
+      {
+        id: 'sw-t9-3',
+        x: 742,
+        y: mid2Top,
+        width: 48,
+        color: 'magenta',
+        label: 'Unlocks Final Portal',
+        wirePoints: [
+          { x: 766, y: mid2Top + 4 },
+          { x: 766, y: 498 },
+          { x: 870, y: 498 },
+          { x: 870, y: exitTop + 4 },
+        ],
+      },
+    ],
+    lasers: [
+      {
+        id: 'laser-t9-1',
+        x1: 405,
+        y1: 146,
+        x2: 405,
+        y2: mid1Top,
+        controlledBySwitchIds: ['sw-t9-1'],
+      },
+      {
+        id: 'laser-t9-2',
+        x1: 705,
+        y1: 146,
+        x2: 705,
+        y2: mid2Top,
+        controlledBySwitchIds: ['sw-t9-2'],
+      },
+    ],
+    spikes: [{ id: 'sp-t9-1', x: 538, y: 475, width: 140, orientation: 'up' }],
+    crates: [],
+    sentinels: [],
+    key: null,
+    exit: {
+      x: 870,
+      y: exitTop,
+      width: 68,
+      height: 86,
+      requiredSwitchIds: ['sw-t9-1', 'sw-t9-2', 'sw-t9-3'],
+      requiresKey: false,
+    },
+    hints: [
+      'Send Clone 1 to the cyan switch, Clone 2 across Bridge 1 to the amber switch, and Clone 3 across Bridge 2 to the magenta switch.',
+      'With all three clones locking the relays open, sprint straight across into the exit portal!',
+    ],
+  };
+};
+
+const buildTier10Level = (
+  num: number,
+  v: number,
+  theme: BiomeTheme,
+  title: string
+): LevelDef => {
+  const dy = (v % 2) * 8;
+  const spd = 100 + v * 5;
+  const startTop = 415 - dy;
+  const midTop = 365 - dy;
+  const rightTop = 345 - dy;
+  const bypassTop = 292 - dy;
+  const exitTop = 280 - dy;
+
+  return {
+    id: `chamber-${num}`,
+    dayLabel: `Lv ${num} • ${theme.region}`,
+    title: num === 100 ? 'The Sovereign Singularity' : title,
+    subtitle:
+      'Grandmaster trial: unite 3 clones across bridges, laser beams, a Sentinel, a gate, and the Chrono-Key!',
+    bgKey: theme.bgKey,
+    bgAssetUrl: theme.bgAssetUrl,
+    maxClones: 3,
+    parAttempts: 4,
+    parTimeMs: 36000,
+    parMoves: 20,
+    rewardRelicId: theme.relicId,
+    spawn: { x: 60, y: startTop - 38 },
+    platforms: [
+      { id: 't10-start', x: 25, y: startTop, width: 155, height: 110 + dy, style: 'stone' },
+      { id: 't10-pit1', x: 180, y: 475, width: 145, height: 50, style: 'stone' },
+      {
+        id: 't10-b1',
+        x: 180,
+        y: midTop,
+        width: 145,
+        height: 22,
+        style: 'bridge',
+        controlledBySwitchId: 'sw-t10-1',
+        behavior: 'extend',
+      },
+      { id: 't10-mid', x: 325, y: midTop, width: 250, height: 160 + dy, style: 'stone' },
+      { id: 't10-bypass', x: 415, y: bypassTop, width: 135, height: 24, style: 'ledge' },
+      { id: 't10-ceil', x: 365, y: 120, width: 85, height: 26, style: 'ledge' },
+      { id: 't10-pit2', x: 575, y: 475, width: 150, height: 50, style: 'stone' },
+      {
+        id: 't10-b2',
+        x: 575,
+        y: rightTop,
+        width: 150,
+        height: 22,
+        style: 'bridge',
+        controlledBySwitchId: 'sw-t10-2',
+        behavior: 'extend',
+      },
+      { id: 't10-right', x: 725, y: rightTop, width: 95, height: 180 + dy, style: 'stone' },
+      { id: 't10-gcap', x: 808, y: 159 - dy, width: 52, height: 26, style: 'ledge' },
+      {
+        id: 't10-gate',
+        x: 820,
+        y: 185 - dy,
+        width: 28,
+        height: 95,
+        style: 'bridge',
+        controlledBySwitchId: 'sw-t10-3',
+        behavior: 'retract',
+      },
+      { id: 't10-exit', x: 820, y: exitTop, width: 115, height: 245 + dy, style: 'stone' },
+    ],
+    switches: [
+      {
+        id: 'sw-t10-1',
+        x: 228,
+        y: 475,
+        width: 48,
+        color: 'cyan',
+        label: 'Bridge 1 & Laser',
+        wirePoints: [
+          { x: 252, y: 479 },
+          { x: 252, y: 500 },
+          { x: 398, y: 500 },
+          { x: 398, y: midTop + 4 },
+        ],
+      },
+      {
+        id: 'sw-t10-2',
+        x: 342,
+        y: midTop,
+        width: 48,
+        color: 'amber',
+        label: 'Bridge 2 & Decoy',
+        wirePoints: [
+          { x: 366, y: midTop + 4 },
+          { x: 366, y: 500 },
+          { x: 650, y: 500 },
+          { x: 650, y: rightTop + 4 },
+        ],
+      },
+      {
+        id: 'sw-t10-3',
+        x: 748,
+        y: rightTop,
+        width: 48,
+        color: 'magenta',
+        label: 'Retracts Final Gate',
+        wirePoints: [
+          { x: 772, y: rightTop + 4 },
+          { x: 772, y: 498 },
+          { x: 882, y: 498 },
+          { x: 882, y: exitTop + 4 },
+        ],
+      },
+    ],
+    lasers: [
+      {
+        id: 'laser-t10-1',
+        x1: 398,
+        y1: 146,
+        x2: 398,
+        y2: midTop,
+        controlledBySwitchIds: ['sw-t10-1'],
+      },
+    ],
+    spikes: [{ id: 'sp-t10-1', x: 590, y: 475, width: 120, orientation: 'up' }],
+    crates: [],
+    sentinels: [
+      {
+        id: `sen-${num}`,
+        x: 505,
+        y: midTop - 26,
+        minX: 395,
+        maxX: 550,
+        speed: spd,
+        radius: 22,
+      },
+    ],
+    key: { id: `key-${num}`, x: 482, y: bypassTop - 36 },
+    exit: {
+      x: 882,
+      y: exitTop,
+      width: 68,
+      height: 86,
+      requiredSwitchIds: ['sw-t10-1', 'sw-t10-2', 'sw-t10-3'],
+      requiresKey: true,
+    },
+    hints: [
+      'Clone 1 holds cyan (Bridge 1 & Laser); Clone 2 holds amber (Bridge 2 & lures the Sentinel); Clone 3 vaults over to hold magenta (Gate).',
+      'On your final run, snatch the Chrono-Key above the bypass ledge and sprint through the unlocked portal!',
+    ],
+  };
+};
+
+const themeAt = (idx: number): BiomeTheme =>
+  BIOME_THEMES[idx % BIOME_THEMES.length]!;
+
+/**
+ * One chamber per distinct layout archetype. Each archetype plays differently
+ * (no near-duplicate variants), so every level teaches or combines a mechanic.
+ */
+const ARCHETYPE_LEVELS: LevelDef[] = [
+  { ...buildTier2Level(11, 0, themeAt(0), 'Moonlit Terrace'), id: 'moonlit-terrace' },
+  { ...buildTier3Level(12, 0, themeAt(1), 'Bell Chasm Causeway'), id: 'bell-chasm' },
+  { ...buildTier4Level(13, 0, themeAt(2), 'Archive Relay'), id: 'archive-relay' },
+  { ...buildTier5Level(14, 0, themeAt(3), 'Foundry Crate Lift'), id: 'foundry-crate-lift' },
+  { ...buildTier6Level(15, 0, themeAt(4), 'Crystal Key Vault'), id: 'crystal-key-vault' },
+  { ...buildTier7Level(16, 0, themeAt(5), 'Sentinel Observatory'), id: 'sentinel-observatory' },
+  { ...buildTier8Level(17, 0, themeAt(6), 'Twin Crypt Bridges'), id: 'twin-crypt-bridges' },
+  { ...buildTier9Level(18, 0, themeAt(7), 'Triple Aqueduct Relay'), id: 'triple-aqueduct-relay' },
+  {
+    ...buildTier10Level(19, 0, themeAt(9), 'The Sovereign Singularity'),
+    id: 'sovereign-singularity',
+    title: 'The Sovereign Singularity',
+  },
+];
+
 /** Campaign order, from gentlest to hardest. */
 const CAMPAIGN_ORDER: string[] = [
   'clocktower-tutorial',
+  'moonlit-terrace',
+  'bell-chasm',
   'crystal-caverns',
   'clocktower-day1',
   'rift-bridge',
   'neon-aqueduct',
   'relay-tower',
   'starlight-observatory',
+  'archive-relay',
+  'foundry-crate-lift',
+  'twin-crypt-bridges',
   'clocktower-vault',
+  'crystal-key-vault',
   'phantom-catacombs',
+  'sentinel-observatory',
+  'triple-aqueduct-relay',
   'sovereign-throne',
+  'sovereign-singularity',
 ];
 
 const regionOf = (lvl: LevelDef): string => {
@@ -1203,7 +2318,7 @@ const regionOf = (lvl: LevelDef): string => {
 };
 
 const buildCampaign = (): LevelDef[] => {
-  const pool = [...HANDCRAFTED_LEVELS];
+  const pool = [...HANDCRAFTED_LEVELS, ...ARCHETYPE_LEVELS];
   const ordered: LevelDef[] = [];
   CAMPAIGN_ORDER.forEach((id, idx) => {
     const lvl = pool.find((l) => l.id === id);
