@@ -1498,10 +1498,21 @@ button {
   }
 }
 
-/* ───────────────────────── Create button, banners ───────────────────────── */
+/* ───────────────────────── Create button, relay slot, banners ───────────────────────── */
 .rr-icon-btn.create {
   border-color: rgba(255, 190, 11, 0.7);
   color: #ffd670;
+}
+
+.rr-runner-slot.relay {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 209, 102, 0.32),
+    rgba(180, 120, 10, 0.32)
+  );
+  border-color: #ffd166;
+  box-shadow: 0 0 10px rgba(255, 209, 102, 0.55);
+  opacity: 1;
 }
 
 .rr-replay-banner.verify {
@@ -1512,6 +1523,18 @@ button {
   border-color: #00f5d4;
   background: rgba(10, 60, 66, 0.92);
   box-shadow: 0 0 22px rgba(0, 245, 212, 0.4);
+  white-space: nowrap;
+}
+
+.rr-switch-prompt.hint {
+  position: absolute;
+  bottom: 118px;
+  left: 50%;
+  transform: translateX(-50%);
+  animation: none;
+  border-color: #ffd166;
+  background: rgba(48, 30, 8, 0.94);
+  color: #fff3d6;
   white-space: nowrap;
 }
 
@@ -1818,6 +1841,29 @@ button {
   font-size: 26px;
 }
 
+.rr-result-chip {
+  display: block;
+  width: fit-content;
+  margin: 0 auto 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.rr-result-chip.relay {
+  background: rgba(255, 209, 102, 0.16);
+  border: 1px solid #ffd166;
+  color: #ffe6a3;
+}
+
+.rr-result-chip.muted {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #b9addf;
+  font-weight: 600;
+}
+
 .rr-context-box {
   text-align: left;
   border-radius: 14px;
@@ -1826,6 +1872,11 @@ button {
   font-size: 12.5px;
   color: #e3d9ff;
   line-height: 1.4;
+}
+
+.rr-context-box.relay {
+  background: rgba(255, 209, 102, 0.08);
+  border: 1px solid rgba(255, 209, 102, 0.55);
 }
 
 .rr-context-box.creator {
@@ -1840,6 +1891,24 @@ button {
   margin-bottom: 5px;
   color: #ffffff;
   font-size: 13px;
+}
+
+.rr-mini-board {
+  list-style: none;
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.rr-mini-board li span {
+  display: inline-block;
+  width: 22px;
+}
+
+.rr-muted {
+  color: #a594d8;
+  margin-top: 4px;
 }
 
 .rr-chip-row {
@@ -1867,6 +1936,39 @@ button {
   background: rgba(0, 245, 212, 0.14);
   border-color: #00f5d4;
   color: #7dffe1;
+}
+
+.rr-board-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffd670;
+  padding: 2px 4px;
+}
+
+.rr-board-heading small {
+  margin-left: auto;
+  color: #a594d8;
+  font-weight: 700;
+}
+
+.rr-lb-row.empty {
+  font-size: 12px;
+  color: #b9addf;
+  justify-content: center;
+}
+
+.rr-relay-tag {
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #ffd166;
+  color: #2a1a00;
+  vertical-align: middle;
 }
 
 .rr-feature-tiles {
@@ -1991,7 +2093,8 @@ button {
   display: none;
 }
 
-.rr-compact .rr-replay-banner.verify {
+.rr-compact .rr-replay-banner.verify,
+.rr-compact .rr-switch-prompt.hint {
   white-space: normal;
   max-width: calc(100% - 32px);
   text-align: center;
@@ -2007,12 +2110,17 @@ button {
 /* ───────────────────────── Icons replacing emoji ───────────────────────── */
 .rr-stats-row span,
 .rr-badge-Pill,
+.rr-result-chip,
 .rr-relic-status,
 .rr-banner-text,
 .rr-switch-prompt {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+.rr-result-chip {
+  display: flex;
 }
 
 .rr-badge-Pill .rr-svg-icon,
@@ -2056,6 +2164,12 @@ button {
 
 .rr-medal.m3 {
   background: #e3a36f;
+}
+
+.rr-mini-board li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
 }
 
 /* A clone just pressed a switch for you */

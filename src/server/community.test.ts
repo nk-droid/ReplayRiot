@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { INPUT_NONE, type CommunityGhost } from '../shared/api';
 import {
   compileCustomLevel,
   createBlankSpec,
@@ -10,11 +11,21 @@ import {
   withTile,
   type CustomLevelSpec,
 } from '../shared/editor';
+import {
+  buildBotRelayGhost,
+  describeFastest,
+  getDailyEligibleLevels,
+  getDailyLevelIdForDate,
+  pickRelayGhost,
+  previousUtcDate,
+  renderDailyScoreboard,
+} from '../shared/daily';
 import { parseGhostRun, sanitizeText } from '../shared/guards';
 import { getLevelById } from '../shared/levels';
 import { solveCampaignLevel, solveLevelWithScript } from '../shared/presets';
 import {
   createInitialSimulation,
+  ghostDoesUsefulWork,
   stepSimulation,
   ticksToMs,
   verifyRun,
@@ -48,6 +59,21 @@ const solveStarter = () =>
       { kind: 'jumpTo', x: 820 },
     ],
   });
+
+const asCommunityGhost = (
+  id: string,
+  username: string,
+  upvotes: number,
+  ghost: CommunityGhost['ghostRun']
+): CommunityGhost => ({
+  id,
+  username,
+  levelId: ghost.levelId,
+  title: id,
+  roleLabel: ghost.roleLabel,
+  upvotes,
+  ghostRun: ghost,
+});
 
 void describe('Player-made chamber editor', () => {
   void it('ships a starter chamber that validates, compiles and is solvable', () => {
@@ -149,6 +175,122 @@ void describe('Player-made chamber editor', () => {
       }),
       null
     );
+  });
+});
+
+void describe('Daily Relay Chain', () => {
+  void it('rotates deterministically through chambers with room for a relay clone', () => {
+    const eligible = getDailyEligibleLevels();
+    assert.ok(eligible.length >= 10);
+    for (const lvl of eligible) {
+      assert.ok(
+        lvl.maxClones >= 2,
+        `${lvl.id} needs 2+ clone slots for a relay`
+      );
+    }
+    const today = getDailyLevelIdForDate('2026-11-13');
+    assert.equal(getDailyLevelIdForDate('2026-11-13'), today);
+    assert.notEqual(
+      getDailyLevelIdForDate(previousUtcDate('2026-11-13')),
+      today
+    );
+    assert.equal(previousUtcDate('2026-03-01'), '2026-02-28');
+  });
+
+  void it('always has a working bot relay to fall back on', () => {
+    for (const lvl of getDailyEligibleLevels()) {
+      const relay = buildBotRelayGhost(lvl);
+      assert.ok(relay, `${lvl.id} should have a bot relay ghost`);
+      assert.ok(
+        ghostDoesUsefulWork(lvl, relay.ghostRun),
+        `${lvl.id} bot relay should hold a switch, bait a sentinel or grab the key`
+      );
+    }
+  });
+
+  void it('prefers the most-upvoted useful Redditor ghost for the chamber', () => {
+    const level = getLevelById('clocktower-day1');
+    const solution = solveCampaignLevel(level);
+    const useful = solution.ghostRuns[0]!;
+
+    const idleSim = createInitialSimulation(level, []);
+    for (let i = 0; i < 30; i += 1) stepSimulation(idleSim, INPUT_NONE);
+    const idle = { ...useful, id: 'idle', inputs: idleSim.recordedInputs };
+
+    const ghosts: CommunityGhost[] = [
+      asCommunityGhost('bot-top', '[BOT] Seed', 50, useful),
+      asCommunityGhost('human-idle', 'u/idler', 40, idle),
+      asCommunityGhost('human-good', 'u/helper', 3, useful),
+      asCommunityGhost('other-level', 'u/elsewhere', 99, {
+        ...useful,
+        levelId: 'relay-tower',
+      }),
+    ];
+    ghosts[3] = { ...ghosts[3]!, levelId: 'relay-tower' };
+
+    assert.equal(pickRelayGhost(level, ghosts)?.id, 'human-good');
+    assert.equal(
+      pickRelayGhost(
+        level,
+        ghosts.filter((g) => g.id !== 'human-good')
+      )?.id,
+      'bot-top'
+    );
+    assert.equal(
+      pickRelayGhost(level, [ghosts[1]!])?.id,
+      `relay-bot-${level.id}`,
+      'falls back to the bot relay when no community ghost helps'
+    );
+  });
+
+  void it('renders a scoreboard comment that names the fastest runner', () => {
+    const level = getLevelById('clocktower-day1');
+    const entries = [
+      { username: 'u/swift_one', clones: 2, timeMs: 12400, stars: 3 },
+      { username: 'u/second', clones: 2, timeMs: 15000, stars: 3 },
+      { username: 'u/third', clones: 3, timeMs: 9000, stars: 2 },
+    ];
+    assert.equal(
+      describeFastest(entries[0]!),
+      'Fastest: u/swift_one in 2 clones (12.40s)'
+    );
+    const md = renderDailyScoreboard({
+      date: '2026-11-13',
+      level,
+      relay: {
+        id: 'r',
+        username: 'u/helper',
+        levelId: level.id,
+        title: 'Hold *this* [link]',
+        roleLabel: 'Holds switch',
+        upvotes: 4,
+        ghostRun: solveCampaignLevel(level).ghostRuns[0]!,
+      },
+      entries,
+      runners: 3,
+      final: false,
+    });
+    assert.ok(md.includes('Live scoreboard'));
+    assert.ok(md.includes('Fastest: u/swift_one in 2 clones (12.40s)'));
+    assert.ok(md.includes('| 🥇 | u/swift_one | 2 | 12.40s |'));
+    assert.ok(
+      md.includes('Hold \\*this\\* \\[link\\]'),
+      'user text is markdown-escaped'
+    );
+    assert.ok(md.includes('| 🥇 |'));
+    assert.ok(md.includes('**3 runners**'));
+
+    const final = renderDailyScoreboard({
+      date: '2026-11-13',
+      level,
+      relay: null,
+      entries: [],
+      runners: 0,
+      final: true,
+      nextPostUrl: 'https://reddit.com/r/x/comments/abc',
+    });
+    assert.ok(final.includes('Final results'));
+    assert.ok(final.includes('https://reddit.com/r/x/comments/abc'));
   });
 });
 

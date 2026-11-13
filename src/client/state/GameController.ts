@@ -5,6 +5,7 @@ import {
   INPUT_RIGHT,
   type CommunityGhost,
   type CustomLevelInfo,
+  type DailyInfo,
   type GhostRun,
   type InitResponse,
   type InputBitmask,
@@ -64,6 +65,7 @@ export type VictorySummary = {
   newlyUnlockedSkin: SkinId | null;
   ghostRuns: GhostRun[];
   winningInputs: number[];
+  daily: SubmitRunResponse['daily'];
   verified: boolean;
 };
 
@@ -174,8 +176,11 @@ export class GameController {
     ? 'play'
     : 'tutorial';
   public postKind: PostKind = 'none';
+  public daily: DailyInfo | null = null;
   public customLevel: CustomLevelInfo | null = null;
   private postLevelIdFromInit: string | null = null;
+  /** Community ghost locked into clone slot 1 on the daily chamber. */
+  public relayGhost: CommunityGhost | null = null;
   private knownLevels = new Map<string, LevelDef>();
 
   public tutorialStep: TutorialStep = 'reach-switch';
@@ -261,10 +266,11 @@ export class GameController {
     return this.resolveLevel(levelId).title;
   }
 
-  /** The chamber this Reddit post is about (player-made or bound chamber). */
+  /** The chamber this Reddit post is about (daily, player-made, or bound chamber). */
   public postLevelId(): string {
     return (
       this.customLevel?.id ??
+      this.daily?.levelId ??
       this.postLevelIdFromInit ??
       this.nextCampaignLevelId()
     );
@@ -277,6 +283,36 @@ export class GameController {
       (lvl) => (this.profile.starsByLevel[lvl.id] ?? 0) === 0
     );
     return (next ?? campaign[campaign.length - 1] ?? LEVELS[0]!).id;
+  }
+
+  public isRelayRun(): boolean {
+    return (
+      this.mode === 'play' &&
+      !this.isWatchingReplay &&
+      this.relayGhost !== null &&
+      this.daily !== null &&
+      this.currentLevel.id === this.daily.levelId
+    );
+  }
+
+  /** Clone slots the player can fill themselves (the relay ghost takes one on dailies). */
+  public ownCloneSlots(): number {
+    return Math.max(
+      0,
+      this.currentLevel.maxClones - (this.isRelayRun() ? 1 : 0)
+    );
+  }
+
+  private baseGhostsFor(levelId: string): GhostRun[] {
+    if (
+      this.mode === 'play' &&
+      this.daily &&
+      this.relayGhost &&
+      levelId === this.daily.levelId
+    ) {
+      return [this.relayGhost.ghostRun];
+    }
+    return [];
   }
 
   public needsTutorial(): boolean {
@@ -295,6 +331,8 @@ export class GameController {
       this.leaderboard = data.leaderboard;
       this.communityGhosts = data.communityGhosts;
       this.postKind = data.postKind;
+      this.daily = data.daily;
+      this.relayGhost = data.daily?.relay ?? null;
       this.customLevel = data.customLevel;
       // Only posts bound to a chamber (mod challenge posts) pin a chamber;
       // plain posts start from the player's next uncleared chamber.
@@ -343,7 +381,7 @@ export class GameController {
   /** Loads a chamber. Pausing is owned by pages: closing one unpauses. */
   private loadLevel(levelId: string): void {
     this.currentLevel = this.resolveLevel(levelId);
-    this.ghostRuns = [];
+    this.ghostRuns = this.baseGhostsFor(levelId);
     this.isWatchingReplay = false;
     this.resetScene();
   }
@@ -431,7 +469,7 @@ export class GameController {
 
   public fullResetLevel(): void {
     soundManager.playUiClick();
-    this.ghostRuns = [];
+    this.ghostRuns = this.baseGhostsFor(this.currentLevel.id);
     this.isWatchingReplay = false;
     this.pausedForModal = false;
     this.resetScene();
@@ -439,13 +477,17 @@ export class GameController {
   }
 
   public addRecordedGhostAndContinue(ghost: GhostRun): void {
-    const own = this.ghostRuns;
-    const cap = this.currentLevel.maxClones;
-    // Sliding window: once every slot is full the oldest clone drops off.
-    this.ghostRuns =
-      own.length >= cap
-        ? [...own.slice(own.length - cap + 1), ghost]
-        : [...own, ghost];
+    const locked = this.isRelayRun() ? this.ghostRuns.slice(0, 1) : [];
+    const own = this.ghostRuns.slice(locked.length);
+    const cap = this.ownCloneSlots();
+    // Sliding window over the player's own clones; the relay ghost stays put.
+    const nextOwn =
+      cap <= 0
+        ? []
+        : own.length >= cap
+          ? [...own.slice(own.length - cap + 1), ghost]
+          : [...own, ghost];
+    this.ghostRuns = [...locked, ...nextOwn];
     this.isWatchingReplay = false;
     this.pausedForModal = false;
     this.resetScene();
@@ -455,7 +497,13 @@ export class GameController {
   public equipCommunityGhost(cg: CommunityGhost): void {
     soundManager.playRecordClone();
     this.leaveTutorialIfActive();
-    if (this.currentLevel.id !== cg.levelId) {
+    if (this.daily && cg.levelId === this.daily.levelId) {
+      // On the daily chamber a recruited ghost becomes the relay (slot 1).
+      this.mode = 'play';
+      this.relayGhost = cg;
+      this.currentLevel = this.resolveLevel(cg.levelId);
+      this.ghostRuns = [cg.ghostRun];
+    } else if (this.currentLevel.id !== cg.levelId) {
       this.mode = 'play';
       this.currentLevel = this.resolveLevel(cg.levelId);
       this.ghostRuns = [cg.ghostRun];
@@ -511,7 +559,7 @@ export class GameController {
       this.currentLevel = back.level;
       this.ghostRuns = back.ghostRuns;
     } else {
-      this.ghostRuns = [];
+      this.ghostRuns = this.baseGhostsFor(this.currentLevel.id);
     }
     this.resetScene();
     this.notifyUi();
@@ -541,6 +589,9 @@ export class GameController {
       const data = result.data;
       this.profile = data.profile;
       this.leaderboard = data.leaderboard;
+      if (this.daily && data.daily?.qualified) {
+        this.daily = { ...this.daily, runners: data.daily.runners };
+      }
       this.notifyUi();
       return {
         level: this.currentLevel,
@@ -554,6 +605,7 @@ export class GameController {
         newlyUnlockedSkin: data.newlyUnlockedSkin,
         ghostRuns: [...this.ghostRuns],
         winningInputs,
+        daily: data.daily,
         verified: true,
       };
     }
@@ -580,6 +632,7 @@ export class GameController {
       newlyUnlockedSkin: this.currentLevel.rewardSkinId ?? null,
       ghostRuns: [...this.ghostRuns],
       winningInputs,
+      daily: null,
       verified: false,
     };
   }

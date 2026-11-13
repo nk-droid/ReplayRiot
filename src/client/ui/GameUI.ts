@@ -6,6 +6,7 @@ import {
   showToast,
 } from '@devvit/web/client';
 import type { GhostRun, RelicId, SkinId } from '../../shared/api';
+import { formatDailyDate } from '../../shared/dates';
 import {
   EDITOR_COLORS,
   EDITOR_THEMES,
@@ -51,6 +52,7 @@ const SVG_ICONS = {
   up: `<svg class="rr-touch-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.5 15.5L12 8l6.5 7.5H5.5z"/></svg>`,
   share: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v4.5h8V9"/><polyline points="5.5 5 8 2.5 10.5 5"/><line x1="8" y1="2.5" x2="8" y2="10.5"/></svg>`,
   create: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M8 1.5v5M5.5 4h5"/></svg>`,
+  link: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 9.5l3-3"/><path d="M7.2 4.6l1.2-1.2a2.8 2.8 0 0 1 4 4l-1.2 1.2"/><path d="M8.8 11.4l-1.2 1.2a2.8 2.8 0 0 1-4-4l1.2-1.2"/></svg>`,
   runner: `<svg class="rr-svg-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 3.5c2 0 3.5 1.3 3.5 3.2 0 1.4-.8 2.5-2 3l1.2 2.3 3.1-1.3.7 1.8-3.8 1.8-1.6-2.2-1 2.7 3 2.5-1.1 1.7-3.4-2.3-2.5 3.3-1.8-1.1 2.8-3.9 1-3.3c-1.8.4-3.7.2-5.4-.5l1.2-2.2c1.6.5 3.1.4 4.3-.3l.8-2.2c-.8-.6-1.2-1.5-1-2.5.3-1.6 1.7-2.8 3.2-2.8z"/></svg>`,
   ghost: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13.5V7a4.5 4.5 0 0 1 9 0v6.5l-2.2-1.6-2.3 1.6-2.3-1.6-2.2 1.6z"/><circle cx="6.5" cy="6.8" r="0.7" fill="currentColor"/><circle cx="9.5" cy="6.8" r="0.7" fill="currentColor"/></svg>`,
   flag: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.5v-12"/><path d="M4 2.5h8l-2 3 2 3H4" fill="currentColor"/></svg>`,
@@ -236,6 +238,8 @@ export class GameUI {
   private topBarEl: HTMLElement;
   private bottomBarEl: HTMLElement;
   private verifyBannerEl: HTMLElement;
+  private hintEl: HTMLElement;
+  private hintTimer: number | null = null;
   private coachEl: HTMLElement;
   private editorTopEl: HTMLElement;
   private editorBottomEl: HTMLElement;
@@ -395,6 +399,11 @@ export class GameUI {
     this.verifyBannerEl.appendChild(backToEditorBtn);
     this.root.appendChild(this.verifyBannerEl);
 
+    // Short-lived hint pill (e.g. "relay fills the only slot")
+    this.hintEl = document.createElement('div');
+    this.hintEl.className = 'rr-switch-prompt hint hidden';
+    this.root.appendChild(this.hintEl);
+
     // Tutorial coach card
     this.coachEl = document.createElement('div');
     this.coachEl.className = 'rr-coach hidden';
@@ -535,6 +544,7 @@ export class GameUI {
     const ghosts = gameController.isWatchingReplay
       ? gameController.replayGhostRuns
       : gameController.ghostRuns;
+    const relayRun = gameController.isRelayRun();
 
     const editing = mode === 'edit';
     this.root.classList.toggle('editing', editing);
@@ -565,13 +575,23 @@ export class GameUI {
     for (let i = 0; i < lvl.maxClones; i += 1) {
       const ghost = ghosts[i];
       const slot = document.createElement('div');
-      slot.className = `rr-runner-slot ghost-${i + 1} ${ghost ? 'filled' : 'empty'}`;
-      slot.title = ghost ? ghost.roleLabel : 'Time-Clone Slot';
+      const isRelay = relayRun && i === 0;
+      slot.className = `rr-runner-slot ghost-${i + 1} ${ghost ? 'filled' : 'empty'}${isRelay ? ' relay' : ''}`;
+      slot.title =
+        isRelay && gameController.relayGhost
+          ? `Relay ghost by ${gameController.relayGhost.username} (${ghost?.roleLabel ?? ''})`
+          : ghost
+            ? ghost.roleLabel
+            : 'Time-Clone Slot';
       slot.dataset.slot = String(i);
       if ((this.slotAssistUntil.get(i) ?? 0) > performance.now()) {
         slot.classList.add('assist');
       }
-      slot.innerHTML = ghost ? SVG_ICONS.ghost : SVG_ICONS.runner;
+      slot.innerHTML = isRelay
+        ? SVG_ICONS.link
+        : ghost
+          ? SVG_ICONS.ghost
+          : SVG_ICONS.runner;
       this.clonePillsEl.appendChild(slot);
     }
 
@@ -591,8 +611,9 @@ export class GameUI {
       playerOnSwitch &&
       !gameController.isWatchingReplay &&
       gameController.mode !== 'edit' &&
-      (gameController.mode !== 'tutorial' ||
-        gameController.tutorialStep === 'record');
+      (gameController.mode === 'tutorial'
+        ? gameController.tutorialStep === 'record'
+        : gameController.ownCloneSlots() > 0);
 
     this.recordCloneBtnEl.classList.toggle('pulse-highlight', canRecord);
     // The tutorial coach explains this moment itself.
@@ -947,10 +968,20 @@ export class GameUI {
 
     const relicInfo = RELIC_META[victory.level.rewardRelicId];
 
+    const dailyLine = (() => {
+      if (!victory.daily) return '';
+      if (victory.daily.qualified) {
+        const rank = victory.daily.rank;
+        return `<div class="rr-result-chip relay">${SVG_ICONS.link}${rank ? `#${rank} of ${victory.daily.runners}` : 'On the board'} · Today’s Relay Board</div>`;
+      }
+      return `<div class="rr-result-chip muted">Today’s board only counts runs that keep the relay ghost</div>`;
+    })();
+
     card.innerHTML = `
       <div class="rr-modal-badge">Run Complete • ${escapeHtml(victory.level.title)}</div>
       <h2 class="rr-victory-title">ESCAPED!</h2>
       <div class="rr-stars-row">${starsHtml}</div>
+      ${dailyLine}
 
       <div class="rr-victory-metrics">
         <div class="rr-metric-box">
@@ -1021,8 +1052,11 @@ export class GameUI {
     );
     actions.appendChild(postCommentBtn);
 
-    // Share one of the clones that helped on this run.
-    const ownGhosts = victory.ghostRuns;
+    // Share one of *your* clones (never re-share the community relay as yours).
+    const relayInputs = gameController.relayGhost?.ghostRun.inputs;
+    const ownGhosts = victory.ghostRuns.filter(
+      (run) => !relayInputs || run.inputs !== relayInputs
+    );
     if (ownGhosts.length > 0) {
       const shareBtn = document.createElement('button');
       shareBtn.type = 'button';
@@ -1092,9 +1126,12 @@ export class GameUI {
         tone: 'cyan',
       });
     }
+    const dailyId = gameController.daily?.levelId;
     const newPlayer = gameController.needsTutorial();
     for (const level of LEVELS) {
-      if (newPlayer && level.id === TUTORIAL_LEVEL_ID) {
+      if (level.id === dailyId) {
+        items.push({ level, badge: 'Today’s Relay', tone: 'gold' });
+      } else if (newPlayer && level.id === TUTORIAL_LEVEL_ID) {
         items.push({ level, badge: 'Start here', tone: 'cyan' });
       } else {
         items.push({ level, badge: null, tone: 'gold' });
@@ -1414,7 +1451,7 @@ export class GameUI {
     return !this.modalContainer.classList.contains('hidden');
   }
 
-  // Modal 5: Leaderboard & Community Ghosts (Tab Switcher)
+  // Modal 5: Leaderboard & Community Relay Ghosts (Tab Switcher)
   public openLeaderboardModal(activeTab: 'leaderboard' | 'ghosts'): void {
     soundManager.playUiClick();
     gameController.pausedForModal = true;
@@ -1430,7 +1467,7 @@ export class GameUI {
     const lbTabBtn = document.createElement('button');
     lbTabBtn.type = 'button';
     lbTabBtn.className = `rr-tab-btn ${activeTab === 'leaderboard' ? 'active' : ''}`;
-    lbTabBtn.innerHTML = `${SVG_ICONS.trophy}<span>Leaderboard</span>`;
+    lbTabBtn.innerHTML = `${SVG_ICONS.trophy}<span>Daily Leaderboard</span>`;
     lbTabBtn.addEventListener('click', () =>
       this.openLeaderboardModal('leaderboard')
     );
@@ -1451,6 +1488,38 @@ export class GameUI {
     listContainer.className = 'rr-list-container';
 
     if (activeTab === 'leaderboard') {
+      const daily = gameController.daily;
+      if (daily) {
+        const head = document.createElement('div');
+        head.className = 'rr-board-heading';
+        head.innerHTML = `${SVG_ICONS.link}<span>Today’s Relay Board · ${escapeHtml(formatDailyDate(daily.date))}</span><small>${daily.runners} runner${daily.runners === 1 ? '' : 's'}</small>`;
+        listContainer.appendChild(head);
+        if (daily.board.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'rr-lb-row empty';
+          empty.textContent =
+            'No escapes yet. Finish with the relay ghost to take #1.';
+          listContainer.appendChild(empty);
+        }
+        daily.board.forEach((entry, idx) => {
+          const row = document.createElement('div');
+          row.className = 'rr-lb-row current-chamber';
+          row.innerHTML = `
+            <div class="rr-lb-rank">${rankBadge(idx + 1)}</div>
+            <div class="rr-lb-user">
+              <strong>${escapeHtml(entry.username)}</strong>
+              <small>${entry.clones} clone${entry.clones === 1 ? '' : 's'} incl. relay</small>
+            </div>
+            <div class="rr-lb-time">${(entry.timeMs / 1000).toFixed(2)}s</div>
+          `;
+          listContainer.appendChild(row);
+        });
+        const divider = document.createElement('div');
+        divider.className = 'rr-board-heading';
+        divider.innerHTML = `${SVG_ICONS.trophy}<span>Best runs per chamber</span>`;
+        listContainer.appendChild(divider);
+      }
+
       const currentId = gameController.currentLevel.id;
       const sortedLb = [...gameController.leaderboard].sort((a, b) => {
         const aMatch = a.levelId === currentId ? 0 : 1;
@@ -1490,17 +1559,32 @@ export class GameUI {
         listContainer.appendChild(row);
       }
     } else {
-      const ghosts = gameController.communityGhosts.filter((cg) =>
-        gameController.isKnownLevel(cg.levelId)
-      );
-      for (const cg of ghosts) {
+      const daily = gameController.daily;
+      const relayId = gameController.relayGhost?.id;
+      if (daily) {
+        const note = document.createElement('div');
+        note.className = 'rr-board-heading';
+        note.innerHTML = `${SVG_ICONS.link}<span>Upvote helpful ghosts: the top one becomes the relay next time its chamber is the daily.</span>`;
+        listContainer.appendChild(note);
+      }
+      // Ghosts for today's chamber first, so picking a relay is one tap.
+      const ghostsSorted = gameController.communityGhosts
+        .filter((cg) => gameController.isKnownLevel(cg.levelId))
+        .sort((a, b) => {
+          const aDaily = daily && a.levelId === daily.levelId ? 0 : 1;
+          const bDaily = daily && b.levelId === daily.levelId ? 0 : 1;
+          return aDaily - bDaily;
+        });
+      for (const cg of ghostsSorted) {
         const row = document.createElement('div');
-        row.className = 'rr-lb-row';
+        const isRelay = cg.id === relayId;
+        const onDailyChamber = daily !== null && cg.levelId === daily.levelId;
+        row.className = `rr-lb-row${onDailyChamber ? ' current-chamber' : ''}`;
         const lvlName = gameController.levelTitle(cg.levelId);
         row.innerHTML = `
-          <div class="rr-lb-rank">${SVG_ICONS.ghost}</div>
+          <div class="rr-lb-rank">${isRelay ? SVG_ICONS.link : SVG_ICONS.ghost}</div>
           <div class="rr-lb-user">
-            <strong>${escapeHtml(cg.title)}</strong>
+            <strong>${escapeHtml(cg.title)}${isRelay ? ' <span class="rr-relay-tag">RELAY</span>' : ''}</strong>
             <small>by ${escapeHtml(cg.username)} • ${escapeHtml(lvlName)} • <em>${escapeHtml(cg.roleLabel)}</em></small>
           </div>
         `;
@@ -1521,12 +1605,14 @@ export class GameUI {
         const useBtn = document.createElement('button');
         useBtn.type = 'button';
         useBtn.className = 'rr-btn-small-gold';
-        useBtn.innerHTML = `<span>Team Up</span>`;
+        useBtn.innerHTML = `<span>${onDailyChamber ? (isRelay ? 'Relay ✓' : 'Use as Relay') : 'Team Up'}</span>`;
         useBtn.addEventListener('click', () => {
           this.closeModal();
           gameController.equipCommunityGhost(cg);
           showToast(
-            `Recruited ${cg.username}'s ghost (${cg.roleLabel}) into your squad!`
+            onDailyChamber
+              ? `${cg.username}'s ghost is now your relay (${cg.roleLabel})`
+              : `Recruited ${cg.username}'s ghost (${cg.roleLabel}) into your squad!`
           );
         });
         row.appendChild(useBtn);
@@ -1760,8 +1846,29 @@ export class GameUI {
     this.modalContainer.appendChild(card);
   }
 
-  /** Player-made chamber credits, shown in the briefing. */
+  /** Daily relay info or player-made chamber credits, shown in the briefing. */
   private renderPostContextHtml(levelId: string): string {
+    const daily = gameController.daily;
+    if (daily && daily.levelId === levelId) {
+      const relay = gameController.relayGhost;
+      const top = daily.board
+        .slice(0, 3)
+        .map(
+          (e, i) =>
+            `<li>${rankBadge(i + 1)}${escapeHtml(e.username)} · ${e.clones} clone${e.clones === 1 ? '' : 's'} · ${(e.timeMs / 1000).toFixed(2)}s</li>`
+        )
+        .join('');
+      return `
+        <div class="rr-context-box relay">
+          <div class="rr-context-head">${SVG_ICONS.link}<strong>Relay Chain · ${escapeHtml(formatDailyDate(daily.date))}</strong></div>
+          <p>${
+            relay
+              ? `Clone slot 1 is <strong>${escapeHtml(relay.username)}</strong>’s ghost <em>(${escapeHtml(relay.roleLabel)})</em>, the community’s top pick for this chamber. Finish with it to get on today’s board.`
+              : 'Finish with a community ghost to get on today’s board.'
+          }</p>
+          ${top ? `<ol class="rr-mini-board">${top}</ol>` : '<p class="rr-muted">No escapes yet. Be the first on the board.</p>'}
+        </div>`;
+    }
     const custom = gameController.customLevel;
     if (custom && custom.id === levelId) {
       return `
@@ -1775,6 +1882,16 @@ export class GameUI {
         </div>`;
     }
     return '';
+  }
+
+  public flashHint(text: string): void {
+    this.hintEl.textContent = text;
+    this.hintEl.classList.remove('hidden');
+    if (this.hintTimer !== null) window.clearTimeout(this.hintTimer);
+    this.hintTimer = window.setTimeout(() => {
+      this.hintEl.classList.add('hidden');
+      this.hintTimer = null;
+    }, 2600);
   }
 
   // ── Chamber editor chrome ────────────────────────────────────────────────
@@ -1987,9 +2104,12 @@ export class GameUI {
     actions.className = 'rr-modal-actions vertical';
 
     const custom = gameController.customLevel;
-    const label = custom
-      ? `Play “${escapeHtml(custom.title)}”`
-      : 'Start the Campaign';
+    const label =
+      gameController.postKind === 'daily'
+        ? 'Play Today’s Relay Chain'
+        : custom
+          ? `Play “${escapeHtml(custom.title)}”`
+          : 'Start the Campaign';
     const goBtn = document.createElement('button');
     goBtn.type = 'button';
     goBtn.className = 'rr-btn-gold large';

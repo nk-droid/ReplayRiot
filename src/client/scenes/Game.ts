@@ -120,6 +120,8 @@ const levelGuardTop = (level: LevelDef): number => {
   return Phaser.Math.Clamp(Math.min(...tops) - 16, 0, WORLD_HEIGHT - 120);
 };
 
+const RELAY_TINT = 0xffd166;
+
 const switchColorHex = (color: string | undefined): number =>
   color === 'cyan' ? 0x00f5d4 : color === 'magenta' ? 0xff2a85 : 0xffbe0b;
 
@@ -556,13 +558,19 @@ export class Game extends Scene {
     });
 
     // 7. Create Ghost Sprites (depth 16) — clean, no floating text boxes.
-    this.ghostSprites = this.sim.ghosts.map((_, idx) =>
-      this.add
-        .image(0, 0, `char-${this.ghostVariant(idx)}-idle-0`)
+    // On the daily chamber, slot 1 is the community relay ghost (gold).
+    // The relay uses the white runner art so a gold tint reads as gold (tinting
+    // the cyan ghost art would turn it green).
+    const relaySlot = gameController.isRelayRun() ? 0 : -1;
+    this.ghostSprites = this.sim.ghosts.map((_, idx) => {
+      const sprite = this.add
+        .image(0, 0, `char-${this.ghostVariant(idx, relaySlot)}-idle-0`)
         .setOrigin(0.5, 1)
         .setDisplaySize(64, 64)
-        .setDepth(16)
-    );
+        .setDepth(16);
+      if (idx === relaySlot) sprite.setTint(RELAY_TINT).setAlpha(0.82);
+      return sprite;
+    });
 
     // 8. Create Live Player Sprite (depth 20) — clean, no floating text box
     this.playerSprite = this.add
@@ -624,6 +632,12 @@ export class Game extends Scene {
     }
 
     if (this.sim.tick < 6) {
+      return;
+    }
+    if (gameController.ownCloneSlots() <= 0) {
+      sharedGameUiInstance?.flashHint(
+        'Your relay ghost fills the only clone slot here.'
+      );
       return;
     }
     soundManager.playRecordClone();
@@ -964,9 +978,11 @@ export class Game extends Scene {
     }
 
     // 2. Ghost Dotted Trajectory Arcs
+    const relaySlot = gameController.isRelayRun() ? 0 : -1;
     for (let i = 0; i < this.sim.ghostRuns.length; i += 1) {
       const run = this.sim.ghostRuns[i]!;
-      const arcColor = i % 2 === 0 ? 0x00f5ff : 0xc77dff;
+      const arcColor =
+        i === relaySlot ? RELAY_TINT : i % 2 === 0 ? 0x00f5ff : 0xc77dff;
       for (let k = 0; k < run.keyframes.length; k += 1) {
         const kf = run.keyframes[k]!;
         const isPast = kf.tick <= this.sim.tick;
@@ -1262,7 +1278,7 @@ export class Game extends Scene {
       const ghost = this.sim.ghosts[i]!;
       const gs = this.ghostSprites[i];
       if (gs) {
-        this.updateActorSprite(gs, ghost, this.ghostVariant(i));
+        this.updateActorSprite(gs, ghost, this.ghostVariant(i, relaySlot));
       }
     }
 
@@ -1341,7 +1357,12 @@ export class Game extends Scene {
   private celebrateGhostAssist(switchId: string, ghostIdx: number): void {
     const sw = this.sim.level.switches.find((s) => s.id === switchId);
     if (!sw) return;
-    const color = ghostIdx % 2 === 0 ? 0x00f5ff : 0xc77dff;
+    const isRelay = gameController.isRelayRun() && ghostIdx === 0;
+    const color = isRelay
+      ? RELAY_TINT
+      : ghostIdx % 2 === 0
+        ? 0x00f5ff
+        : 0xc77dff;
     const x = sw.x + sw.width / 2;
     const y = sw.y - 4;
 
@@ -1363,7 +1384,7 @@ export class Game extends Scene {
     }
 
     const label = this.add
-      .text(x, y - 44, 'CLONE!', {
+      .text(x, y - 44, isRelay ? 'RELAY!' : 'CLONE!', {
         fontFamily: 'Inter, system-ui, sans-serif',
         fontSize: '13px',
         fontStyle: '900',
@@ -1576,7 +1597,8 @@ export class Game extends Scene {
     return performance.now() - this.lastAssistAtMs < 1200 ? 1100 : 450;
   }
 
-  private ghostVariant(idx: number): CharacterVariant {
+  private ghostVariant(idx: number, relaySlot: number): CharacterVariant {
+    if (idx === relaySlot) return 'hooded-runner';
     return idx % 2 === 0 ? 'ghost-cyan' : 'ghost-purple';
   }
 

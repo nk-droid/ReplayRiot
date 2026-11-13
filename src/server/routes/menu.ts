@@ -1,15 +1,28 @@
 import { Hono } from 'hono';
 import type { UiResponse } from '@devvit/web/shared';
+import { utcDateString } from '../../shared/daily';
 import { LEVELS } from '../../shared/levels';
-import { createPost } from '../core/post';
+import { ensureDailyPost } from '../core/daily';
 import { postUrlFor } from '../core/store';
 
 export const menu = new Hono();
 
+/**
+ * The daily post is created automatically by the scheduler; this is a manual
+ * fallback (e.g. right after install). It never double-posts.
+ */
 menu.post('/post-create', async (c) => {
   try {
-    const post = await createPost();
-    return c.json<UiResponse>({ navigateTo: postUrlFor(post.id) }, 200);
+    const { record, created } = await ensureDailyPost(utcDateString());
+    return c.json<UiResponse>(
+      created
+        ? { navigateTo: postUrlFor(record.postId) }
+        : {
+            showToast: "Today's challenge is already live",
+            navigateTo: postUrlFor(record.postId),
+          },
+      200
+    );
   } catch (error) {
     console.error(`Error creating post: ${error}`);
     return c.json<UiResponse>(

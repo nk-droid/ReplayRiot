@@ -5,3 +5,10 @@ export const utcDateString = (ms: number = Date.now()): string =>
 
 export const previousUtcDate = (date: string): string =>
   utcDateString(Date.parse(`${date}T00:00:00Z`) - DAY_MS);
+
+export const formatDailyDate = (date: string): string =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });

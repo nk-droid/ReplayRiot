@@ -20,8 +20,8 @@
   "menu": {
     "items": [
       {
-        "label": "Post Replay Riot Challenge",
-        "description": "Create a new Replay Riot post in this subreddit",
+        "label": "Post Today's Daily Challenge",
+        "description": "Open today's Relay Chain post now (it is also created automatically every day at 00:05 UTC)",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-create"
@@ -37,6 +37,17 @@
   },
   "forms": {
     "challengeForm": "/internal/form/create-challenge"
+  },
+  "triggers": {
+    "onAppInstall": "/internal/triggers/on-app-install"
+  },
+  "scheduler": {
+    "tasks": {
+      "daily-challenge": {
+        "endpoint": "/internal/scheduler/daily-challenge",
+        "cron": "5 0 * * *"
+      }
+    }
   },
   "scripts": {
     "build": "vite build",

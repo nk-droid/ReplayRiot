@@ -1,0 +1,167 @@
+import type { CommunityGhost, DailyBoardEntry } from './api';
+import { formatDailyDate } from './dates';
+import { DEFAULT_LEVEL_ID, LEVELS, type LevelDef } from './levels';
+import { solveCampaignLevel } from './presets';
+import { ghostDoesUsefulWork, ticksToMs } from './simulation';
+
+export { formatDailyDate, previousUtcDate, utcDateString } from './dates';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const RELAY_BOT_NAME = '[BOT] Relay Keeper';
+
+/**
+ * Relay days need at least two clone slots: the community relay ghost fills
+ * one and the player records the rest themselves.
+ */
+export const getDailyEligibleLevels = (): LevelDef[] =>
+  LEVELS.filter((lvl) => lvl.id !== DEFAULT_LEVEL_ID && lvl.maxClones >= 2);
+
+export const getDailyLevelIdForDate = (date: string): string => {
+  const eligible = getDailyEligibleLevels();
+  const dayNumber = Math.floor(Date.parse(`${date}T00:00:00Z`) / DAY_MS);
+  const idx =
+    ((dayNumber % eligible.length) + eligible.length) % eligible.length;
+  return eligible[idx]?.id ?? DEFAULT_LEVEL_ID;
+};
+
+export const isBotName = (username: string): boolean =>
+  username.startsWith('[BOT]');
+
+/** The campaign solver's first clone: always valid, used when the community has no relay yet. */
+export const buildBotRelayGhost = (level: LevelDef): CommunityGhost | null => {
+  const solution = solveCampaignLevel(level);
+  const run = solution.ghostRuns[0];
+  if (!run) return null;
+  return {
+    id: `relay-bot-${level.id}`,
+    username: RELAY_BOT_NAME,
+    levelId: level.id,
+    title: `${level.title} Relay`,
+    roleLabel: run.roleLabel,
+    upvotes: 0,
+    ghostRun: { ...run, id: `relay-bot-${level.id}`, author: RELAY_BOT_NAME },
+  };
+};
+
+/**
+ * Picks the relay ghost for a daily chamber: the most-upvoted community ghost
+ * recorded on that chamber (Redditors before seeded bots) that actually does a
+ * job when replayed alone. Ghost inputs only make sense on the chamber they
+ * were recorded on, so candidates are always filtered by level.
+ */
+export const pickRelayGhost = (
+  level: LevelDef,
+  communityGhosts: readonly CommunityGhost[]
+): CommunityGhost | null => {
+  const candidates = communityGhosts
+    .filter((cg) => cg.levelId === level.id)
+    .sort((a, b) => {
+      const botDiff =
+        Number(isBotName(a.username)) - Number(isBotName(b.username));
+      if (botDiff !== 0) return botDiff;
+      return b.upvotes - a.upvotes;
+    });
+  for (const cg of candidates) {
+    if (ghostDoesUsefulWork(level, cg.ghostRun)) return cg;
+  }
+  return buildBotRelayGhost(level);
+};
+
+/** Fewer clones first, then faster. Lower is better. */
+export const dailyBoardScore = (clones: number, timeMs: number): number =>
+  clones * 10_000_000 + Math.min(Math.max(0, Math.round(timeMs)), 9_999_999);
+
+const pluralClones = (n: number): string => `${n} clone${n === 1 ? '' : 's'}`;
+
+const formatSeconds = (ms: number): string => `${(ms / 1000).toFixed(2)}s`;
+
+export const escapeMarkdown = (text: string): string =>
+  text.replace(/([\\`*_[\]()#|<>~^])/g, '\\$1');
+
+/** Real Reddit mentions stay raw so they link; anything else is escaped. */
+export const formatRunnerName = (name: string): string =>
+  /^u\/[A-Za-z0-9_-]+$/.test(name) ? name : escapeMarkdown(name);
+
+export const describeFastest = (entry: DailyBoardEntry): string =>
+  `Fastest: ${formatRunnerName(entry.username)} in ${pluralClones(entry.clones)} (${formatSeconds(entry.timeMs)})`;
+
+export type ScoreboardInput = {
+  date: string;
+  level: LevelDef;
+  relay: CommunityGhost | null;
+  entries: readonly DailyBoardEntry[];
+  runners: number;
+  final: boolean;
+  nextPostUrl?: string;
+};
+
+const MEDALS = ['🥇', '🥈', '🥉'];
+
+export const renderDailyScoreboard = (input: ScoreboardInput): string => {
+  const { date, level, relay, entries, runners, final } = input;
+  const lines: string[] = [];
+  lines.push(
+    final
+      ? `## 🏁 Final results — Replay Riot Daily, ${formatDailyDate(date)}`
+      : `## ⏱ Live scoreboard — Replay Riot Daily, ${formatDailyDate(date)}`
+  );
+  lines.push('');
+  lines.push(
+    `**Chamber:** ${escapeMarkdown(level.dayLabel)} — ${escapeMarkdown(level.title)}`
+  );
+  if (relay) {
+    lines.push(
+      `**Relay ghost:** ${formatRunnerName(relay.username)}'s "${escapeMarkdown(relay.title)}" (${escapeMarkdown(relay.roleLabel)})`
+    );
+  }
+  lines.push('');
+
+  const top = entries[0];
+  if (!top) {
+    lines.push('*No escapes yet. Be the first runner on the board!*');
+  } else {
+    lines.push(`**${describeFastest(top)}**`);
+    lines.push('');
+    lines.push('| # | Runner | Clones | Time |');
+    lines.push('|:-:|:--|:-:|--:|');
+    entries.forEach((entry, idx) => {
+      const rank = MEDALS[idx] ?? `${idx + 1}`;
+      lines.push(
+        `| ${rank} | ${formatRunnerName(entry.username)} | ${entry.clones} | ${formatSeconds(entry.timeMs)} |`
+      );
+    });
+  }
+  lines.push('');
+  lines.push(
+    `**${runners} runner${runners === 1 ? '' : 's'}** escaped with the relay ghost${final ? '' : ' so far'}.`
+  );
+  lines.push('');
+  if (final && input.nextPostUrl) {
+    lines.push(`Today's chamber is live: ${input.nextPostUrl}`);
+  } else if (!final) {
+    lines.push(
+      '*Updated automatically. Fewest clones wins, then fastest time. Tap Play above to get on the board.*'
+    );
+  }
+  return lines.join('\n');
+};
+
+/** The short end-of-day results comment ("Fastest: u/x in 2 clones"). */
+export const renderDailyResultsComment = (input: {
+  date: string;
+  entries: readonly DailyBoardEntry[];
+  runners: number;
+  nextPostUrl?: string;
+}): string => {
+  const top = input.entries[0];
+  const head = top
+    ? `🏁 **Replay Riot Daily results, ${formatDailyDate(input.date)}.** ${describeFastest(top)}. ${input.runners} runner${input.runners === 1 ? '' : 's'} escaped with a relay ghost.`
+    : `🏁 **Replay Riot Daily, ${formatDailyDate(input.date)} is closed.** Nobody escaped this one, but the chamber stays open for practice.`;
+  return input.nextPostUrl
+    ? `${head}\n\nToday's chamber is live: ${input.nextPostUrl}`
+    : head;
+};
+
+export const relayTimeLabel = (relay: CommunityGhost): string =>
+  formatSeconds(ticksToMs(relay.ghostRun.inputs.length));

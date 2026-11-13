@@ -79,6 +79,23 @@ export type CommunityGhost = {
   ghostRun: GhostRun;
 };
 
+export type DailyBoardEntry = {
+  username: string;
+  clones: number;
+  timeMs: number;
+  stars: number;
+};
+
+/** Present when the post is an automatic daily Relay Chain challenge. */
+export type DailyInfo = {
+  date: string;
+  levelId: string;
+  /** Community ghost locked into clone slot 1 for this chamber today. */
+  relay: CommunityGhost | null;
+  board: DailyBoardEntry[];
+  runners: number;
+};
+
 /** Present when the post is a player-made chamber. */
 export type CustomLevelInfo = {
   id: string;
@@ -95,15 +112,18 @@ export type CustomLevelInfo = {
   };
 };
 
-export type PostKind = 'custom' | 'chamber' | 'none';
+export type PostKind = 'daily' | 'custom' | 'chamber' | 'none';
 
 /** Stored as Reddit postData (<= 2KB) so the feed splash can render context instantly. */
-export type ReplayRiotPostData = {
-  kind: 'custom';
-  levelId: string;
-  title: string;
-  creator: string;
-};
+export type ReplayRiotPostData =
+  | {
+      kind: 'daily';
+      date: string;
+      levelId: string;
+      levelTitle: string;
+      relayAuthor: string;
+    }
+  | { kind: 'custom'; levelId: string; title: string; creator: string };
 
 export type InitResponse = {
   type: 'init';
@@ -116,6 +136,7 @@ export type InitResponse = {
   leaderboard: LeaderboardEntry[];
   communityGhosts: CommunityGhost[];
   postKind: PostKind;
+  daily: DailyInfo | null;
   customLevel: CustomLevelInfo | null;
 };
 
@@ -147,6 +168,8 @@ export type SubmitRunResponse = {
   attempts: number;
   timeMs: number;
   stars: number;
+  /** Daily Relay Chain standing, when this run counted for today's board. */
+  daily: { rank: number | null; runners: number; qualified: boolean } | null;
 };
 
 export type PublishLevelRequest = {

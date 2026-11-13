@@ -733,6 +733,28 @@ export const verifyRun = (
   };
 };
 
+/**
+ * Does this ghost, replayed alone, end up doing a job (holding a switch,
+ * keeping a crate on one, carrying the key or baiting a sentinel)? Used to pick
+ * relay ghosts that genuinely help instead of ones recorded from a fall.
+ */
+export const ghostDoesUsefulWork = (
+  level: LevelDef,
+  ghost: GhostRun
+): boolean => {
+  const sim = createInitialSimulation(level, [ghost]);
+  // Spectator mode: the live player stays inert at spawn so only the ghost acts.
+  sim.player.alive = false;
+  const settleTicks = Math.min(ghost.inputs.length + 90, MAX_RUN_TICKS);
+  for (let i = 0; i < settleTicks && sim.status === 'running'; i += 1) {
+    stepSimulation(sim, INPUT_NONE);
+  }
+  if (sim.status !== 'running') return false;
+  const holdsSwitch = Object.values(sim.activeSwitches).some(Boolean);
+  const baitsSentinel = sim.sentinels.some((s) => s.distractedByGhost);
+  return holdsSwitch || baitsSentinel || sim.keyCollected;
+};
+
 export const calculateStars = (
   level: LevelDef,
   attempts: number,

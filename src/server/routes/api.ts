@@ -4,6 +4,7 @@ import { isT3 } from '@devvit/web/shared';
 import type {
   CommunityGhost,
   CustomLevelInfo,
+  DailyInfo,
   ErrorResponse,
   InitResponse,
   LeaderboardEntry,
@@ -21,7 +22,11 @@ import type {
   UpvoteGhostRequest,
   UpvoteGhostResponse,
 } from '../../shared/api';
-import { previousUtcDate, utcDateString } from '../../shared/dates';
+import {
+  getDailyLevelIdForDate,
+  previousUtcDate,
+  utcDateString,
+} from '../../shared/daily';
 import {
   compileCustomLevel,
   CUSTOM_LEVEL_PREFIX,
@@ -34,9 +39,10 @@ import {
   isRecord,
   parseGhostRuns,
   parseInputs,
+  sameInputs,
   sanitizeText,
 } from '../../shared/guards';
-import { DEFAULT_LEVEL_ID, getLevelById } from '../../shared/levels';
+import { getLevelById } from '../../shared/levels';
 import {
   buildSeedCommunityGhosts,
   buildSeedLeaderboard,
@@ -56,6 +62,12 @@ import {
   saveCustomLevel,
   toCustomLevelInfo,
 } from '../core/customLevels';
+import {
+  getDailyRecordForPost,
+  recordDailyResult,
+  refreshScoreboardComment,
+  toDailyInfo,
+} from '../core/daily';
 import {
   ALL_SKINS,
   createDefaultProfile,
@@ -105,6 +117,7 @@ api.get('/init', async (c) => {
       ]);
 
     let postKind: PostKind = boundLevelId ? 'chamber' : 'none';
+    let daily: DailyInfo | null = null;
     let customLevel: CustomLevelInfo | null = null;
 
     if (boundLevelId?.startsWith(CUSTOM_LEVEL_PREFIX)) {
@@ -112,6 +125,12 @@ api.get('/init', async (c) => {
       if (stored) {
         customLevel = await toCustomLevelInfo(stored);
         postKind = 'custom';
+      }
+    } else if (context.postId) {
+      const record = await getDailyRecordForPost(context.postId);
+      if (record) {
+        daily = await toDailyInfo(record);
+        postKind = 'daily';
       }
     }
 
@@ -123,13 +142,15 @@ api.get('/init', async (c) => {
       type: 'init',
       postId,
       username: runner.name,
-      dailyLevelId: customLevel?.id ?? boundLevelId ?? DEFAULT_LEVEL_ID,
+      dailyLevelId:
+        customLevel?.id ?? boundLevelId ?? getDailyLevelIdForDate(todayUtc),
       playersToday,
       communityGoalProgress: Math.min(100, communityClears * 5),
       profile,
       leaderboard,
       communityGhosts,
       postKind,
+      daily,
       customLevel,
     });
   } catch (error) {
@@ -139,13 +160,14 @@ api.get('/init', async (c) => {
       type: 'init',
       postId,
       username: fallbackUsername,
-      dailyLevelId: DEFAULT_LEVEL_ID,
+      dailyLevelId: getDailyLevelIdForDate(utcDateString()),
       playersToday: 0,
       communityGoalProgress: 0,
       profile: createDefaultProfile(fallbackUsername),
       leaderboard: buildSeedLeaderboard(),
       communityGhosts: buildSeedCommunityGhosts(),
       postKind: 'none',
+      daily: null,
       customLevel: null,
     });
   }
@@ -244,6 +266,41 @@ api.post('/submit-run', async (c) => {
       winningInputs,
     };
 
+    // Daily Relay Chain: only runs on the daily post, on its chamber, that
+    // include a community ghost (matched by recorded inputs, not by id).
+    let daily: SubmitRunResponse['daily'] = null;
+    const record = context.postId
+      ? await getDailyRecordForPost(context.postId)
+      : null;
+    if (record && record.levelId === level.id) {
+      const community = await getCommunityGhosts();
+      const relayPool: CommunityGhost[] = [
+        ...(record.relay ? [record.relay] : []),
+        ...community.filter((cg) => cg.levelId === level.id),
+      ];
+      const usedRelay = ghostRuns.some((run) =>
+        relayPool.some((cg) => sameInputs(cg.ghostRun.inputs, run.inputs))
+      );
+      if (usedRelay && runner.raw) {
+        const result = await recordDailyResult(record, {
+          username: runner.name,
+          clones: ghostRuns.length,
+          timeMs,
+          stars,
+        });
+        daily = { rank: result.rank, runners: result.runners, qualified: true };
+        // Edit the sticky only when the top 5 or the headline count changed.
+        const topChanged = result.rank !== null && result.rank <= 5;
+        const countMilestone =
+          result.runners <= 10 || result.runners % 10 === 0;
+        if (result.improved && (topChanged || countMilestone)) {
+          await refreshScoreboardComment(record);
+        }
+      } else {
+        daily = { rank: null, runners: 0, qualified: false };
+      }
+    }
+
     if (level.id.startsWith(CUSTOM_LEVEL_PREFIX)) {
       await incrementCustomClears(level.id);
     }
@@ -269,6 +326,7 @@ api.post('/submit-run', async (c) => {
       attempts,
       timeMs,
       stars,
+      daily,
     });
   } catch (error) {
     console.error('Submit run error:', error);
@@ -412,7 +470,7 @@ api.post('/share-ghost', async (c) => {
       try {
         await reddit.submitComment({
           id: context.postId,
-          text: `👻 **${runner.name} shared a Time-Clone!**\n\n- **Chamber:** ${level.dayLabel} — ${level.title}\n- **Clone Role:** ${newEntry.roleLabel}\n- **Timeline:** ${sec}s (${run.moves} moves)\n\n*Upvote it or team up with it under **Ghosts & Ranks → Community Ghosts**.*`,
+          text: `👻 **${runner.name} shared a Time-Clone!**\n\n- **Chamber:** ${level.dayLabel} — ${level.title}\n- **Clone Role:** ${newEntry.roleLabel}\n- **Timeline:** ${sec}s (${run.moves} moves)\n\n*Upvote it under **Ghosts & Ranks → Community Relay Ghosts**. The top useful ghost becomes the relay the next time this chamber is the daily.*`,
         });
         commentPosted = true;
       } catch (commentErr) {
@@ -441,7 +499,7 @@ api.post('/upvote-ghost', async (c) => {
     const communityGhosts = await getCommunityGhosts();
     const ghostId = sanitizeText(body.ghostId, 80);
 
-    // One upvote per Redditor per ghost.
+    // Upvotes pick tomorrow's relay ghosts, so each Redditor gets one per ghost.
     const counted = runner.raw
       ? await recordGhostUpvote(ghostId, runner.raw)
       : false;
