@@ -774,6 +774,21 @@ export class GameUI {
     });
     actions.appendChild(watchBtn);
 
+    const postCommentBtn = document.createElement('button');
+    postCommentBtn.type = 'button';
+    postCommentBtn.className = 'rr-btn-ghost';
+    postCommentBtn.innerHTML = `${SVG_ICONS.share}<span>Post Run to Comments</span>`;
+    this.bindOneShot(
+      postCommentBtn,
+      { busy: 'Posting…', done: 'Posted', idle: 'Post Run to Comments' },
+      () => gameController.postVictoryComment(victory),
+      {
+        ok: 'Posted your scorecard to the comments!',
+        fail: 'Could not post right now. Try again in a moment.',
+      }
+    );
+    actions.appendChild(postCommentBtn);
+
     // Share one of the clones that helped on this run.
     const ownGhosts = victory.ghostRuns;
     if (ownGhosts.length > 0) {

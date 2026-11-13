@@ -141,3 +141,16 @@ export type UpvoteGhostResponse = {
   type: 'upvote-ghost';
   communityGhosts: CommunityGhost[];
 };
+
+export type PostVictoryCommentRequest = {
+  levelId: string;
+  attempts: number;
+  timeMs: number;
+  moves: number;
+  stars: number;
+};
+
+export type PostVictoryCommentResponse = {
+  type: 'post-victory-comment';
+  posted: boolean;
+};

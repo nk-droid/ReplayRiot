@@ -1,11 +1,14 @@
 import { Hono } from 'hono';
 import { context, redis, reddit } from '@devvit/web/server';
+import { isT3 } from '@devvit/web/shared';
 import type {
   CommunityGhost,
   ErrorResponse,
   InitResponse,
   LeaderboardEntry,
   PostKind,
+  PostVictoryCommentRequest,
+  PostVictoryCommentResponse,
   ShareGhostRequest,
   ShareGhostResponse,
   SubmitRunResponse,
@@ -19,7 +22,12 @@ import {
   parseInputs,
   sanitizeText,
 } from '../../shared/guards';
-import { DEFAULT_LEVEL_ID, LEVELS, type LevelDef } from '../../shared/levels';
+import {
+  DEFAULT_LEVEL_ID,
+  getLevelById,
+  LEVELS,
+  type LevelDef,
+} from '../../shared/levels';
 import {
   buildSeedCommunityGhosts,
   buildSeedLeaderboard,
@@ -312,5 +320,38 @@ api.post('/upvote-ghost', async (c) => {
   } catch (error) {
     console.error('Upvote ghost error:', error);
     return c.json(fail('Failed to upvote ghost'), 400);
+  }
+});
+
+api.post('/post-victory-comment', async (c) => {
+  try {
+    const body = await c.req.json<PostVictoryCommentRequest>();
+    const runner = await getRunner();
+    const level =
+      campaignLevel(sanitizeText(body.levelId, 60)) ?? getLevelById('');
+    const stars = Math.max(0, Math.min(3, Math.round(Number(body.stars) || 0)));
+    const starDisplay = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+    const timeSec = ((Number(body.timeMs) || 0) / 1000).toFixed(2);
+
+    let posted = false;
+    if (context.postId && isT3(context.postId)) {
+      try {
+        await reddit.submitComment({
+          id: context.postId,
+          text: `⏱ **${runner.name} Escaped ${level.title}!** (${starDisplay})\n\n- **Chamber:** ${level.dayLabel}\n- **Time:** ${timeSec}s\n- **Attempts:** ${Number(body.attempts) || 1} | **Moves:** ${Number(body.moves) || 1}\n\n*Think you can beat ${timeSec}s? Click Play above to challenge this timeline!*`,
+        });
+        posted = true;
+      } catch (commentErr) {
+        console.warn('Could not submit victory comment to Reddit:', commentErr);
+      }
+    }
+
+    return c.json<PostVictoryCommentResponse>({
+      type: 'post-victory-comment',
+      posted,
+    });
+  } catch (error) {
+    console.error('Post victory comment error:', error);
+    return c.json(fail('Failed to post victory comment'), 400);
   }
 });

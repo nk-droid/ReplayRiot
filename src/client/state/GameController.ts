@@ -10,6 +10,7 @@ import {
   type LeaderboardEntry,
   type PlayerProfile,
   type PostKind,
+  type PostVictoryCommentResponse,
   type RelicId,
   type ShareGhostResponse,
   type SkinId,
@@ -415,6 +416,21 @@ export class GameController {
       this.notifyUi();
     }
     return result.ok;
+  }
+
+  public async postVictoryComment(summary: VictorySummary): Promise<boolean> {
+    soundManager.playUiClick();
+    const result = await postJson<PostVictoryCommentResponse>(
+      '/api/post-victory-comment',
+      {
+        levelId: summary.level.id,
+        attempts: summary.attempts,
+        timeMs: summary.timeMs,
+        moves: summary.moves,
+        stars: summary.stars,
+      }
+    );
+    return result.ok && result.data.posted;
   }
 
   public getCombinedInput(
