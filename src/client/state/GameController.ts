@@ -97,6 +97,15 @@ export class GameController {
   public ghostRuns: GhostRun[] = [];
   public lastWinningInputs: number[] = [];
 
+  public isWatchingReplay = false;
+  public replayGhostRuns: GhostRun[] = [];
+  public replayPlayerInputs: number[] = [];
+  /** Where "Back" from a replay returns to. */
+  private replayReturn: {
+    level: LevelDef;
+    ghostRuns: GhostRun[];
+  } | null = null;
+
   public pausedForModal = false;
   private hasSelectedLevelManually = false;
 
@@ -172,7 +181,9 @@ export class GameController {
         data.postKind === 'chamber' ? data.dailyLevelId : null;
 
       const untouched =
-        !this.hasSelectedLevelManually && this.ghostRuns.length === 0;
+        !this.hasSelectedLevelManually &&
+        this.ghostRuns.length === 0 &&
+        !this.isWatchingReplay;
       if (untouched) {
         this.loadLevel(this.postLevelId());
       }
@@ -187,6 +198,7 @@ export class GameController {
   private loadLevel(levelId: string): void {
     this.currentLevel = this.resolveLevel(levelId);
     this.ghostRuns = [];
+    this.isWatchingReplay = false;
     this.resetScene();
   }
 
@@ -211,6 +223,7 @@ export class GameController {
 
   public restartCurrentAttemptOnly(): void {
     soundManager.playUiClick();
+    this.isWatchingReplay = false;
     this.pausedForModal = false;
     this.resetScene();
     this.notifyUi();
@@ -219,6 +232,7 @@ export class GameController {
   public fullResetLevel(): void {
     soundManager.playUiClick();
     this.ghostRuns = [];
+    this.isWatchingReplay = false;
     this.pausedForModal = false;
     this.resetScene();
     this.notifyUi();
@@ -232,7 +246,46 @@ export class GameController {
       own.length >= cap
         ? [...own.slice(own.length - cap + 1), ghost]
         : [...own, ghost];
+    this.isWatchingReplay = false;
     this.pausedForModal = false;
+    this.resetScene();
+    this.notifyUi();
+  }
+
+  public startWatchingReplay(
+    levelId: string,
+    ghostRuns: GhostRun[],
+    playerInputs: number[]
+  ): void {
+    soundManager.playUiClick();
+    if (!this.isWatchingReplay) {
+      this.replayReturn = {
+        level: this.currentLevel,
+        ghostRuns: this.ghostRuns,
+      };
+    }
+    this.currentLevel = this.resolveLevel(levelId);
+    this.isWatchingReplay = true;
+    this.replayGhostRuns = ghostRuns;
+    this.replayPlayerInputs = playerInputs;
+    this.pausedForModal = false;
+    this.resetScene();
+    this.notifyUi();
+  }
+
+  /** Ends a replay and puts the player back exactly where they were. */
+  public stopWatchingReplay(): void {
+    soundManager.playUiClick();
+    const back = this.replayReturn;
+    this.replayReturn = null;
+    this.isWatchingReplay = false;
+    this.pausedForModal = false;
+    if (back) {
+      this.currentLevel = back.level;
+      this.ghostRuns = back.ghostRuns;
+    } else {
+      this.ghostRuns = [];
+    }
     this.resetScene();
     this.notifyUi();
   }

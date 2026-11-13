@@ -1,4 +1,4 @@
-import type { RelicId } from '../../shared/api';
+import type { GhostRun, RelicId } from '../../shared/api';
 import { LEVELS, type LevelDef } from '../../shared/levels';
 import { isActorOnSwitch, type SimulationState } from '../../shared/simulation';
 import { getStageLayout, onStageLayout, requestStageLayout } from '../layout';
@@ -119,12 +119,16 @@ export class GameUI {
   private muteBtnEl: HTMLButtonElement;
   private recordCloneBtnEl: HTMLButtonElement;
   private switchHintBannerEl: HTMLElement;
+  private replayBannerEl: HTMLElement;
+  private replayTextEl: HTMLElement;
   /** What dismissing the open modal means (✕, backdrop tap and Esc all agree). */
   private modalDismiss: ((e?: MouseEvent) => void) | null = null;
   /** Listeners a page registered outside itself (removed on close). */
   private modalCleanup: (() => void) | null = null;
   /** Dismissing the open page returns to the main screen (not the run). */
   private returnToMain = false;
+  /** Where the replay banner's Back goes after the run is restored. */
+  private replayBack: (() => void) | null = null;
   private modalOpenedAt = 0;
 
   constructor(parent: HTMLElement) {
@@ -223,11 +227,31 @@ export class GameUI {
     topBar.appendChild(rightGroup);
     this.root.appendChild(topBar);
 
-    // 2. Floating Switch Prompt
+    // 2. Floating Switch Prompt / Replay Mode Banner
     this.switchHintBannerEl = document.createElement('div');
     this.switchHintBannerEl.className = 'rr-switch-prompt hidden';
     this.switchHintBannerEl.innerHTML = `${SVG_ICONS.bolt}<span>Switch held! Press <strong>Record Clone</strong> so a clone holds it next attempt.</span>`;
     this.root.appendChild(this.switchHintBannerEl);
+
+    this.replayBannerEl = document.createElement('div');
+    this.replayBannerEl.className = 'rr-replay-banner hidden';
+    const replayText = document.createElement('span');
+    replayText.className = 'rr-banner-text';
+    replayText.innerHTML = `${SVG_ICONS.play}<span>Watching replay</span>`;
+    this.replayTextEl = replayText;
+    const stopReplayBtn = document.createElement('button');
+    stopReplayBtn.type = 'button';
+    stopReplayBtn.className = 'rr-btn-small-gold';
+    stopReplayBtn.innerHTML = `<span>Back</span>`;
+    stopReplayBtn.addEventListener('click', () => {
+      const back = this.replayBack;
+      this.replayBack = null;
+      gameController.stopWatchingReplay();
+      back?.();
+    });
+    this.replayBannerEl.appendChild(replayText);
+    this.replayBannerEl.appendChild(stopReplayBtn);
+    this.root.appendChild(this.replayBannerEl);
 
     // 3. Bottom Controls & Mini Progress Timeline
     const bottomBar = document.createElement('footer');
@@ -347,8 +371,13 @@ export class GameUI {
 
   public refreshStaticHud(): void {
     const lvl = gameController.currentLevel;
-    const ghosts = gameController.ghostRuns;
+    const ghosts = gameController.isWatchingReplay
+      ? gameController.replayGhostRuns
+      : gameController.ghostRuns;
 
+    // Run controls do nothing useful during a replay (Reset would silently
+    // abandon it), so hide them; Back on the replay bar is the way out.
+    this.root.classList.toggle('watching', gameController.isWatchingReplay);
     // The HUD may have changed size: refit the canvas.
     requestStageLayout();
 
@@ -369,6 +398,12 @@ export class GameUI {
       slot.innerHTML = ghost ? SVG_ICONS.ghost : SVG_ICONS.runner;
       this.clonePillsEl.appendChild(slot);
     }
+
+    if (gameController.isWatchingReplay) {
+      this.replayBannerEl.classList.remove('hidden');
+    } else {
+      this.replayBannerEl.classList.add('hidden');
+    }
   }
 
   public updateLiveFrame(sim: SimulationState, elapsedMs: number): void {
@@ -378,7 +413,7 @@ export class GameUI {
     const playerOnSwitch = sim.level.switches.some((sw) =>
       isActorOnSwitch(sim.player, sw)
     );
-    const canRecord = playerOnSwitch;
+    const canRecord = playerOnSwitch && !gameController.isWatchingReplay;
 
     this.recordCloneBtnEl.classList.toggle('pulse-highlight', canRecord);
     this.switchHintBannerEl.classList.toggle('hidden', !canRecord);
@@ -420,8 +455,43 @@ export class GameUI {
     gameController.pausedForModal = true;
   }
 
+  /** Replay bar state: watching, escaped (with the result), or broken. */
+  public setReplayResult(
+    result:
+      | { escaped: true; timeMs: number; attempts: number; stars: number }
+      | { escaped: false }
+      | null
+  ): void {
+    this.replayBannerEl.classList.remove('result', 'broken');
+    if (!result) {
+      this.replayTextEl.innerHTML = `${SVG_ICONS.play}<span>Watching replay</span>`;
+      return;
+    }
+    if (result.escaped) {
+      const clones = result.attempts - 1;
+      const stars = '★'.repeat(result.stars) + '☆'.repeat(3 - result.stars);
+      this.replayBannerEl.classList.add('result');
+      this.replayTextEl.innerHTML = `<span>✓ Escaped · ${(result.timeMs / 1000).toFixed(2)}s · ${clones} clone${clones === 1 ? '' : 's'} · <span class="rr-banner-stars">${stars}</span></span>`;
+    } else {
+      this.replayBannerEl.classList.add('broken');
+      this.replayTextEl.innerHTML = `<span>This replay doesn’t reach the exit (recorded on an older version)</span>`;
+    }
+  }
+
   public isChambersPageOpen(): boolean {
     return this.modalContainer.querySelector('.rr-chambers') !== null;
+  }
+
+  /** Watch a replay; "Back" on the replay banner then runs `back`. */
+  private watchReplay(
+    levelId: string,
+    ghostRuns: GhostRun[],
+    inputs: number[],
+    back: (() => void) | null
+  ): void {
+    this.closeModal();
+    this.replayBack = back;
+    gameController.startWatchingReplay(levelId, ghostRuns, inputs);
   }
 
   public closeModal(): void {
@@ -636,6 +706,20 @@ export class GameUI {
     const actions = document.createElement('div');
     actions.className = 'rr-modal-actions';
 
+    const watchBtn = document.createElement('button');
+    watchBtn.type = 'button';
+    watchBtn.className = 'rr-btn-ghost';
+    watchBtn.innerHTML = `${SVG_ICONS.play}<span>Watch Replay</span>`;
+    watchBtn.addEventListener('click', () => {
+      this.watchReplay(
+        victory.level.id,
+        victory.ghostRuns,
+        victory.winningInputs,
+        () => this.openVictoryModal(victory)
+      );
+    });
+    actions.appendChild(watchBtn);
+
     const campaignIdx = LEVELS.findIndex((l) => l.id === victory.level.id);
     const nextLevel = LEVELS[campaignIdx + 1];
     const nextBtn = document.createElement('button');
@@ -784,7 +868,9 @@ export class GameUI {
 
     const play = (item: ChamberItem): void => {
       const id = item.level.id;
-      const alreadyLoaded = gameController.currentLevel.id === id;
+      const alreadyLoaded =
+        gameController.currentLevel.id === id &&
+        !gameController.isWatchingReplay;
       soundManager.playUiClick();
       this.closeModal();
       if (alreadyLoaded) return; // resume as-is (keeps recorded clones)
@@ -979,6 +1065,19 @@ export class GameUI {
         </div>
         <div class="rr-lb-time">${(entry.timeMs / 1000).toFixed(2)}s <span class="rr-lb-stars">${stars}</span></div>
       `;
+      const watchBtn = document.createElement('button');
+      watchBtn.type = 'button';
+      watchBtn.className = 'rr-btn-small-gold';
+      watchBtn.innerHTML = `${SVG_ICONS.play}<span>Watch</span>`;
+      watchBtn.addEventListener('click', () => {
+        this.watchReplay(
+          entry.levelId,
+          entry.ghostRuns,
+          entry.winningInputs,
+          () => this.openFromMain(() => this.openLeaderboardModal())
+        );
+      });
+      row.appendChild(watchBtn);
       listContainer.appendChild(row);
     }
 

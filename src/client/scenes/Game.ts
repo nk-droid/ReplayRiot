@@ -1,5 +1,6 @@
 import { Scene } from 'phaser';
 import * as Phaser from 'phaser';
+import { INPUT_NONE } from '../../shared/api';
 import {
   ACTOR_HEIGHT,
   ACTOR_WIDTH,
@@ -134,6 +135,8 @@ export class Game extends Scene {
   private particles: DustParticle[] = [];
   /** The runner is stepping into the portal: the sprite is animated, not synced to the sim. */
   private playerExiting = false;
+  /** A replay that can't reach the exit is stopped instead of looping. */
+  private replayHalted = false;
   private ambientMotes: AmbientMote[] = [];
 
   // Keyboard keys
@@ -209,7 +212,10 @@ export class Game extends Scene {
       );
 
       this.input.keyboard.on('keydown-R', () => {
-        if (!gameController.pausedForModal) {
+        if (
+          !gameController.pausedForModal &&
+          !gameController.isWatchingReplay
+        ) {
           this.recordCurrentAttemptAndOpenModal();
         }
       });
@@ -220,7 +226,10 @@ export class Game extends Scene {
         this.resetLevelSimulation();
       },
       onRecordCurrentAttempt: () => {
-        if (!gameController.pausedForModal) {
+        if (
+          !gameController.pausedForModal &&
+          !gameController.isWatchingReplay
+        ) {
           this.recordCurrentAttemptAndOpenModal();
         }
       },
@@ -292,11 +301,17 @@ export class Game extends Scene {
     this.clearDynamicSprites();
     this.particles = [];
     this.playerExiting = false;
+    this.replayHalted = false;
+    sharedGameUiInstance?.setReplayResult(null);
     this.accumulatorSec = 0;
+
+    const activeGhosts = gameController.isWatchingReplay
+      ? gameController.replayGhostRuns
+      : gameController.ghostRuns;
 
     this.sim = createInitialSimulation(
       gameController.currentLevel,
-      gameController.ghostRuns,
+      activeGhosts,
       gameController.profile.selectedSkin
     );
 
@@ -507,7 +522,11 @@ export class Game extends Scene {
     // deterministic; this only keeps the pacing honest.
     const clampedDeltaSec = Math.min(this.game.loop.rawDelta / 1000, 0.1);
 
-    if (!gameController.pausedForModal && this.sim.status === 'running') {
+    if (
+      !gameController.pausedForModal &&
+      this.sim.status === 'running' &&
+      !this.replayHalted
+    ) {
       this.accumulatorSec += clampedDeltaSec;
 
       while (
@@ -517,24 +536,26 @@ export class Game extends Scene {
       ) {
         this.accumulatorSec -= DT;
 
-        const kbLeft = Boolean(
-          (this.keyLeft && this.keyLeft.isDown) ||
-          (this.keyA && this.keyA.isDown)
-        );
-        const kbRight = Boolean(
-          (this.keyRight && this.keyRight.isDown) ||
-          (this.keyD && this.keyD.isDown)
-        );
-        const kbJump = Boolean(
-          (this.keyUp && this.keyUp.isDown) ||
-          (this.keyW && this.keyW.isDown) ||
-          (this.keySpace && this.keySpace.isDown)
-        );
-        const inputMask = gameController.getCombinedInput(
-          kbLeft,
-          kbRight,
-          kbJump
-        );
+        let inputMask: number;
+        if (gameController.isWatchingReplay) {
+          inputMask =
+            gameController.replayPlayerInputs[this.sim.tick] ?? INPUT_NONE;
+        } else {
+          const kbLeft = Boolean(
+            (this.keyLeft && this.keyLeft.isDown) ||
+            (this.keyA && this.keyA.isDown)
+          );
+          const kbRight = Boolean(
+            (this.keyRight && this.keyRight.isDown) ||
+            (this.keyD && this.keyD.isDown)
+          );
+          const kbJump = Boolean(
+            (this.keyUp && this.keyUp.isDown) ||
+            (this.keyW && this.keyW.isDown) ||
+            (this.keySpace && this.keySpace.isDown)
+          );
+          inputMask = gameController.getCombinedInput(kbLeft, kbRight, kbJump);
+        }
 
         const wasOnGround = this.sim.player.onGround;
         stepSimulation(this.sim, inputMask);
@@ -572,6 +593,17 @@ export class Game extends Scene {
             this.handleSimulationEscaped();
           }
         }
+
+        // A replay that runs out of inputs without escaping can't be
+        // trusted (e.g. recorded on an older build): stop and say so.
+        if (
+          gameController.isWatchingReplay &&
+          this.sim.status === 'running' &&
+          this.sim.tick > gameController.replayPlayerInputs.length + 45
+        ) {
+          this.haltBrokenReplay();
+          break;
+        }
       }
 
       if (sharedGameUiInstance) {
@@ -586,6 +618,11 @@ export class Game extends Scene {
   }
 
   private handleSimulationFailed(): void {
+    if (gameController.isWatchingReplay) {
+      this.haltBrokenReplay();
+      return;
+    }
+
     const attemptNumber = gameController.ghostRuns.length + 1;
     const recordedGhost = buildGhostRunFromState(
       this.sim,
@@ -607,7 +644,27 @@ export class Game extends Scene {
   }
 
   private handleSimulationEscaped(): void {
+    if (gameController.isWatchingReplay) {
+      // Show the clear (time, clones, stars), then loop the replay.
+      const sim = this.sim;
+      const attempts = sim.ghostRuns.length + 1;
+      const timeMs = ticksToMs(sim.tick);
+      sharedGameUiInstance?.setReplayResult({
+        escaped: true,
+        timeMs,
+        attempts,
+        stars: calculateStars(sim.level, attempts, timeMs),
+      });
+      this.time.delayedCall(2600, () => {
+        if (gameController.isWatchingReplay && this.sim === sim) {
+          this.resetLevelSimulation();
+        }
+      });
+      return;
+    }
+
     const sim = this.sim;
+
     const attempts = gameController.ghostRuns.length + 1;
     const stars = calculateStars(sim.level, attempts, ticksToMs(sim.tick));
 
@@ -1188,6 +1245,12 @@ export class Game extends Scene {
       duration: 420,
       ease: 'Quad.In',
     });
+  }
+
+  private haltBrokenReplay(): void {
+    if (this.replayHalted) return;
+    this.replayHalted = true;
+    sharedGameUiInstance?.setReplayResult({ escaped: false });
   }
 
   private ghostVariant(idx: number): CharacterVariant {

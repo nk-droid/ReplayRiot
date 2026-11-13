@@ -369,7 +369,7 @@ button {
   transform: translateY(0) scale(0.97);
 }
 
-/* Floating Switch Hint */
+/* Floating Switch Hint & Replay Banner */
 .rr-switch-prompt {
   align-self: center;
   background: rgba(14, 34, 48, 0.92);
@@ -380,6 +380,22 @@ button {
   font-size: 12.5px;
   box-shadow: 0 0 18px rgba(0, 245, 212, 0.45);
   animation: rrFloatPulse 1.4s infinite ease-in-out;
+}
+
+.rr-replay-banner {
+  pointer-events: auto;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: rgba(58, 12, 163, 0.92);
+  border: 1.5px solid #ffbe0b;
+  color: #ffffff;
+  padding: 7px 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 0 22px rgba(255, 190, 11, 0.45);
 }
 
 @keyframes rrFloatPulse {
@@ -1420,6 +1436,7 @@ button {
 /* ───────────────────────── Icons replacing emoji ───────────────────────── */
 .rr-stats-row span,
 .rr-badge-Pill,
+.rr-banner-text,
 .rr-switch-prompt {
   display: inline-flex;
   align-items: center;
@@ -2122,4 +2139,25 @@ button {
 
 .rr-compact .rr-home-btn span {
   display: none;
+}
+
+/* Replays: run controls hidden; the bar shows the result at the end. */
+.rr-ui-layer.watching .rr-run-actions,
+.rr-ui-layer.watching .rr-bottombar {
+  display: none;
+}
+
+.rr-replay-banner.result {
+  border-color: #ffd166;
+  background: rgba(60, 40, 8, 0.94);
+}
+
+.rr-banner-stars {
+  color: #ffbe0b;
+  letter-spacing: 1px;
+}
+
+.rr-replay-banner.broken {
+  border-color: #ff6fa6;
+  background: rgba(70, 10, 36, 0.94);
 }
