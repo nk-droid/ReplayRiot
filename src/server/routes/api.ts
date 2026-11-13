@@ -14,6 +14,7 @@ import type {
   ShareGhostRequest,
   ShareGhostResponse,
   SubmitRunResponse,
+  TutorialCompleteResponse,
   UpvoteGhostRequest,
   UpvoteGhostResponse,
 } from '../../shared/api';
@@ -40,6 +41,7 @@ import {
   ticksToMs,
   verifyRun,
 } from '../../shared/simulation';
+import { TUTORIAL_LEVEL_ID } from '../../shared/tutorial';
 import {
   ALL_SKINS,
   createDefaultProfile,
@@ -184,6 +186,7 @@ api.post('/submit-run', async (c) => {
       profile.streak = Math.max(1, profile.streak);
     }
     profile.lastPlayedDate = todayUtc;
+    if (level.id === TUTORIAL_LEVEL_ID) profile.tutorialDone = true;
 
     const inkEarned = isFirstClear ? 50 : 20;
     const fragmentEarned = isFirstClear ? 1 : 0;
@@ -371,5 +374,23 @@ api.post('/select-skin', async (c) => {
   } catch (error) {
     console.error('Select skin error:', error);
     return c.json(fail('Failed to select skin'), 400);
+  }
+});
+
+api.post('/tutorial/complete', async (c) => {
+  try {
+    const runner = await getRunner();
+    const profile = await getProfile(runner.name);
+    if (!profile.tutorialDone) {
+      profile.tutorialDone = true;
+      await saveProfile(profile);
+    }
+    return c.json<TutorialCompleteResponse>({
+      type: 'tutorial-complete',
+      profile,
+    });
+  } catch (error) {
+    console.error('Tutorial complete error:', error);
+    return c.json(fail('Could not save tutorial progress'), 400);
   }
 });

@@ -50,6 +50,8 @@ export type PlayerProfile = {
   unlockedRelics: RelicId[];
   unlockedSkins: SkinId[];
   selectedSkin: SkinId;
+  /** Finished the guided first-run tutorial. */
+  tutorialDone: boolean;
 };
 
 export type LeaderboardEntry = {
@@ -118,6 +120,11 @@ export type SubmitRunResponse = {
   attempts: number;
   timeMs: number;
   stars: number;
+};
+
+export type TutorialCompleteResponse = {
+  type: 'tutorial-complete';
+  profile: PlayerProfile;
 };
 
 export type ShareGhostRequest = {

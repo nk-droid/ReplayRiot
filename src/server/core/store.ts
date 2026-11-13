@@ -46,6 +46,7 @@ export const createDefaultProfile = (username: string): PlayerProfile => ({
   unlockedRelics: ['echo-hourglass'],
   unlockedSkins: [...ALL_SKINS],
   selectedSkin: 'hooded-runner',
+  tutorialDone: false,
 });
 
 export const getProfile = async (username: string): Promise<PlayerProfile> => {
@@ -54,6 +55,10 @@ export const getProfile = async (username: string): Promise<PlayerProfile> => {
     if (raw) {
       const parsed: PlayerProfile = JSON.parse(raw);
       const merged = { ...createDefaultProfile(username), ...parsed };
+      // Players who cleared anything before the tutorial existed don't need it.
+      if (!merged.tutorialDone && Object.keys(merged.starsByLevel).length > 0) {
+        merged.tutorialDone = true;
+      }
       return { ...merged, unlockedSkins: [...ALL_SKINS] };
     }
   } catch (err) {

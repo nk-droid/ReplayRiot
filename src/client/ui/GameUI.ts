@@ -6,7 +6,12 @@ import {
 } from '@devvit/web/client';
 import type { GhostRun, RelicId, SkinId } from '../../shared/api';
 import { LEVELS, type LevelDef } from '../../shared/levels';
-import { isActorOnSwitch, type SimulationState } from '../../shared/simulation';
+import type { SimulationState } from '../../shared/simulation';
+import {
+  playerSwitchId,
+  TUTORIAL_COPY,
+  TUTORIAL_LEVEL_ID,
+} from '../../shared/tutorial';
 import { getStageLayout, onStageLayout, requestStageLayout } from '../layout';
 import {
   relicPreviewDataUrls,
@@ -171,6 +176,7 @@ export class GameUI {
   private switchHintBannerEl: HTMLElement;
   private replayBannerEl: HTMLElement;
   private replayTextEl: HTMLElement;
+  private coachEl: HTMLElement;
   /** Clone slot index → time its "assist" glow ends (survives HUD rebuilds). */
   private slotAssistUntil = new Map<number, number>();
   /** What dismissing the open modal means (✕, backdrop tap and Esc all agree). */
@@ -305,6 +311,11 @@ export class GameUI {
     this.replayBannerEl.appendChild(stopReplayBtn);
     this.root.appendChild(this.replayBannerEl);
 
+    // Tutorial coach card
+    this.coachEl = document.createElement('div');
+    this.coachEl.className = 'rr-coach hidden';
+    this.root.appendChild(this.coachEl);
+
     // 3. Bottom Controls & Mini Progress Timeline
     const bottomBar = document.createElement('footer');
     bottomBar.className = 'rr-bottombar';
@@ -430,6 +441,7 @@ export class GameUI {
     // Run controls do nothing useful during a replay (Reset would silently
     // abandon it), so hide them; Back on the replay bar is the way out.
     this.root.classList.toggle('watching', gameController.isWatchingReplay);
+    this.refreshCoach();
     // The HUD may have changed size: refit the canvas.
     requestStageLayout();
 
@@ -466,13 +478,19 @@ export class GameUI {
     this.timerEl.textContent = formatTimeMs(elapsedMs);
 
     // Highlight Record Clone button when player is holding a switch
-    const playerOnSwitch = sim.level.switches.some((sw) =>
-      isActorOnSwitch(sim.player, sw)
-    );
-    const canRecord = playerOnSwitch && !gameController.isWatchingReplay;
+    const playerOnSwitch = playerSwitchId(sim) !== null;
+    const canRecord =
+      playerOnSwitch &&
+      !gameController.isWatchingReplay &&
+      (gameController.mode !== 'tutorial' ||
+        gameController.tutorialStep === 'record');
 
     this.recordCloneBtnEl.classList.toggle('pulse-highlight', canRecord);
-    this.switchHintBannerEl.classList.toggle('hidden', !canRecord);
+    // The tutorial coach explains this moment itself.
+    this.switchHintBannerEl.classList.toggle(
+      'hidden',
+      !canRecord || gameController.mode === 'tutorial'
+    );
   }
 
   private dismissModal(e?: MouseEvent): void {
@@ -660,6 +678,18 @@ export class GameUI {
 
     const btnRow = document.createElement('div');
     btnRow.className = 'rr-modal-actions';
+
+    if (gameController.mode !== 'tutorial') {
+      const tutorialBtn = document.createElement('button');
+      tutorialBtn.type = 'button';
+      tutorialBtn.className = 'rr-btn-ghost';
+      tutorialBtn.innerHTML = `${SVG_ICONS.reset}<span>Replay Tutorial</span>`;
+      tutorialBtn.addEventListener('click', () => {
+        this.closeModal();
+        gameController.startTutorial();
+      });
+      btnRow.appendChild(tutorialBtn);
+    }
 
     const startBtn = document.createElement('button');
     startBtn.type = 'button';
@@ -906,7 +936,16 @@ export class GameUI {
   // Modal 4: The Atlas (Level Select, Daily Streak & Community Goal)
   /** Chambers to offer, in campaign order. */
   private chamberItems(): ChamberItem[] {
-    return LEVELS.map((level) => ({ level, badge: null, tone: 'gold' }));
+    const items: ChamberItem[] = [];
+    const newPlayer = gameController.needsTutorial();
+    for (const level of LEVELS) {
+      if (newPlayer && level.id === TUTORIAL_LEVEL_ID) {
+        items.push({ level, badge: 'Start here', tone: 'cyan' });
+      } else {
+        items.push({ level, badge: null, tone: 'gold' });
+      }
+    }
+    return items;
   }
 
   private buildChamberCard(item: ChamberItem): HTMLElement {
@@ -945,7 +984,9 @@ export class GameUI {
     this.modalContainer.classList.add('as-page');
 
     const items = this.chamberItems();
-    const currentId = gameController.currentLevel.id;
+    const currentId = gameController.needsTutorial()
+      ? TUTORIAL_LEVEL_ID
+      : gameController.currentLevel.id;
     let index = Math.max(
       0,
       items.findIndex((item) => item.level.id === currentId)
@@ -1018,7 +1059,10 @@ export class GameUI {
       {
         icon: SVG_ICONS.help,
         label: 'How it works',
-        action: () => this.openFromMain(() => this.openBriefingModal()),
+        action: () => {
+          this.closeModal();
+          gameController.startTutorial();
+        },
       },
       {
         icon: SVG_ICONS.settings,
@@ -1047,7 +1091,11 @@ export class GameUI {
       soundManager.playUiClick();
       this.closeModal();
       if (alreadyLoaded) return; // resume as-is (keeps recorded clones)
-      gameController.selectLevel(id);
+      if (id === TUTORIAL_LEVEL_ID && gameController.needsTutorial()) {
+        gameController.startTutorial(false);
+      } else {
+        gameController.selectLevel(id);
+      }
     };
 
     let cardWidth = 300;
@@ -1538,6 +1586,100 @@ export class GameUI {
     closeBtn.addEventListener('click', () => this.dismissModal());
     actions.appendChild(closeBtn);
 
+    card.appendChild(actions);
+    this.modalContainer.appendChild(card);
+  }
+
+  // ── Guided tutorial ──────────────────────────────────────────────────────
+
+  private refreshCoach(): void {
+    const show =
+      gameController.mode === 'tutorial' && !gameController.isWatchingReplay;
+    this.coachEl.classList.toggle('hidden', !show);
+    if (!show) return;
+
+    const step = gameController.tutorialStep;
+    const copy = TUTORIAL_COPY[step];
+    const stepIdx = step === 'reach-switch' ? 0 : step === 'record' ? 1 : 2;
+    const dots = [0, 1, 2]
+      .map(
+        (i) =>
+          `<span class="rr-coach-dot ${i < stepIdx ? 'done' : i === stepIdx ? 'now' : ''}"></span>`
+      )
+      .join('');
+    const notice = gameController.tutorialNotice;
+    // Phones have no R key: point at the on-screen Record button instead.
+    const touch = getStageLayout().controls === 'touch';
+    const recordTitle =
+      step !== 'record'
+        ? copy.title
+        : touch
+          ? `Now tap Record <span class="rr-coach-chip">${SVG_ICONS.rewind}</span>`
+          : `${copy.title} <kbd class="rr-kbd big">R</kbd>`;
+    this.coachEl.className = `rr-coach step-${step}`;
+    this.coachEl.innerHTML = `
+      <div class="rr-coach-top"><span class="rr-coach-kicker">${copy.kicker}</span><span class="rr-coach-dots">${dots}</span></div>
+      <div class="rr-coach-title">${recordTitle}</div>
+      <div class="rr-coach-body ${notice ? 'notice' : ''}">${escapeHtml(notice ?? copy.body)}</div>
+    `;
+    const skip = document.createElement('button');
+    skip.type = 'button';
+    skip.className = 'rr-coach-skip';
+    skip.textContent = 'Skip tutorial';
+    skip.addEventListener('click', () => {
+      soundManager.playUiClick();
+      gameController.finishTutorial(true);
+      this.openChambersPage({ withSound: false });
+    });
+    this.coachEl.appendChild(skip);
+  }
+
+  public openTutorialCompleteModal(): void {
+    gameController.pausedForModal = true;
+    this.beginModal();
+
+    const card = document.createElement('div');
+    card.className = 'rr-modal-card victory-card';
+    card.innerHTML = `
+      <div class="rr-modal-badge">${TUTORIAL_COPY.done.kicker}</div>
+      <h2 class="rr-victory-title small">${TUTORIAL_COPY.done.title}!</h2>
+      <p class="rr-modal-subtitle">${TUTORIAL_COPY.done.body} Record a run, and your past self holds the door.</p>
+      <div class="rr-chip-row center">
+        <span class="rr-chip">1 · Stand on a switch</span>
+        <span class="rr-chip">2 · Press R</span>
+        <span class="rr-chip">3 · Escape together</span>
+      </div>
+    `;
+    const actions = document.createElement('div');
+    actions.className = 'rr-modal-actions vertical';
+
+    const label = 'Start the Campaign';
+    const goBtn = document.createElement('button');
+    goBtn.type = 'button';
+    goBtn.className = 'rr-btn-gold large';
+    goBtn.innerHTML = `${SVG_ICONS.play}<span>${label}</span>`;
+    goBtn.addEventListener('click', () => {
+      soundManager.playUiClick();
+      this.closeModal();
+      gameController.finishTutorial(false);
+    });
+    actions.appendChild(goBtn);
+
+    const againBtn = document.createElement('button');
+    againBtn.type = 'button';
+    againBtn.className = 'rr-btn-ghost';
+    againBtn.innerHTML = `${SVG_ICONS.reset}<span>Replay Tutorial</span>`;
+    againBtn.addEventListener('click', () => {
+      this.closeModal();
+      gameController.startTutorial();
+    });
+    actions.appendChild(againBtn);
+
+    this.attachModalCloseButton(card, () => {
+      this.closeModal();
+      gameController.finishTutorial(false);
+      this.openChambersPage({ withSound: false });
+    });
     card.appendChild(actions);
     this.modalContainer.appendChild(card);
   }

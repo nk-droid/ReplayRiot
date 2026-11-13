@@ -1498,7 +1498,152 @@ button {
   }
 }
 
+/* ───────────────────────── Tutorial coach ───────────────────────── */
+.rr-coach {
+  pointer-events: auto;
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(380px, calc(100% - 32px));
+  background: linear-gradient(
+    180deg,
+    rgba(36, 18, 74, 0.96),
+    rgba(18, 9, 40, 0.96)
+  );
+  border: 1.5px solid #ffd670;
+  border-radius: 16px;
+  padding: 10px 14px 10px;
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.55),
+    0 0 22px rgba(255, 214, 112, 0.25);
+  text-align: left;
+  animation: rrCoachIn 0.28s ease-out;
+}
+
+.rr-coach.step-record {
+  border-color: #00f5d4;
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.55),
+    0 0 26px rgba(0, 245, 212, 0.45);
+}
+
+.rr-coach-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2px;
+}
+
+.rr-coach-kicker {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ffd670;
+}
+
+.rr-coach-dots {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.rr-coach-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(199, 125, 255, 0.35);
+}
+
+.rr-coach-dot.done {
+  background: #00f5d4;
+}
+
+.rr-coach-dot.now {
+  background: #ffd670;
+  box-shadow: 0 0 8px rgba(255, 214, 112, 0.9);
+}
+
+.rr-coach-title {
+  font-size: 16px;
+  font-weight: 900;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rr-coach-body {
+  font-size: 12.5px;
+  color: #d9ccff;
+  line-height: 1.35;
+  margin-top: 2px;
+  padding-right: 64px;
+}
+
+.rr-coach-body.notice {
+  color: #ff9ec2;
+  font-weight: 700;
+}
+
+.rr-coach-skip {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  background: none;
+  border: none;
+  color: #a594d8;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.rr-kbd.big {
+  font-size: 13px;
+  padding: 3px 8px;
+  background: #00f5d4;
+  color: #062b2a;
+  border-color: #b8fff4;
+}
+
+@keyframes rrCoachIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
 /* ───────────────────────── Modal additions ───────────────────────── */
+.rr-victory-title.small {
+  font-size: 26px;
+}
+
+.rr-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rr-chip-row.center {
+  justify-content: center;
+  margin-bottom: 14px;
+}
+
+.rr-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(58, 12, 163, 0.5);
+  border: 1px solid rgba(199, 125, 255, 0.6);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #efe6ff;
+}
+
 .rr-feature-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
@@ -1572,6 +1717,12 @@ button {
     padding: 0;
     width: 34px;
     justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rr-coach {
+    animation: none;
   }
 }
 
@@ -1753,6 +1904,16 @@ button {
   white-space: nowrap;
 }
 
+.rr-compact .rr-coach {
+  top: 54px;
+  width: min(340px, calc(100% - 20px));
+  padding: 8px 12px;
+}
+
+.rr-compact .rr-coach-title {
+  font-size: 14.5px;
+}
+
 /* ───────────────────────── Controls & run actions ─────────────────────────
    The level is full width and sits on the bottom edge, so nothing docks at
    the bottom: Record / Reset live in the top bar next to the clone slots,
@@ -1863,6 +2024,17 @@ button {
 .rr-page .rr-modal-header-bar,
 .rr-page .rr-modal-actions {
   flex-shrink: 0;
+}
+
+.rr-coach-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 22px;
+  border-radius: 7px;
+  background: #00f5d4;
+  color: #062b2a;
 }
 
 /* Floating HUD: no full-width slab over the level, just the pills. */

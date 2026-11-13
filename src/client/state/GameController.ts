@@ -16,6 +16,7 @@ import {
   type ShareGhostResponse,
   type SkinId,
   type SubmitRunResponse,
+  type TutorialCompleteResponse,
   type UpvoteGhostResponse,
 } from '../../shared/api';
 import { isRecord } from '../../shared/guards';
@@ -25,6 +26,11 @@ import {
   buildSeedLeaderboard,
 } from '../../shared/presets';
 import { ticksToMs, type SimulationState } from '../../shared/simulation';
+import {
+  nextTutorialStep,
+  TUTORIAL_LEVEL_ID,
+  type TutorialStep,
+} from '../../shared/tutorial';
 import { soundManager } from '../audio/SoundManager';
 
 export type VictorySummary = {
@@ -52,7 +58,28 @@ export type AttemptSummary = {
   recordedGhost: GhostRun;
 };
 
+/** play: normal chambers · tutorial: guided first run */
+export type PlayMode = 'play' | 'tutorial';
+
 type Listener = () => void;
+
+const TUTORIAL_STORAGE_KEY = 'rr_tutorial_done';
+
+const readStorage = (key: string): string | null => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
+const writeStorage = (key: string, value: string): void => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage can be blocked in sandboxed iframes; the server copy still wins.
+  }
+};
 
 const postJson = async <T>(
   url: string,
@@ -95,14 +122,23 @@ export class GameController {
     unlockedRelics: ['echo-hourglass'],
     unlockedSkins: ['hooded-runner'],
     selectedSkin: 'hooded-runner',
+    tutorialDone: false,
   };
   public leaderboard: LeaderboardEntry[] = buildSeedLeaderboard();
   public communityGhosts: CommunityGhost[] = buildSeedCommunityGhosts();
 
+  public mode: PlayMode = readStorage(TUTORIAL_STORAGE_KEY)
+    ? 'play'
+    : 'tutorial';
   public postKind: PostKind = 'none';
   private postLevelIdFromInit: string | null = null;
 
-  public currentLevel: LevelDef = LEVELS[0]!;
+  public tutorialStep: TutorialStep = 'reach-switch';
+  public tutorialNotice: string | null = null;
+
+  public currentLevel: LevelDef = readStorage(TUTORIAL_STORAGE_KEY)
+    ? LEVELS[1]!
+    : getLevelById(TUTORIAL_LEVEL_ID);
   public ghostRuns: GhostRun[] = [];
   public lastWinningInputs: number[] = [];
 
@@ -113,6 +149,7 @@ export class GameController {
   private replayReturn: {
     level: LevelDef;
     ghostRuns: GhostRun[];
+    mode: PlayMode;
   } | null = null;
 
   public pausedForModal = false;
@@ -165,12 +202,17 @@ export class GameController {
     return this.postLevelIdFromInit ?? this.nextCampaignLevelId();
   }
 
-  /** First campaign chamber the player hasn't cleared. */
+  /** First campaign chamber the player hasn't cleared (after the tutorial). */
   public nextCampaignLevelId(): string {
-    const next = LEVELS.find(
+    const campaign = LEVELS.filter((lvl) => lvl.id !== TUTORIAL_LEVEL_ID);
+    const next = campaign.find(
       (lvl) => (this.profile.starsByLevel[lvl.id] ?? 0) === 0
     );
-    return (next ?? LEVELS[LEVELS.length - 1] ?? LEVELS[0]!).id;
+    return (next ?? campaign[campaign.length - 1] ?? LEVELS[0]!).id;
+  }
+
+  public needsTutorial(): boolean {
+    return !this.profile.tutorialDone && !readStorage(TUTORIAL_STORAGE_KEY);
   }
 
   public async fetchInitData(): Promise<void> {
@@ -190,12 +232,21 @@ export class GameController {
       this.postLevelIdFromInit =
         data.postKind === 'chamber' ? data.dailyLevelId : null;
 
+      if (this.profile.tutorialDone) {
+        writeStorage(TUTORIAL_STORAGE_KEY, '1');
+      }
+
       const untouched =
         !this.hasSelectedLevelManually &&
         this.ghostRuns.length === 0 &&
         !this.isWatchingReplay;
       if (untouched) {
-        this.loadLevel(this.postLevelId());
+        if (this.needsTutorial()) {
+          this.startTutorial(false);
+        } else {
+          this.mode = 'play';
+          this.loadLevel(this.postLevelId());
+        }
       }
 
       this.notifyUi();
@@ -212,15 +263,69 @@ export class GameController {
     this.resetScene();
   }
 
+  /** Wandering off (Atlas, ghosts) mid-tutorial counts as skipping it. */
+  private leaveTutorialIfActive(): void {
+    if (this.mode === 'tutorial') {
+      writeStorage(TUTORIAL_STORAGE_KEY, '1');
+      this.profile.tutorialDone = true;
+      void postJson<TutorialCompleteResponse>('/api/tutorial/complete', {});
+    }
+  }
+
   public selectLevel(levelId: string): void {
     soundManager.playUiClick();
+    this.leaveTutorialIfActive();
     this.hasSelectedLevelManually = true;
+    this.mode = 'play';
     this.loadLevel(levelId);
     this.notifyUi();
   }
 
   public goToPostLevel(): void {
     this.selectLevel(this.postLevelId());
+  }
+
+  // ── Guided tutorial ──────────────────────────────────────────────────────
+
+  public startTutorial(withClick = true): void {
+    if (withClick) soundManager.playUiClick();
+    this.hasSelectedLevelManually = true;
+    this.mode = 'tutorial';
+    this.tutorialStep = 'reach-switch';
+    this.tutorialNotice = null;
+    this.loadLevel(TUTORIAL_LEVEL_ID);
+    this.notifyUi();
+  }
+
+  /** Called by the scene every fixed tick while the tutorial runs. */
+  public onTutorialTick(sim: SimulationState): void {
+    if (this.mode !== 'tutorial') return;
+    const next = nextTutorialStep(
+      this.tutorialStep,
+      sim,
+      this.ghostRuns.length
+    );
+    if (next !== this.tutorialStep) {
+      this.tutorialStep = next;
+      this.tutorialNotice = null;
+      this.notifyUi();
+    }
+  }
+
+  public setTutorialNotice(text: string | null): void {
+    this.tutorialNotice = text;
+    this.notifyUi();
+  }
+
+  public finishTutorial(skipped: boolean): void {
+    writeStorage(TUTORIAL_STORAGE_KEY, '1');
+    this.profile.tutorialDone = true;
+    if (skipped) {
+      void postJson<TutorialCompleteResponse>('/api/tutorial/complete', {});
+    }
+    this.mode = 'play';
+    this.loadLevel(this.postLevelId());
+    this.notifyUi();
   }
 
   // ── Recording & attempts ─────────────────────────────────────────────────
@@ -264,7 +369,9 @@ export class GameController {
 
   public equipCommunityGhost(cg: CommunityGhost): void {
     soundManager.playRecordClone();
+    this.leaveTutorialIfActive();
     if (this.currentLevel.id !== cg.levelId) {
+      this.mode = 'play';
       this.currentLevel = this.resolveLevel(cg.levelId);
       this.ghostRuns = [cg.ghostRun];
     } else {
@@ -295,6 +402,7 @@ export class GameController {
       this.replayReturn = {
         level: this.currentLevel,
         ghostRuns: this.ghostRuns,
+        mode: this.mode === 'tutorial' ? 'tutorial' : 'play',
       };
     }
     this.currentLevel = this.resolveLevel(levelId);
@@ -314,6 +422,7 @@ export class GameController {
     this.isWatchingReplay = false;
     this.pausedForModal = false;
     if (back) {
+      this.mode = back.mode;
       this.currentLevel = back.level;
       this.ghostRuns = back.ghostRuns;
     } else {

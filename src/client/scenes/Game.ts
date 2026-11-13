@@ -16,6 +16,7 @@ import {
   type SimulationState,
 } from '../../shared/simulation';
 import { WORLD_HEIGHT, WORLD_WIDTH, type LevelDef } from '../../shared/levels';
+import { canRecordInTutorial } from '../../shared/tutorial';
 import { getStageLayout, onStageLayout, type StageLayout } from '../layout';
 import {
   getOrCreatePlatformTexture,
@@ -117,6 +118,7 @@ export const setSharedGameUI = (ui: GameUI): void => {
 export class Game extends Scene {
   private sim!: SimulationState;
   private accumulatorSec = 0;
+  private markerLabel!: Phaser.GameObjects.Text;
 
   private bgImage: Phaser.GameObjects.Image | null = null;
   /** World-space rect the camera currently shows (wider than the level). */
@@ -208,6 +210,19 @@ export class Game extends Scene {
     // 2. Graphics Layers: worldGraphics (depth 11, over stone for embedded wires) and fxGraphics (depth 25)
     this.worldGraphics = this.add.graphics().setDepth(11);
     this.fxGraphics = this.add.graphics().setDepth(25);
+    this.markerLabel = this.add
+      .text(0, 0, '', {
+        fontFamily: 'Inter, system-ui, sans-serif',
+        fontSize: '13px',
+        fontStyle: '900',
+        color: '#1a0c30',
+        backgroundColor: '#ffd670',
+        padding: { x: 7, y: 3 },
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(41)
+      .setResolution(2)
+      .setVisible(false);
 
     // 3. Keyboard Input Setup
     if (this.input.keyboard) {
@@ -507,7 +522,30 @@ export class Game extends Scene {
   }
 
   private recordCurrentAttemptAndOpenModal(): void {
+    const mode = gameController.mode;
     if (this.sim.status !== 'running') {
+      return;
+    }
+
+    // Tutorial: R only counts while standing on the switch, and skips the modal
+    // so the very next thing the player sees is their clone at work.
+    if (mode === 'tutorial') {
+      if (!canRecordInTutorial(gameController.tutorialStep)) {
+        gameController.setTutorialNotice(
+          gameController.ghostRuns.length > 0
+            ? 'Your clone already has the switch. Head for the portal!'
+            : 'Stand on the golden switch first, then press R.'
+        );
+        return;
+      }
+      soundManager.playRecordClone();
+      const ghost = buildGhostRunFromState(
+        this.sim,
+        gameController.username,
+        1
+      );
+      ghost.roleLabel = 'Holds the switch';
+      gameController.addRecordedGhostAndContinue(ghost);
       return;
     }
 
@@ -582,6 +620,7 @@ export class Game extends Scene {
 
         const wasOnGround = this.sim.player.onGround;
         stepSimulation(this.sim, inputMask);
+        gameController.onTutorialTick(this.sim);
 
         if (
           wasOnGround &&
@@ -653,6 +692,17 @@ export class Game extends Scene {
       return;
     }
 
+    // Tutorial: no failure screen and no junk clone, just a quick retry.
+    if (gameController.mode === 'tutorial') {
+      gameController.setTutorialNotice('Oops! Try that again.');
+      this.time.delayedCall(650, () => {
+        if (gameController.mode === 'tutorial') {
+          gameController.restartCurrentAttemptOnly();
+        }
+      });
+      return;
+    }
+
     const attemptNumber = gameController.ghostRuns.length + 1;
     const recordedGhost = buildGhostRunFromState(
       this.sim,
@@ -697,6 +747,7 @@ export class Game extends Scene {
 
     const attempts = gameController.ghostRuns.length + 1;
     const stars = calculateStars(sim.level, attempts, ticksToMs(sim.tick));
+    const wasTutorial = gameController.mode === 'tutorial';
 
     void (async () => {
       // Submit right away, but let the escape (and any clone assist that
@@ -707,7 +758,12 @@ export class Game extends Scene {
           window.setTimeout(resolve, this.escapeHoldMs())
         ),
       ]);
-      sharedGameUiInstance?.openVictoryModal(victorySummary);
+      if (!sharedGameUiInstance) return;
+      if (wasTutorial) {
+        sharedGameUiInstance.openTutorialCompleteModal();
+      } else {
+        sharedGameUiInstance.openVictoryModal(victorySummary);
+      }
     })();
   }
 
@@ -1131,6 +1187,8 @@ export class Game extends Scene {
       );
     }
 
+    this.drawTutorialMarker(fx, pulse);
+
     // 10b. Clone-assist rings
     for (let i = this.assistRings.length - 1; i >= 0; i -= 1) {
       const ring = this.assistRings[i]!;
@@ -1422,5 +1480,65 @@ export class Game extends Scene {
 
   private ghostVariant(idx: number): CharacterVariant {
     return idx % 2 === 0 ? 'ghost-cyan' : 'ghost-purple';
+  }
+
+  /** Bouncing pointer + label that tells first-time players exactly where to go. */
+  private drawTutorialMarker(
+    fx: Phaser.GameObjects.Graphics,
+    pulse: number
+  ): void {
+    if (gameController.mode !== 'tutorial' || gameController.isWatchingReplay) {
+      this.markerLabel.setVisible(false);
+      return;
+    }
+    const step = gameController.tutorialStep;
+    const sw = this.sim.level.switches[0];
+    let target: { x: number; y: number; label: string } | null = null;
+    if ((step === 'reach-switch' || step === 'record') && sw) {
+      target = {
+        x: sw.x + sw.width / 2,
+        y: sw.y - (step === 'record' ? 78 : 30),
+        label:
+          step === 'record'
+            ? getStageLayout().controls === 'touch'
+              ? 'TAP RECORD'
+              : 'PRESS  R'
+            : 'SWITCH',
+      };
+    } else if (step === 'watch-clone' || step === 'escape') {
+      target = {
+        x: this.sim.level.exit.x,
+        y: this.sim.level.exit.y - 118,
+        label: step === 'escape' ? 'GO!' : 'EXIT',
+      };
+      const ghost = this.sim.ghosts[0];
+      if (ghost && step === 'watch-clone') {
+        const gx = ghost.x + ACTOR_WIDTH / 2;
+        const gy = ghost.y + ACTOR_HEIGHT / 2;
+        fx.lineStyle(2.5, 0x00f5ff, 0.55 + 0.35 * pulse);
+        fx.strokeCircle(gx, gy, 30 + pulse * 5);
+      }
+    }
+    if (!target || step === 'done') {
+      this.markerLabel.setVisible(false);
+      return;
+    }
+    const bob = Math.sin(this.sim.tick * 0.15) * 5;
+    const tipY = target.y + bob;
+    const k = this.worldTextScale();
+    fx.fillStyle(0xffd670, 0.95);
+    fx.fillTriangle(
+      target.x - 10 * k,
+      tipY - 12 * k,
+      target.x + 10 * k,
+      tipY - 12 * k,
+      target.x,
+      tipY
+    );
+    this.markerLabel
+      .setText(target.label)
+      .setScale(k)
+      .setPosition(target.x, tipY - 13 * k)
+      .setVisible(true);
   }
 }
