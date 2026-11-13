@@ -1,4 +1,9 @@
-import { context, showToast } from '@devvit/web/client';
+import {
+  context,
+  exitExpandedMode,
+  getWebViewMode,
+  showToast,
+} from '@devvit/web/client';
 import type { GhostRun, RelicId, SkinId } from '../../shared/api';
 import { LEVELS, type LevelDef } from '../../shared/levels';
 import { isActorOnSwitch, type SimulationState } from '../../shared/simulation';
@@ -529,6 +534,25 @@ export class GameUI {
     }
   }
 
+  /**
+   * Closes Reddit's expanded game view, returning to the post's inline view
+   * (the splash with PLAY). Reddit only allows this from a real click, so
+   * Esc does nothing here. Outside Reddit's expanded view (local preview)
+   * it falls back to resuming the game.
+   */
+  private leaveToSplash(e?: MouseEvent): void {
+    if (!e) return;
+    try {
+      if (getWebViewMode() === 'expanded') {
+        exitExpandedMode(e);
+        return;
+      }
+    } catch (err) {
+      console.warn('Could not leave expanded mode:', err);
+    }
+    this.closeModal();
+  }
+
   public isChambersPageOpen(): boolean {
     return this.modalContainer.querySelector('.rr-chambers') !== null;
   }
@@ -929,7 +953,13 @@ export class GameUI {
 
     const page = document.createElement('div');
     page.className = 'rr-modal-card rr-page rr-chambers';
-    this.attachModalCloseButton(page);
+    // ✕ leaves the game for the post's main view (the PLAY splash).
+    this.attachModalCloseButton(page, (e) => this.leaveToSplash(e));
+    const closeEl = page.querySelector<HTMLElement>('.rr-modal-close-btn');
+    if (closeEl) {
+      closeEl.title = 'Back to the post';
+      closeEl.setAttribute('aria-label', 'Back to the post');
+    }
 
     const touch = getStageLayout().controls === 'touch';
     const head = document.createElement('div');

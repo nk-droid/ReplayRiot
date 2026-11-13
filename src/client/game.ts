@@ -35,6 +35,16 @@ export const startGame = (parent: string): PhaserGame => {
 /** Never wait on a slow or unreachable server before the first screen. */
 const INIT_TIMEOUT_MS = 6000;
 
+const readInitialModal = (): string => {
+  try {
+    const value = localStorage.getItem('rr_initial_modal') ?? '';
+    localStorage.removeItem('rr_initial_modal');
+    return value;
+  } catch {
+    return '';
+  }
+};
+
 document.addEventListener('DOMContentLoaded', () => {
   const appEl = document.getElementById('app');
   const ui = appEl ? new GameUI(appEl) : null;
@@ -44,6 +54,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Nothing runs until the first screen decides what's next.
     gameController.pausedForModal = true;
   }
+  const initialModal = readInitialModal();
 
   const initReady = Promise.race([
     gameController.fetchInitData(),
@@ -55,14 +66,18 @@ document.addEventListener('DOMContentLoaded', () => {
   void initReady.then(() => {
     if (ui) {
       const hash = window.location.hash;
-      if (hash === '#leaderboard') {
+      if (initialModal === 'ranks' || hash === '#leaderboard') {
         ui.openLeaderboardModal('leaderboard');
-      } else if (hash === '#briefing') {
+      } else if (initialModal === 'ghosts') {
+        ui.openLeaderboardModal('ghosts');
+      } else if (initialModal === 'guide' || hash === '#briefing') {
         ui.openBriefingModal();
+      } else if (initialModal === 'settings') {
+        ui.openSettingsModal();
       } else {
         ui.openChambersPage({ withSound: false });
       }
-      // Pages opened from a link close to the main screen, not into a run.
+      // Splash shortcuts close to the main screen, not straight into a run.
       if (!ui.isChambersPageOpen()) ui.markReturnToMain();
     }
   });

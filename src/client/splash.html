@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <link rel="stylesheet" type="text/css" href="splash.css" />
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, width=device-width, height=device-height, user-scalable=0"
+    />
+    <title>Replay Riot</title>
+  </head>
+  <body class="splash-body">
+    <div class="splash-card" id="splash-card-clickable">
+      <!-- Bottom-Center Controls: ONLY Play Button + Ranks, Guide, Ghosts, Settings -->
+      <footer class="splash-actions">
+        <button type="button" class="play-btn" id="start-button">
+          <svg
+            class="play-svg"
+            viewBox="0 0 16 16"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d="M4 2.5v11l9-5.5-9-5.5z" />
+          </svg>
+          <span>PLAY</span>
+        </button>
+
+        <div class="sub-buttons-row">
+          <button
+            type="button"
+            class="nav-pill-btn"
+            id="btn-ranks"
+            title="Leaderboard"
+          >
+            <svg
+              class="nav-svg"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4.5 2h7v4a3.5 3.5 0 0 1-7 0V2z" />
+              <path d="M4.5 3.5H2.5v1.5a2 2 0 0 0 2 2" />
+              <path d="M11.5 3.5h2v1.5a2 2 0 0 1-2 2" />
+              <line x1="8" y1="9.5" x2="8" y2="13" />
+              <line x1="5" y1="13.5" x2="11" y2="13.5" />
+            </svg>
+            <span>Ranks</span>
+          </button>
+          <button
+            type="button"
+            class="nav-pill-btn"
+            id="btn-guide"
+            title="How to Play"
+          >
+            <svg
+              class="nav-svg"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M6.2 5.8a2 2 0 1 1 2.9 1.8c-.7.4-1.1.9-1.1 1.7"
+              />
+              <circle cx="8" cy="12.2" r="0.6" fill="currentColor" />
+            </svg>
+            <span>Guide</span>
+          </button>
+          <button
+            type="button"
+            class="nav-pill-btn"
+            id="btn-ghosts"
+            title="Community Ghosts"
+          >
+            <svg
+              class="nav-svg"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M3.5 13.5V7a4.5 4.5 0 0 1 9 0v6.5l-2.2-1.6-2.3 1.6-2.3-1.6-2.2 1.6z"
+              />
+              <circle cx="6.5" cy="6.8" r="0.7" fill="currentColor" />
+              <circle cx="9.5" cy="6.8" r="0.7" fill="currentColor" />
+            </svg>
+            <span>Ghosts</span>
+          </button>
+          <button
+            type="button"
+            class="nav-pill-btn"
+            id="btn-settings"
+            title="Settings"
+          >
+            <svg
+              class="nav-svg"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="8" cy="8" r="2.3" />
+              <path
+                d="M13.4 9.6a1.2 1.2 0 0 0 .2 1.3l.1.1a1.4 1.4 0 1 1-2 2l-.1-.1a1.2 1.2 0 0 0-1.3-.2 1.2 1.2 0 0 0-.7 1.1V14a1.4 1.4 0 1 1-2.8 0v-.1a1.2 1.2 0 0 0-.8-1.1 1.2 1.2 0 0 0-1.3.2l-.1.1a1.4 1.4 0 1 1-2-2l.1-.1a1.2 1.2 0 0 0 .2-1.3 1.2 1.2 0 0 0-1.1-.7H2a1.4 1.4 0 1 1 0-2.8h.1a1.2 1.2 0 0 0 1.1-.8 1.2 1.2 0 0 0-.2-1.3l-.1-.1a1.4 1.4 0 1 1 2-2l.1.1a1.2 1.2 0 0 0 1.3.2h.1a1.2 1.2 0 0 0 .7-1.1V2a1.4 1.4 0 1 1 2.8 0v.1a1.2 1.2 0 0 0 .7 1.1 1.2 1.2 0 0 0 1.3-.2l.1-.1a1.4 1.4 0 1 1 2 2l-.1.1a1.2 1.2 0 0 0-.2 1.3v.1a1.2 1.2 0 0 0 1.1.7H14a1.4 1.4 0 1 1 0 2.8h-.1a1.2 1.2 0 0 0-1.1.7z"
+              />
+            </svg>
+            <span>Settings</span>
+          </button>
+        </div>
+      </footer>
+    </div>
+    <script type="module" src="splash.ts" defer></script>
+  </body>
+</html>
