@@ -1,6 +1,14 @@
 import { context, reddit, redis } from '@devvit/web/server';
-import type { LeaderboardEntry, PlayerProfile, SkinId } from '../../shared/api';
-import { buildSeedLeaderboard } from '../../shared/presets';
+import type {
+  CommunityGhost,
+  LeaderboardEntry,
+  PlayerProfile,
+  SkinId,
+} from '../../shared/api';
+import {
+  buildSeedCommunityGhosts,
+  buildSeedLeaderboard,
+} from '../../shared/presets';
 
 export const ALL_SKINS: SkinId[] = [
   'hooded-runner',
@@ -9,6 +17,7 @@ export const ALL_SKINS: SkinId[] = [
   'void-knight',
 ];
 
+const COMMUNITY_GHOST_CAP = 40;
 const LEADERBOARD_PER_LEVEL = 10;
 
 export type Runner = {
@@ -124,4 +133,40 @@ export const saveLeaderboardEntry = async (
   const ranked = rankEntries(next);
   await redis.set(LEADERBOARD_KEY, JSON.stringify(ranked));
   return ranked;
+};
+
+export const getCommunityGhosts = async (): Promise<CommunityGhost[]> => {
+  try {
+    const raw = await redis.get('ghosts:community');
+    if (raw) {
+      const parsed: CommunityGhost[] = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch (err) {
+    console.error('Failed to parse community ghosts from redis:', err);
+  }
+  return buildSeedCommunityGhosts();
+};
+
+/** Keeps the newest share plus the best-voted ghosts, capped. */
+export const saveCommunityGhosts = async (
+  ghosts: CommunityGhost[],
+  pinnedId?: string
+): Promise<CommunityGhost[]> => {
+  const pinned = pinnedId ? ghosts.filter((g) => g.id === pinnedId) : [];
+  const rest = ghosts
+    .filter((g) => g.id !== pinnedId)
+    .sort((a, b) => b.upvotes - a.upvotes);
+  const kept = [...pinned, ...rest].slice(0, COMMUNITY_GHOST_CAP);
+  await redis.set('ghosts:community', JSON.stringify(kept));
+  return kept;
+};
+
+/** One upvote per Redditor per ghost; returns false if they already voted. */
+export const recordGhostUpvote = async (
+  ghostId: string,
+  voter: string
+): Promise<boolean> => {
+  const added = await redis.hSetNX(`ghost:upvoters:${ghostId}`, voter, '1');
+  return added === 1;
 };

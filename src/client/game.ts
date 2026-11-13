@@ -56,7 +56,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (ui) {
       const hash = window.location.hash;
       if (hash === '#leaderboard') {
-        ui.openLeaderboardModal();
+        ui.openLeaderboardModal('leaderboard');
       } else if (hash === '#briefing') {
         ui.openBriefingModal();
       } else {

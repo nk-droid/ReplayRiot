@@ -1,3 +1,4 @@
+import { context, showToast } from '@devvit/web/client';
 import type { GhostRun, RelicId } from '../../shared/api';
 import { LEVELS, type LevelDef } from '../../shared/levels';
 import { isActorOnSwitch, type SimulationState } from '../../shared/simulation';
@@ -25,6 +26,7 @@ const SVG_ICONS = {
   left: `<svg class="rr-touch-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.5 5.5L8 12l7.5 6.5V5.5z"/></svg>`,
   right: `<svg class="rr-touch-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.5 5.5L16 12l-7.5 6.5V5.5z"/></svg>`,
   up: `<svg class="rr-touch-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.5 15.5L12 8l6.5 7.5H5.5z"/></svg>`,
+  share: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v4.5h8V9"/><polyline points="5.5 5 8 2.5 10.5 5"/><line x1="8" y1="2.5" x2="8" y2="10.5"/></svg>`,
   runner: `<svg class="rr-svg-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 3.5c2 0 3.5 1.3 3.5 3.2 0 1.4-.8 2.5-2 3l1.2 2.3 3.1-1.3.7 1.8-3.8 1.8-1.6-2.2-1 2.7 3 2.5-1.1 1.7-3.4-2.3-2.5 3.3-1.8-1.1 2.8-3.9 1-3.3c-1.8.4-3.7.2-5.4-.5l1.2-2.2c1.6.5 3.1.4 4.3-.3l.8-2.2c-.8-.6-1.2-1.5-1-2.5.3-1.6 1.7-2.8 3.2-2.8z"/></svg>`,
   ghost: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13.5V7a4.5 4.5 0 0 1 9 0v6.5l-2.2-1.6-2.3 1.6-2.3-1.6-2.2 1.6z"/><circle cx="6.5" cy="6.8" r="0.7" fill="currentColor"/><circle cx="9.5" cy="6.8" r="0.7" fill="currentColor"/></svg>`,
   flag: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.5v-12"/><path d="M4 2.5h8l-2 3 2 3H4" fill="currentColor"/></svg>`,
@@ -103,11 +105,16 @@ const escapeHtml = (text: string): string =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
+const isBot = (name: string): boolean => name.startsWith('[BOT]');
+
 type ChamberItem = {
   level: LevelDef;
   badge: string | null;
   tone: 'gold' | 'cyan';
 };
+
+/** The Devvit context is only injected inside Reddit; stay safe in local previews. */
+const subredditName = (): string => context?.subredditName ?? 'ReplayRiot';
 
 export class GameUI {
   private root: HTMLElement;
@@ -494,6 +501,34 @@ export class GameUI {
     gameController.startWatchingReplay(levelId, ghostRuns, inputs);
   }
 
+  /**
+   * One-shot Reddit actions (share / post): lock while sending, show a done
+   * state, and only re-enable on failure, so a double tap can't post twice.
+   */
+  private bindOneShot(
+    btn: HTMLButtonElement,
+    labels: { busy: string; done: string; idle: string },
+    action: () => Promise<boolean>,
+    messages: { ok: string; fail: string }
+  ): void {
+    btn.addEventListener('click', () => {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      btn.innerHTML = `<span>${labels.busy}</span>`;
+      void action().then((ok) => {
+        if (ok) {
+          btn.innerHTML = `<span>✓ ${labels.done}</span>`;
+          btn.classList.add('done');
+          showToast(messages.ok);
+        } else {
+          btn.disabled = false;
+          btn.innerHTML = `${SVG_ICONS.share}<span>${labels.idle}</span>`;
+          showToast(messages.fail);
+        }
+      });
+    });
+  }
+
   public closeModal(): void {
     this.modalDismiss = null;
     this.returnToMain = false;
@@ -639,6 +674,25 @@ export class GameUI {
     });
     secondaryRow.appendChild(redoSameBtn);
 
+    const shareBtn = document.createElement('button');
+    shareBtn.type = 'button';
+    shareBtn.className = 'rr-btn-ghost';
+    shareBtn.innerHTML = `${SVG_ICONS.share}<span>Share Clone to Reddit</span>`;
+    this.bindOneShot(
+      shareBtn,
+      { busy: 'Sharing…', done: 'Shared', idle: 'Share Clone to Reddit' },
+      () =>
+        gameController.shareGhostToCommunity(
+          summary.recordedGhost,
+          `${summary.level.title} • ${summary.recordedGhost.roleLabel}`
+        ),
+      {
+        ok: `Clone shared with r/${subredditName()}!`,
+        fail: 'Could not share right now. Try again in a moment.',
+      }
+    );
+    secondaryRow.appendChild(shareBtn);
+
     actions.appendChild(secondaryRow);
     card.appendChild(actions);
     this.modalContainer.appendChild(card);
@@ -719,6 +773,30 @@ export class GameUI {
       );
     });
     actions.appendChild(watchBtn);
+
+    // Share one of the clones that helped on this run.
+    const ownGhosts = victory.ghostRuns;
+    if (ownGhosts.length > 0) {
+      const shareBtn = document.createElement('button');
+      shareBtn.type = 'button';
+      shareBtn.className = 'rr-btn-ghost';
+      shareBtn.innerHTML = `${SVG_ICONS.share}<span>Share Ghost</span>`;
+      const firstGhost = ownGhosts[0]!;
+      this.bindOneShot(
+        shareBtn,
+        { busy: 'Sharing…', done: 'Shared', idle: 'Share Ghost' },
+        () =>
+          gameController.shareGhostToCommunity(
+            firstGhost,
+            `${victory.level.title} Helper (${firstGhost.roleLabel})`
+          ),
+        {
+          ok: 'Your ghost is live for other Redditors!',
+          fail: 'Could not share right now. Try again in a moment.',
+        }
+      );
+      actions.appendChild(shareBtn);
+    }
 
     const campaignIdx = LEVELS.findIndex((l) => l.id === victory.level.id);
     const nextLevel = LEVELS[campaignIdx + 1];
@@ -839,8 +917,9 @@ export class GameUI {
     }> = [
       {
         icon: SVG_ICONS.trophy,
-        label: 'Leaderboard',
-        action: () => this.openFromMain(() => this.openLeaderboardModal()),
+        label: 'Ghosts & Ranks',
+        action: () =>
+          this.openFromMain(() => this.openLeaderboardModal('leaderboard')),
       },
       {
         icon: SVG_ICONS.help,
@@ -1026,59 +1105,121 @@ export class GameUI {
     return !this.modalContainer.classList.contains('hidden');
   }
 
-  // Modal 5: Leaderboard
-  public openLeaderboardModal(): void {
+  // Modal 5: Leaderboard & Community Ghosts (Tab Switcher)
+  public openLeaderboardModal(activeTab: 'leaderboard' | 'ghosts'): void {
     soundManager.playUiClick();
     gameController.pausedForModal = true;
     this.beginModal();
 
     const card = document.createElement('div');
     card.className = 'rr-modal-card wide';
-    card.innerHTML = `
-      <div class="rr-modal-badge">Best runs per chamber</div>
-      <h2 class="rr-modal-title">Leaderboard</h2>
-    `;
     this.attachModalCloseButton(card);
+
+    const tabsRow = document.createElement('div');
+    tabsRow.className = 'rr-tabs-row';
+
+    const lbTabBtn = document.createElement('button');
+    lbTabBtn.type = 'button';
+    lbTabBtn.className = `rr-tab-btn ${activeTab === 'leaderboard' ? 'active' : ''}`;
+    lbTabBtn.innerHTML = `${SVG_ICONS.trophy}<span>Leaderboard</span>`;
+    lbTabBtn.addEventListener('click', () =>
+      this.openLeaderboardModal('leaderboard')
+    );
+
+    const ghTabBtn = document.createElement('button');
+    ghTabBtn.type = 'button';
+    ghTabBtn.className = `rr-tab-btn ${activeTab === 'ghosts' ? 'active' : ''}`;
+    ghTabBtn.innerHTML = `${SVG_ICONS.ghost}<span>Community Ghosts</span>`;
+    ghTabBtn.addEventListener('click', () =>
+      this.openLeaderboardModal('ghosts')
+    );
+
+    tabsRow.appendChild(lbTabBtn);
+    tabsRow.appendChild(ghTabBtn);
+    card.appendChild(tabsRow);
 
     const listContainer = document.createElement('div');
     listContainer.className = 'rr-list-container';
 
-    const currentId = gameController.currentLevel.id;
-    const sortedLb = [...gameController.leaderboard].sort((a, b) => {
-      const aMatch = a.levelId === currentId ? 0 : 1;
-      const bMatch = b.levelId === currentId ? 0 : 1;
-      if (aMatch !== bMatch) return aMatch - bMatch;
-      if (a.attempts !== b.attempts) return a.attempts - b.attempts;
-      return a.timeMs - b.timeMs;
-    });
-
-    for (const entry of sortedLb) {
-      const row = document.createElement('div');
-      row.className = `rr-lb-row ${entry.levelId === currentId ? 'current-chamber' : ''}`;
-      const stars = '★'.repeat(entry.stars) + '☆'.repeat(3 - entry.stars);
-      const lvlName = gameController.levelTitle(entry.levelId);
-      row.innerHTML = `
-        <div class="rr-lb-rank">${rankBadge(entry.rank)}</div>
-        <div class="rr-lb-user">
-          <strong>${escapeHtml(entry.username)}</strong>
-          <small>${escapeHtml(lvlName)} • ${entry.attempts} attempts • ${entry.moves} moves</small>
-        </div>
-        <div class="rr-lb-time">${(entry.timeMs / 1000).toFixed(2)}s <span class="rr-lb-stars">${stars}</span></div>
-      `;
-      const watchBtn = document.createElement('button');
-      watchBtn.type = 'button';
-      watchBtn.className = 'rr-btn-small-gold';
-      watchBtn.innerHTML = `${SVG_ICONS.play}<span>Watch</span>`;
-      watchBtn.addEventListener('click', () => {
-        this.watchReplay(
-          entry.levelId,
-          entry.ghostRuns,
-          entry.winningInputs,
-          () => this.openFromMain(() => this.openLeaderboardModal())
-        );
+    if (activeTab === 'leaderboard') {
+      const currentId = gameController.currentLevel.id;
+      const sortedLb = [...gameController.leaderboard].sort((a, b) => {
+        const aMatch = a.levelId === currentId ? 0 : 1;
+        const bMatch = b.levelId === currentId ? 0 : 1;
+        if (aMatch !== bMatch) return aMatch - bMatch;
+        if (a.attempts !== b.attempts) return a.attempts - b.attempts;
+        return a.timeMs - b.timeMs;
       });
-      row.appendChild(watchBtn);
-      listContainer.appendChild(row);
+
+      for (const entry of sortedLb) {
+        const row = document.createElement('div');
+        row.className = `rr-lb-row ${entry.levelId === currentId ? 'current-chamber' : ''}`;
+        const stars = '★'.repeat(entry.stars) + '☆'.repeat(3 - entry.stars);
+        const lvlName = gameController.levelTitle(entry.levelId);
+        row.innerHTML = `
+          <div class="rr-lb-rank">${rankBadge(entry.rank)}</div>
+          <div class="rr-lb-user">
+            <strong>${escapeHtml(entry.username)}</strong>
+            <small>${escapeHtml(lvlName)} • ${entry.attempts} attempts • ${entry.moves} moves</small>
+          </div>
+          <div class="rr-lb-time">${(entry.timeMs / 1000).toFixed(2)}s <span class="rr-lb-stars">${stars}</span></div>
+        `;
+        const watchBtn = document.createElement('button');
+        watchBtn.type = 'button';
+        watchBtn.className = 'rr-btn-small-gold';
+        watchBtn.innerHTML = `${SVG_ICONS.play}<span>Watch</span>`;
+        watchBtn.addEventListener('click', () => {
+          this.watchReplay(
+            entry.levelId,
+            entry.ghostRuns,
+            entry.winningInputs,
+            () =>
+              this.openFromMain(() => this.openLeaderboardModal('leaderboard'))
+          );
+        });
+        row.appendChild(watchBtn);
+        listContainer.appendChild(row);
+      }
+    } else {
+      for (const cg of gameController.communityGhosts) {
+        const row = document.createElement('div');
+        row.className = 'rr-lb-row';
+        const lvlName = gameController.levelTitle(cg.levelId);
+        row.innerHTML = `
+          <div class="rr-lb-rank">${SVG_ICONS.ghost}</div>
+          <div class="rr-lb-user">
+            <strong>${escapeHtml(cg.title)}</strong>
+            <small>by ${escapeHtml(cg.username)} • ${escapeHtml(lvlName)} • <em>${escapeHtml(cg.roleLabel)}</em></small>
+          </div>
+        `;
+        const upvoteBtn = document.createElement('button');
+        upvoteBtn.type = 'button';
+        upvoteBtn.className = 'rr-upvote-btn';
+        upvoteBtn.title = 'Upvote this helpful clone';
+        upvoteBtn.textContent = `▲ ${cg.upvotes}`;
+        if (!isBot(cg.username)) {
+          upvoteBtn.addEventListener('click', () => {
+            void gameController.upvoteCommunityGhost(cg.id).then(() => {
+              this.openLeaderboardModal('ghosts');
+            });
+          });
+          row.appendChild(upvoteBtn);
+        }
+
+        const useBtn = document.createElement('button');
+        useBtn.type = 'button';
+        useBtn.className = 'rr-btn-small-gold';
+        useBtn.innerHTML = `<span>Team Up</span>`;
+        useBtn.addEventListener('click', () => {
+          this.closeModal();
+          gameController.equipCommunityGhost(cg);
+          showToast(
+            `Recruited ${cg.username}'s ghost (${cg.roleLabel}) into your squad!`
+          );
+        });
+        row.appendChild(useBtn);
+        listContainer.appendChild(row);
+      }
     }
 
     card.appendChild(listContainer);

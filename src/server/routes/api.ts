@@ -1,11 +1,16 @@
 import { Hono } from 'hono';
-import { context, redis } from '@devvit/web/server';
+import { context, redis, reddit } from '@devvit/web/server';
 import type {
+  CommunityGhost,
   ErrorResponse,
   InitResponse,
   LeaderboardEntry,
   PostKind,
+  ShareGhostRequest,
+  ShareGhostResponse,
   SubmitRunResponse,
+  UpvoteGhostRequest,
+  UpvoteGhostResponse,
 } from '../../shared/api';
 import { previousUtcDate, utcDateString } from '../../shared/dates';
 import {
@@ -15,7 +20,10 @@ import {
   sanitizeText,
 } from '../../shared/guards';
 import { DEFAULT_LEVEL_ID, LEVELS, type LevelDef } from '../../shared/levels';
-import { buildSeedLeaderboard } from '../../shared/presets';
+import {
+  buildSeedCommunityGhosts,
+  buildSeedLeaderboard,
+} from '../../shared/presets';
 import {
   calculateStars,
   MAX_RUN_TICKS,
@@ -25,9 +33,12 @@ import {
 import {
   ALL_SKINS,
   createDefaultProfile,
+  getCommunityGhosts,
   getLeaderboard,
   getProfile,
   getRunner,
+  recordGhostUpvote,
+  saveCommunityGhosts,
   saveLeaderboardEntry,
   saveProfile,
 } from '../core/store';
@@ -58,9 +69,10 @@ api.get('/init', async (c) => {
   try {
     const runner = await getRunner();
     const todayUtc = utcDateString();
-    const [profile, rawPlayersToday, rawClears, boundLevelId] =
+    const [profile, communityGhosts, rawPlayersToday, rawClears, boundLevelId] =
       await Promise.all([
         getProfile(runner.name),
+        getCommunityGhosts(),
         redis.get(`stats:${todayUtc}:players`),
         redis.get('stats:communityClears'),
         context.postId
@@ -82,6 +94,7 @@ api.get('/init', async (c) => {
       communityGoalProgress: Math.min(100, communityClears * 5),
       profile,
       leaderboard,
+      communityGhosts,
       postKind,
     });
   } catch (error) {
@@ -96,6 +109,7 @@ api.get('/init', async (c) => {
       communityGoalProgress: 0,
       profile: createDefaultProfile(fallbackUsername),
       leaderboard: buildSeedLeaderboard(),
+      communityGhosts: buildSeedCommunityGhosts(),
       postKind: 'none',
     });
   }
@@ -215,5 +229,88 @@ api.post('/submit-run', async (c) => {
   } catch (error) {
     console.error('Submit run error:', error);
     return c.json(fail('Failed to submit run'), 400);
+  }
+});
+
+api.post('/share-ghost', async (c) => {
+  try {
+    const body = await c.req.json<ShareGhostRequest>();
+    const runner = await getRunner();
+    const level = campaignLevel(sanitizeText(body.levelId, 60));
+    const [run] = parseGhostRuns([body.ghostRun], 1, MAX_RUN_TICKS) ?? [];
+    if (!level || !run) return c.json(fail('Malformed ghost'), 400);
+
+    const communityGhosts = await getCommunityGhosts();
+    const newEntry: CommunityGhost = {
+      id: `cg-${Date.now()}`,
+      username: runner.name,
+      levelId: level.id,
+      title: sanitizeText(body.title, 60) || 'Helpful Time-Clone',
+      roleLabel: sanitizeText(body.roleLabel, 48) || run.roleLabel,
+      upvotes: 1,
+      ghostRun: { ...run, levelId: level.id, author: runner.name },
+    };
+    const updated = await saveCommunityGhosts(
+      [newEntry, ...communityGhosts],
+      newEntry.id
+    );
+
+    let commentPosted = false;
+    if (context.postId) {
+      const sec = (run.durationTicks / 60).toFixed(1);
+      try {
+        await reddit.submitComment({
+          id: context.postId,
+          text: `👻 **${runner.name} shared a Time-Clone!**\n\n- **Chamber:** ${level.dayLabel} — ${level.title}\n- **Clone Role:** ${newEntry.roleLabel}\n- **Timeline:** ${sec}s (${run.moves} moves)\n\n*Upvote it or team up with it under **Ghosts & Ranks → Community Ghosts**.*`,
+        });
+        commentPosted = true;
+      } catch (commentErr) {
+        console.warn(
+          'Could not post ghost comment to Reddit thread:',
+          commentErr
+        );
+      }
+    }
+
+    return c.json<ShareGhostResponse>({
+      type: 'share-ghost',
+      communityGhosts: updated,
+      commentPosted,
+    });
+  } catch (error) {
+    console.error('Share ghost error:', error);
+    return c.json(fail('Failed to share ghost'), 400);
+  }
+});
+
+api.post('/upvote-ghost', async (c) => {
+  try {
+    const body = await c.req.json<UpvoteGhostRequest>();
+    const runner = await getRunner();
+    const communityGhosts = await getCommunityGhosts();
+    const ghostId = sanitizeText(body.ghostId, 80);
+
+    // One upvote per Redditor per ghost.
+    const counted = runner.raw
+      ? await recordGhostUpvote(ghostId, runner.raw)
+      : false;
+    if (!counted) {
+      return c.json<UpvoteGhostResponse>({
+        type: 'upvote-ghost',
+        communityGhosts,
+      });
+    }
+
+    const updated = communityGhosts.map((cg) =>
+      cg.id === ghostId ? { ...cg, upvotes: cg.upvotes + 1 } : cg
+    );
+    const saved = await saveCommunityGhosts(updated);
+    return c.json<UpvoteGhostResponse>({
+      type: 'upvote-ghost',
+      communityGhosts: saved,
+    });
+  } catch (error) {
+    console.error('Upvote ghost error:', error);
+    return c.json(fail('Failed to upvote ghost'), 400);
   }
 });

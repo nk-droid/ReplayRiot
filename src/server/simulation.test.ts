@@ -7,7 +7,11 @@ import {
   createInitialSimulation,
   stepSimulation,
 } from '../shared/simulation';
-import { buildSeedLeaderboard, solveCampaignLevel } from '../shared/presets';
+import {
+  buildSeedCommunityGhosts,
+  buildSeedLeaderboard,
+  solveCampaignLevel,
+} from '../shared/presets';
 
 void describe('Replay Riot Deterministic Time-Clone Engine', () => {
   void it('records player inputs and deterministically replays them as a Ghost Clone', () => {
@@ -31,6 +35,45 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
     assert.equal(sim2.ghosts.length, 1);
     assert.equal(sim2.ghosts[0]!.x, finalXAttempt1);
     assert.equal(sim2.ghosts[0]!.y, finalYAttempt1);
+  });
+
+  void it('unlocks exit portal and disables security laser when a ghost holds a switch', () => {
+    const level = getLevelById('clocktower-tutorial');
+    const communityGhosts = buildSeedCommunityGhosts();
+    const tutGhost = communityGhosts.find(
+      (cg) => cg.levelId === 'clocktower-tutorial'
+    );
+    if (!tutGhost) {
+      throw new Error('Tutorial community ghost should exist');
+    }
+
+    for (const cg of communityGhosts) {
+      assert.ok(
+        cg.username.startsWith('[BOT]'),
+        `Seeded ghost should be clearly labelled as a bot: ${cg.username}`
+      );
+    }
+
+    const sim = createInitialSimulation(level, [tutGhost.ghostRun]);
+    for (let i = 0; i < 180; i += 1) {
+      stepSimulation(sim, INPUT_NONE);
+    }
+
+    assert.equal(
+      sim.activeSwitches['sw-main'],
+      true,
+      'Ghost should hold down the portal switch'
+    );
+    assert.equal(
+      sim.activeLasers['laser-pit'],
+      false,
+      'Security laser should be turned off while switch is held'
+    );
+    assert.equal(
+      sim.exitUnlocked,
+      true,
+      'Exit portal should unlock when switch is held by ghost'
+    );
   });
 
   void it('builds seed leaderboard whose recorded inputs deterministically escape', () => {

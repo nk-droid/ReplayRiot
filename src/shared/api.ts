@@ -65,6 +65,16 @@ export type LeaderboardEntry = {
   winningInputs: number[];
 };
 
+export type CommunityGhost = {
+  id: string;
+  username: string;
+  levelId: string;
+  title: string;
+  roleLabel: string;
+  upvotes: number;
+  ghostRun: GhostRun;
+};
+
 export type PostKind = 'chamber' | 'none';
 
 export type InitResponse = {
@@ -76,6 +86,7 @@ export type InitResponse = {
   communityGoalProgress: number;
   profile: PlayerProfile;
   leaderboard: LeaderboardEntry[];
+  communityGhosts: CommunityGhost[];
   postKind: PostKind;
 };
 
@@ -107,4 +118,26 @@ export type SubmitRunResponse = {
   attempts: number;
   timeMs: number;
   stars: number;
+};
+
+export type ShareGhostRequest = {
+  levelId: string;
+  title: string;
+  roleLabel: string;
+  ghostRun: GhostRun;
+};
+
+export type ShareGhostResponse = {
+  type: 'share-ghost';
+  communityGhosts: CommunityGhost[];
+  commentPosted?: boolean;
+};
+
+export type UpvoteGhostRequest = {
+  ghostId: string;
+};
+
+export type UpvoteGhostResponse = {
+  type: 'upvote-ghost';
+  communityGhosts: CommunityGhost[];
 };

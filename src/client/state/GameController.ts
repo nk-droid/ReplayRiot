@@ -3,6 +3,7 @@ import {
   INPUT_LEFT,
   INPUT_NONE,
   INPUT_RIGHT,
+  type CommunityGhost,
   type GhostRun,
   type InitResponse,
   type InputBitmask,
@@ -10,12 +11,17 @@ import {
   type PlayerProfile,
   type PostKind,
   type RelicId,
+  type ShareGhostResponse,
   type SkinId,
   type SubmitRunResponse,
+  type UpvoteGhostResponse,
 } from '../../shared/api';
 import { isRecord } from '../../shared/guards';
 import { getLevelById, LEVELS, type LevelDef } from '../../shared/levels';
-import { buildSeedLeaderboard } from '../../shared/presets';
+import {
+  buildSeedCommunityGhosts,
+  buildSeedLeaderboard,
+} from '../../shared/presets';
 import { ticksToMs, type SimulationState } from '../../shared/simulation';
 import { soundManager } from '../audio/SoundManager';
 
@@ -89,6 +95,7 @@ export class GameController {
     selectedSkin: 'hooded-runner',
   };
   public leaderboard: LeaderboardEntry[] = buildSeedLeaderboard();
+  public communityGhosts: CommunityGhost[] = buildSeedCommunityGhosts();
 
   public postKind: PostKind = 'none';
   private postLevelIdFromInit: string | null = null;
@@ -174,6 +181,7 @@ export class GameController {
       this.communityGoalProgress = data.communityGoalProgress;
       this.profile = data.profile;
       this.leaderboard = data.leaderboard;
+      this.communityGhosts = data.communityGhosts;
       this.postKind = data.postKind;
       // Only posts bound to a chamber (mod challenge posts) pin a chamber;
       // plain posts start from the player's next uncleared chamber.
@@ -246,6 +254,29 @@ export class GameController {
       own.length >= cap
         ? [...own.slice(own.length - cap + 1), ghost]
         : [...own, ghost];
+    this.isWatchingReplay = false;
+    this.pausedForModal = false;
+    this.resetScene();
+    this.notifyUi();
+  }
+
+  public equipCommunityGhost(cg: CommunityGhost): void {
+    soundManager.playRecordClone();
+    if (this.currentLevel.id !== cg.levelId) {
+      this.currentLevel = this.resolveLevel(cg.levelId);
+      this.ghostRuns = [cg.ghostRun];
+    } else {
+      const maxClones = this.currentLevel.maxClones;
+      if (this.ghostRuns.length >= maxClones) {
+        this.ghostRuns = [
+          cg.ghostRun,
+          ...this.ghostRuns.slice(0, maxClones - 1),
+        ];
+      } else {
+        this.ghostRuns = [...this.ghostRuns, cg.ghostRun];
+      }
+    }
+    this.hasSelectedLevelManually = true;
     this.isWatchingReplay = false;
     this.pausedForModal = false;
     this.resetScene();
@@ -355,6 +386,35 @@ export class GameController {
       winningInputs,
       verified: false,
     };
+  }
+
+  public async shareGhostToCommunity(
+    ghostRun: GhostRun,
+    title: string
+  ): Promise<boolean> {
+    const result = await postJson<ShareGhostResponse>('/api/share-ghost', {
+      levelId: this.currentLevel.id,
+      title,
+      roleLabel: ghostRun.roleLabel,
+      ghostRun,
+    });
+    if (result.ok) {
+      this.communityGhosts = result.data.communityGhosts;
+      this.notifyUi();
+    }
+    return result.ok;
+  }
+
+  public async upvoteCommunityGhost(ghostId: string): Promise<boolean> {
+    soundManager.playUiClick();
+    const result = await postJson<UpvoteGhostResponse>('/api/upvote-ghost', {
+      ghostId,
+    });
+    if (result.ok) {
+      this.communityGhosts = result.data.communityGhosts;
+      this.notifyUi();
+    }
+    return result.ok;
   }
 
   public getCombinedInput(

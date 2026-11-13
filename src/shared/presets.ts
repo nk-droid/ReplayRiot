@@ -3,6 +3,7 @@ import {
   INPUT_LEFT,
   INPUT_NONE,
   INPUT_RIGHT,
+  type CommunityGhost,
   type GhostRun,
   type InputBitmask,
   type LeaderboardEntry,
@@ -834,6 +835,100 @@ export const solveLevelWithScript = (
     escaped: finalSim.status === 'escaped',
     failReason: finalSim.failReason,
   };
+};
+
+export const buildSeedCommunityGhosts = (): CommunityGhost[] => {
+  const tutLevel = getLevelById('clocktower-tutorial');
+  const day1Level = getLevelById('clocktower-day1');
+  const relayLevel = getLevelById('relay-tower');
+  const vaultLevel = getLevelById('clocktower-vault');
+
+  const tutSol = solveCampaignLevel(tutLevel);
+  const day1Sol = solveCampaignLevel(day1Level);
+  const relaySol = solveCampaignLevel(relayLevel);
+  const vaultSol = solveCampaignLevel(vaultLevel);
+
+  const tutGhost: GhostRun = {
+    ...tutSol.ghostRuns[0]!,
+    author: '[BOT] Courtyard Guide',
+  };
+  const day1Ghost1: GhostRun = {
+    ...day1Sol.ghostRuns[0]!,
+    author: '[BOT] Clockwork Echo',
+  };
+  const day1Ghost2: GhostRun = {
+    ...day1Sol.ghostRuns[1]!,
+    author: '[BOT] Sanctum Relay',
+  };
+  const relayGhost1: GhostRun = {
+    ...relaySol.ghostRuns[0]!,
+    author: '[BOT] Foundry Guide',
+  };
+  const vaultGhost1: GhostRun = {
+    ...vaultSol.ghostRuns[0]!,
+    author: '[BOT] Archive Guide',
+  };
+  const vaultGhost2: GhostRun = {
+    ...vaultSol.ghostRuns[1]!,
+    author: '[BOT] Vault Decoy',
+  };
+
+  return [
+    {
+      id: 'cg-day1-sw1',
+      username: '[BOT] Clockwork Echo',
+      levelId: 'clocktower-day1',
+      title: 'Upper Balcony Laser Disabler',
+      roleLabel: day1Ghost1.roleLabel,
+      upvotes: 12,
+      ghostRun: day1Ghost1,
+    },
+    {
+      id: 'cg-day1-sw2',
+      username: '[BOT] Sanctum Relay',
+      levelId: 'clocktower-day1',
+      title: 'Bridge & Portal Anchor',
+      roleLabel: day1Ghost2.roleLabel,
+      upvotes: 9,
+      ghostRun: day1Ghost2,
+    },
+    {
+      id: 'cg-tut-1',
+      username: '[BOT] Courtyard Guide',
+      levelId: 'clocktower-tutorial',
+      title: 'Courtyard Switch Anchor',
+      roleLabel: tutGhost.roleLabel,
+      upvotes: 14,
+      ghostRun: tutGhost,
+    },
+    {
+      id: 'cg-relay-1',
+      username: '[BOT] Foundry Guide',
+      levelId: 'relay-tower',
+      title: 'Relay Laser Breaker',
+      roleLabel: relayGhost1.roleLabel,
+      upvotes: 7,
+      ghostRun: relayGhost1,
+    },
+    {
+      id: 'cg-vault-1',
+      username: '[BOT] Archive Guide',
+      levelId: 'clocktower-vault',
+      title: 'Vault Power Circuit',
+      roleLabel: vaultGhost1.roleLabel,
+      upvotes: 8,
+      ghostRun: vaultGhost1,
+    },
+    {
+      id: 'cg-vault-2',
+      username: '[BOT] Vault Decoy',
+      levelId: 'clocktower-vault',
+      title: 'Sentinel Decoy Runner',
+      roleLabel: vaultGhost2.roleLabel,
+      upvotes: 11,
+      ghostRun: vaultGhost2,
+    },
+  ];
 };
 
 export const buildSeedLeaderboard = (): LeaderboardEntry[] => {
