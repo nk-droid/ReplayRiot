@@ -166,6 +166,8 @@ export class GameUI {
   private switchHintBannerEl: HTMLElement;
   private replayBannerEl: HTMLElement;
   private replayTextEl: HTMLElement;
+  /** Clone slot index → time its "assist" glow ends (survives HUD rebuilds). */
+  private slotAssistUntil = new Map<number, number>();
   /** What dismissing the open modal means (✕, backdrop tap and Esc all agree). */
   private modalDismiss: ((e?: MouseEvent) => void) | null = null;
   /** Listeners a page registered outside itself (removed on close). */
@@ -440,6 +442,10 @@ export class GameUI {
       const slot = document.createElement('div');
       slot.className = `rr-runner-slot ghost-${i + 1} ${ghost ? 'filled' : 'empty'}`;
       slot.title = ghost ? ghost.roleLabel : 'Time-Clone Slot';
+      slot.dataset.slot = String(i);
+      if ((this.slotAssistUntil.get(i) ?? 0) > performance.now()) {
+        slot.classList.add('assist');
+      }
       slot.innerHTML = ghost ? SVG_ICONS.ghost : SVG_ICONS.runner;
       this.clonePillsEl.appendChild(slot);
     }
@@ -1504,5 +1510,25 @@ export class GameUI {
 
     card.appendChild(actions);
     this.modalContainer.appendChild(card);
+  }
+
+  /** Brief glow on a clone's HUD slot when it presses a switch for you. */
+  public pulseCloneSlot(ghostIdx: number): void {
+    const durationMs = 900;
+    this.slotAssistUntil.set(ghostIdx, performance.now() + durationMs);
+    const slot = this.clonePillsEl.querySelector<HTMLElement>(
+      `.rr-runner-slot[data-slot="${ghostIdx}"]`
+    );
+    if (slot) {
+      slot.classList.remove('assist');
+      void slot.offsetWidth; // restart the animation
+      slot.classList.add('assist');
+    }
+    window.setTimeout(() => {
+      this.slotAssistUntil.delete(ghostIdx);
+      this.clonePillsEl
+        .querySelector(`.rr-runner-slot[data-slot="${ghostIdx}"]`)
+        ?.classList.remove('assist');
+    }, durationMs);
   }
 }

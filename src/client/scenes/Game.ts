@@ -8,6 +8,7 @@ import {
   calculateStars,
   createInitialSimulation,
   DT,
+  isActorOnSwitch,
   isPlatformSolid,
   stepSimulation,
   ticksToMs,
@@ -43,6 +44,16 @@ type AmbientMote = {
   color: number;
   phase: number;
 };
+
+/** Expanding ring where a clone just pressed a switch. */
+type AssistRing = {
+  x: number;
+  y: number;
+  color: number;
+  age: number;
+};
+
+const ASSIST_RING_SEC = 0.75;
 
 type LaserVisual = {
   id: string;
@@ -133,10 +144,15 @@ export class Game extends Scene {
   private keySprite: Phaser.GameObjects.Image | null = null;
 
   private particles: DustParticle[] = [];
+  private assistRings: AssistRing[] = [];
+  /** Which ghost (if any) stood on each switch last tick. */
+  private ghostOnSwitch = new Map<string, number>();
+  private lastAssistAtMs = Number.NEGATIVE_INFINITY;
   /** The runner is stepping into the portal: the sprite is animated, not synced to the sim. */
   private playerExiting = false;
   /** A replay that can't reach the exit is stopped instead of looping. */
   private replayHalted = false;
+  private assistLabels: Phaser.GameObjects.Text[] = [];
   private ambientMotes: AmbientMote[] = [];
 
   // Keyboard keys
@@ -300,6 +316,13 @@ export class Game extends Scene {
   public resetLevelSimulation(): void {
     this.clearDynamicSprites();
     this.particles = [];
+    this.assistRings = [];
+    this.ghostOnSwitch.clear();
+    for (const label of this.assistLabels) {
+      this.tweens.killTweensOf(label);
+      label.destroy();
+    }
+    this.assistLabels = [];
     this.playerExiting = false;
     this.replayHalted = false;
     sharedGameUiInstance?.setReplayResult(null);
@@ -573,8 +596,15 @@ export class Game extends Scene {
           );
         }
 
+        // A clone landing on a switch gets its own celebration (and replaces
+        // the plain switch click for that switch on this tick).
+        const assistedSwitches = this.detectGhostAssists();
+
         for (const ev of this.sim.events) {
-          if (ev.startsWith('switch-on:')) {
+          if (
+            ev.startsWith('switch-on:') &&
+            !assistedSwitches.has(ev.slice('switch-on:'.length))
+          ) {
             soundManager.playSwitchOn();
           } else if (ev === 'key-collected') {
             soundManager.playKeyPickup();
@@ -669,11 +699,13 @@ export class Game extends Scene {
     const stars = calculateStars(sim.level, attempts, ticksToMs(sim.tick));
 
     void (async () => {
-      // Submit right away, but let the escape play out on screen before
-      // the modal covers it.
+      // Submit right away, but let the escape (and any clone assist that
+      // opened the portal) play out on screen before the modal covers it.
       const [victorySummary] = await Promise.all([
         gameController.submitVictoryRun(sim, stars),
-        new Promise((resolve) => window.setTimeout(resolve, 450)),
+        new Promise((resolve) =>
+          window.setTimeout(resolve, this.escapeHoldMs())
+        ),
       ]);
       sharedGameUiInstance?.openVictoryModal(victorySummary);
     })();
@@ -1099,6 +1131,24 @@ export class Game extends Scene {
       );
     }
 
+    // 10b. Clone-assist rings
+    for (let i = this.assistRings.length - 1; i >= 0; i -= 1) {
+      const ring = this.assistRings[i]!;
+      ring.age += dtSec;
+      const t = ring.age / ASSIST_RING_SEC;
+      if (t >= 1) {
+        this.assistRings.splice(i, 1);
+        continue;
+      }
+      const fade = 1 - t;
+      fx.lineStyle(4 * fade + 1, ring.color, 0.9 * fade);
+      fx.strokeCircle(ring.x, ring.y, 12 + t * 70);
+      fx.lineStyle(2, 0xffffff, 0.7 * fade);
+      fx.strokeCircle(ring.x, ring.y, 6 + t * 42);
+      fx.fillStyle(ring.color, 0.22 * fade);
+      fx.fillEllipse(ring.x, ring.y + 2, 70 + t * 40, 16);
+    }
+
     // 11. Step & Draw Dust / Burst Particles
     for (let i = this.particles.length - 1; i >= 0; i -= 1) {
       const pt = this.particles[i]!;
@@ -1112,6 +1162,117 @@ export class Game extends Scene {
         fx.fillCircle(pt.x, pt.y, pt.radius);
       }
     }
+  }
+
+  /**
+   * Fires when a clone *arrives* on a switch, even if you're already on it:
+   * that hand-off ("my past self has this now") is the moment that matters.
+   */
+  private detectGhostAssists(): Set<string> {
+    const assisted = new Set<string>();
+    for (const sw of this.sim.level.switches) {
+      const idx = this.sim.ghosts.findIndex((g) => isActorOnSwitch(g, sw));
+      const before = this.ghostOnSwitch.get(sw.id);
+      if (idx === -1) {
+        this.ghostOnSwitch.delete(sw.id);
+      } else {
+        this.ghostOnSwitch.set(sw.id, idx);
+        if (before === undefined) {
+          assisted.add(sw.id);
+          this.celebrateGhostAssist(sw.id, idx);
+        }
+      }
+    }
+    return assisted;
+  }
+
+  /**
+   * The key "aha" moment: a past run presses a switch for you. Distinct chime,
+   * ring burst + sparkles at the plate, a floating tag, a pop on the clone,
+   * and a pulse on its HUD slot.
+   */
+  private celebrateGhostAssist(switchId: string, ghostIdx: number): void {
+    const sw = this.sim.level.switches.find((s) => s.id === switchId);
+    if (!sw) return;
+    const color = ghostIdx % 2 === 0 ? 0x00f5ff : 0xc77dff;
+    const x = sw.x + sw.width / 2;
+    const y = sw.y - 4;
+
+    soundManager.playGhostAssist();
+    this.lastAssistAtMs = performance.now();
+    this.assistRings.push({ x, y, color, age: 0 });
+    for (let i = 0; i < 16; i += 1) {
+      const angle = Math.PI + (i / 15) * Math.PI;
+      const speed = 70 + Math.random() * 90;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        radius: 2 + Math.random() * 2.5,
+        alpha: 1,
+        color: i % 3 === 0 ? 0xffffff : color,
+      });
+    }
+
+    const label = this.add
+      .text(x, y - 44, 'CLONE!', {
+        fontFamily: 'Inter, system-ui, sans-serif',
+        fontSize: '13px',
+        fontStyle: '900',
+        color: '#0b0719',
+        backgroundColor: `#${color.toString(16).padStart(6, '0')}`,
+        padding: { x: 7, y: 3 },
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(42)
+      .setResolution(2);
+    const k = this.worldTextScale();
+    label.setScale(0.6 * k);
+    this.assistLabels.push(label);
+    this.tweens.add({
+      targets: label,
+      scale: k,
+      duration: 160,
+      ease: 'Back.Out',
+    });
+    this.tweens.add({
+      targets: label,
+      y: y - 74,
+      alpha: 0,
+      delay: 520,
+      duration: 480,
+      onComplete: () => {
+        this.assistLabels = this.assistLabels.filter((l) => l !== label);
+        label.destroy();
+      },
+    });
+
+    const sprite = this.ghostSprites[ghostIdx];
+    if (sprite) {
+      const baseX = sprite.scaleX;
+      const baseY = sprite.scaleY;
+      this.tweens.add({
+        targets: sprite,
+        scaleX: baseX * 1.18,
+        scaleY: baseY * 1.18,
+        duration: 110,
+        yoyo: true,
+        onComplete: () => sprite.setScale(baseX, baseY),
+      });
+    }
+
+    sharedGameUiInstance?.pulseCloneSlot(ghostIdx);
+  }
+
+  /**
+   * World-space labels shrink with the canvas; on a phone the 960px world is
+   * drawn ~400px wide, so scale labels back up to stay readable.
+   */
+  private worldTextScale(): number {
+    const cssPxPerWorldPx =
+      this.cameras.main.zoom / Math.max(0.01, getStageLayout().renderScale);
+    return Phaser.Math.Clamp(1.3 / cssPxPerWorldPx, 1, 2.4);
   }
 
   /**
@@ -1221,6 +1382,7 @@ export class Game extends Scene {
     const exit = this.sim.level.exit;
     const doorY = exit.y - 40;
     this.playerExiting = true;
+    this.assistRings.push({ x: exit.x, y: doorY, color: 0xffd166, age: 0 });
     for (let i = 0; i < 22; i += 1) {
       const angle = (i / 22) * Math.PI * 2;
       const speed = 60 + Math.random() * 90;
@@ -1251,6 +1413,11 @@ export class Game extends Scene {
     if (this.replayHalted) return;
     this.replayHalted = true;
     sharedGameUiInstance?.setReplayResult({ escaped: false });
+  }
+
+  /** Longer beat when a clone assist just opened the way, so it's seen. */
+  private escapeHoldMs(): number {
+    return performance.now() - this.lastAssistAtMs < 1200 ? 1100 : 450;
   }
 
   private ghostVariant(idx: number): CharacterVariant {

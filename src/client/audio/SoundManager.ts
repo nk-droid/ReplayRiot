@@ -64,6 +64,15 @@ export class SoundManager {
     this.playTone(659.25, 1046.5, 0.18, 'triangle', 0.12, 0.06);
   }
 
+  /** A clone hit the switch for you: bright rising arpeggio + airy shimmer. */
+  public playGhostAssist(): void {
+    this.playTone(659.25, 659.25, 0.12, 'triangle', 0.11, 0);
+    this.playTone(830.61, 830.61, 0.12, 'triangle', 0.11, 0.07);
+    this.playTone(987.77, 987.77, 0.14, 'triangle', 0.12, 0.14);
+    this.playTone(1318.5, 1318.5, 0.32, 'sine', 0.13, 0.21);
+    this.playTone(2637, 3951, 0.3, 'sine', 0.035, 0.23);
+  }
+
   public playKeyPickup(): void {
     this.playTone(783.99, 987.77, 0.1, 'sine', 0.15, 0);
     this.playTone(987.77, 1318.5, 0.12, 'sine', 0.15, 0.07);
