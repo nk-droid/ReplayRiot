@@ -1,12 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { INPUT_NONE, INPUT_RIGHT } from '../shared/api';
-import { getLevelById } from '../shared/levels';
+import { getLevelById, LEVELS } from '../shared/levels';
 import {
   buildGhostRunFromState,
   createInitialSimulation,
   stepSimulation,
 } from '../shared/simulation';
+import { solveCampaignLevel } from '../shared/presets';
 
 void describe('Replay Riot Deterministic Time-Clone Engine', () => {
   void it('records player inputs and deterministically replays them as a Ghost Clone', () => {
@@ -30,5 +31,95 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
     assert.equal(sim2.ghosts.length, 1);
     assert.equal(sim2.ghosts[0]!.x, finalXAttempt1);
     assert.equal(sim2.ghosts[0]!.y, finalYAttempt1);
+  });
+
+  void it('provides 19 distinct, geometrically sound chambers all genuinely solvable under real physics', () => {
+    assert.equal(LEVELS.length, 19, 'Should define 19 curated campaign chambers');
+
+    const ids = new Set<string>();
+    const titles = new Set<string>();
+
+    for (const level of LEVELS) {
+      assert.ok(!ids.has(level.id), `Duplicate level id: ${level.id}`);
+      ids.add(level.id);
+      assert.ok(!titles.has(level.title), `Duplicate title: ${level.title}`);
+      titles.add(level.title);
+
+      const switchIds = new Set(level.switches.map((s) => s.id));
+      for (const reqId of level.exit.requiredSwitchIds) {
+        assert.ok(
+          switchIds.has(reqId),
+          `${level.id}: exit requires missing switch ${reqId}`
+        );
+      }
+      for (const plat of level.platforms) {
+        if (plat.controlledBySwitchId) {
+          assert.ok(
+            switchIds.has(plat.controlledBySwitchId),
+            `${level.id}: platform ${plat.id} references missing switch ${plat.controlledBySwitchId}`
+          );
+        }
+      }
+      for (const ls of level.lasers) {
+        for (const swId of ls.controlledBySwitchIds) {
+          assert.ok(
+            switchIds.has(swId),
+            `${level.id}: laser ${ls.id} references missing switch ${swId}`
+          );
+        }
+      }
+
+      // Verify every switch rests cleanly on a non-bridge platform
+      for (const sw of level.switches) {
+        const support = level.platforms.find(
+          (p) =>
+            p.style !== 'bridge' &&
+            p.y === sw.y &&
+            sw.x >= p.x &&
+            sw.x + sw.width <= p.x + p.width
+        );
+        assert.ok(
+          support,
+          `${level.id}: switch ${sw.id} must rest cleanly on a platform`
+        );
+      }
+
+      // Verify exit rests cleanly on a non-bridge platform
+      const exitSupport = level.platforms.find(
+        (p) =>
+          p.style !== 'bridge' &&
+          p.y === level.exit.y &&
+          level.exit.x >= p.x + 20 &&
+          level.exit.x <= p.x + p.width - 20
+      );
+      assert.ok(
+        exitSupport,
+        `${level.id}: exit must rest cleanly on a platform`
+      );
+
+      // Verify full physics playability from spawn with recorded clone + player inputs (no teleporting)
+      const solution = solveCampaignLevel(level);
+      assert.equal(
+        solution.escaped,
+        true,
+        `${level.id} must be solvable from spawn via stepSimulation (${solution.failReason})`
+      );
+      assert.ok(
+        solution.ghostRuns.length <= level.maxClones,
+        `${level.id} solution uses more clones than maxClones`
+      );
+
+      // Independently replay the recorded clone and player input bitmasks from spawn
+      const verifySim = createInitialSimulation(level, solution.ghostRuns);
+      for (const inp of solution.winningInputs) {
+        if (verifySim.status !== 'running') break;
+        stepSimulation(verifySim, inp);
+      }
+      assert.equal(
+        verifySim.status,
+        'escaped',
+        `${level.id} independent physics replay must reach escaped state`
+      );
+    }
   });
 });
