@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { UiResponse } from '@devvit/web/shared';
+import { LEVELS } from '../../shared/levels';
 import { createPost } from '../core/post';
 import { postUrlFor } from '../core/store';
 
@@ -18,4 +19,38 @@ menu.post('/post-create', async (c) => {
       400
     );
   }
+});
+
+menu.post('/custom-challenge-form', async (c) => {
+  return c.json<UiResponse>(
+    {
+      showForm: {
+        name: 'challengeForm',
+        form: {
+          title: 'Post Clocktower Chamber Challenge',
+          description:
+            'Select a Clocktower chamber to launch a dedicated Reddit challenge thread.',
+          fields: [
+            {
+              name: 'levelId',
+              label: 'Clocktower Chamber',
+              type: 'select',
+              required: true,
+              options: LEVELS.map((lvl) => ({
+                label: `${lvl.dayLabel} — ${lvl.title}`,
+                value: lvl.id,
+              })),
+            },
+            {
+              name: 'subtitle',
+              label: 'Custom Challenge Tagline (optional)',
+              type: 'string',
+            },
+          ],
+          acceptLabel: 'Publish Challenge',
+        },
+      },
+    },
+    200
+  );
 });

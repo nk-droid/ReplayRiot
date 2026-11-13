@@ -25,8 +25,18 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-create"
+      },
+      {
+        "label": "Post Custom Chamber Challenge",
+        "description": "Choose any Clocktower chamber and post it as a challenge",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/custom-challenge-form"
       }
     ]
+  },
+  "forms": {
+    "challengeForm": "/internal/form/create-challenge"
   },
   "scripts": {
     "build": "vite build",

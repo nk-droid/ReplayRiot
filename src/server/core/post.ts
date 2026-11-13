@@ -1,10 +1,18 @@
 import { reddit, redis } from '@devvit/web/server';
 import { getLevelById } from '../../shared/levels';
 
-export const createPost = async (levelId?: string) => {
+export const createPost = async (
+  levelId?: string,
+  customSubtitle?: string
+) => {
   const level = getLevelById(levelId ?? 'clocktower-day1');
+  const trimmedTag = customSubtitle ? customSubtitle.trim() : '';
+  const title = trimmedTag
+    ? `Replay Riot • ${level.dayLabel}: ${level.title} — ${trimmedTag}`
+    : `Replay Riot • ${level.dayLabel}: ${level.title}`;
+
   const post = await reddit.submitCustomPost({
-    title: `Replay Riot • ${level.dayLabel}: ${level.title}`,
+    title,
   });
 
   try {
