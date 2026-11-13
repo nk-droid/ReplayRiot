@@ -6,6 +6,7 @@ import {
   type CommunityGhost,
   type CustomLevelInfo,
   type DailyInfo,
+  type FlairPreferenceResponse,
   type GhostRun,
   type InitResponse,
   type InputBitmask,
@@ -66,6 +67,7 @@ export type VictorySummary = {
   ghostRuns: GhostRun[];
   winningInputs: number[];
   daily: SubmitRunResponse['daily'];
+  flair: string | null;
   verified: boolean;
 };
 
@@ -168,6 +170,9 @@ export class GameController {
     unlockedSkins: ['hooded-runner'],
     selectedSkin: 'hooded-runner',
     tutorialDone: false,
+    totalClears: 0,
+    flairOptOut: false,
+    flairText: '',
   };
   public leaderboard: LeaderboardEntry[] = buildSeedLeaderboard();
   public communityGhosts: CommunityGhost[] = buildSeedCommunityGhosts();
@@ -606,6 +611,7 @@ export class GameController {
         ghostRuns: [...this.ghostRuns],
         winningInputs,
         daily: data.daily,
+        flair: data.flair,
         verified: true,
       };
     }
@@ -633,6 +639,7 @@ export class GameController {
       ghostRuns: [...this.ghostRuns],
       winningInputs,
       daily: null,
+      flair: null,
       verified: false,
     };
   }
@@ -692,6 +699,18 @@ export class GameController {
       this.profile = result.data.profile;
       this.notifyUi();
     }
+  }
+
+  public async setFlairOptOut(optOut: boolean): Promise<boolean> {
+    const result = await postJson<FlairPreferenceResponse>(
+      '/api/profile/flair',
+      { optOut }
+    );
+    if (result.ok) {
+      this.profile = result.data.profile;
+      this.notifyUi();
+    }
+    return result.ok;
   }
 
   // ── Chamber editor ───────────────────────────────────────────────────────

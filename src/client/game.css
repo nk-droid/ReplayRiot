@@ -1857,6 +1857,12 @@ button {
   color: #ffe6a3;
 }
 
+.rr-result-chip.flair {
+  background: rgba(214, 36, 110, 0.18);
+  border: 1px solid #ff6fa6;
+  color: #ffd1e3;
+}
+
 .rr-result-chip.muted {
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.15);

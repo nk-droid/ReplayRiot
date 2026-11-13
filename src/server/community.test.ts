@@ -20,6 +20,7 @@ import {
   previousUtcDate,
   renderDailyScoreboard,
 } from '../shared/daily';
+import { computeRiotFlair, isRiotFlairText } from '../shared/flair';
 import { parseGhostRun, sanitizeText } from '../shared/guards';
 import { getLevelById } from '../shared/levels';
 import { solveCampaignLevel, solveLevelWithScript } from '../shared/presets';
@@ -291,6 +292,20 @@ void describe('Daily Relay Chain', () => {
     });
     assert.ok(final.includes('Final results'));
     assert.ok(final.includes('https://reddit.com/r/x/comments/abc'));
+  });
+});
+
+void describe('Reddit-native rewards', () => {
+  void it('formats streak and clear flair with escalating colours', () => {
+    assert.equal(computeRiotFlair(0, 0), null);
+    assert.equal(computeRiotFlair(1, 1)?.text, '🏁 1 Clear');
+    const week = computeRiotFlair(7, 12);
+    assert.equal(week?.text, '⏳ 7-Day Riot · 🏁 12 Clears');
+    assert.equal(week?.backgroundColor, '#d6246e');
+    assert.equal(computeRiotFlair(30, 40)?.textColor, 'dark');
+    assert.ok(isRiotFlairText('⏳ 7-Day Riot · 🏁 12 Clears'));
+    assert.ok(isRiotFlairText('🏁 1 Clear'));
+    assert.equal(isRiotFlairText('Mod • Clockmaker'), false);
   });
 });
 

@@ -54,6 +54,12 @@ export type PlayerProfile = {
   selectedSkin: SkinId;
   /** Finished the guided first-run tutorial. */
   tutorialDone: boolean;
+  /** Verified escapes across every chamber (drives flair). */
+  totalClears: number;
+  /** Player turned off streak/clear flair on the subreddit. */
+  flairOptOut: boolean;
+  /** Last flair text this app applied ('' if none). */
+  flairText: string;
 };
 
 export type LeaderboardEntry = {
@@ -170,6 +176,8 @@ export type SubmitRunResponse = {
   stars: number;
   /** Daily Relay Chain standing, when this run counted for today's board. */
   daily: { rank: number | null; runners: number; qualified: boolean } | null;
+  /** Flair text now shown on the subreddit, if it changed. */
+  flair: string | null;
 };
 
 export type PublishLevelRequest = {
@@ -184,6 +192,15 @@ export type PublishLevelResponse = {
   levelId: string;
   postId: string;
   postUrl: string;
+};
+
+export type FlairPreferenceRequest = {
+  optOut: boolean;
+};
+
+export type FlairPreferenceResponse = {
+  type: 'flair-preference';
+  profile: PlayerProfile;
 };
 
 export type TutorialCompleteResponse = {

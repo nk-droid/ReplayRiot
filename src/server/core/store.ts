@@ -48,6 +48,9 @@ export const createDefaultProfile = (username: string): PlayerProfile => ({
   unlockedSkins: [...ALL_SKINS],
   selectedSkin: 'hooded-runner',
   tutorialDone: false,
+  totalClears: 0,
+  flairOptOut: false,
+  flairText: '',
 });
 
 export const getProfile = async (username: string): Promise<PlayerProfile> => {

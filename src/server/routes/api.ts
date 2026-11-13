@@ -6,6 +6,7 @@ import type {
   CustomLevelInfo,
   DailyInfo,
   ErrorResponse,
+  FlairPreferenceResponse,
   InitResponse,
   LeaderboardEntry,
   PostKind,
@@ -68,6 +69,7 @@ import {
   refreshScoreboardComment,
   toDailyInfo,
 } from '../core/daily';
+import { applyRiotFlair, removeRiotFlair } from '../core/flair';
 import {
   ALL_SKINS,
   createDefaultProfile,
@@ -232,6 +234,7 @@ api.post('/submit-run', async (c) => {
       profile.streak = Math.max(1, profile.streak);
     }
     profile.lastPlayedDate = todayUtc;
+    profile.totalClears += 1;
     if (level.id === TUTORIAL_LEVEL_ID) profile.tutorialDone = true;
 
     const inkEarned = isFirstClear ? 50 : 20;
@@ -305,6 +308,8 @@ api.post('/submit-run', async (c) => {
       await incrementCustomClears(level.id);
     }
 
+    const flair = runner.raw ? await applyRiotFlair(runner.raw, profile) : null;
+
     const [ranked] = await Promise.all([
       saveLeaderboardEntry(entry),
       saveProfile(profile),
@@ -327,6 +332,7 @@ api.post('/submit-run', async (c) => {
       timeMs,
       stars,
       daily,
+      flair,
     });
   } catch (error) {
     console.error('Submit run error:', error);
@@ -570,6 +576,31 @@ api.post('/select-skin', async (c) => {
   } catch (error) {
     console.error('Select skin error:', error);
     return c.json(fail('Failed to select skin'), 400);
+  }
+});
+
+api.post('/profile/flair', async (c) => {
+  try {
+    const body = await readJson(c.req);
+    const runner = await getRunner();
+    if (!runner.raw || !isRecord(body) || typeof body.optOut !== 'boolean') {
+      return c.json(fail('Could not update flair preference'), 400);
+    }
+    const profile = await getProfile(runner.name);
+    profile.flairOptOut = body.optOut;
+    if (body.optOut) {
+      await removeRiotFlair(runner.raw, profile);
+    } else {
+      await applyRiotFlair(runner.raw, profile);
+    }
+    await saveProfile(profile);
+    return c.json<FlairPreferenceResponse>({
+      type: 'flair-preference',
+      profile,
+    });
+  } catch (error) {
+    console.error('Flair preference error:', error);
+    return c.json(fail('Could not update flair preference'), 400);
   }
 });
 

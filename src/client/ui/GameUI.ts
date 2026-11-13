@@ -67,6 +67,7 @@ const SVG_ICONS = {
   users: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5.5" r="2.5"/><path d="M1.5 13.5a4.5 4.5 0 0 1 9 0"/><path d="M10.5 3.2a2.5 2.5 0 0 1 0 4.6M12 9.3a4.5 4.5 0 0 1 2.5 4.2"/></svg>`,
   keyboard: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8.5" rx="1.5"/><path d="M4 7h.5M7 7h.5M10 7h.5M4.5 10h7"/></svg>`,
   outfit: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 2 1.5 4.5 3 7.5l1.5-.8V14h7V6.7l1.5.8 1.5-3-4-2.5a2.5 2.5 0 0 1-5 0z"/></svg>`,
+  tag: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M8.6 1.5h5.9v5.9l-7.1 7.1-5.9-5.9z"/><circle cx="11.3" cy="4.7" r="1" fill="currentColor"/></svg>`,
   lock: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="7" width="10" height="7.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>`,
   home: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7.5 8 2.5l6 5"/><path d="M3.8 6.2v7.3h3V10h2.4v3.5h3V6.2"/></svg>`,
 };
@@ -976,12 +977,15 @@ export class GameUI {
       }
       return `<div class="rr-result-chip muted">Today’s board only counts runs that keep the relay ghost</div>`;
     })();
+    const flairLine = victory.flair
+      ? `<div class="rr-result-chip flair">${SVG_ICONS.tag}New flair on r/${escapeHtml(subredditName())}: <strong>${escapeHtml(victory.flair)}</strong></div>`
+      : '';
 
     card.innerHTML = `
       <div class="rr-modal-badge">Run Complete • ${escapeHtml(victory.level.title)}</div>
       <h2 class="rr-victory-title">ESCAPED!</h2>
       <div class="rr-stars-row">${starsHtml}</div>
-      ${dailyLine}
+      ${dailyLine}${flairLine}
 
       <div class="rr-victory-metrics">
         <div class="rr-metric-box">
@@ -1819,6 +1823,32 @@ export class GameUI {
     });
     skinRow.appendChild(openSkinsBtn);
     settingsList.appendChild(skinRow);
+
+    // Reddit flair row
+    const optedOut = gameController.profile.flairOptOut;
+    const flairRow = document.createElement('div');
+    flairRow.className = 'rr-lb-row';
+    flairRow.innerHTML = `
+      <div class="rr-lb-rank">${SVG_ICONS.tag}</div>
+      <div class="rr-lb-user">
+        <strong>Streak flair on r/${escapeHtml(subredditName())}</strong>
+        <small>${gameController.profile.flairText ? `Showing “${escapeHtml(gameController.profile.flairText)}”` : 'e.g. “⏳ 7-Day Riot · 🏁 12 Clears”. Never replaces flair you picked.'}</small>
+      </div>
+    `;
+    const flairBtn = document.createElement('button');
+    flairBtn.type = 'button';
+    flairBtn.className = 'rr-btn-small-gold';
+    flairBtn.innerHTML = `<span>${optedOut ? 'Off (Enable)' : 'Enabled ✓'}</span>`;
+    flairBtn.addEventListener('click', () => {
+      soundManager.playUiClick();
+      flairBtn.disabled = true;
+      void gameController.setFlairOptOut(!optedOut).then((ok) => {
+        if (!ok) showToast('Could not update flair right now');
+        this.openSettingsModal();
+      });
+    });
+    flairRow.appendChild(flairBtn);
+    settingsList.appendChild(flairRow);
 
     card.appendChild(settingsList);
 
