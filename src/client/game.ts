@@ -60,7 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } else if (hash === '#briefing') {
         ui.openBriefingModal();
       } else {
-        ui.openChambersPage();
+        ui.openChambersPage({ withSound: false });
       }
       // Pages opened from a link close to the main screen, not into a run.
       if (!ui.isChambersPageOpen()) ui.markReturnToMain();

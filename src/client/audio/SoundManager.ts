@@ -1,0 +1,101 @@
+export class SoundManager {
+  private ctx: AudioContext | null = null;
+  private muted = false;
+
+  private ensureContext(): AudioContext | null {
+    if (this.muted) return null;
+    if (!this.ctx && typeof window !== 'undefined' && 'AudioContext' in window) {
+      this.ctx = new window.AudioContext();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      void this.ctx.resume();
+    }
+    return this.ctx;
+  }
+
+  public toggleMute(): boolean {
+    this.muted = !this.muted;
+    return this.muted;
+  }
+
+  public isMuted(): boolean {
+    return this.muted;
+  }
+
+  private playTone(
+    freqStart: number,
+    freqEnd: number,
+    durationSec: number,
+    type: OscillatorType = 'sine',
+    volume = 0.14,
+    delaySec = 0
+  ): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime + delaySec;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(freqStart, now);
+    osc.frequency.exponentialRampToValueAtTime(
+      Math.max(20, freqEnd),
+      now + durationSec
+    );
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + durationSec + 0.02);
+  }
+
+  public playJump(): void {
+    this.playTone(220, 540, 0.14, 'triangle', 0.14);
+  }
+
+  public playSwitchOn(): void {
+    this.playTone(523.25, 659.25, 0.12, 'sine', 0.14, 0);
+    this.playTone(659.25, 1046.5, 0.18, 'triangle', 0.12, 0.06);
+  }
+
+  public playKeyPickup(): void {
+    this.playTone(783.99, 987.77, 0.1, 'sine', 0.15, 0);
+    this.playTone(987.77, 1318.5, 0.12, 'sine', 0.15, 0.07);
+    this.playTone(1318.5, 1567.98, 0.22, 'triangle', 0.15, 0.14);
+  }
+
+  public playPortalUnlock(): void {
+    this.playTone(440, 554.37, 0.22, 'sine', 0.12, 0);
+    this.playTone(554.37, 659.25, 0.25, 'sine', 0.12, 0.08);
+    this.playTone(659.25, 880, 0.35, 'triangle', 0.15, 0.16);
+  }
+
+  public playRecordClone(): void {
+    this.playTone(660, 330, 0.1, 'sawtooth', 0.08, 0);
+    this.playTone(330, 880, 0.18, 'triangle', 0.14, 0.08);
+  }
+
+  public playLaserDeath(): void {
+    this.playTone(380, 75, 0.28, 'sawtooth', 0.18, 0);
+    this.playTone(190, 48, 0.34, 'square', 0.12, 0.04);
+  }
+
+  public playVictory(): void {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((n, idx) => {
+      this.playTone(n, n * 1.02, 0.26, 'triangle', 0.15, idx * 0.09);
+    });
+  }
+
+  public playUiClick(): void {
+    this.playTone(640, 820, 0.06, 'sine', 0.08, 0);
+  }
+}
+
+export const soundManager = new SoundManager();

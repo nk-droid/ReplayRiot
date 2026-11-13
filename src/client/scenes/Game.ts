@@ -20,6 +20,7 @@ import {
   type CharacterFrame,
   type CharacterVariant,
 } from '../assets/AssetGenerator';
+import { soundManager } from '../audio/SoundManager';
 import { gameController } from '../state/GameController';
 import type { GameUI } from '../ui/GameUI';
 
@@ -475,6 +476,7 @@ export class Game extends Scene {
     if (this.sim.tick < 6) {
       return;
     }
+    soundManager.playRecordClone();
     const attemptNumber = gameController.ghostRuns.length + 1;
     const ghost = buildGhostRunFromState(
       this.sim,
@@ -542,6 +544,7 @@ export class Game extends Scene {
           !this.sim.player.onGround &&
           this.sim.player.vy < 0
         ) {
+          soundManager.playJump();
           this.spawnJumpDust(
             this.sim.player.x + ACTOR_WIDTH / 2,
             this.sim.player.y + ACTOR_HEIGHT,
@@ -550,13 +553,21 @@ export class Game extends Scene {
         }
 
         for (const ev of this.sim.events) {
-          if (ev.startsWith('player-died:')) {
+          if (ev.startsWith('switch-on:')) {
+            soundManager.playSwitchOn();
+          } else if (ev === 'key-collected') {
+            soundManager.playKeyPickup();
+          } else if (ev === 'exit-unlocked') {
+            soundManager.playPortalUnlock();
+          } else if (ev.startsWith('player-died:')) {
+            soundManager.playLaserDeath();
             this.spawnDeathBurst(
               this.sim.player.x + ACTOR_WIDTH / 2,
               this.sim.player.y + ACTOR_HEIGHT / 2
             );
             this.handleSimulationFailed();
           } else if (ev === 'level-escaped') {
+            soundManager.playVictory();
             this.playEscapeAnimation();
             this.handleSimulationEscaped();
           }

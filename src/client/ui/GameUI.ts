@@ -3,6 +3,7 @@ import { LEVELS, type LevelDef } from '../../shared/levels';
 import { isActorOnSwitch, type SimulationState } from '../../shared/simulation';
 import { getStageLayout, onStageLayout, requestStageLayout } from '../layout';
 import { relicPreviewDataUrls } from '../assets/AssetGenerator';
+import { soundManager } from '../audio/SoundManager';
 import {
   gameController,
   type AttemptSummary,
@@ -17,6 +18,8 @@ const SVG_ICONS = {
   atlas: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="1.5 3.5 5.5 1.5 10.5 3.5 14.5 1.5 14.5 12.5 10.5 14.5 5.5 12.5 1.5 14.5 1.5 3.5"/><line x1="5.5" y1="1.5" x2="5.5" y2="12.5"/><line x1="10.5" y1="3.5" x2="10.5" y2="14.5"/></svg>`,
   trophy: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2h7v4a3.5 3.5 0 0 1-7 0V2z"/><path d="M4.5 3.5H2.5v1.5a2 2 0 0 0 2 2"/><path d="M11.5 3.5h2v1.5a2 2 0 0 1-2 2"/><line x1="8" y1="9.5" x2="8" y2="13"/><line x1="5" y1="13.5" x2="11" y2="13.5"/></svg>`,
   help: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 5.8a2 2 0 1 1 2.9 1.8c-.7.4-1.1.9-1.1 1.7"/><circle cx="8" cy="12.2" r="0.6" fill="currentColor"/></svg>`,
+  volumeOn: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="8 2.5 4.2 5.5 1.8 5.5 1.8 10.5 4.2 10.5 8 13.5 8 2.5"/><path d="M11 5.5a3.5 3.5 0 0 1 0 5"/><path d="M13 3.5a6.3 6.3 0 0 1 0 9"/></svg>`,
+  volumeOff: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="8 2.5 4.2 5.5 1.8 5.5 1.8 10.5 4.2 10.5 8 13.5 8 2.5"/><line x1="14" y1="5.5" x2="10" y2="10.5"/><line x1="10" y1="5.5" x2="14" y2="10.5"/></svg>`,
   settings: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.3"/><path d="M13.4 9.6a1.2 1.2 0 0 0 .2 1.3l.1.1a1.4 1.4 0 1 1-2 2l-.1-.1a1.2 1.2 0 0 0-1.3-.2 1.2 1.2 0 0 0-.7 1.1V14a1.4 1.4 0 1 1-2.8 0v-.1a1.2 1.2 0 0 0-.8-1.1 1.2 1.2 0 0 0-1.3.2l-.1.1a1.4 1.4 0 1 1-2-2l.1-.1a1.2 1.2 0 0 0 .2-1.3 1.2 1.2 0 0 0-1.1-.7H2a1.4 1.4 0 1 1 0-2.8h.1a1.2 1.2 0 0 0 1.1-.8 1.2 1.2 0 0 0-.2-1.3l-.1-.1a1.4 1.4 0 1 1 2-2l.1.1a1.2 1.2 0 0 0 1.3.2h.1a1.2 1.2 0 0 0 .7-1.1V2a1.4 1.4 0 1 1 2.8 0v.1a1.2 1.2 0 0 0 .7 1.1 1.2 1.2 0 0 0 1.3-.2l.1-.1a1.4 1.4 0 1 1 2 2l-.1.1a1.2 1.2 0 0 0-.2 1.3v.1a1.2 1.2 0 0 0 1.1.7H14a1.4 1.4 0 1 1 0 2.8h-.1a1.2 1.2 0 0 0-1.1.7z"/></svg>`,
   close: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3.5" y1="3.5" x2="12.5" y2="12.5"/><line x1="12.5" y1="3.5" x2="3.5" y2="12.5"/></svg>`,
   left: `<svg class="rr-touch-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.5 5.5L8 12l7.5 6.5V5.5z"/></svg>`,
@@ -113,6 +116,7 @@ export class GameUI {
   // Live HUD elements
   private clonePillsEl: HTMLElement;
   private timerEl: HTMLElement;
+  private muteBtnEl: HTMLButtonElement;
   private recordCloneBtnEl: HTMLButtonElement;
   private switchHintBannerEl: HTMLElement;
   /** What dismissing the open modal means (✕, backdrop tap and Esc all agree). */
@@ -182,7 +186,7 @@ export class GameUI {
     rightGroup.appendChild(this.timerEl);
 
     // Navigation (chambers, ranks, settings) lives on the
-    // main screen; during a run the bar keeps only hints and Home.
+    // main screen; during a run the bar keeps only hints, sound and Home.
     const helpBtn = document.createElement('button');
     helpBtn.type = 'button';
     helpBtn.className = 'rr-icon-btn icon-only';
@@ -191,6 +195,21 @@ export class GameUI {
     helpBtn.setAttribute('aria-label', 'Hints for this chamber');
     helpBtn.addEventListener('click', () => this.openBriefingModal());
     rightGroup.appendChild(helpBtn);
+
+    this.muteBtnEl = document.createElement('button');
+    this.muteBtnEl.type = 'button';
+    this.muteBtnEl.className = 'rr-icon-btn icon-only rr-hud-action';
+    this.muteBtnEl.innerHTML = soundManager.isMuted()
+      ? SVG_ICONS.volumeOff
+      : SVG_ICONS.volumeOn;
+    this.muteBtnEl.title = 'Toggle Sound';
+    this.muteBtnEl.addEventListener('click', () => {
+      const muted = soundManager.toggleMute();
+      this.muteBtnEl.innerHTML = muted
+        ? SVG_ICONS.volumeOff
+        : SVG_ICONS.volumeOn;
+    });
+    rightGroup.appendChild(this.muteBtnEl);
 
     const homeBtn = document.createElement('button');
     homeBtn.type = 'button';
@@ -264,6 +283,7 @@ export class GameUI {
       // (common on phones right as a run ends).
       const justOpened = performance.now() - this.modalOpenedAt < 400;
       if (e.target === this.modalContainer && !justOpened) {
+        soundManager.playUiClick();
         this.dismissModal(e);
       }
     });
@@ -274,6 +294,7 @@ export class GameUI {
         e.key === 'Escape' &&
         !this.modalContainer.classList.contains('hidden')
       ) {
+        soundManager.playUiClick();
         this.dismissModal();
       }
     });
@@ -298,6 +319,7 @@ export class GameUI {
     this.modalOpenedAt = performance.now();
     closeBtn.addEventListener('click', (e) => {
       e.stopPropagation();
+      soundManager.playUiClick();
       this.dismissModal(e);
     });
     card.appendChild(closeBtn);
@@ -370,7 +392,7 @@ export class GameUI {
     } else {
       this.closeModal();
     }
-    if (backToMain) this.openChambersPage();
+    if (backToMain) this.openChambersPage({ withSound: false });
   }
 
   /** Pages opened from the main screen go back to it when dismissed. */
@@ -415,6 +437,7 @@ export class GameUI {
 
   // Modal 1: Challenge Briefing & How It Works
   public openBriefingModal(): void {
+    soundManager.playUiClick();
     gameController.pausedForModal = true;
     const lvl = gameController.currentLevel;
 
@@ -470,6 +493,7 @@ export class GameUI {
     startBtn.className = 'rr-btn-gold';
     startBtn.innerHTML = `${SVG_ICONS.play}<span>Start Run</span>`;
     startBtn.addEventListener('click', () => {
+      soundManager.playUiClick();
       this.closeModal();
     });
     btnRow.appendChild(startBtn);
@@ -526,6 +550,7 @@ export class GameUI {
     retryWithCloneBtn.className = 'rr-btn-gold large';
     retryWithCloneBtn.innerHTML = `${SVG_ICONS.fastForward}<span>Spawn Clone & Start Attempt ${nextAttemptNum}</span>`;
     retryWithCloneBtn.addEventListener('click', () => {
+      soundManager.playRecordClone();
       this.closeModal();
       gameController.addRecordedGhostAndContinue(summary.recordedGhost);
     });
@@ -669,7 +694,8 @@ export class GameUI {
    * middle, earlier chambers stacked to the left and later ones to the right.
    * It is the first screen after Play, and is also reachable from the menu.
    */
-  public openChambersPage(): void {
+  public openChambersPage(options: { withSound?: boolean } = {}): void {
+    if (options.withSound !== false) soundManager.playUiClick();
     this.beginModal();
     this.modalContainer.classList.add('as-page');
 
@@ -759,6 +785,7 @@ export class GameUI {
     const play = (item: ChamberItem): void => {
       const id = item.level.id;
       const alreadyLoaded = gameController.currentLevel.id === id;
+      soundManager.playUiClick();
       this.closeModal();
       if (alreadyLoaded) return; // resume as-is (keeps recorded clones)
       gameController.selectLevel(id);
@@ -818,6 +845,7 @@ export class GameUI {
       const clamped = Math.max(0, Math.min(items.length - 1, next));
       if (clamped === index) return;
       index = clamped;
+      soundManager.playUiClick();
       placeCards();
     };
 
@@ -914,6 +942,7 @@ export class GameUI {
 
   // Modal 5: Leaderboard
   public openLeaderboardModal(): void {
+    soundManager.playUiClick();
     gameController.pausedForModal = true;
     this.beginModal();
 
@@ -970,22 +999,49 @@ export class GameUI {
 
   // Modal 7: Settings Modal
   public openSettingsModal(): void {
+    soundManager.playUiClick();
     gameController.pausedForModal = true;
     this.beginModal();
 
     const card = document.createElement('div');
     card.className = 'rr-modal-card';
 
+    const isMuted = soundManager.isMuted();
+
     card.innerHTML = `
       <div class="rr-modal-badge">Preferences</div>
       <h2 class="rr-modal-title">Game Settings</h2>
-      <p class="rr-modal-subtitle">Controls and run options.</p>
+      <p class="rr-modal-subtitle">Configure audio and controls.</p>
     `;
 
     this.attachModalCloseButton(card);
 
     const settingsList = document.createElement('div');
     settingsList.className = 'rr-how-steps';
+
+    // Audio row
+    const audioRow = document.createElement('div');
+    audioRow.className = 'rr-lb-row';
+    audioRow.innerHTML = `
+      <div class="rr-lb-rank">${isMuted ? SVG_ICONS.volumeOff : SVG_ICONS.volumeOn}</div>
+      <div class="rr-lb-user">
+        <strong>Sound Effects & Synth</strong>
+        <small>Procedural clocktower audio feedback</small>
+      </div>
+    `;
+    const toggleAudioBtn = document.createElement('button');
+    toggleAudioBtn.type = 'button';
+    toggleAudioBtn.className = 'rr-btn-small-gold';
+    toggleAudioBtn.innerHTML = `<span>${isMuted ? 'Muted (Enable)' : 'Enabled ✓'}</span>`;
+    toggleAudioBtn.addEventListener('click', () => {
+      const nowMuted = soundManager.toggleMute();
+      this.muteBtnEl.innerHTML = nowMuted
+        ? SVG_ICONS.volumeOff
+        : SVG_ICONS.volumeOn;
+      this.openSettingsModal();
+    });
+    audioRow.appendChild(toggleAudioBtn);
+    settingsList.appendChild(audioRow);
 
     // Controls info row
     const ctrlRow = document.createElement('div');

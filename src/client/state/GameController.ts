@@ -17,6 +17,7 @@ import { isRecord } from '../../shared/guards';
 import { getLevelById, LEVELS, type LevelDef } from '../../shared/levels';
 import { buildSeedLeaderboard } from '../../shared/presets';
 import { ticksToMs, type SimulationState } from '../../shared/simulation';
+import { soundManager } from '../audio/SoundManager';
 
 export type VictorySummary = {
   level: LevelDef;
@@ -190,6 +191,7 @@ export class GameController {
   }
 
   public selectLevel(levelId: string): void {
+    soundManager.playUiClick();
     this.hasSelectedLevelManually = true;
     this.loadLevel(levelId);
     this.notifyUi();
@@ -208,12 +210,14 @@ export class GameController {
   }
 
   public restartCurrentAttemptOnly(): void {
+    soundManager.playUiClick();
     this.pausedForModal = false;
     this.resetScene();
     this.notifyUi();
   }
 
   public fullResetLevel(): void {
+    soundManager.playUiClick();
     this.ghostRuns = [];
     this.pausedForModal = false;
     this.resetScene();
