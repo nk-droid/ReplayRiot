@@ -1,0 +1,101 @@
+# Replay Riot
+
+**Cooperate with your past selves — and Reddit's time-clones — to escape the Clocktower.**
+
+Replay Riot is a deterministic 2D time-clone puzzle-platformer built for Reddit using **Devvit Web**, **Phaser 4**, **TypeScript**, **Hono**, and **Redis**. Every attempt is recorded at 60 Hz as a bitmask input stream: rewind and your previous runs materialize alongside you as translucent echo clones that hold switches, extend energy bridges, shut down lasers, and bait patrolling sentinels.
+
+---
+
+## Core Time-Clone Mechanic
+
+1. **Attempt 1 (Record Clone):** Navigate to a pressure plate, laser cutoff, or decoy perch, then press **Record Clone (`R`)**.
+2. **Attempt 2+ (Synchronize):** Your previous attempts replay frame-for-frame alongside you from the chamber spawn. Hold gates open together, stabilize disappearing stone bridges, collect the Chrono-Key, and escape through the unlocked exit portal.
+3. **Reddit Community Ghosts:** Recruit recorded ghost clones shared by other Redditors into your squad, upvote helpful ghosts, race ghost replays on per-chamber leaderboards, or publish your victory scorecard straight into the post's Reddit comment thread.
+
+---
+
+## Controls
+
+| Action | Keyboard | Touch / On-Screen |
+| :--- | :--- | :--- |
+| Move Left / Right | `A` / `D` or `←` / `→` | Bottom-left directional buttons |
+| Jump (variable height) | `W`, `↑`, or `Space` | Bottom-right Jump button |
+| Record Clone & Rewind | `R` | `Record Clone (R)` HUD pill |
+| Reset All Clones | UI Button | `Full Reset` HUD pill |
+
+---
+
+## Features
+
+- **19 Distinct Campaign Chambers Across 10 Biomes:** Progress from single-switch tutorials (`Clocktower Courtyard`) through disappearing bridges (`Bell Sanctum`, `Void Causeway`), crate mechanics (`Gearwork Foundry`), key vaults (`Crystal Caverns`), sentinel distraction puzzles (`Forbidden Archives`, `Phantom Catacombs`), and 3-clone finale gauntlets (`Sovereign Throne`).
+- **Deterministic 60 Hz Physics Engine (`src/shared/simulation.ts`):** Identical shared simulation logic drives client gameplay, ghost playback, replay scrubbing, and headless solvability tests.
+- **Reddit-Native Social Loops (`src/server/routes/api.ts`):**
+  - Per-chamber leaderboards backed by Redis with watchable ghost + winning input replays.
+  - Community Relay Ghosts that can be recruited directly into a player's active run or upvoted.
+  - One-click posting of helpful ghosts and star scorecards to the Reddit post comments via `reddit.submitComment`.
+  - UTC-date-keyed daily player activity (`stats:<YYYY-MM-DD>:players`), daily streak tracking, Spirit Ink, biome Relics, and unlockable runner skins.
+- **Dedicated Feed Inline Splash (`splash.html`) + Expanded Game View (`game.html`):** Keeps the initial Reddit feed load fast before launching the full Phaser canvas.
+
+### Player-made chambers (`Create`)
+
+- A grid editor (24×13 cells) for stone, one-way ledges, switches, lasers, the exit and the start point. A laser turns off while every switch of its colour is held; the portal opens while every switch is held.
+- **Test & Publish:** the creator must beat their own chamber first. That run (clones + inputs) becomes the official solution, and the server replays it with the shared engine before it creates the post, so every published chamber is provably solvable.
+- Each chamber gets its own Reddit post (`postData.kind = 'custom'`), its own leaderboard, a clear counter, and a "Watch Creator's Run" spoiler. Limit: 5 publishes per creator per day.
+
+### Daily Relay Chain (automatic)
+
+- `devvit.json → scheduler.tasks.daily-challenge` runs at 00:05 UTC: it opens today's post and freezes yesterday's board. The mod menu item and the install trigger reuse the same idempotent path, so a day never gets two posts.
+- **The relay:** clone slot 1 on the daily is a community ghost, snapshotted at rollover. It is the most-upvoted ghost for that chamber that actually does a job when replayed alone (holds a switch, baits a sentinel or grabs the key). Redditors rank before seeded bots, and a bot relay is the fallback. Ghosts only work on the chamber they were recorded on, so candidates are always picked per chamber. Players can swap in another ghost for that chamber via **Ghosts → Use as Relay**.
+- Only runs that include a community ghost (matched by recorded inputs) count for the daily board. Upvotes are one per Redditor per ghost.
+
+### Reddit-native rewards
+
+- **Live scoreboard comment:** a stickied comment on each daily post is edited as the top 5 changes. At rollover it becomes "Final results", and a results comment is posted ("Fastest: u/x in 2 clones (12.40s)") that links today's chamber.
+- **User flair:** e.g. `⏳ 7-Day Riot · 🏁 12 Clears`, coloured by streak tier. It is applied only when it changes, and never replaces flair a user or mod set themselves. Players can turn it off in Settings.
+- Needs the app account to be a moderator with flair + posts permissions (for flair and stickying). Without that, these steps log a warning and gameplay is unaffected.
+
+### First 30 seconds
+
+- New players start in a guided tutorial. **R only works while standing on the switch**, then the next attempt starts immediately so they watch their clone hold the switch while they walk out. Falls retry instantly without saving a junk clone.
+
+### Mobile & feel
+
+- **Always landscape on phones:** the Reddit app keeps its WebView in portrait, so on touch devices with a portrait viewport `src/client/layout.ts` rotates the whole stage 90°. You play with the phone held sideways. Real landscape (or rotation unlocked) needs no rotation. Phaser runs in `Scale.NONE` and the layout code sizes the canvas itself, because rotated elements report swapped sizes. Editor touches are mapped back through the rotation (`clientToGame`).
+- **Walls to the screen edges:** the canvas covers the whole screen, and the camera frames each chamber's real extent: its outer walls (or the runner's x-limits, whichever reaches further) span the screen width, and its lowest floor sits on the bottom edge. Backdrop art fills the height above. The camera only narrows the view on screens so wide that the exit, key, sentinels or spawn would leave the top edge. The editor frames its 24×13 grid the same way, keeping every row below the toolbar.
+- **Nothing docked at the bottom:** Record Clone and Full Reset sit in the top HUD next to the clone slots. On touch screens, glass ◀ ▶ and Jump float over the bottom corners. The HUD is floating pills, not a full-width bar.
+- **Main screen (after Play):** a horizontal chamber carousel. The current chamber is large in the middle (today's relay, the post's player-made chamber, or Lv 1 "Start here" for new players), with earlier chambers stacked left and later ones right. Browse by swipe (one chamber per swipe, mapped through the landscape rotation on phones), arrows, ←/→ or mouse wheel; tap a side card to centre it, and tap the centre card or press Enter to play. Picking the loaded chamber resumes it with its clones. ✕ closes the game (`exitExpandedMode`) and returns to the post's PLAY screen; Reddit only allows that from a tap, so Esc does nothing on this page. Under the carousel, one row of glass tiles holds everything else: Ghosts & Ranks, Create, Collection, How it works and Settings. Pages opened from there (and from the splash shortcuts) return to the main screen when closed. The loading screen stays up until both the sprites and the player's data are ready, then hands off straight to the first screen, so nothing flashes in between and every page shows real data (6 s fallback). Replays return to where they were started: leaderboard → leaderboard, result → result, creator's run → hints. Reddit actions (post scorecard, share clone or ghost) lock after one send, so a double tap can't post twice.
+- **Run HUD:** only run controls (clone slots, Record, Reset), the timer, chamber hints (?), sound (wide screens) and **Home**, which returns to the main screen.
+- **Compact screens** (stage ≤ 760px wide or ≤ 500px tall): Record and Reset shorten to "Record" and ↺, Home becomes an icon, and the editor's two toolbars merge into one icon row.
+- **One glass button style:** every in-game action shares the frosted-glass look of ◀ ▶ / Jump. That covers Record, Reset, the HUD buttons, the main-screen tiles, the editor tools and actions, and the carousel's arrows and close. Colour is kept only where it means something: Record has Jump's cyan rim and turns gold while you stand on a switch, gold also marks the selected tool and Publish, and Create has a gold rim. Touch controls They use `touch-action: none` and support multi-touch (hold → while tapping Jump). The tutorial says "tap Record" on touch.
+- Game pacing uses the real frame time (`game.loop.rawDelta`), so 30fps devices (e.g. iOS Low Power Mode) don't play in slow motion. The simulation itself still steps in fixed 1/60s ticks.
+- **Loading screen:** a progress bar tracks asset downloads, then sprite processing (`createTextureSteps`, one step per frame so the page repaints instead of freezing).
+- **Clone assist:** when a clone lands on a switch you get a distinct chime, a ring burst, a CLONE!/RELAY! tag, a pop on the clone and a glow on its HUD slot. If that opens the exit, the escape modal waits a beat so the moment is seen.
+- UI icons are inline SVGs (no emoji), so they render the same on every platform.
+
+### Server-verified runs
+
+- Leaderboard boards are re-verified once per engine version (`LEADERBOARD_ENGINE_VERSION` in `src/shared/leaderboard.ts`). Stored runs that no longer reach the exit are dropped, and attempts, time and stars are recomputed from the replay. Bump the version whenever physics or chamber layouts change.
+- Watching a replay: the runner steps into the portal, the bar shows "✓ Escaped · time · clones · stars", and the replay loops. A replay that can't reach the exit stops with a message instead of looping. Run controls are hidden while watching.
+
+- Every escape is replayed on the server (`verifyRun`). Attempts, time (from ticks) and stars come from that replay, not the client. Untrusted payloads go through runtime guards (`src/shared/guards.ts`).
+
+---
+
+## Project Structure
+
+- `src/shared/` — Shared deterministic 60 Hz simulation (`simulation.ts`), 19 campaign levels (`levels.ts`), seeded dev bot presets & physics solver (`presets.ts`), API contracts (`api.ts`), chamber editor model + compiler (`editor.ts`), daily rotation / relay pick / scoreboard text (`daily.ts`), flair rules (`flair.ts`), tutorial steps (`tutorial.ts`), and input guards (`guards.ts`).
+- `src/client/` — Entrypoints (`splash.html`, `game.html`), Phaser scenes (`Boot.ts`, `Preloader.ts`, `Game.ts`), procedural + sheet asset loaders (`AssetGenerator.ts`), Web Audio synthesizer (`SoundManager.ts`), and HUD/modals/editor chrome (`GameUI.ts`, `GameController.ts`).
+- `src/server/` — Hono backend API (`routes/api.ts`), scheduler task (`routes/scheduler.ts`), Redis/Reddit helpers (`core/store.ts`, `core/daily.ts`, `core/customLevels.ts`, `core/flair.ts`), Devvit lifecycle endpoints (`index.ts`), and tests (`simulation.test.ts`, `community.test.ts`).
+
+---
+
+## Development & Verification Commands
+
+Requires **Node.js 24+** (`engines.node >= 24.0.0`).
+
+- `npm install` — Install dependencies
+- `npm run test:types` — Type-check TypeScript project references (`tsc --build`)
+- `npm run lint` — Run ESLint across `src/**/*.{ts,tsx}`
+- `npm run build` — Build client (`splash.html`, `game.html`) and server bundles with Vite
+- `for f in simulation community; do ./node_modules/.bin/esbuild src/server/$f.test.ts --bundle --platform=node --format=esm --outfile=/tmp/$f.test.mjs; done && node --test /tmp/simulation.test.mjs /tmp/community.test.mjs` — Run the engine + 19-chamber solvability suite and the editor / relay / flair / tutorial suite
+- `npm run dev` — Launch Devvit live playtest on Reddit (`devvit playtest`)
