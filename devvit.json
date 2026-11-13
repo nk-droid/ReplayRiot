@@ -1,6 +1,21 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
   "name": "replay-riot",
+  "server": {
+    "dir": "dist/server",
+    "entry": "index.cjs"
+  },
+  "menu": {
+    "items": [
+      {
+        "label": "Post Replay Riot Challenge",
+        "description": "Create a new Replay Riot post in this subreddit",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/post-create"
+      }
+    ]
+  },
   "scripts": {
     "build": "vite build",
     "dev": "vite build --watch"

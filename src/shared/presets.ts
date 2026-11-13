@@ -5,8 +5,9 @@ import {
   INPUT_RIGHT,
   type GhostRun,
   type InputBitmask,
+  type LeaderboardEntry,
 } from './api';
-import type { LevelDef } from './levels';
+import { getLevelById, type LevelDef } from './levels';
 import {
   ACTOR_WIDTH,
   buildGhostRunFromState,
@@ -833,4 +834,57 @@ export const solveLevelWithScript = (
     escaped: finalSim.status === 'escaped',
     failReason: finalSim.failReason,
   };
+};
+
+export const buildSeedLeaderboard = (): LeaderboardEntry[] => {
+  const day1Level = getLevelById('clocktower-day1');
+  const day1Sol = solveCampaignLevel(day1Level);
+
+  const day1Ghost1: GhostRun = {
+    ...day1Sol.ghostRuns[0]!,
+    author: '[BOT] Clockwork Echo',
+  };
+  const day1Ghost2: GhostRun = {
+    ...day1Sol.ghostRuns[1]!,
+    author: '[BOT] Sanctum Relay',
+  };
+
+  return [
+    {
+      rank: 1,
+      username: '[BOT] Clockwork Echo',
+      levelId: 'clocktower-day1',
+      attempts: 3,
+      timeMs: Math.round((day1Sol.ticks / 60) * 1000),
+      moves: 10,
+      stars: 3,
+      skinId: 'chrono-mage',
+      ghostRuns: [day1Ghost1, day1Ghost2],
+      winningInputs: day1Sol.winningInputs,
+    },
+    {
+      rank: 2,
+      username: '[BOT] Sanctum Relay',
+      levelId: 'clocktower-day1',
+      attempts: 3,
+      timeMs: Math.round((day1Sol.ticks / 60) * 1000) + 800,
+      moves: 11,
+      stars: 3,
+      skinId: 'cyber-cat',
+      ghostRuns: [day1Ghost1, day1Ghost2],
+      winningInputs: day1Sol.winningInputs,
+    },
+    {
+      rank: 3,
+      username: '[BOT] Archive Guide',
+      levelId: 'clocktower-day1',
+      attempts: 4,
+      timeMs: Math.round((day1Sol.ticks / 60) * 1000) + 1900,
+      moves: 13,
+      stars: 2,
+      skinId: 'void-knight',
+      ghostRuns: [day1Ghost1, day1Ghost2],
+      winningInputs: day1Sol.winningInputs,
+    },
+  ];
 };

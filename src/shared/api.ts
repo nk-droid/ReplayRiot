@@ -37,3 +37,74 @@ export type RelicId =
   | 'phantom-lantern'
   | 'alchemical-vial'
   | 'sovereign-crown';
+
+export type PlayerProfile = {
+  username: string;
+  streak: number;
+  lastPlayedDate?: string;
+  spiritInk: number;
+  mapFragments: number;
+  starsByLevel: Record<string, number>;
+  bestTimeMsByLevel: Record<string, number>;
+  bestAttemptsByLevel: Record<string, number>;
+  unlockedRelics: RelicId[];
+  unlockedSkins: SkinId[];
+  selectedSkin: SkinId;
+};
+
+export type LeaderboardEntry = {
+  rank: number;
+  username: string;
+  levelId: string;
+  attempts: number;
+  timeMs: number;
+  moves: number;
+  stars: number;
+  skinId: SkinId;
+  ghostRuns: GhostRun[];
+  winningInputs: number[];
+};
+
+export type PostKind = 'chamber' | 'none';
+
+export type InitResponse = {
+  type: 'init';
+  postId: string;
+  username: string;
+  dailyLevelId: string;
+  playersToday: number;
+  communityGoalProgress: number;
+  profile: PlayerProfile;
+  leaderboard: LeaderboardEntry[];
+  postKind: PostKind;
+};
+
+export type ErrorResponse = {
+  status: 'error';
+  message: string;
+};
+
+export type SubmitRunRequest = {
+  levelId: string;
+  attempts: number;
+  timeMs: number;
+  moves: number;
+  stars: number;
+  skinId: SkinId;
+  ghostRuns: GhostRun[];
+  winningInputs: number[];
+};
+
+export type SubmitRunResponse = {
+  type: 'submit-run';
+  profile: PlayerProfile;
+  leaderboard: LeaderboardEntry[];
+  inkEarned: number;
+  fragmentEarned: number;
+  newlyUnlockedRelic: RelicId | null;
+  newlyUnlockedSkin: SkinId | null;
+  /** Server-verified stats from replaying the run (authoritative). */
+  attempts: number;
+  timeMs: number;
+  stars: number;
+};

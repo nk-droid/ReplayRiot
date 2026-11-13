@@ -18,6 +18,8 @@ import {
 
 export const TICK_RATE = 60;
 export const DT = 1 / TICK_RATE;
+/** Upper bound for a single recorded run (90s); keeps server-side replays cheap. */
+export const MAX_RUN_TICKS = TICK_RATE * 90;
 export const ACTOR_WIDTH = 28;
 export const ACTOR_HEIGHT = 38;
 export const MOVE_SPEED = 235;
@@ -699,6 +701,36 @@ export const buildGhostRunFromState = (
 
 export const ticksToMs = (ticks: number): number =>
   Math.round((ticks * 1000) / TICK_RATE);
+
+export type RunVerification = {
+  escaped: boolean;
+  ticks: number;
+  failReason: string;
+};
+
+/**
+ * Replays a submitted run from spawn with the exact same deterministic engine
+ * the client used. This is the source of truth for escapes and times.
+ */
+export const verifyRun = (
+  level: LevelDef,
+  ghostRuns: GhostRun[],
+  winningInputs: InputBitmask[]
+): RunVerification => {
+  const sim = createInitialSimulation(level, ghostRuns);
+  for (const input of winningInputs) {
+    if (sim.status !== 'running') break;
+    stepSimulation(sim, input);
+  }
+  return {
+    escaped: sim.status === 'escaped',
+    ticks: sim.tick,
+    failReason:
+      sim.status === 'escaped'
+        ? ''
+        : sim.failReason || 'Run ended before reaching the exit',
+  };
+};
 
 export const calculateStars = (
   level: LevelDef,

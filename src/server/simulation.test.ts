@@ -7,7 +7,7 @@ import {
   createInitialSimulation,
   stepSimulation,
 } from '../shared/simulation';
-import { solveCampaignLevel } from '../shared/presets';
+import { buildSeedLeaderboard, solveCampaignLevel } from '../shared/presets';
 
 void describe('Replay Riot Deterministic Time-Clone Engine', () => {
   void it('records player inputs and deterministically replays them as a Ghost Clone', () => {
@@ -31,6 +31,28 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
     assert.equal(sim2.ghosts.length, 1);
     assert.equal(sim2.ghosts[0]!.x, finalXAttempt1);
     assert.equal(sim2.ghosts[0]!.y, finalYAttempt1);
+  });
+
+  void it('builds seed leaderboard whose recorded inputs deterministically escape', () => {
+    const lb = buildSeedLeaderboard();
+    assert.ok(lb.length >= 3);
+    for (const entry of lb) {
+      assert.ok(
+        entry.username.startsWith('[BOT]'),
+        `Seeded leaderboard entry should be clearly labelled as a bot: ${entry.username}`
+      );
+      const level = getLevelById(entry.levelId);
+      const sim = createInitialSimulation(level, entry.ghostRuns);
+      for (const inp of entry.winningInputs) {
+        if (sim.status !== 'running') break;
+        stepSimulation(sim, inp);
+      }
+      assert.equal(
+        sim.status,
+        'escaped',
+        `Seed leaderboard entry for ${entry.username} should deterministically escape`
+      );
+    }
   });
 
   void it('provides 19 distinct, geometrically sound chambers all genuinely solvable under real physics', () => {

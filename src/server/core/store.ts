@@ -1,0 +1,127 @@
+import { context, reddit, redis } from '@devvit/web/server';
+import type { LeaderboardEntry, PlayerProfile, SkinId } from '../../shared/api';
+import { buildSeedLeaderboard } from '../../shared/presets';
+
+export const ALL_SKINS: SkinId[] = [
+  'hooded-runner',
+  'cyber-cat',
+  'chrono-mage',
+  'void-knight',
+];
+
+const LEADERBOARD_PER_LEVEL = 10;
+
+export type Runner = {
+  /** Display form, e.g. "u/name". */
+  name: string;
+  /** Raw Reddit username, or null for logged-out viewers. */
+  raw: string | null;
+};
+
+export const getRunner = async (): Promise<Runner> => {
+  const raw = (await reddit.getCurrentUsername()) ?? null;
+  return { name: raw ? `u/${raw}` : 'u/TimeRunner', raw };
+};
+
+export const postUrlFor = (postId: string): string =>
+  `https://www.reddit.com/r/${context.subredditName}/comments/${postId.replace(/^t3_/, '')}/`;
+
+export const createDefaultProfile = (username: string): PlayerProfile => ({
+  username,
+  streak: 0,
+  spiritInk: 100,
+  mapFragments: 1,
+  starsByLevel: {},
+  bestTimeMsByLevel: {},
+  bestAttemptsByLevel: {},
+  unlockedRelics: ['echo-hourglass'],
+  unlockedSkins: [...ALL_SKINS],
+  selectedSkin: 'hooded-runner',
+});
+
+export const getProfile = async (username: string): Promise<PlayerProfile> => {
+  try {
+    const raw = await redis.get(`profile:${username}`);
+    if (raw) {
+      const parsed: PlayerProfile = JSON.parse(raw);
+      const merged = { ...createDefaultProfile(username), ...parsed };
+      return { ...merged, unlockedSkins: [...ALL_SKINS] };
+    }
+  } catch (err) {
+    console.error('Failed to parse profile from redis:', err);
+  }
+  return createDefaultProfile(username);
+};
+
+export const saveProfile = async (profile: PlayerProfile): Promise<void> => {
+  await redis.set(`profile:${profile.username}`, JSON.stringify(profile));
+};
+
+const LEADERBOARD_KEY = 'leaderboard:global';
+
+const readLeaderboard = async (
+  key: string
+): Promise<LeaderboardEntry[] | null> => {
+  try {
+    const raw = await redis.get(key);
+    if (!raw) return null;
+    const parsed: LeaderboardEntry[] = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch (err) {
+    console.error(`Failed to read leaderboard ${key}:`, err);
+  }
+  return null;
+};
+
+/** Best runs for every campaign chamber (seeded until real runs land). */
+export const getLeaderboard = async (): Promise<LeaderboardEntry[]> => {
+  const global = (await readLeaderboard(LEADERBOARD_KEY)) ?? [];
+  return global.length > 0 ? global : buildSeedLeaderboard();
+};
+
+const rankEntries = (entries: LeaderboardEntry[]): LeaderboardEntry[] => {
+  const byLevel = new Map<string, LeaderboardEntry[]>();
+  for (const entry of entries) {
+    const bucket = byLevel.get(entry.levelId) ?? [];
+    bucket.push(entry);
+    byLevel.set(entry.levelId, bucket);
+  }
+  const combined: LeaderboardEntry[] = [];
+  for (const [, bucket] of byLevel) {
+    bucket.sort((a, b) =>
+      a.attempts !== b.attempts ? a.attempts - b.attempts : a.timeMs - b.timeMs
+    );
+    combined.push(
+      ...bucket
+        .slice(0, LEADERBOARD_PER_LEVEL)
+        .map((item, idx) => ({ ...item, rank: idx + 1 }))
+    );
+  }
+  return combined;
+};
+
+/** Upserts a player's best run (fewest attempts, then fastest). */
+export const saveLeaderboardEntry = async (
+  entry: LeaderboardEntry
+): Promise<LeaderboardEntry[]> => {
+  const existing =
+    (await readLeaderboard(LEADERBOARD_KEY)) ?? buildSeedLeaderboard();
+  const previous = existing.find(
+    (e) => e.username === entry.username && e.levelId === entry.levelId
+  );
+  const isBetter =
+    !previous ||
+    entry.attempts < previous.attempts ||
+    (entry.attempts === previous.attempts && entry.timeMs < previous.timeMs);
+  const next = isBetter
+    ? [
+        ...existing.filter(
+          (e) => !(e.username === entry.username && e.levelId === entry.levelId)
+        ),
+        entry,
+      ]
+    : existing;
+  const ranked = rankEntries(next);
+  await redis.set(LEADERBOARD_KEY, JSON.stringify(ranked));
+  return ranked;
+};

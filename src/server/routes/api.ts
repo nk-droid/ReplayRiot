@@ -1,0 +1,219 @@
+import { Hono } from 'hono';
+import { context, redis } from '@devvit/web/server';
+import type {
+  ErrorResponse,
+  InitResponse,
+  LeaderboardEntry,
+  PostKind,
+  SubmitRunResponse,
+} from '../../shared/api';
+import { previousUtcDate, utcDateString } from '../../shared/dates';
+import {
+  isRecord,
+  parseGhostRuns,
+  parseInputs,
+  sanitizeText,
+} from '../../shared/guards';
+import { DEFAULT_LEVEL_ID, LEVELS, type LevelDef } from '../../shared/levels';
+import { buildSeedLeaderboard } from '../../shared/presets';
+import {
+  calculateStars,
+  MAX_RUN_TICKS,
+  ticksToMs,
+  verifyRun,
+} from '../../shared/simulation';
+import {
+  ALL_SKINS,
+  createDefaultProfile,
+  getLeaderboard,
+  getProfile,
+  getRunner,
+  saveLeaderboardEntry,
+  saveProfile,
+} from '../core/store';
+
+export const api = new Hono();
+
+const fail = (message: string): ErrorResponse => ({ status: 'error', message });
+
+const readJson = async (req: {
+  json: () => Promise<unknown>;
+}): Promise<unknown> => {
+  try {
+    return await req.json();
+  } catch {
+    return null;
+  }
+};
+
+const campaignLevel = (levelId: string): LevelDef | null =>
+  LEVELS.find((lvl) => lvl.id === levelId) ?? null;
+
+const isSkinId = (value: unknown): value is (typeof ALL_SKINS)[number] =>
+  typeof value === 'string' && ALL_SKINS.some((s) => s === value);
+
+api.get('/init', async (c) => {
+  const postId = context.postId ?? 'local-post';
+
+  try {
+    const runner = await getRunner();
+    const todayUtc = utcDateString();
+    const [profile, rawPlayersToday, rawClears, boundLevelId] =
+      await Promise.all([
+        getProfile(runner.name),
+        redis.get(`stats:${todayUtc}:players`),
+        redis.get('stats:communityClears'),
+        context.postId
+          ? redis.get(`post:level:${context.postId}`)
+          : Promise.resolve(undefined),
+      ]);
+
+    const postKind: PostKind = boundLevelId ? 'chamber' : 'none';
+    const leaderboard = await getLeaderboard();
+    const playersToday = rawPlayersToday ? parseInt(rawPlayersToday, 10) : 0;
+    const communityClears = rawClears ? parseInt(rawClears, 10) : 0;
+
+    return c.json<InitResponse>({
+      type: 'init',
+      postId,
+      username: runner.name,
+      dailyLevelId: boundLevelId ?? DEFAULT_LEVEL_ID,
+      playersToday,
+      communityGoalProgress: Math.min(100, communityClears * 5),
+      profile,
+      leaderboard,
+      postKind,
+    });
+  } catch (error) {
+    console.error(`API Init Error for post ${postId}:`, error);
+    const fallbackUsername = 'u/TimeRunner';
+    return c.json<InitResponse>({
+      type: 'init',
+      postId,
+      username: fallbackUsername,
+      dailyLevelId: DEFAULT_LEVEL_ID,
+      playersToday: 0,
+      communityGoalProgress: 0,
+      profile: createDefaultProfile(fallbackUsername),
+      leaderboard: buildSeedLeaderboard(),
+      postKind: 'none',
+    });
+  }
+});
+
+/**
+ * Every escape is replayed on the server with the shared deterministic engine.
+ * Attempts, time and stars come from that replay, never from the client.
+ */
+api.post('/submit-run', async (c) => {
+  try {
+    const body = await readJson(c.req);
+    if (!isRecord(body)) return c.json(fail('Malformed run'), 400);
+
+    const level = campaignLevel(sanitizeText(body.levelId, 60));
+    if (!level) return c.json(fail('Unknown chamber'), 400);
+
+    const ghostRuns = parseGhostRuns(
+      body.ghostRuns,
+      level.maxClones,
+      MAX_RUN_TICKS
+    );
+    const winningInputs = parseInputs(body.winningInputs, MAX_RUN_TICKS);
+    if (!ghostRuns || !winningInputs) return c.json(fail('Malformed run'), 400);
+
+    const verified = verifyRun(level, ghostRuns, winningInputs);
+    if (!verified.escaped) {
+      return c.json(fail('That run could not be verified on replay.'), 400);
+    }
+
+    const runner = await getRunner();
+    const attempts = ghostRuns.length + 1;
+    const timeMs = ticksToMs(verified.ticks);
+    const stars = calculateStars(level, attempts, timeMs);
+    const moves =
+      typeof body.moves === 'number' && Number.isFinite(body.moves)
+        ? Math.max(1, Math.min(9999, Math.round(body.moves)))
+        : 1;
+
+    const profile = await getProfile(runner.name);
+    const prevStars = profile.starsByLevel[level.id] ?? 0;
+    const isFirstClear = prevStars === 0;
+    profile.starsByLevel[level.id] = Math.max(prevStars, stars);
+
+    const prevBestTime = profile.bestTimeMsByLevel[level.id];
+    if (prevBestTime === undefined || timeMs < prevBestTime) {
+      profile.bestTimeMsByLevel[level.id] = timeMs;
+    }
+    const prevBestAttempts = profile.bestAttemptsByLevel[level.id];
+    if (prevBestAttempts === undefined || attempts < prevBestAttempts) {
+      profile.bestAttemptsByLevel[level.id] = attempts;
+    }
+
+    // UTC daily streak
+    const todayUtc = utcDateString();
+    if (profile.lastPlayedDate && profile.lastPlayedDate !== todayUtc) {
+      profile.streak =
+        profile.lastPlayedDate === previousUtcDate(todayUtc)
+          ? profile.streak + 1
+          : 1;
+    } else if (!profile.lastPlayedDate) {
+      profile.streak = Math.max(1, profile.streak);
+    }
+    profile.lastPlayedDate = todayUtc;
+
+    const inkEarned = isFirstClear ? 50 : 20;
+    const fragmentEarned = isFirstClear ? 1 : 0;
+    profile.spiritInk += inkEarned;
+    profile.mapFragments += fragmentEarned;
+
+    let newlyUnlockedRelic = null;
+    if (!profile.unlockedRelics.includes(level.rewardRelicId)) {
+      profile.unlockedRelics.push(level.rewardRelicId);
+      newlyUnlockedRelic = level.rewardRelicId;
+    }
+    let newlyUnlockedSkin = null;
+    if (
+      level.rewardSkinId &&
+      !profile.unlockedSkins.includes(level.rewardSkinId)
+    ) {
+      profile.unlockedSkins.push(level.rewardSkinId);
+      newlyUnlockedSkin = level.rewardSkinId;
+    }
+
+    const entry: LeaderboardEntry = {
+      rank: 1,
+      username: runner.name,
+      levelId: level.id,
+      attempts,
+      timeMs,
+      moves,
+      stars,
+      skinId: isSkinId(body.skinId) ? body.skinId : profile.selectedSkin,
+      ghostRuns,
+      winningInputs,
+    };
+
+    const [leaderboard] = await Promise.all([
+      saveLeaderboardEntry(entry),
+      saveProfile(profile),
+      redis.incrBy(`stats:${todayUtc}:players`, 1),
+      redis.incrBy('stats:communityClears', 1),
+    ]);
+
+    return c.json<SubmitRunResponse>({
+      type: 'submit-run',
+      profile,
+      leaderboard,
+      inkEarned,
+      fragmentEarned,
+      newlyUnlockedRelic,
+      newlyUnlockedSkin,
+      attempts,
+      timeMs,
+      stars,
+    });
+  } catch (error) {
+    console.error('Submit run error:', error);
+    return c.json(fail('Failed to submit run'), 400);
+  }
+});
