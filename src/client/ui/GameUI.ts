@@ -1,9 +1,12 @@
 import { context, showToast } from '@devvit/web/client';
-import type { GhostRun, RelicId } from '../../shared/api';
+import type { GhostRun, RelicId, SkinId } from '../../shared/api';
 import { LEVELS, type LevelDef } from '../../shared/levels';
 import { isActorOnSwitch, type SimulationState } from '../../shared/simulation';
 import { getStageLayout, onStageLayout, requestStageLayout } from '../layout';
-import { relicPreviewDataUrls } from '../assets/AssetGenerator';
+import {
+  relicPreviewDataUrls,
+  skinPreviewDataUrls,
+} from '../assets/AssetGenerator';
 import { soundManager } from '../audio/SoundManager';
 import {
   gameController,
@@ -18,6 +21,7 @@ const SVG_ICONS = {
   reset: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5v4h4"/><path d="M3.05 10a5.5 5.5 0 1 0 .9-5.5L2.5 7.5"/></svg>`,
   atlas: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="1.5 3.5 5.5 1.5 10.5 3.5 14.5 1.5 14.5 12.5 10.5 14.5 5.5 12.5 1.5 14.5 1.5 3.5"/><line x1="5.5" y1="1.5" x2="5.5" y2="12.5"/><line x1="10.5" y1="3.5" x2="10.5" y2="14.5"/></svg>`,
   trophy: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2h7v4a3.5 3.5 0 0 1-7 0V2z"/><path d="M4.5 3.5H2.5v1.5a2 2 0 0 0 2 2"/><path d="M11.5 3.5h2v1.5a2 2 0 0 1-2 2"/><line x1="8" y1="9.5" x2="8" y2="13"/><line x1="5" y1="13.5" x2="11" y2="13.5"/></svg>`,
+  collection: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5l5.5 3.2v6.6L8 14.5 2.5 11.3V4.7L8 1.5z"/><polyline points="2.7 4.8 8 8 13.3 4.8"/><line x1="8" y1="14.5" x2="8" y2="8"/></svg>`,
   help: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 5.8a2 2 0 1 1 2.9 1.8c-.7.4-1.1.9-1.1 1.7"/><circle cx="8" cy="12.2" r="0.6" fill="currentColor"/></svg>`,
   volumeOn: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="8 2.5 4.2 5.5 1.8 5.5 1.8 10.5 4.2 10.5 8 13.5 8 2.5"/><path d="M11 5.5a3.5 3.5 0 0 1 0 5"/><path d="M13 3.5a6.3 6.3 0 0 1 0 9"/></svg>`,
   volumeOff: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="8 2.5 4.2 5.5 1.8 5.5 1.8 10.5 4.2 10.5 8 13.5 8 2.5"/><line x1="14" y1="5.5" x2="10" y2="10.5"/><line x1="10" y1="5.5" x2="14" y2="10.5"/></svg>`,
@@ -39,6 +43,8 @@ const SVG_ICONS = {
   flame: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M8 14.5c2.8 0 4.5-1.9 4.5-4.4 0-2.9-2.4-4.3-3.2-7.6-1.7 1.3-2.4 3-2.3 4.6-.8-.5-1.4-1.3-1.6-2.3C4.2 6.1 3.5 7.9 3.5 9.8c0 2.7 1.8 4.7 4.5 4.7z"/></svg>`,
   users: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5.5" r="2.5"/><path d="M1.5 13.5a4.5 4.5 0 0 1 9 0"/><path d="M10.5 3.2a2.5 2.5 0 0 1 0 4.6M12 9.3a4.5 4.5 0 0 1 2.5 4.2"/></svg>`,
   keyboard: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8.5" rx="1.5"/><path d="M4 7h.5M7 7h.5M10 7h.5M4.5 10h7"/></svg>`,
+  outfit: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 2 1.5 4.5 3 7.5l1.5-.8V14h7V6.7l1.5.8 1.5-3-4-2.5a2.5 2.5 0 0 1-5 0z"/></svg>`,
+  lock: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="7" width="10" height="7.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>`,
   home: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7.5 8 2.5l6 5"/><path d="M3.8 6.2v7.3h3V10h2.4v3.5h3V6.2"/></svg>`,
 };
 
@@ -88,6 +94,38 @@ const RELIC_META: Record<RelicId, { name: string; desc: string }> = {
     desc: 'The apex crown of time recovered from the Final Sanctum.',
   },
 };
+
+const SKIN_META: Array<{
+  id: SkinId;
+  name: string;
+  desc: string;
+  accent: string;
+}> = [
+  {
+    id: 'hooded-runner',
+    name: 'Hooded Runner',
+    desc: 'White clocktower hood & crimson scarf.',
+    accent: '#ff2a55',
+  },
+  {
+    id: 'cyber-cat',
+    name: 'Neon Cyber-Cat',
+    desc: 'Glowing cyan visor goggles & neon ears.',
+    accent: '#00f5d4',
+  },
+  {
+    id: 'chrono-mage',
+    name: 'Chrono Mage',
+    desc: 'Arcane violet spire hat & golden eyes.',
+    accent: '#ffbe0b',
+  },
+  {
+    id: 'void-knight',
+    name: 'Void Rift Knight',
+    desc: 'Crystalline shadow helm & starlight cloak.',
+    accent: '#4cc9f0',
+  },
+];
 
 const formatTimeMs = (ms: number): string => {
   const totalSec = Math.max(0, ms / 1000);
@@ -196,7 +234,7 @@ export class GameUI {
     this.timerEl.textContent = '00:00.0';
     rightGroup.appendChild(this.timerEl);
 
-    // Navigation (chambers, ranks, settings) lives on the
+    // Navigation (chambers, ranks, collection, settings) lives on the
     // main screen; during a run the bar keeps only hints, sound and Home.
     const helpBtn = document.createElement('button');
     helpBtn.type = 'button';
@@ -226,7 +264,7 @@ export class GameUI {
     homeBtn.type = 'button';
     homeBtn.className = 'rr-icon-btn rr-home-btn';
     homeBtn.innerHTML = `${SVG_ICONS.home}<span>Home</span>`;
-    homeBtn.title = 'Main screen: chambers, ranks, settings';
+    homeBtn.title = 'Main screen: chambers, ranks, collection';
     homeBtn.setAttribute('aria-label', 'Home');
     homeBtn.addEventListener('click', () => this.openChambersPage());
     rightGroup.appendChild(homeBtn);
@@ -937,6 +975,11 @@ export class GameUI {
           this.openFromMain(() => this.openLeaderboardModal('leaderboard')),
       },
       {
+        icon: SVG_ICONS.collection,
+        label: 'Collection',
+        action: () => this.openFromMain(() => this.openCollectionModal()),
+      },
+      {
         icon: SVG_ICONS.help,
         label: 'How it works',
         action: () => this.openFromMain(() => this.openBriefingModal()),
@@ -1252,6 +1295,113 @@ export class GameUI {
     this.modalContainer.appendChild(card);
   }
 
+  // Modal 6: Collection (Relics & Character Skins)
+  public openCollectionModal(): void {
+    soundManager.playUiClick();
+    gameController.pausedForModal = true;
+    this.beginModal();
+
+    const card = document.createElement('div');
+    card.className = 'rr-modal-card wide';
+
+    card.innerHTML = `
+      <div class="rr-modal-header-bar">
+        <div>
+          <h2 class="rr-modal-title">Clocktower Collection & Skins</h2>
+          <p class="rr-modal-subtitle">Equip runner skins and inspect ancient time relics recovered from your runs.</p>
+        </div>
+        <div class="rr-streak-badges">
+          <span class="rr-badge-Pill">${SVG_ICONS.gem}${gameController.profile.spiritInk} Spirit Ink</span>
+          <span class="rr-badge-Pill">${SVG_ICONS.atlas}${gameController.profile.mapFragments} Map Pieces</span>
+        </div>
+      </div>
+    `;
+
+    this.attachModalCloseButton(card);
+
+    // Skins Selector Grid
+    const skinTitle = document.createElement('h3');
+    skinTitle.className = 'rr-section-heading';
+    skinTitle.textContent = 'Runner Skins';
+    card.appendChild(skinTitle);
+
+    const skinGrid = document.createElement('div');
+    skinGrid.className = 'rr-skins-grid';
+
+    for (const sk of SKIN_META) {
+      const isSelected = gameController.profile.selectedSkin === sk.id;
+      const previewUrl = skinPreviewDataUrls[sk.id];
+      const box = document.createElement('div');
+      box.className = `rr-skin-card ${isSelected ? 'selected' : ''}`;
+      const avatarHtml = previewUrl
+        ? `<img src="${previewUrl}" alt="${sk.name}" class="rr-skin-preview-img" />`
+        : `<div class="rr-skin-dot" style="background:${sk.accent}"></div>`;
+
+      box.innerHTML = `
+        ${avatarHtml}
+        <strong>${sk.name}</strong>
+        <p>${sk.desc}</p>
+        <button type="button" class="rr-btn-small-gold">${isSelected ? '<span>✓ Equipped</span>' : '<span>Equip</span>'}</button>
+      `;
+      box.addEventListener('click', () => {
+        void gameController.selectSkin(sk.id);
+        this.openCollectionModal();
+      });
+      skinGrid.appendChild(box);
+    }
+    card.appendChild(skinGrid);
+
+    // Relics Showcase
+    const relicTitle = document.createElement('h3');
+    relicTitle.className = 'rr-section-heading';
+    relicTitle.textContent = 'Recovered Time Relics';
+    card.appendChild(relicTitle);
+
+    const relicGrid = document.createElement('div');
+    relicGrid.className = 'rr-skins-grid';
+
+    const relicKeys: RelicId[] = [
+      'echo-hourglass',
+      'time-shard',
+      'astral-compass',
+      'clockwork-key',
+      'arcane-grimoire',
+      'foundry-core',
+      'starlight-lens',
+      'phantom-lantern',
+      'alchemical-vial',
+      'sovereign-crown',
+    ];
+    for (const rId of relicKeys) {
+      const unlocked = gameController.profile.unlockedRelics.includes(rId);
+      const meta = RELIC_META[rId];
+      const box = document.createElement('div');
+      box.className = `rr-skin-card ${unlocked ? 'selected' : 'locked'}`;
+      const relicImgUrl =
+        relicPreviewDataUrls[rId] ?? 'assets/relic-hourglass.png';
+      box.innerHTML = `
+        <img src="${relicImgUrl}" alt="${meta.name}" class="rr-relic-card-img" />
+        <strong>${meta.name}</strong>
+        <p>${meta.desc}</p>
+        <span class="rr-relic-status">${unlocked ? '✓ Unlocked' : `${SVG_ICONS.lock}Beat level to unlock`}</span>
+      `;
+      relicGrid.appendChild(box);
+    }
+    card.appendChild(relicGrid);
+
+    const closeRow = document.createElement('div');
+    closeRow.className = 'rr-modal-actions';
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'rr-btn-ghost';
+    closeBtn.innerHTML = `<span>Back</span>`;
+    closeBtn.addEventListener('click', () => this.dismissModal());
+    closeRow.appendChild(closeBtn);
+    card.appendChild(closeRow);
+
+    this.modalContainer.appendChild(card);
+  }
+
   // Modal 7: Settings Modal
   public openSettingsModal(): void {
     soundManager.playUiClick();
@@ -1266,7 +1416,7 @@ export class GameUI {
     card.innerHTML = `
       <div class="rr-modal-badge">Preferences</div>
       <h2 class="rr-modal-title">Game Settings</h2>
-      <p class="rr-modal-subtitle">Configure audio and controls.</p>
+      <p class="rr-modal-subtitle">Configure audio, controls, and active runner appearance.</p>
     `;
 
     this.attachModalCloseButton(card);
@@ -1309,6 +1459,26 @@ export class GameUI {
       </div>
     `;
     settingsList.appendChild(ctrlRow);
+
+    // Skin row
+    const skinRow = document.createElement('div');
+    skinRow.className = 'rr-lb-row';
+    skinRow.innerHTML = `
+      <div class="rr-lb-rank">${SVG_ICONS.outfit}</div>
+      <div class="rr-lb-user">
+        <strong>Runner Outfits & Relics</strong>
+        <small>Current: ${escapeHtml(gameController.profile.selectedSkin)}</small>
+      </div>
+    `;
+    const openSkinsBtn = document.createElement('button');
+    openSkinsBtn.type = 'button';
+    openSkinsBtn.className = 'rr-btn-small-gold';
+    openSkinsBtn.innerHTML = `<span>Change Skin</span>`;
+    openSkinsBtn.addEventListener('click', () => {
+      this.openCollectionModal();
+    });
+    skinRow.appendChild(openSkinsBtn);
+    settingsList.appendChild(skinRow);
 
     card.appendChild(settingsList);
 

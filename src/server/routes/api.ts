@@ -9,6 +9,8 @@ import type {
   PostKind,
   PostVictoryCommentRequest,
   PostVictoryCommentResponse,
+  SelectSkinRequest,
+  SelectSkinResponse,
   ShareGhostRequest,
   ShareGhostResponse,
   SubmitRunResponse,
@@ -353,5 +355,21 @@ api.post('/post-victory-comment', async (c) => {
   } catch (error) {
     console.error('Post victory comment error:', error);
     return c.json(fail('Failed to post victory comment'), 400);
+  }
+});
+
+api.post('/select-skin', async (c) => {
+  try {
+    const body = await c.req.json<SelectSkinRequest>();
+    const runner = await getRunner();
+    const profile = await getProfile(runner.name);
+    if (isSkinId(body.skinId)) {
+      profile.selectedSkin = body.skinId;
+      await saveProfile(profile);
+    }
+    return c.json<SelectSkinResponse>({ type: 'select-skin', profile });
+  } catch (error) {
+    console.error('Select skin error:', error);
+    return c.json(fail('Failed to select skin'), 400);
   }
 });

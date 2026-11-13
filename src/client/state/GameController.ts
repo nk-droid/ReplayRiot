@@ -12,6 +12,7 @@ import {
   type PostKind,
   type PostVictoryCommentResponse,
   type RelicId,
+  type SelectSkinResponse,
   type ShareGhostResponse,
   type SkinId,
   type SubmitRunResponse,
@@ -431,6 +432,19 @@ export class GameController {
       }
     );
     return result.ok && result.data.posted;
+  }
+
+  public async selectSkin(skinId: SkinId): Promise<void> {
+    soundManager.playUiClick();
+    this.profile.selectedSkin = skinId;
+    this.notifyUi();
+    const result = await postJson<SelectSkinResponse>('/api/select-skin', {
+      skinId,
+    });
+    if (result.ok) {
+      this.profile = result.data.profile;
+      this.notifyUi();
+    }
   }
 
   public getCombinedInput(

@@ -154,3 +154,12 @@ export type PostVictoryCommentResponse = {
   type: 'post-victory-comment';
   posted: boolean;
 };
+
+export type SelectSkinRequest = {
+  skinId: SkinId;
+};
+
+export type SelectSkinResponse = {
+  type: 'select-skin';
+  profile: PlayerProfile;
+};

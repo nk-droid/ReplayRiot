@@ -1407,12 +1407,94 @@ button {
   margin-left: 4px;
 }
 
+/* Skins & Relics Grid */
+.rr-section-heading {
+  font-size: 13.5px;
+  color: #00f5ff;
+  margin: 8px 0 6px;
+}
+
+.rr-skins-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.rr-skin-card {
+  background: rgba(30, 18, 60, 0.85);
+  border: 1.5px solid rgba(199, 125, 255, 0.35);
+  border-radius: 14px;
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.rr-skin-card:hover {
+  border-color: #00f5ff;
+  transform: translateY(-2px);
+}
+
+.rr-skin-card.selected {
+  border-color: #ffbe0b;
+  box-shadow: 0 0 14px rgba(255, 190, 11, 0.28);
+}
+
+.rr-skin-card.locked {
+  opacity: 0.55;
+}
+
+.rr-skin-preview-img {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.6));
+}
+
+.rr-skin-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+}
+
+.rr-skin-card strong {
+  font-size: 12px;
+}
+
+.rr-skin-card p {
+  font-size: 10.5px;
+  color: #c8b6ff;
+  line-height: 1.3;
+}
+
+.rr-relic-card-img {
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+}
+
+.rr-relic-status {
+  font-size: 10.5px;
+  color: #00f5d4;
+  font-weight: 700;
+}
+
 @media (max-width: 720px) {
   .rr-icon-btn span {
     display: none;
   }
   .rr-atlas-grid {
     grid-template-columns: 1fr;
+  }
+  .rr-skins-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 
@@ -1496,6 +1578,7 @@ button {
 /* ───────────────────────── Icons replacing emoji ───────────────────────── */
 .rr-stats-row span,
 .rr-badge-Pill,
+.rr-relic-status,
 .rr-banner-text,
 .rr-switch-prompt {
   display: inline-flex;
@@ -1504,7 +1587,8 @@ button {
 }
 
 .rr-badge-Pill .rr-svg-icon,
-.rr-stats-row .rr-svg-icon {
+.rr-stats-row .rr-svg-icon,
+.rr-relic-status .rr-svg-icon {
   width: 13px;
   height: 13px;
 }
@@ -2145,7 +2229,7 @@ button {
 }
 
 /* ───────────────────────── Main screen dock ─────────────────────────
-   Ghosts & Ranks · How it works · Settings, as one
+   Ghosts & Ranks · Collection · How it works · Settings, as one
    organised row of glass tiles under the chamber carousel. */
 .rr-car-dock {
   flex-shrink: 0;
