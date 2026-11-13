@@ -23,6 +23,7 @@ import {
 import { computeRiotFlair, isRiotFlairText } from '../shared/flair';
 import { parseGhostRun, sanitizeText } from '../shared/guards';
 import { getLevelById } from '../shared/levels';
+import { reverifyLeaderboard } from '../shared/leaderboard';
 import { solveCampaignLevel, solveLevelWithScript } from '../shared/presets';
 import {
   createInitialSimulation,
@@ -359,5 +360,53 @@ void describe('Untrusted input guards', () => {
     assert.equal(ok?.durationTicks, 3);
     assert.equal(ok?.roleLabel, 'b hi /b');
     assert.equal(sanitizeText('  a\n\tb  <script>  ', 20), 'a b script');
+  });
+});
+
+void describe('Leaderboard integrity', () => {
+  void it('keeps only runs that reach the exit and recomputes their stars', () => {
+    const level = getLevelById('clocktower-day1');
+    const solution = solveCampaignLevel(level);
+    const base = {
+      rank: 1,
+      username: 'u/runner',
+      levelId: level.id,
+      moves: 5,
+      skinId: 'hooded-runner' as const,
+      ghostRuns: solution.ghostRuns,
+      winningInputs: solution.winningInputs,
+    };
+    const entries = [
+      // Real clear, but stored with stale numbers.
+      { ...base, attempts: 9, timeMs: 99999, stars: 1 },
+      // Claims 3 stars, but without its clones the run never reaches the exit.
+      {
+        ...base,
+        username: 'u/broken',
+        ghostRuns: [],
+        attempts: 1,
+        timeMs: 1000,
+        stars: 3,
+      },
+      // Unknown chamber.
+      {
+        ...base,
+        username: 'u/ghost',
+        levelId: 'gone',
+        attempts: 2,
+        timeMs: 1000,
+        stars: 3,
+      },
+    ];
+    const kept = reverifyLeaderboard(entries, (id) =>
+      id === level.id ? level : null
+    );
+    assert.deepEqual(
+      kept.map((e) => e.username),
+      ['u/runner']
+    );
+    assert.equal(kept[0]!.attempts, solution.ghostRuns.length + 1);
+    assert.equal(kept[0]!.timeMs, ticksToMs(solution.ticks));
+    assert.equal(kept[0]!.stars, 3);
   });
 });

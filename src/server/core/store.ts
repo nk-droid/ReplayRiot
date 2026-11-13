@@ -7,6 +7,12 @@ import type {
 } from '../../shared/api';
 import { CUSTOM_LEVEL_PREFIX } from '../../shared/editor';
 import {
+  LEADERBOARD_ENGINE_VERSION,
+  reverifyLeaderboard,
+} from '../../shared/leaderboard';
+import type { LevelDef } from '../../shared/levels';
+import { resolveLevel } from './customLevels';
+import {
   buildSeedCommunityGhosts,
   buildSeedLeaderboard,
 } from '../../shared/presets';
@@ -83,14 +89,42 @@ const leaderboardKeyFor = (levelId: string): string =>
     ? `leaderboard:custom:${levelId}`
     : 'leaderboard:global';
 
+const engineKey = (key: string): string => `${key}:engine`;
+
+/**
+ * Reads a board, re-verifying it once per engine version: runs that no
+ * longer reach the exit are dropped and every star is recomputed.
+ */
 const readLeaderboard = async (
   key: string
 ): Promise<LeaderboardEntry[] | null> => {
   try {
-    const raw = await redis.get(key);
+    const [raw, engine] = await Promise.all([
+      redis.get(key),
+      redis.get(engineKey(key)),
+    ]);
     if (!raw) return null;
     const parsed: LeaderboardEntry[] = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : null;
+    if (!Array.isArray(parsed)) return null;
+    if (engine === LEADERBOARD_ENGINE_VERSION) return parsed;
+
+    const levels = new Map<string, LevelDef | null>();
+    for (const id of new Set(parsed.map((e) => e.levelId))) {
+      levels.set(id, await resolveLevel(id));
+    }
+    const cleaned = rankEntries(
+      reverifyLeaderboard(parsed, (id) => levels.get(id) ?? null)
+    );
+    await Promise.all([
+      redis.set(key, JSON.stringify(cleaned)),
+      redis.set(engineKey(key), LEADERBOARD_ENGINE_VERSION),
+    ]);
+    if (cleaned.length !== parsed.length) {
+      console.log(
+        `Leaderboard ${key}: removed ${parsed.length - cleaned.length} run(s) that don't reach the exit`
+      );
+    }
+    return cleaned;
   } catch (err) {
     console.error(`Failed to read leaderboard ${key}:`, err);
   }
@@ -157,7 +191,10 @@ export const saveLeaderboardEntry = async (
       ]
     : existing;
   const ranked = rankEntries(next);
-  await redis.set(key, JSON.stringify(ranked));
+  await Promise.all([
+    redis.set(key, JSON.stringify(ranked)),
+    redis.set(engineKey(key), LEADERBOARD_ENGINE_VERSION),
+  ]);
   return ranked;
 };
 
