@@ -1,0 +1,1185 @@
+import { Scene } from 'phaser';
+import * as Phaser from 'phaser';
+import {
+  ACTOR_HEIGHT,
+  ACTOR_WIDTH,
+  buildGhostRunFromState,
+  calculateStars,
+  createInitialSimulation,
+  DT,
+  isPlatformSolid,
+  stepSimulation,
+  ticksToMs,
+  type ActorState,
+  type SimulationState,
+} from '../../shared/simulation';
+import { WORLD_HEIGHT, WORLD_WIDTH, type LevelDef } from '../../shared/levels';
+import { getStageLayout, onStageLayout, type StageLayout } from '../layout';
+import {
+  getOrCreatePlatformTexture,
+  type CharacterFrame,
+  type CharacterVariant,
+} from '../assets/AssetGenerator';
+import { gameController } from '../state/GameController';
+import type { GameUI } from '../ui/GameUI';
+
+type DustParticle = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  alpha: number;
+  color: number;
+};
+
+type AmbientMote = {
+  x: number;
+  y: number;
+  vy: number;
+  size: number;
+  color: number;
+  phase: number;
+};
+
+type LaserVisual = {
+  id: string;
+  turret: Phaser.GameObjects.Image;
+  receiver: Phaser.GameObjects.Image;
+  beam: Phaser.GameObjects.Image;
+  beamHeight: number;
+};
+
+let sharedGameUiInstance: GameUI | null = null;
+
+/**
+ * Highest thing the player must always be able to see (world y): the exit
+ * arch, the key, sentinels and the spawn. Sky and laser-mount ceilings above
+ * it may sit under the floating HUD pills or just off the top edge.
+ */
+/** Runner x limits enforced by the engine (it can never go past these). */
+const RUNNER_MIN_X = 32;
+const RUNNER_MAX_X = WORLD_WIDTH - 32;
+
+type LevelFrame = { left: number; right: number; bottom: number };
+
+/**
+ * The chamber's real extent: outer walls (or the runner's movement limits,
+ * whichever reaches further) and its lowest floor. Framing this instead of
+ * the full 960x540 world puts the walls on the screen's left/right edges
+ * and the floor on the bottom edge, without hiding anything reachable.
+ */
+const levelFrame = (level: LevelDef): LevelFrame => {
+  const plats = level.platforms;
+  const left = Math.min(RUNNER_MIN_X, ...plats.map((p) => p.x));
+  const right = Math.max(RUNNER_MAX_X, ...plats.map((p) => p.x + p.width));
+  const bottom = Math.min(
+    WORLD_HEIGHT,
+    Math.max(480, ...plats.map((p) => p.y + p.height))
+  );
+  return {
+    left: Math.max(0, left),
+    right: Math.min(WORLD_WIDTH, right),
+    bottom,
+  };
+};
+
+const levelGuardTop = (level: LevelDef): number => {
+  const tops = [
+    level.spawn.y - 20,
+    level.exit.y - 125,
+    ...level.sentinels.map((sen) => sen.y - sen.radius),
+    ...(level.key ? [level.key.y - 30] : []),
+  ];
+  return Phaser.Math.Clamp(Math.min(...tops) - 16, 0, WORLD_HEIGHT - 120);
+};
+
+const switchColorHex = (color: string | undefined): number =>
+  color === 'cyan' ? 0x00f5d4 : color === 'magenta' ? 0xff2a85 : 0xffbe0b;
+
+export const setSharedGameUI = (ui: GameUI): void => {
+  sharedGameUiInstance = ui;
+};
+
+export class Game extends Scene {
+  private sim!: SimulationState;
+  private accumulatorSec = 0;
+
+  private bgImage: Phaser.GameObjects.Image | null = null;
+  /** World-space rect the camera currently shows (wider than the level). */
+  private viewRect = { x: 0, y: 0, width: WORLD_WIDTH, height: WORLD_HEIGHT };
+  private frame: LevelFrame = {
+    left: 0,
+    right: WORLD_WIDTH,
+    bottom: WORLD_HEIGHT,
+  };
+  private frameGraphics!: Phaser.GameObjects.Graphics;
+  private worldGraphics!: Phaser.GameObjects.Graphics;
+  private fxGraphics!: Phaser.GameObjects.Graphics;
+
+  private platformSprites: Phaser.GameObjects.Image[] = [];
+  private bridgeSprites: Map<string, Phaser.GameObjects.Image> = new Map();
+  private switchSprites: Phaser.GameObjects.Image[] = [];
+  private spikeSprites: Phaser.GameObjects.Image[] = [];
+  private crateSprites: Phaser.GameObjects.Image[] = [];
+  private laserVisuals: LaserVisual[] = [];
+  private exitDoorSprite: Phaser.GameObjects.Image | null = null;
+
+  private playerSprite!: Phaser.GameObjects.Image;
+  private ghostSprites: Phaser.GameObjects.Image[] = [];
+  private sentinelSprites: Phaser.GameObjects.Image[] = [];
+  private keySprite: Phaser.GameObjects.Image | null = null;
+
+  private particles: DustParticle[] = [];
+  /** The runner is stepping into the portal: the sprite is animated, not synced to the sim. */
+  private playerExiting = false;
+  private ambientMotes: AmbientMote[] = [];
+
+  // Keyboard keys
+  private keyLeft: Phaser.Input.Keyboard.Key | null = null;
+  private keyRight: Phaser.Input.Keyboard.Key | null = null;
+  private keyUp: Phaser.Input.Keyboard.Key | null = null;
+  private keyA: Phaser.Input.Keyboard.Key | null = null;
+  private keyD: Phaser.Input.Keyboard.Key | null = null;
+  private keyW: Phaser.Input.Keyboard.Key | null = null;
+  private keySpace: Phaser.Input.Keyboard.Key | null = null;
+
+  constructor() {
+    super('Game');
+  }
+
+  create(): void {
+    this.cameras.main.setBackgroundColor(0x0b0719);
+
+    // 1. Parallax Moonlit Clocktower Background
+    if (this.textures.exists('clocktower-bg')) {
+      this.bgImage = this.add
+        .image(WORLD_WIDTH / 2, WORLD_HEIGHT / 2, 'clocktower-bg')
+        .setDisplaySize(WORLD_WIDTH + 60, WORLD_HEIGHT + 30)
+        .setAlpha(0.92)
+        .setDepth(0);
+    }
+
+    // Initialize drifting starlight motes
+    this.ambientMotes = [];
+    const moteColors = [0x00f5ff, 0xc77dff, 0xffbe0b];
+    for (let i = 0; i < 34; i += 1) {
+      this.ambientMotes.push({
+        x: Math.random() * WORLD_WIDTH,
+        y: Math.random() * WORLD_HEIGHT,
+        vy: -12 - Math.random() * 18,
+        size: 1.5 + Math.random() * 2.2,
+        color: moteColors[i % moteColors.length] ?? 0x00f5ff,
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+
+    // Vignette around the level where the backdrop extends to the screen edge
+    this.frameGraphics = this.add.graphics().setDepth(1);
+
+    // The canvas fills the screen; the camera keeps the level in the
+    // HUD-free playfield and backdrop art covers the rest.
+    this.applyViewport(getStageLayout());
+    const unsubscribeLayout = onStageLayout((layout) =>
+      this.applyViewport(layout)
+    );
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubscribeLayout);
+
+    // 2. Graphics Layers: worldGraphics (depth 11, over stone for embedded wires) and fxGraphics (depth 25)
+    this.worldGraphics = this.add.graphics().setDepth(11);
+    this.fxGraphics = this.add.graphics().setDepth(25);
+
+    // 3. Keyboard Input Setup
+    if (this.input.keyboard) {
+      this.keyLeft = this.input.keyboard.addKey(
+        Phaser.Input.Keyboard.KeyCodes.LEFT
+      );
+      this.keyRight = this.input.keyboard.addKey(
+        Phaser.Input.Keyboard.KeyCodes.RIGHT
+      );
+      this.keyUp = this.input.keyboard.addKey(
+        Phaser.Input.Keyboard.KeyCodes.UP
+      );
+      this.keyA = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A);
+      this.keyD = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D);
+      this.keyW = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W);
+      this.keySpace = this.input.keyboard.addKey(
+        Phaser.Input.Keyboard.KeyCodes.SPACE
+      );
+
+      this.input.keyboard.on('keydown-R', () => {
+        if (!gameController.pausedForModal) {
+          this.recordCurrentAttemptAndOpenModal();
+        }
+      });
+    }
+
+    gameController.registerSceneHandlers({
+      onResetSimulation: () => {
+        this.resetLevelSimulation();
+      },
+      onRecordCurrentAttempt: () => {
+        if (!gameController.pausedForModal) {
+          this.recordCurrentAttemptAndOpenModal();
+        }
+      },
+    });
+
+    this.resetLevelSimulation();
+  }
+
+  private clearDynamicSprites(): void {
+    for (const ps of this.platformSprites) {
+      ps.destroy();
+    }
+    this.platformSprites = [];
+
+    for (const bs of this.bridgeSprites.values()) {
+      bs.destroy();
+    }
+    this.bridgeSprites.clear();
+
+    for (const sw of this.switchSprites) {
+      sw.destroy();
+    }
+    this.switchSprites = [];
+
+    for (const spk of this.spikeSprites) {
+      spk.destroy();
+    }
+    this.spikeSprites = [];
+
+    for (const cr of this.crateSprites) {
+      cr.destroy();
+    }
+    this.crateSprites = [];
+
+    for (const lv of this.laserVisuals) {
+      lv.turret.destroy();
+      lv.receiver.destroy();
+      lv.beam.destroy();
+    }
+    this.laserVisuals = [];
+
+    if (this.exitDoorSprite) {
+      this.exitDoorSprite.destroy();
+      this.exitDoorSprite = null;
+    }
+
+    if (this.playerSprite) {
+      this.tweens.killTweensOf(this.playerSprite);
+      this.playerSprite.destroy();
+    }
+    for (const gs of this.ghostSprites) {
+      this.tweens.killTweensOf(gs);
+      gs.destroy();
+    }
+    this.ghostSprites = [];
+
+    for (const sp of this.sentinelSprites) {
+      sp.destroy();
+    }
+    this.sentinelSprites = [];
+
+    if (this.keySprite) {
+      this.keySprite.destroy();
+      this.keySprite = null;
+    }
+  }
+
+  public resetLevelSimulation(): void {
+    this.clearDynamicSprites();
+    this.particles = [];
+    this.playerExiting = false;
+    this.accumulatorSec = 0;
+
+    this.sim = createInitialSimulation(
+      gameController.currentLevel,
+      gameController.ghostRuns,
+      gameController.profile.selectedSkin
+    );
+
+    const { level } = this.sim;
+    this.applyViewport(getStageLayout());
+
+    // 0. Switch parallax backdrop to match the current level's biome
+    const bgKey = this.textures.exists(level.bgKey)
+      ? level.bgKey
+      : 'clocktower-bg';
+    if (this.bgImage && this.textures.exists(bgKey)) {
+      this.bgImage.setTexture(bgKey);
+      this.fitBackground(0);
+    }
+
+    // 1. Create High-DPI Painted Stone Platform & Walkway Slab Sprites (depth 10)
+    for (const plat of level.platforms) {
+      if (plat.style === 'bridge') {
+        const isHorizontal = plat.width >= plat.height;
+        const texKey = getOrCreatePlatformTexture(
+          this,
+          plat.width,
+          Math.max(plat.height, 26),
+          isHorizontal ? 'ledge' : 'stone'
+        );
+        const displayH = isHorizontal
+          ? Math.max(plat.height + 6, 26)
+          : plat.height;
+        const bSprite = this.add
+          .image(plat.x, plat.y - 2, texKey)
+          .setOrigin(0, 0)
+          .setDisplaySize(plat.width, displayH)
+          .setDepth(10);
+        this.bridgeSprites.set(plat.id, bSprite);
+        continue;
+      }
+      const texKey = getOrCreatePlatformTexture(
+        this,
+        plat.width,
+        plat.height,
+        plat.style
+      );
+      const displayH =
+        plat.style === 'ledge' ? Math.max(plat.height, 32) : plat.height;
+      const pSprite = this.add
+        .image(plat.x, plat.y - 2, texKey)
+        .setOrigin(0, 0)
+        .setDisplaySize(plat.width, displayH)
+        .setDepth(10);
+      this.platformSprites.push(pSprite);
+    }
+
+    // 2. Create Painted Ornate Gothic Archway Exit Door (depth 12)
+    this.exitDoorSprite = this.add
+      .image(level.exit.x, level.exit.y + 3, 'prop-door-locked')
+      .setOrigin(0.5, 1)
+      .setDisplaySize(108, 118)
+      .setDepth(12);
+
+    // 3. Create Flat Orthogonal 2D Pressure Switch Sprites (depth 13)
+    this.switchSprites = level.switches.map((sw) => {
+      const sprite = this.add
+        .image(sw.x + sw.width / 2, sw.y + 3, 'prop-switch')
+        .setOrigin(0.5, 1)
+        .setDisplaySize(sw.width + 14, 22)
+        .setDepth(13);
+      if (sw.color === 'cyan') {
+        sprite.setTint(0x80ffea);
+      } else if (sw.color === 'magenta') {
+        sprite.setTint(0xff85b3);
+      }
+      return sprite;
+    });
+
+    // 4. Create Painted Crystal Spike Strip Sprites (depth 13)
+    this.spikeSprites = level.spikes.map((sp) => {
+      const isDown = sp.orientation === 'down';
+      const sprite = this.add
+        .image(sp.x + sp.width / 2, isDown ? sp.y - 3 : sp.y + 3, 'prop-spikes')
+        .setOrigin(0.5, isDown ? 0 : 1)
+        .setDisplaySize(sp.width + 8, 30)
+        .setDepth(13);
+      if (isDown) {
+        sprite.setFlipY(true);
+      }
+      return sprite;
+    });
+
+    // 5. Create Flat Orthogonal 2D Wooden Crate Sprites (depth 14)
+    this.crateSprites = this.sim.crates.map((c) =>
+      this.add
+        .image(c.x + c.size / 2, c.y + c.size + 2, 'prop-crate')
+        .setOrigin(0.5, 1)
+        .setDisplaySize(c.size + 4, c.size + 4)
+        .setDepth(14)
+    );
+
+    // 6. Create Mechanical Laser Turret, Floor Receiver & Plasma Beam Sprites (depth 14–15)
+    this.laserVisuals = level.lasers.map((ls) => {
+      const turretH = 38;
+      const beamTop = ls.y1 + turretH - 6;
+      const beamBottom = ls.y2 - 2;
+      const beamHeight = Math.max(10, beamBottom - beamTop);
+
+      const beam = this.add
+        .image(ls.x1, (beamTop + beamBottom) / 2, 'laser-beam-tex')
+        .setOrigin(0.5, 0.5)
+        .setDisplaySize(26, beamHeight)
+        .setDepth(14);
+
+      const turret = this.add
+        .image(ls.x1, ls.y1 - 4, 'prop-laser-turret')
+        .setOrigin(0.5, 0)
+        .setDisplaySize(38, turretH)
+        .setDepth(15);
+
+      const receiver = this.add
+        .image(ls.x2, ls.y2 + 3, 'laser-receiver-tex')
+        .setOrigin(0.5, 1)
+        .setDisplaySize(46, 13)
+        .setDepth(15);
+
+      return {
+        id: ls.id,
+        turret,
+        receiver,
+        beam,
+        beamHeight,
+      };
+    });
+
+    // 7. Create Ghost Sprites (depth 16) — clean, no floating text boxes.
+    this.ghostSprites = this.sim.ghosts.map((_, idx) =>
+      this.add
+        .image(0, 0, `char-${this.ghostVariant(idx)}-idle-0`)
+        .setOrigin(0.5, 1)
+        .setDisplaySize(64, 64)
+        .setDepth(16)
+    );
+
+    // 8. Create Live Player Sprite (depth 20) — clean, no floating text box
+    this.playerSprite = this.add
+      .image(0, 0, `char-${this.sim.player.skinId}-idle-0`)
+      .setOrigin(0.5, 1)
+      .setDisplaySize(64, 64)
+      .setDepth(20);
+
+    // 9. Create Painted Spiky Sentinel Sprites (depth 18)
+    this.sentinelSprites = this.sim.sentinels.map((s) =>
+      this.add
+        .image(s.x, s.y, 'prop-sentinel')
+        .setDisplaySize(56, 56)
+        .setDepth(18)
+    );
+
+    // 10. Create Golden Key Sprite (depth 18)
+    if (this.sim.level.key) {
+      this.keySprite = this.add
+        .image(this.sim.level.key.x, this.sim.level.key.y, 'prop-key')
+        .setDisplaySize(46, 46)
+        .setDepth(18);
+    }
+
+    if (sharedGameUiInstance) {
+      sharedGameUiInstance.refreshStaticHud();
+      sharedGameUiInstance.updateLiveFrame(this.sim, 0);
+    }
+
+    this.renderWorldAndActors(0);
+  }
+
+  private recordCurrentAttemptAndOpenModal(): void {
+    if (this.sim.status !== 'running') {
+      return;
+    }
+
+    if (this.sim.tick < 6) {
+      return;
+    }
+    const attemptNumber = gameController.ghostRuns.length + 1;
+    const ghost = buildGhostRunFromState(
+      this.sim,
+      gameController.username,
+      attemptNumber
+    );
+
+    if (sharedGameUiInstance) {
+      sharedGameUiInstance.openAttemptRecordedModal({
+        level: this.sim.level,
+        attemptNumber,
+        reason: `Locked in your timeline (${ghost.roleLabel})`,
+        wasManualRecord: true,
+        moves: ghost.moves,
+        timeMs: ticksToMs(this.sim.tick),
+        recordedGhost: ghost,
+      });
+    }
+  }
+
+  override update(): void {
+    if (!this.sim) return;
+
+    // Real elapsed time, not Phaser's smoothed delta: after a slow frame
+    // Phaser clamps its delta to 16.7ms for up to 120 frames, which made the
+    // game run in slow motion on 30fps devices (e.g. iOS Low Power Mode).
+    // The simulation still advances in fixed 1/60s ticks, so it stays
+    // deterministic; this only keeps the pacing honest.
+    const clampedDeltaSec = Math.min(this.game.loop.rawDelta / 1000, 0.1);
+
+    if (!gameController.pausedForModal && this.sim.status === 'running') {
+      this.accumulatorSec += clampedDeltaSec;
+
+      while (
+        this.accumulatorSec >= DT &&
+        this.sim.status === 'running' &&
+        !gameController.pausedForModal
+      ) {
+        this.accumulatorSec -= DT;
+
+        const kbLeft = Boolean(
+          (this.keyLeft && this.keyLeft.isDown) ||
+          (this.keyA && this.keyA.isDown)
+        );
+        const kbRight = Boolean(
+          (this.keyRight && this.keyRight.isDown) ||
+          (this.keyD && this.keyD.isDown)
+        );
+        const kbJump = Boolean(
+          (this.keyUp && this.keyUp.isDown) ||
+          (this.keyW && this.keyW.isDown) ||
+          (this.keySpace && this.keySpace.isDown)
+        );
+        const inputMask = gameController.getCombinedInput(
+          kbLeft,
+          kbRight,
+          kbJump
+        );
+
+        const wasOnGround = this.sim.player.onGround;
+        stepSimulation(this.sim, inputMask);
+
+        if (
+          wasOnGround &&
+          !this.sim.player.onGround &&
+          this.sim.player.vy < 0
+        ) {
+          this.spawnJumpDust(
+            this.sim.player.x + ACTOR_WIDTH / 2,
+            this.sim.player.y + ACTOR_HEIGHT,
+            0xffffff
+          );
+        }
+
+        for (const ev of this.sim.events) {
+          if (ev.startsWith('player-died:')) {
+            this.spawnDeathBurst(
+              this.sim.player.x + ACTOR_WIDTH / 2,
+              this.sim.player.y + ACTOR_HEIGHT / 2
+            );
+            this.handleSimulationFailed();
+          } else if (ev === 'level-escaped') {
+            this.playEscapeAnimation();
+            this.handleSimulationEscaped();
+          }
+        }
+      }
+
+      if (sharedGameUiInstance) {
+        sharedGameUiInstance.updateLiveFrame(
+          this.sim,
+          ticksToMs(this.sim.tick)
+        );
+      }
+    }
+
+    this.renderWorldAndActors(clampedDeltaSec);
+  }
+
+  private handleSimulationFailed(): void {
+    const attemptNumber = gameController.ghostRuns.length + 1;
+    const recordedGhost = buildGhostRunFromState(
+      this.sim,
+      gameController.username,
+      attemptNumber
+    );
+
+    if (sharedGameUiInstance) {
+      sharedGameUiInstance.openAttemptRecordedModal({
+        level: this.sim.level,
+        attemptNumber,
+        reason: this.sim.failReason,
+        wasManualRecord: false,
+        moves: recordedGhost.moves,
+        timeMs: ticksToMs(this.sim.tick),
+        recordedGhost,
+      });
+    }
+  }
+
+  private handleSimulationEscaped(): void {
+    const sim = this.sim;
+    const attempts = gameController.ghostRuns.length + 1;
+    const stars = calculateStars(sim.level, attempts, ticksToMs(sim.tick));
+
+    void (async () => {
+      // Submit right away, but let the escape play out on screen before
+      // the modal covers it.
+      const [victorySummary] = await Promise.all([
+        gameController.submitVictoryRun(sim, stars),
+        new Promise((resolve) => window.setTimeout(resolve, 450)),
+      ]);
+      sharedGameUiInstance?.openVictoryModal(victorySummary);
+    })();
+  }
+
+  private spawnJumpDust(x: number, y: number, color: number): void {
+    for (let i = 0; i < 7; i += 1) {
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 16,
+        y: y - 2,
+        vx: (Math.random() - 0.5) * 65,
+        vy: -15 - Math.random() * 40,
+        radius: 3 + Math.random() * 3,
+        alpha: 0.85,
+        color,
+      });
+    }
+  }
+
+  private spawnDeathBurst(x: number, y: number): void {
+    for (let i = 0; i < 20; i += 1) {
+      const angle = (i / 20) * Math.PI * 2;
+      const spd = 40 + Math.random() * 110;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd,
+        radius: 3.5 + Math.random() * 4,
+        alpha: 1,
+        color: i % 2 === 0 ? 0xff2a55 : 0x00f5ff,
+      });
+    }
+  }
+
+  private selectActorFrame(actor: ActorState): CharacterFrame {
+    if (!actor.alive) {
+      return 'dead';
+    }
+    if (!actor.onGround) {
+      return 'jump';
+    }
+    if (Math.abs(actor.vx) > 5) {
+      const runIdx = Math.floor(this.sim.tick / 6) % 4;
+      if (runIdx === 0) return 'run-0';
+      if (runIdx === 1) return 'run-1';
+      if (runIdx === 2) return 'run-2';
+      return 'run-3';
+    }
+    return Math.floor(this.sim.tick / 24) % 2 === 0 ? 'idle-0' : 'idle-1';
+  }
+
+  private updateActorSprite(
+    sprite: Phaser.GameObjects.Image,
+    actor: ActorState,
+    variant: CharacterVariant
+  ): void {
+    const frame = this.selectActorFrame(actor);
+    const texKey = `char-${variant}-${frame}`;
+    if (this.textures.exists(texKey)) {
+      sprite.setTexture(texKey);
+    }
+
+    const centerX = actor.x + ACTOR_WIDTH / 2;
+    const bottomY = actor.y + ACTOR_HEIGHT + 3;
+    sprite.setPosition(centerX, bottomY);
+    sprite.setFlipX(actor.facing < 0);
+
+    if (actor.alive && Math.abs(actor.vx) > 10 && this.sim.tick % 4 === 0) {
+      const trailCol =
+        variant === 'ghost-cyan'
+          ? 0x00f5ff
+          : variant === 'ghost-purple'
+            ? 0xc77dff
+            : 0xffffff;
+      this.particles.push({
+        x: centerX - actor.facing * 12,
+        y: actor.y + ACTOR_HEIGHT - 2,
+        vx: -actor.facing * 22,
+        vy: -8 - Math.random() * 12,
+        radius: 2.6,
+        alpha: 0.7,
+        color: trailCol,
+      });
+    }
+  }
+
+  private renderWorldAndActors(dtSec: number): void {
+    const g = this.worldGraphics;
+    const fx = this.fxGraphics;
+    g.clear();
+    fx.clear();
+
+    const { level } = this.sim;
+    const pulse = 0.5 + 0.5 * Math.sin(this.sim.tick * 0.12);
+
+    this.fitBackground(
+      ((this.sim.player.x - WORLD_WIDTH / 2) / WORLD_WIDTH) * -24
+    );
+
+    // 1. Ambient Starlight Motes (across the whole visible view)
+    const view = this.viewRect;
+    for (const mote of this.ambientMotes) {
+      mote.y += mote.vy * dtSec;
+      if (mote.y < view.y + 20) {
+        mote.y = view.y + view.height - 20;
+        mote.x = view.x + Math.random() * view.width;
+      }
+      const mAlpha = 0.35 + 0.3 * Math.sin(this.sim.tick * 0.05 + mote.phase);
+      fx.fillStyle(mote.color, mAlpha);
+      fx.fillCircle(mote.x, mote.y, mote.size);
+    }
+
+    // 2. Ghost Dotted Trajectory Arcs
+    for (let i = 0; i < this.sim.ghostRuns.length; i += 1) {
+      const run = this.sim.ghostRuns[i]!;
+      const arcColor = i % 2 === 0 ? 0x00f5ff : 0xc77dff;
+      for (let k = 0; k < run.keyframes.length; k += 1) {
+        const kf = run.keyframes[k]!;
+        const isPast = kf.tick <= this.sim.tick;
+        g.fillStyle(arcColor, isPast ? 0.62 : 0.28);
+        g.fillCircle(kf.x + ACTOR_WIDTH / 2, kf.y + ACTOR_HEIGHT / 2, 2.5);
+      }
+    }
+
+    // 3. Embedded Neon Circuit Wires Inside Stone Platforms
+    for (const sw of level.switches) {
+      const isPressed = Boolean(this.sim.activeSwitches[sw.id]);
+      const wireCol =
+        sw.color === 'cyan'
+          ? 0x00f5d4
+          : sw.color === 'magenta'
+            ? 0xff2a85
+            : 0xffbe0b;
+
+      const pts = sw.wirePoints;
+      if (pts.length >= 2) {
+        g.lineStyle(5, 0x12092b, 0.92);
+        g.beginPath();
+        g.moveTo(pts[0]!.x, pts[0]!.y);
+        for (let i = 1; i < pts.length; i += 1) {
+          g.lineTo(pts[i]!.x, pts[i]!.y);
+        }
+        g.strokePath();
+
+        g.lineStyle(isPressed ? 3 : 1.8, wireCol, isPressed ? 0.95 : 0.38);
+        g.beginPath();
+        g.moveTo(pts[0]!.x, pts[0]!.y);
+        for (let i = 1; i < pts.length; i += 1) {
+          g.lineTo(pts[i]!.x, pts[i]!.y);
+        }
+        g.strokePath();
+
+        if (isPressed) {
+          g.lineStyle(8, wireCol, 0.22 + 0.1 * pulse);
+          g.strokePath();
+        }
+      }
+    }
+
+    // 4. Switch-Controlled Disappearing Walls & Holographic Stone Bridges
+    for (const plat of level.platforms) {
+      if (plat.style !== 'bridge') continue;
+      const solid = isPlatformSolid(plat, this.sim.activeSwitches);
+      const isHorizontal = plat.width >= plat.height;
+      const ctrlSw = level.switches.find(
+        (s) => s.id === plat.controlledBySwitchId
+      );
+      const accentCol =
+        ctrlSw?.color === 'amber'
+          ? 0xffbe0b
+          : ctrlSw?.color === 'magenta'
+            ? 0xff2a85
+            : 0x00f5d4;
+
+      const bSprite = this.bridgeSprites.get(plat.id);
+      if (bSprite) {
+        if (solid) {
+          // Solid Materialized State: crisp painted stone/walkway at 100% opacity
+          bSprite.setVisible(true);
+          bSprite.setAlpha(1);
+          bSprite.clearTint();
+        } else {
+          // Phased-Out / Disappeared State: faint holographic stone silhouette
+          bSprite.setVisible(true);
+          bSprite.setAlpha(0.16 + 0.05 * pulse);
+          bSprite.setTint(accentCol);
+        }
+      }
+
+      if (solid) {
+        // Solidified Neon Reinforcement Frame
+        fx.lineStyle(2, accentCol, 0.85);
+        fx.strokeRoundedRect(
+          plat.x,
+          plat.y - 1,
+          plat.width,
+          plat.height + 2,
+          5
+        );
+        fx.fillStyle(accentCol, 0.14 + 0.06 * pulse);
+        fx.fillRoundedRect(plat.x, plat.y - 1, plat.width, plat.height + 2, 5);
+
+        // If this is a vertical blocking gate (retractable wall), draw diagonal lock stripes
+        if (!isHorizontal) {
+          const stripeCount = 4;
+          const stepY = plat.height / (stripeCount + 1);
+          fx.lineStyle(2, accentCol, 0.72);
+          for (let s = 1; s <= stripeCount; s += 1) {
+            const sy = plat.y + s * stepY;
+            fx.beginPath();
+            fx.moveTo(plat.x + 5, sy - 6);
+            fx.lineTo(plat.x + plat.width - 5, sy + 6);
+            fx.strokePath();
+          }
+          const cx = plat.x + plat.width / 2;
+          const cy = plat.y + plat.height / 2;
+          fx.fillStyle(0x160a2c, 0.92);
+          fx.fillCircle(cx, cy, 8);
+          fx.lineStyle(2, accentCol, 1);
+          fx.strokeCircle(cx, cy, 8);
+          fx.fillStyle(accentCol, 1);
+          fx.fillCircle(cx, cy, 3);
+        }
+      } else {
+        // Phased-Out State: single clean outer energy rail + evenly spaced centerline dashes
+        fx.lineStyle(1.6, accentCol, 0.55);
+        fx.strokeRoundedRect(
+          plat.x + 1,
+          plat.y,
+          plat.width - 2,
+          plat.height,
+          4
+        );
+
+        const dashStep = 18;
+        if (isHorizontal) {
+          const centerY = plat.y + plat.height / 2;
+          for (
+            let dx = plat.x + 12;
+            dx < plat.x + plat.width - 14;
+            dx += dashStep
+          ) {
+            const dashAlpha =
+              0.4 + 0.35 * Math.sin(this.sim.tick * 0.14 - dx * 0.05);
+            fx.fillStyle(accentCol, dashAlpha);
+            fx.fillRoundedRect(dx, centerY - 1.5, 10, 3, 1.5);
+          }
+        } else {
+          const centerX = plat.x + plat.width / 2;
+          for (
+            let dy = plat.y + 12;
+            dy < plat.y + plat.height - 14;
+            dy += dashStep
+          ) {
+            const dashAlpha =
+              0.4 + 0.35 * Math.sin(this.sim.tick * 0.14 - dy * 0.05);
+            fx.fillStyle(accentCol, dashAlpha);
+            fx.fillRoundedRect(centerX - 1.5, dy, 3, 10, 1.5);
+          }
+        }
+      }
+
+      // Compact Emitter End-Caps on Both Ends of the Bridge / Gate
+      if (isHorizontal) {
+        const clampW = 6;
+        const clampH = plat.height + 4;
+        const clampY = plat.y - 2;
+        for (const ex of [plat.x - 1, plat.x + plat.width - clampW + 1]) {
+          fx.fillStyle(0x1f113c, 0.96);
+          fx.fillRoundedRect(ex, clampY, clampW, clampH, 2);
+          fx.lineStyle(1.5, accentCol, solid ? 0.95 : 0.65);
+          fx.strokeRoundedRect(ex, clampY, clampW, clampH, 2);
+          fx.fillStyle(solid ? 0xffffff : accentCol, solid ? 1 : 0.8);
+          fx.fillCircle(ex + clampW / 2, plat.y + plat.height / 2, 1.8);
+        }
+      } else {
+        const clampW = plat.width + 4;
+        const clampH = 6;
+        const clampX = plat.x - 2;
+        for (const ey of [plat.y - 1, plat.y + plat.height - clampH + 1]) {
+          fx.fillStyle(0x1f113c, 0.96);
+          fx.fillRoundedRect(clampX, ey, clampW, clampH, 2);
+          fx.lineStyle(1.5, accentCol, solid ? 0.95 : 0.65);
+          fx.strokeRoundedRect(clampX, ey, clampW, clampH, 2);
+          fx.fillStyle(solid ? 0xffffff : accentCol, solid ? 1 : 0.8);
+          fx.fillCircle(plat.x + plat.width / 2, ey + clampH / 2, 1.8);
+        }
+      }
+    }
+
+    // 5. Update Flat Orthogonal Pressure Switches & Soft Glow
+    for (let i = 0; i < level.switches.length; i += 1) {
+      const sw = level.switches[i]!;
+      const isPressed = Boolean(this.sim.activeSwitches[sw.id]);
+      const swSprite = this.switchSprites[i];
+      if (swSprite) {
+        swSprite.setDisplaySize(sw.width + 14, isPressed ? 16 : 22);
+        if (sw.color === 'cyan') {
+          swSprite.setTint(0x80ffea);
+        } else if (sw.color === 'magenta') {
+          swSprite.setTint(0xff85b3);
+        } else {
+          swSprite.clearTint();
+        }
+      }
+      const swGlowCol =
+        sw.color === 'cyan'
+          ? 0x00f5d4
+          : sw.color === 'magenta'
+            ? 0xff2a85
+            : 0xffbe0b;
+      fx.fillStyle(swGlowCol, isPressed ? 0.26 : 0.1);
+      fx.fillEllipse(sw.x + sw.width / 2, sw.y - 4, sw.width + 12, 16);
+    }
+
+    // 6. Update Painted Wooden Crates
+    for (let i = 0; i < this.sim.crates.length; i += 1) {
+      const crate = this.sim.crates[i]!;
+      const cSprite = this.crateSprites[i];
+      if (cSprite) {
+        cSprite.setPosition(crate.x + crate.size / 2, crate.y + crate.size + 2);
+      }
+    }
+
+    // 7. Update Painted Exit Archway Door
+    if (this.exitDoorSprite) {
+      const doorTex = this.sim.exitUnlocked
+        ? 'prop-door-unlocked'
+        : 'prop-door-locked';
+      if (this.textures.exists(doorTex)) {
+        this.exitDoorSprite.setTexture(doorTex);
+      }
+    }
+
+    // 8. Update Mechanical Laser Turret & Smooth Plasma Beam
+    for (let i = 0; i < level.lasers.length; i += 1) {
+      const ls = level.lasers[i]!;
+      const lv = this.laserVisuals[i];
+      if (!lv) continue;
+
+      const isOn = Boolean(this.sim.activeLasers[ls.id]);
+      lv.beam.setVisible(isOn);
+
+      // Colour pip on the emitter: which switch colour turns this laser off.
+      const ctrl = level.switches.find(
+        (sw) => sw.id === ls.controlledBySwitchIds[0]
+      );
+      if (ctrl) {
+        fx.fillStyle(0x12092b, 0.95);
+        fx.fillCircle(ls.x1, ls.y1 + 14, 5.5);
+        fx.fillStyle(switchColorHex(ctrl.color), 1);
+        fx.fillCircle(ls.x1, ls.y1 + 14, 3.6);
+      }
+
+      if (isOn) {
+        const beamWidth = 26 + pulse * 5;
+        lv.beam.setDisplaySize(beamWidth, lv.beamHeight);
+        lv.beam.setAlpha(0.92 + 0.08 * pulse);
+
+        // Sleek horizontal plasma contact flare at the receiver pad (no circular lollipop blobs!)
+        fx.fillStyle(0xffffff, 0.9);
+        fx.fillEllipse(ls.x2, ls.y2 - 2, 22 + pulse * 6, 5);
+        fx.fillStyle(0xff1e56, 0.45);
+        fx.fillEllipse(ls.x2, ls.y2 - 2, 36 + pulse * 8, 9);
+      }
+    }
+
+    // 9. Update Painted Spiky Sentinel & Golden Key
+    for (let i = 0; i < this.sim.sentinels.length; i += 1) {
+      const sen = this.sim.sentinels[i]!;
+      const sp = this.sentinelSprites[i];
+      if (sp) {
+        sp.setPosition(sen.x, sen.y);
+        sp.setFlipX(sen.vx > 0);
+
+        if (sen.alerted) {
+          fx.fillStyle(0xff1e56, 0.95);
+          fx.fillRoundedRect(sen.x - 10, sen.y - 42, 4, 11, 2);
+          fx.fillRoundedRect(sen.x - 2, sen.y - 44, 4, 11, 2);
+          fx.fillRoundedRect(sen.x + 6, sen.y - 42, 4, 11, 2);
+          fx.fillCircle(sen.x - 8, sen.y - 27, 2);
+          fx.fillCircle(sen.x, sen.y - 29, 2);
+          fx.fillCircle(sen.x + 8, sen.y - 27, 2);
+        }
+      }
+    }
+
+    if (this.keySprite && this.sim.keyPosition) {
+      if (!this.sim.keyCollected) {
+        const bobY = Math.sin(this.sim.tick * 0.08) * 5;
+        this.keySprite.setVisible(true);
+        this.keySprite.setDisplaySize(46, 46);
+        this.keySprite.setPosition(
+          this.sim.keyPosition.x,
+          this.sim.keyPosition.y + bobY
+        );
+      } else {
+        this.keySprite.setVisible(true);
+        this.keySprite.setDisplaySize(28, 28);
+        this.keySprite.setPosition(
+          this.sim.player.x + ACTOR_WIDTH / 2 + 22,
+          this.sim.player.y - 8
+        );
+      }
+    }
+
+    // 10. Update Ghost & Player Sprites
+    for (let i = 0; i < this.sim.ghosts.length; i += 1) {
+      const ghost = this.sim.ghosts[i]!;
+      const gs = this.ghostSprites[i];
+      if (gs) {
+        this.updateActorSprite(gs, ghost, this.ghostVariant(i));
+      }
+    }
+
+    this.sim.player.skinId = gameController.profile.selectedSkin;
+    if (!this.playerExiting) {
+      this.updateActorSprite(
+        this.playerSprite,
+        this.sim.player,
+        this.sim.player.skinId
+      );
+    }
+
+    // 11. Step & Draw Dust / Burst Particles
+    for (let i = this.particles.length - 1; i >= 0; i -= 1) {
+      const pt = this.particles[i]!;
+      pt.x += pt.vx * dtSec;
+      pt.y += pt.vy * dtSec;
+      pt.alpha -= dtSec * 1.9;
+      if (pt.alpha <= 0) {
+        this.particles.splice(i, 1);
+      } else {
+        fx.fillStyle(pt.color, pt.alpha);
+        fx.fillCircle(pt.x, pt.y, pt.radius);
+      }
+    }
+  }
+
+  /**
+   * Sizes the canvas to the screen and lays the level out full width with
+   * its floor on the bottom edge (centred with backdrop on the sides only on
+   * extreme ultra-wide screens).
+   */
+  private applyViewport(layout: StageLayout): void {
+    const scale = layout.renderScale;
+    const width = Math.max(1, Math.round(layout.stageWidth * scale));
+    const height = Math.max(1, Math.round(layout.stageHeight * scale));
+    if (this.scale.width !== width || this.scale.height !== height) {
+      this.scale.resize(width, height);
+    }
+    const cam = this.cameras.main;
+    cam.setSize(width, height);
+
+    // The chamber's walls span the screen width and its floor sits on the
+    // bottom edge. Play guarantees the exit, key, sentinels and spawn stay
+    // on screen (true for every chamber on common phones and desktops).
+    const level = this.sim?.level ?? gameController.currentLevel;
+    const frame = levelFrame(level);
+    this.frame = frame;
+    const frameWidth = frame.right - frame.left;
+    const cssPerWorld = Math.min(
+      layout.stageWidth / frameWidth,
+      layout.stageHeight / Math.max(1, frame.bottom - levelGuardTop(level))
+    );
+    const zoom = cssPerWorld * scale;
+    cam.setZoom(zoom);
+
+    const viewWidth = width / zoom;
+    const viewHeight = height / zoom;
+    const centerX = (frame.left + frame.right) / 2;
+    const centerY = frame.bottom - viewHeight / 2;
+    cam.centerOn(centerX, centerY);
+
+    this.viewRect = {
+      x: centerX - viewWidth / 2,
+      y: centerY - viewHeight / 2,
+      width: viewWidth,
+      height: viewHeight,
+    };
+    for (const mote of this.ambientMotes) {
+      if (
+        mote.x < this.viewRect.x ||
+        mote.x > this.viewRect.x + viewWidth ||
+        mote.y < this.viewRect.y ||
+        mote.y > this.viewRect.y + viewHeight
+      ) {
+        mote.x = this.viewRect.x + Math.random() * viewWidth;
+        mote.y = this.viewRect.y + Math.random() * viewHeight;
+      }
+    }
+    this.drawLevelFrame();
+    this.fitBackground(0);
+  }
+
+  /** Backdrop art covers the full visible view (plus room for parallax). */
+  private fitBackground(offsetX: number): void {
+    const bg = this.bgImage;
+    if (!bg) return;
+    const view = this.viewRect;
+    const needW = view.width + 60;
+    const needH = view.height + 30;
+    const aspect = bg.frame.width / Math.max(1, bg.frame.height);
+    const width = Math.max(needW, needH * aspect);
+    bg.setDisplaySize(width, width / aspect);
+    bg.setPosition(view.x + view.width / 2 + offsetX, view.y + view.height / 2);
+  }
+
+  /**
+   * When the level is narrower than the screen, soften its left/right edges
+   * into the backdrop. (Above the level the backdrop simply continues.)
+   */
+  private drawLevelFrame(): void {
+    const g = this.frameGraphics;
+    g.clear();
+    const v = this.viewRect;
+    const { left, right } = this.frame;
+    // Walls already touch the screen edges: nothing to soften.
+    if (v.x >= left - 1 && v.x + v.width <= right + 1) return;
+    const steps = 8;
+    const band = 6;
+    const maxAlpha = 0.45;
+    const ring = steps * band;
+    const top = v.y;
+    const h = v.height;
+    for (let i = 0; i < steps; i += 1) {
+      const d0 = i * band;
+      g.fillStyle(0x07040f, (maxAlpha * (i + 0.5)) / steps);
+      g.fillRect(left - d0 - band, top, band, h);
+      g.fillRect(right + d0, top, band, h);
+    }
+    g.fillStyle(0x07040f, maxAlpha);
+    g.fillRect(v.x, top, Math.max(0, left - ring - v.x), h);
+    g.fillRect(
+      right + ring,
+      top,
+      Math.max(0, v.x + v.width - (right + ring)),
+      h
+    );
+  }
+
+  /** The runner steps into the portal: a clear, readable "escaped" beat. */
+  private playEscapeAnimation(): void {
+    const exit = this.sim.level.exit;
+    const doorY = exit.y - 40;
+    this.playerExiting = true;
+    for (let i = 0; i < 22; i += 1) {
+      const angle = (i / 22) * Math.PI * 2;
+      const speed = 60 + Math.random() * 90;
+      this.particles.push({
+        x: exit.x,
+        y: doorY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        radius: 2 + Math.random() * 2.5,
+        alpha: 1,
+        color: i % 2 === 0 ? 0xffd166 : 0x00f5ff,
+      });
+    }
+    const sprite = this.playerSprite;
+    this.tweens.add({
+      targets: sprite,
+      x: exit.x,
+      y: exit.y - 4,
+      scaleX: sprite.scaleX * 0.55,
+      scaleY: sprite.scaleY * 0.55,
+      alpha: 0,
+      duration: 420,
+      ease: 'Quad.In',
+    });
+  }
+
+  private ghostVariant(idx: number): CharacterVariant {
+    return idx % 2 === 0 ? 'ghost-cyan' : 'ghost-purple';
+  }
+}

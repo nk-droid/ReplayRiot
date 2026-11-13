@@ -1,0 +1,162 @@
+/**
+ * Owns how the game fills the screen.
+ *
+ * - Phones/tablets held in portrait (the Reddit app keeps its WebView
+ *   portrait) get the whole stage rotated 90° so the game is always landscape:
+ *   turn the phone sideways and play. Real landscape needs no rotation.
+ * - The canvas covers the entire stage edge to edge. The scene draws the
+ *   level full width and anchored to the bottom edge, keeping its gameplay
+ *   below `safeTop` (the bottom of the HUD); backdrop art fills the rest.
+ *
+ * Phaser runs in Scale.NONE and never measures the DOM itself: rotated boxes
+ * report swapped sizes, which would break its fit maths and pointer mapping.
+ */
+
+export type ControlsLayout = 'keyboard' | 'touch';
+
+export type StageLayout = {
+  rotated: boolean;
+  /** Landscape stage size in CSS px (after rotation, if any). */
+  stageWidth: number;
+  stageHeight: number;
+  /** Stage y (CSS px) below which gameplay must stay: the HUD's bottom. */
+  safeTop: number;
+  /** Canvas pixels per CSS px (canvas covers the whole stage). */
+  renderScale: number;
+  controls: ControlsLayout;
+};
+
+/** Initial canvas size before the first layout (Phaser config). */
+export const GAME_WIDTH = 1920;
+export const GAME_HEIGHT = 1080;
+
+/** Keep the render cost close to a 1080p canvas on every screen. */
+const TARGET_RENDER_PIXELS = GAME_WIDTH * GAME_HEIGHT;
+const GAP = 8;
+
+let current: StageLayout = {
+  rotated: false,
+  stageWidth: 0,
+  stageHeight: 0,
+  safeTop: 0,
+  renderScale: 1,
+  controls: 'keyboard',
+};
+
+const listeners = new Set<(layout: StageLayout) => void>();
+
+export const getStageLayout = (): StageLayout => current;
+
+/** Called after every layout pass; returns an unsubscribe function. */
+export const onStageLayout = (
+  fn: (layout: StageLayout) => void
+): (() => void) => {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+};
+
+const isTouchDevice = (): boolean =>
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+
+/** Bottom edge of a visible element inside the (unrotated) stage. */
+const visibleBottom = (selector: string): number | null => {
+  const el = document.querySelector<HTMLElement>(selector);
+  if (!el || el.offsetParent === null) return null;
+  return el.offsetTop + el.offsetHeight;
+};
+
+export const applyStageLayout = (): StageLayout => {
+  const viewportWidth = window.innerWidth;
+  const viewportHeight = window.innerHeight;
+  const touch = isTouchDevice();
+  const rotated = touch && viewportHeight > viewportWidth;
+  const stageWidth = rotated ? viewportHeight : viewportWidth;
+  const stageHeight = rotated ? viewportWidth : viewportHeight;
+
+  const root = document.documentElement;
+  root.classList.toggle('rr-rotated', rotated);
+  root.classList.toggle('rr-touch', touch);
+  root.classList.toggle('rr-keyboard', !touch);
+  root.classList.toggle('rr-compact', stageWidth <= 760 || stageHeight <= 500);
+
+  const body = document.body;
+  body.style.width = `${stageWidth}px`;
+  body.style.height = `${stageHeight}px`;
+  body.style.transformOrigin = rotated ? '0 0' : '';
+  body.style.transform = rotated
+    ? `translateX(${viewportWidth}px) rotate(90deg)`
+    : '';
+
+  const controls: ControlsLayout = touch ? 'touch' : 'keyboard';
+
+  // Everything interactive sits at the top; touch movement/jump float over
+  // the level's bottom corners.
+  const hudBottom = visibleBottom('.rr-topbar') ?? 0;
+  const safeTop = hudBottom + GAP;
+
+  const renderScale = Math.min(
+    3,
+    Math.max(
+      0.75,
+      Math.sqrt(TARGET_RENDER_PIXELS / Math.max(1, stageWidth * stageHeight))
+    )
+  );
+
+  const container = document.getElementById('game-container');
+  if (container) {
+    container.style.left = '0px';
+    container.style.top = '0px';
+    container.style.width = `${stageWidth}px`;
+    container.style.height = `${stageHeight}px`;
+    const canvas = container.querySelector('canvas');
+    if (canvas) {
+      canvas.style.width = '100%';
+      canvas.style.height = '100%';
+    }
+  }
+
+  current = {
+    rotated,
+    stageWidth,
+    stageHeight,
+    safeTop,
+    renderScale,
+    controls,
+  };
+  for (const fn of listeners) fn(current);
+  return current;
+};
+
+let pending = false;
+
+/** Coalesces layout work to once per frame (HUD changes, resizes). */
+export const requestStageLayout = (): void => {
+  if (pending) return;
+  pending = true;
+  window.requestAnimationFrame(() => {
+    pending = false;
+    applyStageLayout();
+  });
+};
+
+/** Screen (client) coordinates → canvas pixels. */
+export const clientToGame = (
+  clientX: number,
+  clientY: number
+): { x: number; y: number } => {
+  const layout = current;
+  // Undo the stage rotation: screen (sx, sy) = (viewportWidth - y, x).
+  const stageX = layout.rotated ? clientY : clientX;
+  const stageY = layout.rotated ? window.innerWidth - clientX : clientY;
+  return {
+    x: stageX * layout.renderScale,
+    y: stageY * layout.renderScale,
+  };
+};
+
+export const startStageLayout = (): void => {
+  applyStageLayout();
+  window.addEventListener('resize', requestStageLayout);
+  window.addEventListener('orientationchange', requestStageLayout);
+};

@@ -1,0 +1,2125 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #1d113b 0%, #090514 100%);
+  font-family:
+    'Inter',
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  color: #f4f1ff;
+}
+
+button {
+  font-family: inherit;
+}
+
+/* Stage: sized (and on upright phones, rotated to landscape) by layout.ts */
+#app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+#game-container {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Full-bleed: the canvas covers the whole stage (no letterbox bands). */
+#game-container canvas {
+  display: block;
+}
+
+/* Shared SVG Icon Sizing */
+.rr-svg-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.rr-touch-svg {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  display: block;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
+}
+
+/* UI Overlay Layer */
+.rr-ui-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10px 16px;
+  z-index: 10;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Top Neon HUD Bar */
+.rr-topbar {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: rgba(14, 8, 34, 0.86);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(157, 78, 221, 0.5);
+  border-radius: 16px;
+  padding: 6px 14px;
+  box-shadow:
+    0 8px 26px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  flex-wrap: wrap;
+}
+
+.rr-brand-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rr-logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 0.9;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  padding-left: 4px;
+}
+
+.rr-logo-main {
+  font-size: 13px;
+  font-weight: 900;
+  background: linear-gradient(180deg, #ffffff 15%, #56cfe1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 8px rgba(0, 245, 255, 0.7));
+  padding-left: 8px;
+}
+
+.rr-logo-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 0.92;
+  filter: drop-shadow(0 0 10px rgba(255, 42, 133, 0.75));
+}
+
+.rr-logo-streaks {
+  width: 14px;
+  height: 13px;
+  color: #ff4da6;
+  margin-right: -1px;
+  flex-shrink: 0;
+}
+
+.rr-logo-riot-text {
+  background: linear-gradient(180deg, #ff85c8 0%, #ff2a85 55%, #b5179e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.rr-logo-o {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 15px;
+  margin: 0 1px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #ff85c8 0%, #ff2a85 60%, #b5179e 100%);
+  transform: skewX(-10deg);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 220, 245, 0.65);
+}
+
+.rr-logo-runner {
+  width: 12px;
+  height: 12px;
+  color: #16092d;
+  transform: skewX(10deg);
+  display: block;
+}
+
+.rr-level-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  background: linear-gradient(
+    180deg,
+    rgba(74, 24, 170, 0.65) 0%,
+    rgba(38, 12, 104, 0.75) 100%
+  );
+  border: 1px solid rgba(199, 125, 255, 0.55);
+  color: #f4f1ff;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: all 0.16s ease;
+}
+
+.rr-level-day {
+  color: #00f5ff;
+  font-weight: 800;
+}
+
+.rr-level-sep {
+  opacity: 0.5;
+}
+
+.rr-level-name {
+  color: #ffffff;
+  font-weight: 700;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rr-level-day {
+  white-space: nowrap;
+}
+
+.rr-level-caret {
+  color: #c77dff;
+  font-size: 11px;
+  margin-left: 2px;
+}
+
+.rr-level-pill:hover {
+  background: linear-gradient(
+    180deg,
+    rgba(114, 9, 183, 0.85) 0%,
+    rgba(68, 14, 134, 0.9) 100%
+  );
+  border-color: #00f5ff;
+  box-shadow:
+    0 0 14px rgba(0, 245, 255, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transform: translateY(-1px);
+}
+
+/* Sleek Icon-Only Runner & Ghost Capsule */
+.rr-clone-pills {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  background: rgba(20, 12, 46, 0.88);
+  border: 1.5px solid rgba(199, 125, 255, 0.48);
+  padding: 0 14px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 12px rgba(0, 245, 255, 0.12);
+}
+
+.rr-runner-slot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  transition: all 0.2s ease;
+}
+
+.rr-runner-slot .rr-svg-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.rr-runner-slot.live {
+  background: rgba(0, 245, 255, 0.22);
+  border: 1.5px solid #00f5ff;
+  box-shadow: 0 0 12px rgba(0, 245, 255, 0.65);
+}
+
+.rr-runner-slot.ghost-1.filled {
+  background: rgba(0, 245, 212, 0.22);
+  border: 1.5px solid #00f5d4;
+  box-shadow: 0 0 12px rgba(0, 245, 212, 0.65);
+}
+
+.rr-runner-slot.ghost-2.filled {
+  background: rgba(199, 125, 255, 0.25);
+  border: 1.5px solid #e0aaff;
+  box-shadow: 0 0 12px rgba(199, 125, 255, 0.65);
+}
+
+.rr-runner-slot.empty {
+  opacity: 0.25;
+  filter: grayscale(1);
+  border: 1px dashed rgba(255, 255, 255, 0.35);
+}
+
+/* Right Top Actions */
+.rr-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.rr-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  background: rgba(10, 6, 24, 0.92);
+  border: 1px solid rgba(0, 245, 255, 0.48);
+  color: #00f5ff;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  padding: 0 13px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 10px rgba(0, 245, 255, 0.14);
+}
+
+.rr-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  background: linear-gradient(
+    180deg,
+    rgba(62, 34, 114, 0.85) 0%,
+    rgba(36, 20, 72, 0.9) 100%
+  );
+  border: 1px solid rgba(199, 125, 255, 0.5);
+  color: #f8f6ff;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: all 0.15s ease;
+}
+
+.rr-icon-btn .rr-svg-icon {
+  color: #00f5ff;
+}
+
+.rr-icon-btn.icon-only {
+  width: 34px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.rr-icon-btn:hover {
+  background: linear-gradient(
+    180deg,
+    rgba(123, 44, 191, 0.92) 0%,
+    rgba(74, 20, 140, 0.95) 100%
+  );
+  border-color: #ffbe0b;
+  color: #ffffff;
+  box-shadow:
+    0 4px 14px rgba(123, 44, 191, 0.5),
+    0 0 12px rgba(255, 190, 11, 0.35);
+  transform: translateY(-1px);
+}
+
+.rr-icon-btn:hover .rr-svg-icon {
+  color: #ffbe0b;
+}
+
+.rr-icon-btn:active {
+  transform: translateY(0) scale(0.97);
+}
+
+/* Floating Switch Hint */
+.rr-switch-prompt {
+  align-self: center;
+  background: rgba(14, 34, 48, 0.92);
+  border: 1.5px solid #00f5d4;
+  color: #e0fbfc;
+  padding: 7px 18px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  box-shadow: 0 0 18px rgba(0, 245, 212, 0.45);
+  animation: rrFloatPulse 1.4s infinite ease-in-out;
+}
+
+@keyframes rrFloatPulse {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-2px) scale(1.02);
+  }
+}
+
+/* Bottom Controls & Timeline Bar */
+.rr-bottombar {
+  pointer-events: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 2px;
+}
+
+.rr-dpad-group,
+.rr-jump-group {
+  pointer-events: auto;
+  display: flex;
+  gap: 10px;
+}
+
+.rr-touch-btn {
+  width: 62px;
+  height: 54px;
+  border-radius: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(
+    circle at 50% 25%,
+    rgba(98, 48, 162, 0.78),
+    rgba(24, 14, 52, 0.9)
+  );
+  border: 2px solid rgba(199, 125, 255, 0.65);
+  color: #ffffff;
+  cursor: pointer;
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    inset 0 0 12px rgba(199, 125, 255, 0.25);
+  transition:
+    transform 0.08s ease,
+    border-color 0.12s ease,
+    box-shadow 0.12s ease;
+}
+
+.rr-touch-btn.jump {
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  border-color: rgba(0, 245, 255, 0.8);
+  box-shadow:
+    0 6px 22px rgba(0, 0, 0, 0.55),
+    0 0 16px rgba(0, 245, 255, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.rr-touch-btn:hover {
+  border-color: #00f5ff;
+  box-shadow:
+    0 6px 22px rgba(0, 0, 0, 0.6),
+    0 0 18px rgba(0, 245, 255, 0.4);
+}
+
+.rr-touch-btn.active,
+.rr-touch-btn:active {
+  transform: scale(0.93);
+  border-color: #ffbe0b;
+  background: rgba(123, 44, 191, 0.92);
+}
+
+/* Center Action & Mini Timeline Dock */
+.rr-center-dock {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: rgba(14, 8, 34, 0.88);
+  backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(157, 78, 221, 0.55);
+  border-radius: 18px;
+  padding: 8px 16px 7px;
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.rr-dock-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rr-record-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 34px;
+  background: linear-gradient(135deg, #00b4d8 0%, #7209b7 100%);
+  border: 1.5px solid #72efdd;
+  color: #ffffff;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow:
+    0 3px 12px rgba(0, 245, 255, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transition: all 0.15s ease;
+}
+
+.rr-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(10, 5, 26, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1;
+}
+
+.rr-record-btn:hover {
+  transform: translateY(-1px) scale(1.03);
+  border-color: #ffffff;
+  box-shadow:
+    0 5px 18px rgba(0, 245, 255, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.rr-record-btn.pulse-highlight {
+  background: linear-gradient(135deg, #ffbe0b 0%, #fb5607 100%);
+  border-color: #ffffff;
+  color: #160a2c;
+  box-shadow: 0 0 22px rgba(255, 190, 11, 0.9);
+  animation: rrFloatPulse 0.9s infinite ease-in-out;
+}
+
+.rr-record-btn.pulse-highlight .rr-kbd {
+  background: rgba(22, 10, 44, 0.2);
+  border-color: rgba(22, 10, 44, 0.4);
+  color: #160a2c;
+}
+
+.rr-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 34px;
+  background: rgba(45, 26, 84, 0.78);
+  border: 1px solid rgba(199, 125, 255, 0.42);
+  color: #e6d8ff;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: all 0.15s ease;
+}
+
+.rr-reset-btn:hover {
+  border-color: #ff2a85;
+  background: rgba(90, 24, 154, 0.85);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.rr-moves-badge {
+  font-size: 12px;
+  font-weight: 700;
+  color: #c8b6ff;
+  padding: 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Mini Timeline Track */
+.rr-timeline-track {
+  position: relative;
+  width: 260px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+}
+
+.rr-timeline-track::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 12px;
+  height: 3px;
+  background: linear-gradient(90deg, #00f5ff, #c77dff, #ffbe0b);
+  border-radius: 2px;
+  opacity: 0.65;
+}
+
+.rr-tl-node.start {
+  position: absolute;
+  left: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #00f5ff;
+}
+
+.rr-tl-flag {
+  position: absolute;
+  right: 0;
+  color: #ffbe0b;
+}
+
+.rr-tl-runner {
+  position: absolute;
+  transform: translateX(-50%);
+  color: #ffffff;
+  transition: left 0.08s linear;
+}
+
+.rr-tl-runner.ghost1 {
+  color: #00f5d4;
+}
+
+.rr-tl-runner.ghost2 {
+  color: #e0aaff;
+}
+
+.rr-tl-runner .rr-svg-icon,
+.rr-tl-flag .rr-svg-icon {
+  width: 13px;
+  height: 13px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+
+/* Modals & Storyboard Screens */
+.rr-modal-backdrop {
+  pointer-events: auto;
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 4, 20, 0.78);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 50;
+}
+
+.rr-modal-card {
+  position: relative;
+  width: 100%;
+  max-width: 500px;
+  max-height: 100%;
+  overflow-y: auto;
+  background: linear-gradient(180deg, #1d113b 0%, #100824 100%);
+  border: 2px solid rgba(199, 125, 255, 0.62);
+  border-radius: 24px;
+  padding: 24px 26px;
+  text-align: center;
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.82),
+    0 0 35px rgba(123, 44, 191, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.rr-modal-card.wide {
+  max-width: 680px;
+  text-align: left;
+}
+
+/* Top-Right Modal Close Button */
+.rr-modal-close-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(45, 24, 86, 0.85);
+  border: 1.5px solid rgba(199, 125, 255, 0.52);
+  color: #e6d8ff;
+  cursor: pointer;
+  z-index: 5;
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: all 0.15s ease;
+}
+
+.rr-modal-close-btn:hover {
+  background: rgba(255, 42, 133, 0.88);
+  border-color: #ffffff;
+  color: #ffffff;
+  box-shadow: 0 0 16px rgba(255, 42, 133, 0.65);
+  transform: scale(1.06);
+}
+
+.rr-modal-close-btn:active {
+  transform: scale(0.95);
+}
+
+.rr-modal-badge {
+  display: inline-block;
+  background: rgba(114, 9, 183, 0.5);
+  border: 1px solid #c77dff;
+  color: #e0aaff;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 999px;
+  margin-bottom: 8px;
+}
+
+.rr-modal-title {
+  font-size: 24px;
+  font-weight: 900;
+  color: #ffffff;
+  margin-bottom: 6px;
+}
+
+.rr-modal-subtitle {
+  font-size: 13px;
+  color: #c8b6ff;
+  line-height: 1.4;
+  margin-bottom: 14px;
+}
+
+/* How It Works 3 Steps */
+.rr-how-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+  margin-bottom: 14px;
+}
+
+.rr-how-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(34, 20, 68, 0.75);
+  border: 1px solid rgba(199, 125, 255, 0.3);
+  padding: 9px 12px;
+  border-radius: 14px;
+}
+
+.rr-how-step strong {
+  font-size: 13px;
+  color: #ffffff;
+}
+
+.rr-how-step p {
+  font-size: 11.5px;
+  color: #c8b6ff;
+}
+
+.rr-step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #ff2a85;
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rr-step-num.cyan {
+  background: #00b4d8;
+}
+
+.rr-step-num.purple {
+  background: #7209b7;
+}
+
+.rr-hints-box {
+  background: rgba(14, 34, 48, 0.6);
+  border: 1px solid rgba(0, 245, 212, 0.4);
+  border-radius: 14px;
+  padding: 10px 14px;
+  text-align: left;
+  margin-bottom: 18px;
+}
+
+.rr-hints-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #00f5d4;
+  margin-bottom: 5px;
+}
+
+.rr-hints-box ul {
+  padding-left: 16px;
+  font-size: 11.5px;
+  color: #e0fbfc;
+  line-height: 1.45;
+}
+
+/* Fail / Clone Recorded Card */
+.rr-skull-badge {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  margin: 0 auto 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rr-skull-badge .rr-svg-icon {
+  width: 26px;
+  height: 26px;
+}
+
+.rr-skull-badge.pink {
+  color: #ff6fa6;
+}
+
+.rr-skull-badge.cyan {
+  color: #00f5ff;
+}
+
+.rr-skull-badge.pink {
+  background: rgba(255, 42, 133, 0.2);
+  border: 2px solid #ff2a85;
+  box-shadow: 0 0 18px rgba(255, 42, 133, 0.45);
+}
+
+.rr-skull-badge.cyan {
+  background: rgba(0, 245, 255, 0.2);
+  border: 2px solid #00f5ff;
+  box-shadow: 0 0 18px rgba(0, 245, 255, 0.45);
+}
+
+.rr-fail-title {
+  font-size: 28px;
+  font-weight: 900;
+  font-style: italic;
+  color: #ff5c8a;
+  text-shadow: 0 0 16px rgba(255, 42, 133, 0.6);
+  margin-bottom: 4px;
+}
+
+.rr-fail-title.cyan {
+  color: #00f5ff;
+  text-shadow: 0 0 16px rgba(0, 245, 255, 0.6);
+}
+
+.rr-fail-reason {
+  font-size: 13px;
+  color: #e0aaff;
+  margin-bottom: 12px;
+}
+
+.rr-saved-pill {
+  display: inline-block;
+  background: rgba(0, 245, 212, 0.14);
+  border: 1.5px solid #00f5d4;
+  color: #72efdd;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 6px 18px;
+  border-radius: 999px;
+  margin-bottom: 12px;
+  box-shadow: 0 0 14px rgba(0, 245, 212, 0.25);
+}
+
+.rr-stats-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f4f1ff;
+  margin-bottom: 16px;
+}
+
+.rr-sep {
+  opacity: 0.35;
+}
+
+/* Victory Card */
+.rr-victory-title {
+  font-size: 32px;
+  font-weight: 900;
+  font-style: italic;
+  color: #ffbe0b;
+  text-shadow: 0 0 20px rgba(255, 190, 11, 0.75);
+  margin-bottom: 4px;
+}
+
+.rr-stars-row {
+  font-size: 34px;
+  letter-spacing: 6px;
+  margin-bottom: 12px;
+}
+
+.rr-star.earned {
+  color: #ffbe0b;
+  text-shadow: 0 0 16px rgba(255, 190, 11, 0.85);
+}
+
+.rr-star.empty {
+  color: rgba(255, 255, 255, 0.2);
+}
+
+.rr-victory-metrics {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.rr-metric-box {
+  background: rgba(34, 20, 68, 0.8);
+  border: 1px solid rgba(199, 125, 255, 0.35);
+  border-radius: 12px;
+  padding: 7px 16px;
+  display: flex;
+  flex-direction: column;
+}
+
+.rr-metric-box small {
+  font-size: 10.5px;
+  color: #c8b6ff;
+}
+
+.rr-metric-box strong {
+  font-size: 16px;
+  color: #ffffff;
+}
+
+.rr-rewards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.rr-reward-item {
+  background: rgba(28, 16, 58, 0.85);
+  border: 1.5px solid rgba(199, 125, 255, 0.4);
+  border-radius: 14px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.rr-reward-item.highlight {
+  border-color: #ffbe0b;
+  box-shadow: 0 0 16px rgba(255, 190, 11, 0.3);
+}
+
+.rr-reward-icon {
+  display: flex;
+  justify-content: center;
+  color: #00f5ff;
+}
+
+.rr-reward-icon .rr-svg-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.rr-relic-thumb {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.rr-reward-item strong {
+  font-size: 12px;
+  color: #ffffff;
+}
+
+.rr-reward-item small {
+  font-size: 10px;
+  color: #e0aaff;
+}
+
+/* Modal Action Buttons */
+.rr-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.rr-modal-actions.vertical {
+  flex-direction: column;
+}
+
+.rr-secondary-row {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.rr-btn-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 160px;
+  background: linear-gradient(180deg, #ffd670 0%, #f59e0b 100%);
+  border: 2px solid #fff3b0;
+  color: #1a0c30;
+  font-weight: 900;
+  font-size: 14.5px;
+  line-height: 1;
+  padding: 11px 26px;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow:
+    0 3px 0 #b45309,
+    0 6px 20px rgba(245, 158, 11, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+
+.rr-btn-gold.large {
+  width: 100%;
+  font-size: 15.5px;
+  padding: 13px 26px;
+}
+
+.rr-btn-gold:hover {
+  transform: translateY(-1px) scale(1.02);
+  box-shadow:
+    0 4px 0 #b45309,
+    0 10px 26px rgba(255, 190, 11, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.rr-btn-gold:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+.rr-btn-small-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: linear-gradient(180deg, #ffd670 0%, #f59e0b 100%);
+  border: 1.5px solid #fff3b0;
+  color: #1a0c30;
+  font-weight: 800;
+  font-size: 12px;
+  line-height: 1;
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow:
+    0 2px 8px rgba(245, 158, 11, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  transition: all 0.12s ease;
+}
+
+.rr-btn-small-gold .rr-svg-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.rr-btn-small-gold:hover {
+  transform: translateY(-1px) scale(1.03);
+  box-shadow: 0 4px 12px rgba(255, 190, 11, 0.6);
+}
+
+.rr-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: linear-gradient(
+    180deg,
+    rgba(66, 38, 122, 0.78) 0%,
+    rgba(38, 20, 78, 0.85) 100%
+  );
+  border: 1.5px solid rgba(199, 125, 255, 0.52);
+  color: #f4f1ff;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1;
+  padding: 9px 18px;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: all 0.14s ease;
+}
+
+.rr-btn-ghost:hover {
+  border-color: #00f5ff;
+  background: linear-gradient(
+    180deg,
+    rgba(104, 34, 174, 0.88) 0%,
+    rgba(62, 18, 116, 0.92) 100%
+  );
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(0, 245, 255, 0.35);
+  transform: translateY(-1px);
+}
+
+.rr-btn-ghost:active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* Atlas, Leaderboard & Collection Grids */
+.rr-modal-header-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding-right: 42px;
+  flex-wrap: wrap;
+}
+
+.rr-streak-badges {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rr-badge-Pill {
+  background: rgba(58, 12, 163, 0.55);
+  border: 1px solid #c77dff;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.rr-atlas-tier-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.rr-atlas-tier-btn {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(199, 125, 255, 0.38);
+  background: rgba(34, 18, 68, 0.8);
+  color: #d8c7ff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.rr-atlas-tier-btn:hover {
+  border-color: #00f5ff;
+  color: #ffffff;
+}
+
+.rr-atlas-tier-btn.active {
+  background: linear-gradient(180deg, #ffbe0b 0%, #f59e0b 100%);
+  border-color: #fff3b0;
+  color: #1d0e38;
+  box-shadow: 0 0 10px rgba(255, 190, 11, 0.35);
+}
+
+.rr-atlas-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
+  margin-bottom: 14px;
+}
+
+.rr-atlas-node {
+  background: rgba(32, 18, 64, 0.88);
+  border: 1.5px solid rgba(199, 125, 255, 0.35);
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.rr-atlas-node.active,
+.rr-atlas-node:hover {
+  border-color: #ffbe0b;
+  box-shadow: 0 0 16px rgba(255, 190, 11, 0.28);
+  transform: translateY(-1px);
+}
+
+.rr-atlas-thumb {
+  position: relative;
+  height: 74px;
+  width: 100%;
+  background-size: cover;
+  background-position: center;
+  border-bottom: 1px solid rgba(199, 125, 255, 0.3);
+}
+
+.rr-atlas-thumb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(12, 6, 30, 0.15) 0%,
+    rgba(16, 8, 36, 0.88) 100%
+  );
+}
+
+.rr-atlas-day {
+  position: absolute;
+  left: 10px;
+  bottom: 7px;
+  z-index: 2;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #00f5ff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+.rr-atlas-body {
+  padding: 10px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  justify-content: space-between;
+}
+
+.rr-atlas-node h3 {
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+
+.rr-atlas-node p {
+  font-size: 11px;
+  color: #c8b6ff;
+  margin-bottom: 10px;
+  line-height: 1.35;
+}
+
+.rr-atlas-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rr-atlas-stars {
+  color: #ffbe0b;
+  font-size: 14px;
+}
+
+/* Leaderboard Rows */
+.rr-list-container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+  max-height: 290px;
+  overflow-y: auto;
+}
+
+.rr-lb-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(30, 18, 60, 0.85);
+  border: 1px solid rgba(199, 125, 255, 0.3);
+  border-radius: 12px;
+  padding: 9px 14px;
+}
+
+.rr-lb-row.current-chamber {
+  border-color: rgba(0, 245, 255, 0.55);
+  background: rgba(36, 22, 74, 0.92);
+}
+
+.rr-lb-rank {
+  font-weight: 900;
+  font-size: 14px;
+  color: #ffbe0b;
+  width: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rr-lb-user {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.rr-lb-user strong {
+  font-size: 13px;
+}
+
+.rr-lb-user small {
+  font-size: 11px;
+  color: #c8b6ff;
+}
+
+.rr-lb-time {
+  font-weight: 800;
+  font-size: 12.5px;
+  color: #00f5ff;
+}
+
+.rr-lb-stars {
+  color: #ffbe0b;
+  margin-left: 4px;
+}
+
+@media (max-width: 720px) {
+  .rr-icon-btn span {
+    display: none;
+  }
+  .rr-atlas-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ───────────────────────── Modal additions ───────────────────────── */
+.rr-feature-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.rr-feature-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(30, 18, 60, 0.85);
+  border: 1.5px solid rgba(199, 125, 255, 0.4);
+  color: #f4f1ff;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.rr-feature-tile:hover {
+  border-color: #00f5ff;
+  transform: translateY(-1px);
+}
+
+.rr-feature-tile.relay {
+  border-color: rgba(255, 209, 102, 0.75);
+  background: rgba(60, 40, 10, 0.55);
+}
+
+.rr-feature-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 214, 112, 0.16);
+  color: #ffd670;
+  flex-shrink: 0;
+}
+
+.rr-feature-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rr-feature-text strong {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rr-feature-text small {
+  font-size: 11px;
+  color: #c8b6ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Keep the play HUD on one row: secondary buttons go icon-only first. */
+@media (max-width: 1400px) {
+  .rr-icon-btn.collapse-md span {
+    display: none;
+  }
+  .rr-icon-btn.collapse-md {
+    padding: 0;
+    width: 34px;
+    justify-content: center;
+  }
+}
+
+/* ───────────────────────── Icons replacing emoji ───────────────────────── */
+.rr-stats-row span,
+.rr-badge-Pill,
+.rr-switch-prompt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rr-badge-Pill .rr-svg-icon,
+.rr-stats-row .rr-svg-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.rr-badge-Pill.fire .rr-svg-icon {
+  color: #ff8a3d;
+}
+
+.rr-lb-rank .rr-svg-icon {
+  width: 17px;
+  height: 17px;
+  color: #c8b6ff;
+}
+
+.rr-medal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 900;
+  color: #1a0c30;
+  background: rgba(199, 125, 255, 0.55);
+  flex-shrink: 0;
+}
+
+.rr-medal.m1 {
+  background: #ffd166;
+}
+
+.rr-medal.m2 {
+  background: #d8dcea;
+}
+
+.rr-medal.m3 {
+  background: #e3a36f;
+}
+
+/* ───────────────────────── Touch hardening ───────────────────────── */
+.rr-touch-btn,
+.rr-record-btn,
+.rr-reset-btn,
+#game-container canvas {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* No physical keyboard on touch: hide the R keycap hint */
+.rr-touch .rr-dock-controls .rr-kbd {
+  display: none;
+}
+
+/* ───────────────────────── Compact HUD (phones) ─────────────────────────
+   One-row top bar: chamber title · clone slots · timer · menu. */
+.rr-compact .rr-ui-layer {
+  padding: 8px 10px;
+}
+
+.rr-compact .rr-topbar {
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 5px 6px 5px 8px;
+  border-radius: 14px;
+}
+
+.rr-compact .rr-brand-group {
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+}
+
+.rr-compact .rr-logo,
+.rr-compact .rr-level-day,
+.rr-compact .rr-level-sep {
+  display: none;
+}
+
+.rr-compact .rr-level-pill {
+  min-width: 0;
+  max-width: 100%;
+  height: 32px;
+  padding: 0 10px;
+}
+
+.rr-compact .rr-level-name {
+  max-width: none;
+  min-width: 0;
+}
+
+.rr-compact .rr-clone-pills {
+  gap: 5px;
+  height: 32px;
+  padding: 0 7px;
+  flex-shrink: 0;
+}
+
+.rr-compact .rr-runner-slot {
+  width: 22px;
+  height: 22px;
+}
+
+.rr-compact .rr-top-actions {
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.rr-compact .rr-timer-pill {
+  height: 32px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+.rr-compact .rr-hud-action {
+  display: none !important;
+}
+
+.rr-compact /* Dock: drop the moves counter and timeline,
+.rr-compact keep the two actions. */ .rr-moves-badge,
+.rr-compact .rr-timeline-track {
+  display: none;
+}
+
+.rr-compact .rr-center-dock {
+  padding: 6px 8px;
+  border-radius: 16px;
+}
+
+.rr-compact .rr-dock-controls {
+  gap: 6px;
+}
+
+.rr-compact .rr-record-btn,
+.rr-compact .rr-reset-btn {
+  height: 36px;
+  white-space: nowrap;
+}
+
+/* ───────────────────────── Controls & run actions ─────────────────────────
+   The level is full width and sits on the bottom edge, so nothing docks at
+   the bottom: Record / Reset live in the top bar next to the clone slots,
+   and on touch screens ◀ ▶ / Jump float as glass over the bottom corners. */
+.rr-label-short {
+  display: none;
+}
+
+.rr-run-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.rr-compact .rr-record-btn .rr-label-long {
+  display: none;
+}
+
+.rr-compact .rr-record-btn .rr-label-short {
+  display: inline;
+}
+
+.rr-compact .rr-reset-btn {
+  width: 32px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.rr-compact .rr-reset-btn span {
+  display: none;
+}
+
+.rr-compact .rr-record-btn,
+.rr-compact .rr-reset-btn {
+  height: 32px;
+}
+
+.rr-keyboard .rr-bottombar {
+  display: none;
+}
+
+.rr-touch .rr-bottombar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0 12px 12px;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.rr-touch .rr-dpad-group {
+  gap: 8px;
+}
+
+.rr-touch .rr-touch-btn {
+  width: 60px;
+  height: 56px;
+  border-radius: 18px;
+}
+
+.rr-touch .rr-touch-btn.jump {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+}
+
+/* Chambers: stage selection as its own full-screen page */
+.rr-modal-backdrop.as-page {
+  padding: 0;
+  align-items: stretch;
+  justify-content: stretch;
+  background: radial-gradient(circle at 50% 30%, #1d113b 0%, #090514 100%);
+  backdrop-filter: none;
+}
+
+.rr-modal-backdrop.as-page .rr-modal-card.rr-page {
+  max-width: none;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 20px clamp(16px, 4%, 48px);
+  display: flex;
+  flex-direction: column;
+}
+
+.rr-page .rr-atlas-grid {
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+  max-height: none;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.rr-page .rr-atlas-thumb {
+  flex-shrink: 0;
+}
+
+.rr-page .rr-feature-tiles,
+.rr-page .rr-atlas-tier-bar,
+.rr-page .rr-modal-header-bar,
+.rr-page .rr-modal-actions {
+  flex-shrink: 0;
+}
+
+/* Floating HUD: no full-width slab over the level, just the pills. */
+.rr-topbar {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding: 0;
+}
+
+.rr-compact .rr-topbar {
+  padding: 0;
+}
+
+.rr-topbar .rr-logo {
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: rgba(14, 8, 34, 0.72);
+}
+
+/* ───────────────────────── Chamber carousel ─────────────────────────
+   Current chamber in the middle, earlier stacked left, later stacked right. */
+.rr-modal-backdrop.as-page .rr-modal-card.rr-chambers {
+  overflow: hidden;
+  gap: 10px;
+  padding-bottom: 14px;
+}
+
+.rr-car-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-right: 48px;
+  flex-shrink: 0;
+}
+
+.rr-car-head .rr-modal-title {
+  margin-bottom: 2px;
+}
+
+.rr-car-head .rr-modal-subtitle {
+  margin-bottom: 0;
+}
+
+.rr-car-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+.rr-car-track {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.rr-car-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--card-w, 300px);
+  border-radius: 18px;
+  overflow: hidden;
+  background: #1a0f36;
+  border: 1.5px solid rgba(199, 125, 255, 0.4);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+  transition:
+    transform 0.36s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.25s ease,
+    filter 0.25s ease,
+    border-color 0.25s ease;
+  will-change: transform;
+}
+
+.rr-car-card.is-center {
+  border-color: #ffd166;
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.6),
+    0 0 26px rgba(255, 209, 102, 0.28);
+}
+
+.rr-car-card.is-side {
+  filter: brightness(0.6) saturate(0.85);
+}
+
+.rr-car-card.is-side:hover {
+  filter: brightness(0.8) saturate(0.95);
+}
+
+.rr-car-thumb {
+  position: relative;
+  aspect-ratio: 2.1 / 1;
+  background-size: cover;
+  background-position: center;
+}
+
+.rr-car-thumb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(10, 5, 26, 0) 40%,
+    rgba(10, 5, 26, 0.85) 100%
+  );
+}
+
+.rr-car-day {
+  position: absolute;
+  left: 12px;
+  bottom: 8px;
+  z-index: 1;
+  font-size: 12px;
+  font-weight: 800;
+  color: #00f5ff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+.rr-car-badge {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  z-index: 1;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.rr-car-badge.gold {
+  background: #ffd166;
+  color: #2a1a00;
+}
+
+.rr-car-badge.cyan {
+  background: #00f5d4;
+  color: #062b2a;
+}
+
+.rr-car-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px 12px;
+}
+
+.rr-car-body h3 {
+  font-size: 17px;
+  font-weight: 900;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rr-car-sub {
+  font-size: 12px;
+  line-height: 1.35;
+  color: #c8b6ff;
+  min-height: 2.7em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.rr-car-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rr-car-stars {
+  font-size: 15px;
+  letter-spacing: 2px;
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.rr-car-stars.earned {
+  color: #ffbe0b;
+}
+
+.rr-car-card:not(.is-center) .rr-car-play {
+  visibility: hidden;
+}
+
+.rr-car-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 40;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  cursor: pointer;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.07) 100%
+  );
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow: 0 6px 18px rgba(5, 2, 20, 0.4);
+}
+
+.rr-car-nav .rr-touch-svg {
+  width: 22px;
+  height: 22px;
+}
+
+.rr-car-nav.prev {
+  left: 0;
+}
+
+.rr-car-nav.next {
+  right: 0;
+}
+
+.rr-car-nav:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.rr-compact .rr-chambers .rr-car-sub,
+.rr-compact .rr-car-head .rr-modal-subtitle {
+  display: none;
+}
+
+.rr-compact .rr-car-head .rr-modal-title {
+  font-size: 19px;
+}
+
+.rr-compact .rr-modal-backdrop.as-page .rr-modal-card.rr-chambers {
+  padding-top: 12px;
+  padding-bottom: 10px;
+  gap: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rr-car-card {
+    transition: none;
+  }
+}
+
+/* ───────────────────────── Glass action buttons ─────────────────────────
+   Every in-game action shares the move/jump look: frosted, translucent
+   glass with a light rim. Colour is kept only where it carries meaning
+   (Record = cyan like Jump; gold = "do this now" / selected / publish). */
+:root {
+  --rr-glass-bg: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.07) 100%
+  );
+  --rr-glass-bg-hover: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.3) 0%,
+    rgba(255, 255, 255, 0.11) 100%
+  );
+  --rr-glass-bg-press: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.38) 0%,
+    rgba(255, 255, 255, 0.18) 100%
+  );
+  --rr-glass-gold: linear-gradient(
+    145deg,
+    rgba(255, 222, 140, 0.92) 0%,
+    rgba(245, 158, 11, 0.72) 100%
+  );
+  --rr-glass-rim: rgba(255, 255, 255, 0.34);
+  --rr-glass-shadow:
+    0 8px 24px rgba(5, 2, 20, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.rr-touch-btn,
+.rr-record-btn,
+.rr-reset-btn,
+.rr-icon-btn,
+.rr-car-nav,
+.rr-chambers .rr-modal-close-btn,
+.rr-dock-tile,
+.rr-timer-pill,
+.rr-clone-pills {
+  background: var(--rr-glass-bg);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid var(--rr-glass-rim);
+  box-shadow: var(--rr-glass-shadow);
+}
+
+.rr-touch-btn,
+.rr-record-btn,
+.rr-reset-btn,
+.rr-icon-btn,
+.rr-car-nav,
+.rr-chambers .rr-modal-close-btn,
+.rr-dock-tile {
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease,
+    transform 0.08s ease;
+}
+
+.rr-touch-btn:hover,
+.rr-record-btn:hover,
+.rr-reset-btn:hover,
+.rr-icon-btn:hover,
+.rr-car-nav:hover,
+.rr-chambers .rr-modal-close-btn:hover,
+.rr-dock-tile:hover {
+  background: var(--rr-glass-bg-hover);
+  border-color: rgba(255, 255, 255, 0.55);
+  box-shadow: var(--rr-glass-shadow);
+  color: #ffffff;
+  transform: none;
+}
+
+.rr-touch-btn.active,
+.rr-touch-btn:active,
+.rr-record-btn:active,
+.rr-reset-btn:active,
+.rr-icon-btn:active,
+.rr-car-nav:active,
+.rr-chambers .rr-modal-close-btn:active,
+.rr-dock-tile:active {
+  background: var(--rr-glass-bg-press);
+  border-color: rgba(255, 255, 255, 0.7);
+  transform: scale(0.94);
+}
+
+.rr-icon-btn .rr-svg-icon,
+.rr-icon-btn:hover .rr-svg-icon {
+  color: currentColor;
+}
+
+.rr-touch-svg {
+  opacity: 0.95;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45));
+}
+
+/* Record Clone matches Jump: the two "time" actions get the cyan rim. */
+.rr-touch-btn.jump,
+.rr-touch-btn.jump:hover,
+.rr-record-btn,
+.rr-record-btn:hover {
+  border-color: rgba(170, 250, 255, 0.6);
+  box-shadow:
+    var(--rr-glass-shadow),
+    0 0 18px rgba(0, 245, 255, 0.2);
+}
+
+/* Gold glass: standing on a switch (record now!). */
+.rr-record-btn.pulse-highlight,
+.rr-record-btn.pulse-highlight:hover {
+  background: var(--rr-glass-gold);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid rgba(255, 243, 176, 0.9);
+  color: #1a0c30;
+  text-shadow: none;
+  box-shadow:
+    var(--rr-glass-shadow),
+    0 0 18px rgba(255, 190, 11, 0.45);
+}
+
+.rr-timer-pill {
+  color: #7ff9ff;
+}
+
+/* ───────────────────────── Main screen dock ─────────────────────────
+   Leaderboard · How it works · Settings, as one
+   organised row of glass tiles under the chamber carousel. */
+.rr-car-dock {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.rr-dock-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 132px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 14px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.rr-dock-tile .rr-svg-icon {
+  width: 17px;
+  height: 17px;
+}
+
+.rr-car-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.rr-compact .rr-car-dock {
+  gap: 6px;
+}
+
+.rr-compact .rr-dock-tile {
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+/* Home (back to the main screen) in the run HUD */
+.rr-compact .rr-home-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+.rr-compact .rr-home-btn span {
+  display: none;
+}

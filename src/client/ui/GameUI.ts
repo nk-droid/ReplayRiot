@@ -1,0 +1,1027 @@
+import type { RelicId } from '../../shared/api';
+import { LEVELS, type LevelDef } from '../../shared/levels';
+import { isActorOnSwitch, type SimulationState } from '../../shared/simulation';
+import { getStageLayout, onStageLayout, requestStageLayout } from '../layout';
+import { relicPreviewDataUrls } from '../assets/AssetGenerator';
+import {
+  gameController,
+  type AttemptSummary,
+  type VictorySummary,
+} from '../state/GameController';
+
+const SVG_ICONS = {
+  play: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11l9-5.5-9-5.5z"/></svg>`,
+  rewind: `<svg class="rr-svg-icon" viewBox="0 0 18 16" fill="currentColor" aria-hidden="true"><path d="M8.5 3L1.5 8l7 5V3zm8 0L9.5 8l7 5V3z"/></svg>`,
+  fastForward: `<svg class="rr-svg-icon" viewBox="0 0 18 16" fill="currentColor" aria-hidden="true"><path d="M1.5 3l7 5-7 5V3zm8 0l7 5-7 5V3z"/></svg>`,
+  reset: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5v4h4"/><path d="M3.05 10a5.5 5.5 0 1 0 .9-5.5L2.5 7.5"/></svg>`,
+  atlas: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="1.5 3.5 5.5 1.5 10.5 3.5 14.5 1.5 14.5 12.5 10.5 14.5 5.5 12.5 1.5 14.5 1.5 3.5"/><line x1="5.5" y1="1.5" x2="5.5" y2="12.5"/><line x1="10.5" y1="3.5" x2="10.5" y2="14.5"/></svg>`,
+  trophy: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2h7v4a3.5 3.5 0 0 1-7 0V2z"/><path d="M4.5 3.5H2.5v1.5a2 2 0 0 0 2 2"/><path d="M11.5 3.5h2v1.5a2 2 0 0 1-2 2"/><line x1="8" y1="9.5" x2="8" y2="13"/><line x1="5" y1="13.5" x2="11" y2="13.5"/></svg>`,
+  help: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 5.8a2 2 0 1 1 2.9 1.8c-.7.4-1.1.9-1.1 1.7"/><circle cx="8" cy="12.2" r="0.6" fill="currentColor"/></svg>`,
+  settings: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.3"/><path d="M13.4 9.6a1.2 1.2 0 0 0 .2 1.3l.1.1a1.4 1.4 0 1 1-2 2l-.1-.1a1.2 1.2 0 0 0-1.3-.2 1.2 1.2 0 0 0-.7 1.1V14a1.4 1.4 0 1 1-2.8 0v-.1a1.2 1.2 0 0 0-.8-1.1 1.2 1.2 0 0 0-1.3.2l-.1.1a1.4 1.4 0 1 1-2-2l.1-.1a1.2 1.2 0 0 0 .2-1.3 1.2 1.2 0 0 0-1.1-.7H2a1.4 1.4 0 1 1 0-2.8h.1a1.2 1.2 0 0 0 1.1-.8 1.2 1.2 0 0 0-.2-1.3l-.1-.1a1.4 1.4 0 1 1 2-2l.1.1a1.2 1.2 0 0 0 1.3.2h.1a1.2 1.2 0 0 0 .7-1.1V2a1.4 1.4 0 1 1 2.8 0v.1a1.2 1.2 0 0 0 .7 1.1 1.2 1.2 0 0 0 1.3-.2l.1-.1a1.4 1.4 0 1 1 2 2l-.1.1a1.2 1.2 0 0 0-.2 1.3v.1a1.2 1.2 0 0 0 1.1.7H14a1.4 1.4 0 1 1 0 2.8h-.1a1.2 1.2 0 0 0-1.1.7z"/></svg>`,
+  close: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3.5" y1="3.5" x2="12.5" y2="12.5"/><line x1="12.5" y1="3.5" x2="3.5" y2="12.5"/></svg>`,
+  left: `<svg class="rr-touch-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.5 5.5L8 12l7.5 6.5V5.5z"/></svg>`,
+  right: `<svg class="rr-touch-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.5 5.5L16 12l-7.5 6.5V5.5z"/></svg>`,
+  up: `<svg class="rr-touch-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.5 15.5L12 8l6.5 7.5H5.5z"/></svg>`,
+  runner: `<svg class="rr-svg-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 3.5c2 0 3.5 1.3 3.5 3.2 0 1.4-.8 2.5-2 3l1.2 2.3 3.1-1.3.7 1.8-3.8 1.8-1.6-2.2-1 2.7 3 2.5-1.1 1.7-3.4-2.3-2.5 3.3-1.8-1.1 2.8-3.9 1-3.3c-1.8.4-3.7.2-5.4-.5l1.2-2.2c1.6.5 3.1.4 4.3-.3l.8-2.2c-.8-.6-1.2-1.5-1-2.5.3-1.6 1.7-2.8 3.2-2.8z"/></svg>`,
+  ghost: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13.5V7a4.5 4.5 0 0 1 9 0v6.5l-2.2-1.6-2.3 1.6-2.3-1.6-2.2 1.6z"/><circle cx="6.5" cy="6.8" r="0.7" fill="currentColor"/><circle cx="9.5" cy="6.8" r="0.7" fill="currentColor"/></svg>`,
+  flag: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.5v-12"/><path d="M4 2.5h8l-2 3 2 3H4" fill="currentColor"/></svg>`,
+  bolt: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.5 1L3.5 9h4l-1 6 6-8h-4l1-6z"/></svg>`,
+  bulb: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12.5h4M6.6 14.5h2.8"/><path d="M8 1.5a4.5 4.5 0 0 0-2.7 8.1c.4.3.7.8.7 1.4h4c0-.6.3-1.1.7-1.4A4.5 4.5 0 0 0 8 1.5z"/></svg>`,
+  skull: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5a5.5 5.5 0 0 0-5.5 5.5c0 1.8.9 3.4 2.3 4.4v2.6h6.4v-2.6A5.5 5.5 0 0 0 8 1.5z"/><circle cx="5.9" cy="7.4" r="1.1" fill="currentColor"/><circle cx="10.1" cy="7.4" r="1.1" fill="currentColor"/><path d="M7 14v-1.6M9 14v-1.6"/></svg>`,
+  steps: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><ellipse cx="5" cy="5.2" rx="2.1" ry="3.3"/><ellipse cx="11" cy="9.6" rx="2.1" ry="3.3"/><rect x="3.2" y="9.2" width="3.6" height="1.8" rx="0.9"/><rect x="9.2" y="13.4" width="3.6" height="1.8" rx="0.9"/></svg>`,
+  clock: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="9" r="5.5"/><path d="M8 6.2V9l2 1.4"/><path d="M6.3 1.5h3.4"/></svg>`,
+  gem: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2.5h7l3 4L8 14 1.5 6.5z"/><path d="M1.5 6.5h13M6 2.5 5 6.5 8 14l3-7.5-1-4"/></svg>`,
+  flame: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M8 14.5c2.8 0 4.5-1.9 4.5-4.4 0-2.9-2.4-4.3-3.2-7.6-1.7 1.3-2.4 3-2.3 4.6-.8-.5-1.4-1.3-1.6-2.3C4.2 6.1 3.5 7.9 3.5 9.8c0 2.7 1.8 4.7 4.5 4.7z"/></svg>`,
+  users: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5.5" r="2.5"/><path d="M1.5 13.5a4.5 4.5 0 0 1 9 0"/><path d="M10.5 3.2a2.5 2.5 0 0 1 0 4.6M12 9.3a4.5 4.5 0 0 1 2.5 4.2"/></svg>`,
+  keyboard: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8.5" rx="1.5"/><path d="M4 7h.5M7 7h.5M10 7h.5M4.5 10h7"/></svg>`,
+  home: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7.5 8 2.5l6 5"/><path d="M3.8 6.2v7.3h3V10h2.4v3.5h3V6.2"/></svg>`,
+};
+
+/** Rank badge (1st/2nd/3rd get gold/silver/bronze) instead of medal emoji. */
+const rankBadge = (rank: number): string =>
+  `<span class="rr-medal m${Math.min(rank, 4)}">${rank}</span>`;
+
+const RELIC_META: Record<RelicId, { name: string; desc: string }> = {
+  'echo-hourglass': {
+    name: 'Echo Hourglass',
+    desc: 'A fragment of time that remembers your past attempts across the Clocktower.',
+  },
+  'time-shard': {
+    name: 'Chrono Prism Shard',
+    desc: 'Refracts a single runner into synchronized cyan and violet echoes.',
+  },
+  'astral-compass': {
+    name: 'Astral Relay Compass',
+    desc: 'Aligns community ghost timelines across the Relay Tower.',
+  },
+  'clockwork-key': {
+    name: 'Grand Sovereign Key',
+    desc: 'Forged in the Clocktower Vault to pacify ancient mechanical sentinels.',
+  },
+  'arcane-grimoire': {
+    name: 'Arcane Grimoire',
+    desc: 'Suspended spellbook inscribed with repeating relay incantations.',
+  },
+  'foundry-core': {
+    name: 'Foundry Core',
+    desc: 'A blazing molten gear heart harvested from the Gearwork Foundry.',
+  },
+  'starlight-lens': {
+    name: 'Starlight Lens',
+    desc: 'Refracts temporal lightning across the Shattered Rift Causeway.',
+  },
+  'phantom-lantern': {
+    name: 'Phantom Lantern',
+    desc: 'Guides echoes safely past the crypt sentinels of the Catacombs.',
+  },
+  'alchemical-vial': {
+    name: 'Alchemical Vial',
+    desc: 'Dual-helix spirit ink distilled inside the Neon Aqueduct.',
+  },
+  'sovereign-crown': {
+    name: 'Sovereign Crown',
+    desc: 'The apex crown of time recovered from the Final Sanctum.',
+  },
+};
+
+const formatTimeMs = (ms: number): string => {
+  const totalSec = Math.max(0, ms / 1000);
+  const mins = Math.floor(totalSec / 60);
+  const secs = (totalSec % 60).toFixed(1).padStart(4, '0');
+  return `${String(mins).padStart(2, '0')}:${secs}`;
+};
+
+/** Titles and usernames are user content: never inject them raw. */
+const escapeHtml = (text: string): string =>
+  text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+type ChamberItem = {
+  level: LevelDef;
+  badge: string | null;
+  tone: 'gold' | 'cyan';
+};
+
+export class GameUI {
+  private root: HTMLElement;
+  private modalContainer: HTMLElement;
+
+  // Live HUD elements
+  private clonePillsEl: HTMLElement;
+  private timerEl: HTMLElement;
+  private recordCloneBtnEl: HTMLButtonElement;
+  private switchHintBannerEl: HTMLElement;
+  /** What dismissing the open modal means (✕, backdrop tap and Esc all agree). */
+  private modalDismiss: ((e?: MouseEvent) => void) | null = null;
+  /** Listeners a page registered outside itself (removed on close). */
+  private modalCleanup: (() => void) | null = null;
+  /** Dismissing the open page returns to the main screen (not the run). */
+  private returnToMain = false;
+  private modalOpenedAt = 0;
+
+  constructor(parent: HTMLElement) {
+    this.root = document.createElement('div');
+    this.root.className = 'rr-ui-layer';
+    parent.appendChild(this.root);
+
+    // 1. Top Neon HUD Bar
+    const topBar = document.createElement('header');
+    topBar.className = 'rr-topbar';
+
+    const leftBrand = document.createElement('div');
+    leftBrand.className = 'rr-brand-group';
+
+    const logoEl = document.createElement('div');
+    logoEl.className = 'rr-logo';
+    logoEl.innerHTML = `<span class="rr-logo-main">REPLAY</span><span class="rr-logo-sub"><svg class="rr-logo-streaks" viewBox="0 0 18 14" fill="currentColor" aria-hidden="true"><polygon points="0,2 18,1 16,3.5 3,3.5"/><polygon points="2,6.5 17,6 15.5,8.5 5,8.5"/><polygon points="5,11 16,10.5 14.5,13 7,13"/></svg><span class="rr-logo-riot-text">RI</span><span class="rr-logo-o" aria-hidden="true"><svg class="rr-logo-runner" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 3.5c2 0 3.5 1.3 3.5 3.2 0 1.4-.8 2.5-2 3l1.2 2.3 3.1-1.3.7 1.8-3.8 1.8-1.6-2.2-1 2.7 3 2.5-1.1 1.7-3.4-2.3-2.5 3.3-1.8-1.1 2.8-3.9 1-3.3c-1.8.4-3.7.2-5.4-.5l1.2-2.2c1.6.5 3.1.4 4.3-.3l.8-2.2c-.8-.6-1.2-1.5-1-2.5.3-1.6 1.7-2.8 3.2-2.8z"/></svg></span><span class="rr-logo-riot-text">T</span></span>`;
+    leftBrand.appendChild(logoEl);
+
+    // Clone slots, then the two run actions they relate to (Record fills a
+    // slot, Reset empties them). Chamber selection lives on its own page.
+    this.clonePillsEl = document.createElement('div');
+    this.clonePillsEl.className = 'rr-clone-pills';
+    leftBrand.appendChild(this.clonePillsEl);
+
+    const runActions = document.createElement('div');
+    runActions.className = 'rr-run-actions';
+
+    this.recordCloneBtnEl = document.createElement('button');
+    this.recordCloneBtnEl.type = 'button';
+    this.recordCloneBtnEl.className = 'rr-record-btn';
+    this.recordCloneBtnEl.innerHTML = `${SVG_ICONS.rewind}<span class="rr-label-long">Record Clone</span><span class="rr-label-short">Record</span><kbd class="rr-kbd">R</kbd>`;
+    this.recordCloneBtnEl.setAttribute('aria-label', 'Record Clone (R)');
+    this.recordCloneBtnEl.addEventListener('click', () => {
+      gameController.triggerRecordClone();
+    });
+    runActions.appendChild(this.recordCloneBtnEl);
+
+    const resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.className = 'rr-reset-btn';
+    resetBtn.innerHTML = `${SVG_ICONS.reset}<span>Full Reset</span>`;
+    resetBtn.title = 'Clear all clones and restart from Attempt 1';
+    resetBtn.setAttribute('aria-label', 'Full Reset');
+    resetBtn.addEventListener('click', () => {
+      gameController.fullResetLevel();
+    });
+    runActions.appendChild(resetBtn);
+    leftBrand.appendChild(runActions);
+    topBar.appendChild(leftBrand);
+
+    // Right Actions & Timer
+    const rightGroup = document.createElement('div');
+    rightGroup.className = 'rr-top-actions';
+
+    this.timerEl = document.createElement('div');
+    this.timerEl.className = 'rr-timer-pill';
+    this.timerEl.textContent = '00:00.0';
+    rightGroup.appendChild(this.timerEl);
+
+    // Navigation (chambers, ranks, settings) lives on the
+    // main screen; during a run the bar keeps only hints and Home.
+    const helpBtn = document.createElement('button');
+    helpBtn.type = 'button';
+    helpBtn.className = 'rr-icon-btn icon-only';
+    helpBtn.innerHTML = SVG_ICONS.help;
+    helpBtn.title = 'Hints for this chamber';
+    helpBtn.setAttribute('aria-label', 'Hints for this chamber');
+    helpBtn.addEventListener('click', () => this.openBriefingModal());
+    rightGroup.appendChild(helpBtn);
+
+    const homeBtn = document.createElement('button');
+    homeBtn.type = 'button';
+    homeBtn.className = 'rr-icon-btn rr-home-btn';
+    homeBtn.innerHTML = `${SVG_ICONS.home}<span>Home</span>`;
+    homeBtn.title = 'Main screen: chambers, ranks, settings';
+    homeBtn.setAttribute('aria-label', 'Home');
+    homeBtn.addEventListener('click', () => this.openChambersPage());
+    rightGroup.appendChild(homeBtn);
+
+    topBar.appendChild(rightGroup);
+    this.root.appendChild(topBar);
+
+    // 2. Floating Switch Prompt
+    this.switchHintBannerEl = document.createElement('div');
+    this.switchHintBannerEl.className = 'rr-switch-prompt hidden';
+    this.switchHintBannerEl.innerHTML = `${SVG_ICONS.bolt}<span>Switch held! Press <strong>Record Clone</strong> so a clone holds it next attempt.</span>`;
+    this.root.appendChild(this.switchHintBannerEl);
+
+    // 3. Bottom Controls & Mini Progress Timeline
+    const bottomBar = document.createElement('footer');
+    bottomBar.className = 'rr-bottombar';
+
+    // Left D-Pad (Move Left / Right)
+    const dpadGroup = document.createElement('div');
+    dpadGroup.className = 'rr-dpad-group';
+
+    const leftBtn = document.createElement('button');
+    leftBtn.type = 'button';
+    leftBtn.className = 'rr-touch-btn';
+    leftBtn.innerHTML = SVG_ICONS.left;
+    leftBtn.setAttribute('aria-label', 'Move Left');
+    this.bindHoldButton(leftBtn, (held) => {
+      gameController.virtualLeft = held;
+    });
+
+    const rightBtn = document.createElement('button');
+    rightBtn.type = 'button';
+    rightBtn.className = 'rr-touch-btn';
+    rightBtn.innerHTML = SVG_ICONS.right;
+    rightBtn.setAttribute('aria-label', 'Move Right');
+    this.bindHoldButton(rightBtn, (held) => {
+      gameController.virtualRight = held;
+    });
+
+    dpadGroup.appendChild(leftBtn);
+    dpadGroup.appendChild(rightBtn);
+    bottomBar.appendChild(dpadGroup);
+
+    // Right Jump Button
+    const jumpGroup = document.createElement('div');
+    jumpGroup.className = 'rr-jump-group';
+    const jumpBtn = document.createElement('button');
+    jumpBtn.type = 'button';
+    jumpBtn.className = 'rr-touch-btn jump';
+    jumpBtn.innerHTML = SVG_ICONS.up;
+    jumpBtn.setAttribute('aria-label', 'Jump');
+    this.bindHoldButton(jumpBtn, (held) => {
+      gameController.virtualJump = held;
+    });
+    jumpGroup.appendChild(jumpBtn);
+    bottomBar.appendChild(jumpGroup);
+
+    this.root.appendChild(bottomBar);
+
+    // 4. Modal Overlay Container (supports backdrop click and Escape key to close)
+    this.modalContainer = document.createElement('div');
+    this.modalContainer.className = 'rr-modal-backdrop hidden';
+    this.modalContainer.addEventListener('click', (e) => {
+      // Ignore a tap that was already in flight when the modal appeared
+      // (common on phones right as a run ends).
+      const justOpened = performance.now() - this.modalOpenedAt < 400;
+      if (e.target === this.modalContainer && !justOpened) {
+        this.dismissModal(e);
+      }
+    });
+    this.root.appendChild(this.modalContainer);
+
+    window.addEventListener('keydown', (e) => {
+      if (
+        e.key === 'Escape' &&
+        !this.modalContainer.classList.contains('hidden')
+      ) {
+        this.dismissModal();
+      }
+    });
+
+    gameController.onUiUpdate(() => {
+      this.refreshStaticHud();
+    });
+    this.refreshStaticHud();
+  }
+
+  private attachModalCloseButton(
+    card: HTMLElement,
+    onClose?: (e?: MouseEvent) => void
+  ): void {
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'rr-modal-close-btn';
+    closeBtn.title = 'Close (Esc)';
+    closeBtn.setAttribute('aria-label', 'Close modal');
+    closeBtn.innerHTML = SVG_ICONS.close;
+    this.modalDismiss = onClose ?? null;
+    this.modalOpenedAt = performance.now();
+    closeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.dismissModal(e);
+    });
+    card.appendChild(closeBtn);
+  }
+
+  private bindHoldButton(
+    btn: HTMLButtonElement,
+    onChange: (held: boolean) => void
+  ): void {
+    const start = (e: Event) => {
+      e.preventDefault();
+      btn.classList.add('active');
+      onChange(true);
+    };
+    const end = (e: Event) => {
+      e.preventDefault();
+      btn.classList.remove('active');
+      onChange(false);
+    };
+    btn.addEventListener('pointerdown', start);
+    btn.addEventListener('pointerup', end);
+    btn.addEventListener('pointerleave', end);
+    btn.addEventListener('pointercancel', end);
+  }
+
+  public refreshStaticHud(): void {
+    const lvl = gameController.currentLevel;
+    const ghosts = gameController.ghostRuns;
+
+    // The HUD may have changed size: refit the canvas.
+    requestStageLayout();
+
+    // Sleek icon-only Runner & Ghost Capsule
+    this.clonePillsEl.innerHTML = '';
+
+    const youIcon = document.createElement('div');
+    youIcon.className = 'rr-runner-slot live';
+    youIcon.title = 'Active Runner';
+    youIcon.innerHTML = SVG_ICONS.runner;
+    this.clonePillsEl.appendChild(youIcon);
+
+    for (let i = 0; i < lvl.maxClones; i += 1) {
+      const ghost = ghosts[i];
+      const slot = document.createElement('div');
+      slot.className = `rr-runner-slot ghost-${i + 1} ${ghost ? 'filled' : 'empty'}`;
+      slot.title = ghost ? ghost.roleLabel : 'Time-Clone Slot';
+      slot.innerHTML = ghost ? SVG_ICONS.ghost : SVG_ICONS.runner;
+      this.clonePillsEl.appendChild(slot);
+    }
+  }
+
+  public updateLiveFrame(sim: SimulationState, elapsedMs: number): void {
+    this.timerEl.textContent = formatTimeMs(elapsedMs);
+
+    // Highlight Record Clone button when player is holding a switch
+    const playerOnSwitch = sim.level.switches.some((sw) =>
+      isActorOnSwitch(sim.player, sw)
+    );
+    const canRecord = playerOnSwitch;
+
+    this.recordCloneBtnEl.classList.toggle('pulse-highlight', canRecord);
+    this.switchHintBannerEl.classList.toggle('hidden', !canRecord);
+  }
+
+  private dismissModal(e?: MouseEvent): void {
+    const backToMain = this.returnToMain;
+    const onDismiss = this.modalDismiss;
+    if (onDismiss) {
+      onDismiss(e);
+    } else {
+      this.closeModal();
+    }
+    if (backToMain) this.openChambersPage();
+  }
+
+  /** Pages opened from the main screen go back to it when dismissed. */
+  public markReturnToMain(): void {
+    this.returnToMain = true;
+  }
+
+  private openFromMain(open: () => void): void {
+    this.closeModal();
+    open();
+    this.returnToMain = true;
+  }
+
+  /**
+   * Fresh shell for the next page or modal: drops the previous one's
+   * listeners, full-page styling and close behaviour, and pauses the run.
+   */
+  private beginModal(): void {
+    this.modalCleanup?.();
+    this.modalCleanup = null;
+    this.modalDismiss = null;
+    this.modalContainer.classList.remove('as-page');
+    this.modalContainer.innerHTML = '';
+    this.modalContainer.classList.remove('hidden');
+    gameController.pausedForModal = true;
+  }
+
+  public isChambersPageOpen(): boolean {
+    return this.modalContainer.querySelector('.rr-chambers') !== null;
+  }
+
+  public closeModal(): void {
+    this.modalDismiss = null;
+    this.returnToMain = false;
+    this.modalCleanup?.();
+    this.modalCleanup = null;
+    this.modalContainer.classList.remove('as-page');
+    this.modalContainer.classList.add('hidden');
+    this.modalContainer.innerHTML = '';
+    gameController.pausedForModal = false;
+  }
+
+  // Modal 1: Challenge Briefing & How It Works
+  public openBriefingModal(): void {
+    gameController.pausedForModal = true;
+    const lvl = gameController.currentLevel;
+
+    this.beginModal();
+
+    const card = document.createElement('div');
+    card.className = 'rr-modal-card';
+
+    card.innerHTML = `
+      <div class="rr-modal-badge">${escapeHtml(lvl.dayLabel)}</div>
+      <h2 class="rr-modal-title">${escapeHtml(lvl.title)}</h2>
+      <p class="rr-modal-subtitle">${escapeHtml(lvl.subtitle)}</p>
+
+      <div class="rr-how-steps">
+        <div class="rr-how-step">
+          <div class="rr-step-num">1</div>
+          <div>
+            <strong>Run & Explore</strong>
+            <p>Reach a pressure plate, laser switch, or distract a sentinel.</p>
+          </div>
+        </div>
+        <div class="rr-how-step">
+          <div class="rr-step-num cyan">2</div>
+          <div>
+            <strong>Record Time-Clone (R)</strong>
+            <p>When you fail or click <em>Record Clone</em>, your run is saved as a translucent ghost.</p>
+          </div>
+        </div>
+        <div class="rr-how-step">
+          <div class="rr-step-num purple">3</div>
+          <div>
+            <strong>Team Up With Yourself</strong>
+            <p>Your ghosts automatically repeat your past runs so you can unlock the exit portal together!</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="rr-hints-box">
+        <div class="rr-hints-header">${SVG_ICONS.bulb}<span>Hints</span></div>
+        <ul>
+          ${lvl.hints.map((h) => `<li>${escapeHtml(h)}</li>`).join('')}
+        </ul>
+      </div>
+    `;
+
+    this.attachModalCloseButton(card);
+
+    const btnRow = document.createElement('div');
+    btnRow.className = 'rr-modal-actions';
+
+    const startBtn = document.createElement('button');
+    startBtn.type = 'button';
+    startBtn.className = 'rr-btn-gold';
+    startBtn.innerHTML = `${SVG_ICONS.play}<span>Start Run</span>`;
+    startBtn.addEventListener('click', () => {
+      this.closeModal();
+    });
+    btnRow.appendChild(startBtn);
+
+    card.appendChild(btnRow);
+    this.modalContainer.appendChild(card);
+  }
+
+  // Modal 2: Run Failed / Clone Recorded Modal
+  public openAttemptRecordedModal(summary: AttemptSummary): void {
+    gameController.pausedForModal = true;
+    this.beginModal();
+
+    const nextAttemptNum = Math.min(
+      summary.level.maxClones + 1,
+      gameController.ghostRuns.length + 2
+    );
+
+    const card = document.createElement('div');
+    card.className = 'rr-modal-card fail-card';
+
+    const iconHtml = summary.wasManualRecord
+      ? `<div class="rr-skull-badge cyan">${SVG_ICONS.ghost}</div>`
+      : `<div class="rr-skull-badge pink">${SVG_ICONS.skull}</div>`;
+
+    const titleText = summary.wasManualRecord
+      ? `Attempt ${summary.attemptNumber} Recorded!`
+      : `Run Failed`;
+
+    card.innerHTML = `
+      ${iconHtml}
+      <h2 class="rr-fail-title ${summary.wasManualRecord ? 'cyan' : ''}">${titleText}</h2>
+      <p class="rr-fail-reason">${escapeHtml(summary.reason)}</p>
+      <div class="rr-saved-pill">
+        ✓ Replay saved as Clone (${escapeHtml(summary.recordedGhost.roleLabel)})
+      </div>
+      <div class="rr-stats-row">
+        <span>${SVG_ICONS.steps}${summary.moves} moves</span>
+        <span class="rr-sep">|</span>
+        <span>${SVG_ICONS.clock}${(summary.timeMs / 1000).toFixed(1)}s</span>
+      </div>
+    `;
+
+    this.attachModalCloseButton(card, () => {
+      this.closeModal();
+      gameController.restartCurrentAttemptOnly();
+    });
+
+    const actions = document.createElement('div');
+    actions.className = 'rr-modal-actions vertical';
+
+    const retryWithCloneBtn = document.createElement('button');
+    retryWithCloneBtn.type = 'button';
+    retryWithCloneBtn.className = 'rr-btn-gold large';
+    retryWithCloneBtn.innerHTML = `${SVG_ICONS.fastForward}<span>Spawn Clone & Start Attempt ${nextAttemptNum}</span>`;
+    retryWithCloneBtn.addEventListener('click', () => {
+      this.closeModal();
+      gameController.addRecordedGhostAndContinue(summary.recordedGhost);
+    });
+    actions.appendChild(retryWithCloneBtn);
+
+    const secondaryRow = document.createElement('div');
+    secondaryRow.className = 'rr-secondary-row';
+
+    const redoSameBtn = document.createElement('button');
+    redoSameBtn.type = 'button';
+    redoSameBtn.className = 'rr-btn-ghost';
+    redoSameBtn.innerHTML = `${SVG_ICONS.reset}<span>Retry Without Saving</span>`;
+    redoSameBtn.addEventListener('click', () => {
+      this.closeModal();
+      gameController.restartCurrentAttemptOnly();
+    });
+    secondaryRow.appendChild(redoSameBtn);
+
+    actions.appendChild(secondaryRow);
+    card.appendChild(actions);
+    this.modalContainer.appendChild(card);
+  }
+
+  // Modal 3: Escaped! Victory & Rewards Modal
+  public openVictoryModal(victory: VictorySummary): void {
+    gameController.pausedForModal = true;
+    this.beginModal();
+
+    const card = document.createElement('div');
+    card.className = 'rr-modal-card victory-card';
+
+    const starsHtml = [1, 2, 3]
+      .map(
+        (n) =>
+          `<span class="rr-star ${n <= victory.stars ? 'earned' : 'empty'}">★</span>`
+      )
+      .join('');
+
+    const relicInfo = RELIC_META[victory.level.rewardRelicId];
+
+    card.innerHTML = `
+      <div class="rr-modal-badge">Run Complete • ${escapeHtml(victory.level.title)}</div>
+      <h2 class="rr-victory-title">ESCAPED!</h2>
+      <div class="rr-stars-row">${starsHtml}</div>
+
+      <div class="rr-victory-metrics">
+        <div class="rr-metric-box">
+          <small>Attempts</small>
+          <strong>${victory.attempts}</strong>
+        </div>
+        <div class="rr-metric-box">
+          <small>Time</small>
+          <strong>${(victory.timeMs / 1000).toFixed(2)}s</strong>
+        </div>
+        <div class="rr-metric-box">
+          <small>Moves</small>
+          <strong>${victory.moves}</strong>
+        </div>
+      </div>
+
+      <div class="rr-rewards-grid">
+        <div class="rr-reward-item">
+          <div class="rr-reward-icon">${SVG_ICONS.gem}</div>
+          <strong>+${victory.inkEarned}</strong>
+          <small>Spirit Ink</small>
+        </div>
+        <div class="rr-reward-item">
+          <div class="rr-reward-icon">${SVG_ICONS.atlas}</div>
+          <strong>+${victory.fragmentEarned}</strong>
+          <small>Map Piece</small>
+        </div>
+        <div class="rr-reward-item highlight">
+          <img src="${relicPreviewDataUrls[victory.level.rewardRelicId] ?? 'assets/relic-hourglass.png'}" alt="${relicInfo.name}" class="rr-relic-thumb" />
+          <strong>${relicInfo.name}</strong>
+          <small>${victory.newlyUnlockedRelic ? 'New Relic!' : 'Relic Synced'}</small>
+        </div>
+      </div>
+    `;
+
+    // Done with this chamber: ✕ / Esc go to the main screen.
+    this.attachModalCloseButton(card, () => this.openChambersPage());
+
+    const actions = document.createElement('div');
+    actions.className = 'rr-modal-actions';
+
+    const campaignIdx = LEVELS.findIndex((l) => l.id === victory.level.id);
+    const nextLevel = LEVELS[campaignIdx + 1];
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'rr-btn-gold';
+    if (nextLevel) {
+      nextBtn.innerHTML = `<span>Next: ${escapeHtml(nextLevel.title)}</span>${SVG_ICONS.play}`;
+      nextBtn.addEventListener('click', () => {
+        this.closeModal();
+        gameController.selectLevel(nextLevel.id);
+      });
+    } else {
+      // Last campaign chamber: no wrap-around to the tutorial.
+      nextBtn.innerHTML = `${SVG_ICONS.atlas}<span>All Chambers</span>`;
+      nextBtn.addEventListener('click', () => this.openChambersPage());
+    }
+    actions.appendChild(nextBtn);
+
+    card.appendChild(actions);
+    this.modalContainer.appendChild(card);
+  }
+
+  // Modal 4: The Atlas (Level Select, Daily Streak & Community Goal)
+  /** Chambers to offer, in campaign order. */
+  private chamberItems(): ChamberItem[] {
+    return LEVELS.map((level) => ({ level, badge: null, tone: 'gold' }));
+  }
+
+  private buildChamberCard(item: ChamberItem): HTMLElement {
+    const { level } = item;
+    const stars = gameController.profile.starsByLevel[level.id] ?? 0;
+    const starStr = [1, 2, 3].map((n) => (n <= stars ? '★' : '☆')).join('');
+    const card = document.createElement('div');
+    card.className = 'rr-car-card';
+    card.setAttribute('role', 'button');
+    card.setAttribute('aria-label', `${level.dayLabel}: ${level.title}`);
+    card.innerHTML = `
+      <div class="rr-car-thumb" style="background-image:url('${level.bgAssetUrl}')">
+        ${item.badge ? `<span class="rr-car-badge ${item.tone}">${escapeHtml(item.badge)}</span>` : ''}
+        <span class="rr-car-day">${escapeHtml(level.dayLabel)}</span>
+      </div>
+      <div class="rr-car-body">
+        <h3>${escapeHtml(level.title)}</h3>
+        <p class="rr-car-sub">${escapeHtml(level.subtitle)}</p>
+        <div class="rr-car-foot">
+          <span class="rr-car-stars ${stars > 0 ? 'earned' : ''}">${starStr}</span>
+          <button type="button" class="rr-btn-small-gold rr-car-play">${SVG_ICONS.play}<span>Play</span></button>
+        </div>
+      </div>
+    `;
+    return card;
+  }
+
+  /**
+   * Chamber picker: a horizontal carousel with the current chamber in the
+   * middle, earlier chambers stacked to the left and later ones to the right.
+   * It is the first screen after Play, and is also reachable from the menu.
+   */
+  public openChambersPage(): void {
+    this.beginModal();
+    this.modalContainer.classList.add('as-page');
+
+    const items = this.chamberItems();
+    const currentId = gameController.currentLevel.id;
+    let index = Math.max(
+      0,
+      items.findIndex((item) => item.level.id === currentId)
+    );
+
+    const page = document.createElement('div');
+    page.className = 'rr-modal-card rr-page rr-chambers';
+    this.attachModalCloseButton(page);
+
+    const touch = getStageLayout().controls === 'touch';
+    const head = document.createElement('div');
+    head.className = 'rr-car-head';
+    head.innerHTML = `
+      <div>
+        <h2 class="rr-modal-title">Choose a chamber</h2>
+        <p class="rr-modal-subtitle">${touch ? 'Swipe' : 'Use ← →'} to browse · earlier on the left, next on the right</p>
+      </div>
+      <div class="rr-streak-badges">
+        <span class="rr-badge-Pill rr-car-count" aria-live="polite"></span>
+        <span class="rr-badge-Pill fire">${SVG_ICONS.flame}${gameController.profile.streak} Day Streak</span>
+      </div>
+    `;
+    page.appendChild(head);
+
+    const stage = document.createElement('div');
+    stage.className = 'rr-car-stage';
+    const prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
+    prevBtn.className = 'rr-car-nav prev';
+    prevBtn.setAttribute('aria-label', 'Previous chamber');
+    prevBtn.innerHTML = SVG_ICONS.left;
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'rr-car-nav next';
+    nextBtn.setAttribute('aria-label', 'Next chamber');
+    nextBtn.innerHTML = SVG_ICONS.right;
+    const track = document.createElement('div');
+    track.className = 'rr-car-track';
+    stage.appendChild(track);
+    stage.appendChild(prevBtn);
+    stage.appendChild(nextBtn);
+    page.appendChild(stage);
+
+    // Everything that isn't a chamber, in one organised row.
+    const dock = document.createElement('nav');
+    dock.className = 'rr-car-dock';
+    dock.setAttribute('aria-label', 'Main menu');
+    const dockItems: Array<{
+      icon: string;
+      label: string;
+      action: () => void;
+    }> = [
+      {
+        icon: SVG_ICONS.trophy,
+        label: 'Leaderboard',
+        action: () => this.openFromMain(() => this.openLeaderboardModal()),
+      },
+      {
+        icon: SVG_ICONS.help,
+        label: 'How it works',
+        action: () => this.openFromMain(() => this.openBriefingModal()),
+      },
+      {
+        icon: SVG_ICONS.settings,
+        label: 'Settings',
+        action: () => this.openFromMain(() => this.openSettingsModal()),
+      },
+    ];
+    for (const item of dockItems) {
+      const tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = 'rr-dock-tile';
+      tile.innerHTML = `${item.icon}<span>${item.label}</span>`;
+      tile.setAttribute('aria-label', item.label);
+      tile.addEventListener('click', () => item.action());
+      dock.appendChild(tile);
+    }
+    page.appendChild(dock);
+
+    this.modalContainer.appendChild(page);
+
+    const play = (item: ChamberItem): void => {
+      const id = item.level.id;
+      const alreadyLoaded = gameController.currentLevel.id === id;
+      this.closeModal();
+      if (alreadyLoaded) return; // resume as-is (keeps recorded clones)
+      gameController.selectLevel(id);
+    };
+
+    let cardWidth = 300;
+    const cards = items.map((item) => {
+      const card = this.buildChamberCard(item);
+      track.appendChild(card);
+      return card;
+    });
+    const countEl = head.querySelector<HTMLElement>('.rr-car-count');
+
+    // Stacked coverflow: neighbours peek out from behind the centre card.
+    const placeCards = (): void => {
+      cards.forEach((card, i) => {
+        const d = i - index;
+        const ad = Math.abs(d);
+        const offset = ad === 0 ? 0 : ad === 1 ? 0.6 : ad === 2 ? 0.92 : 1.15;
+        const scaleBy = [1, 0.84, 0.7][ad] ?? 0.6;
+        card.style.transform = `translate(-50%, -50%) translateX(${Math.sign(d) * offset * cardWidth}px) scale(${scaleBy})`;
+        card.style.zIndex = String(20 - ad);
+        card.style.opacity = ad > 2 ? '0' : '1';
+        card.style.pointerEvents = ad > 2 ? 'none' : 'auto';
+        card.classList.toggle('is-center', d === 0);
+        card.classList.toggle('is-side', d !== 0);
+        card.tabIndex = d === 0 ? 0 : -1;
+        card.setAttribute('aria-hidden', ad > 2 ? 'true' : 'false');
+      });
+      prevBtn.disabled = index === 0;
+      nextBtn.disabled = index === items.length - 1;
+      if (countEl) countEl.textContent = `${index + 1} / ${items.length}`;
+    };
+
+    // Size cards from the stage (CSS vw/vh are wrong when the stage is
+    // rotated on upright phones) and the height the track actually has.
+    const sizeCards = (): void => {
+      const layout = getStageLayout();
+      const compact = document.documentElement.classList.contains('rr-compact');
+      const bodyHeight = compact ? 86 : 122;
+      const trackHeight = track.clientHeight || layout.stageHeight * 0.5;
+      cardWidth = Math.round(
+        Math.max(
+          180,
+          Math.min(
+            340,
+            layout.stageWidth * 0.36,
+            (trackHeight - bodyHeight - 16) * 2.1
+          )
+        )
+      );
+      page.style.setProperty('--card-w', `${cardWidth}px`);
+      placeCards();
+    };
+
+    const go = (next: number): void => {
+      const clamped = Math.max(0, Math.min(items.length - 1, next));
+      if (clamped === index) return;
+      index = clamped;
+      placeCards();
+    };
+
+    prevBtn.addEventListener('click', () => go(index - 1));
+    nextBtn.addEventListener('click', () => go(index + 1));
+
+    // Tap a side card to bring it to the middle; tap the middle one to play.
+    let dragged = false;
+    cards.forEach((card, i) => {
+      card.addEventListener('click', () => {
+        if (dragged) return;
+        if (i === index) {
+          const item = items[i];
+          if (item) play(item);
+        } else {
+          go(i);
+        }
+      });
+    });
+
+    // Swipe in the stage's frame (on rotated phones that is screen-vertical).
+    const stageX = (e: PointerEvent): number =>
+      getStageLayout().rotated ? e.clientY : e.clientX;
+    let dragStart: number | null = null;
+    track.addEventListener('pointerdown', (e) => {
+      dragStart = stageX(e);
+      dragged = false;
+    });
+    track.addEventListener('pointermove', (e) => {
+      if (dragStart === null) return;
+      // One chamber per swipe, however long the swipe is.
+      const dx = stageX(e) - dragStart;
+      if (!dragged && Math.abs(dx) > 42) {
+        go(index + (dx < 0 ? 1 : -1));
+        dragged = true;
+      }
+    });
+    const endDrag = (): void => {
+      dragStart = null;
+    };
+    track.addEventListener('pointerup', endDrag);
+    track.addEventListener('pointercancel', endDrag);
+    track.addEventListener('pointerleave', endDrag);
+
+    let wheel = 0;
+    track.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        wheel += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+        if (Math.abs(wheel) > 60) {
+          go(index + Math.sign(wheel));
+          wheel = 0;
+        }
+      },
+      { passive: false }
+    );
+
+    const onKey = (e: KeyboardEvent): void => {
+      if (!page.isConnected) return;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        e.preventDefault();
+        go(index + 1);
+      } else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        e.preventDefault();
+        go(index - 1);
+      } else if (e.key === 'Enter') {
+        // A focused button handles Enter itself.
+        if (document.activeElement instanceof HTMLButtonElement) return;
+        e.preventDefault();
+        const item = items[index];
+        if (item) play(item);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    const unsubscribe = onStageLayout(() => sizeCards());
+    this.modalCleanup = () => {
+      window.removeEventListener('keydown', onKey);
+      unsubscribe();
+    };
+
+    placeCards();
+    window.requestAnimationFrame(sizeCards);
+    // Drop focus left on a HUD button (e.g. Home) so Enter plays the
+    // centred chamber instead of re-clicking that button.
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  }
+
+  public isModalOpen(): boolean {
+    return !this.modalContainer.classList.contains('hidden');
+  }
+
+  // Modal 5: Leaderboard
+  public openLeaderboardModal(): void {
+    gameController.pausedForModal = true;
+    this.beginModal();
+
+    const card = document.createElement('div');
+    card.className = 'rr-modal-card wide';
+    card.innerHTML = `
+      <div class="rr-modal-badge">Best runs per chamber</div>
+      <h2 class="rr-modal-title">Leaderboard</h2>
+    `;
+    this.attachModalCloseButton(card);
+
+    const listContainer = document.createElement('div');
+    listContainer.className = 'rr-list-container';
+
+    const currentId = gameController.currentLevel.id;
+    const sortedLb = [...gameController.leaderboard].sort((a, b) => {
+      const aMatch = a.levelId === currentId ? 0 : 1;
+      const bMatch = b.levelId === currentId ? 0 : 1;
+      if (aMatch !== bMatch) return aMatch - bMatch;
+      if (a.attempts !== b.attempts) return a.attempts - b.attempts;
+      return a.timeMs - b.timeMs;
+    });
+
+    for (const entry of sortedLb) {
+      const row = document.createElement('div');
+      row.className = `rr-lb-row ${entry.levelId === currentId ? 'current-chamber' : ''}`;
+      const stars = '★'.repeat(entry.stars) + '☆'.repeat(3 - entry.stars);
+      const lvlName = gameController.levelTitle(entry.levelId);
+      row.innerHTML = `
+        <div class="rr-lb-rank">${rankBadge(entry.rank)}</div>
+        <div class="rr-lb-user">
+          <strong>${escapeHtml(entry.username)}</strong>
+          <small>${escapeHtml(lvlName)} • ${entry.attempts} attempts • ${entry.moves} moves</small>
+        </div>
+        <div class="rr-lb-time">${(entry.timeMs / 1000).toFixed(2)}s <span class="rr-lb-stars">${stars}</span></div>
+      `;
+      listContainer.appendChild(row);
+    }
+
+    card.appendChild(listContainer);
+
+    const closeRow = document.createElement('div');
+    closeRow.className = 'rr-modal-actions';
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'rr-btn-ghost';
+    closeBtn.innerHTML = `<span>Back</span>`;
+    closeBtn.addEventListener('click', () => this.dismissModal());
+    closeRow.appendChild(closeBtn);
+    card.appendChild(closeRow);
+
+    this.modalContainer.appendChild(card);
+  }
+
+  // Modal 7: Settings Modal
+  public openSettingsModal(): void {
+    gameController.pausedForModal = true;
+    this.beginModal();
+
+    const card = document.createElement('div');
+    card.className = 'rr-modal-card';
+
+    card.innerHTML = `
+      <div class="rr-modal-badge">Preferences</div>
+      <h2 class="rr-modal-title">Game Settings</h2>
+      <p class="rr-modal-subtitle">Controls and run options.</p>
+    `;
+
+    this.attachModalCloseButton(card);
+
+    const settingsList = document.createElement('div');
+    settingsList.className = 'rr-how-steps';
+
+    // Controls info row
+    const ctrlRow = document.createElement('div');
+    ctrlRow.className = 'rr-lb-row';
+    ctrlRow.innerHTML = `
+      <div class="rr-lb-rank">${SVG_ICONS.keyboard}</div>
+      <div class="rr-lb-user">
+        <strong>Controls</strong>
+        <small>Move: A/D or Arrow Keys • Jump: W/Space/Up • Record Clone: R</small>
+      </div>
+    `;
+    settingsList.appendChild(ctrlRow);
+
+    card.appendChild(settingsList);
+
+    const actions = document.createElement('div');
+    actions.className = 'rr-modal-actions';
+
+    const resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.className = 'rr-btn-ghost';
+    resetBtn.innerHTML = `${SVG_ICONS.reset}<span>Reset Current Level</span>`;
+    resetBtn.addEventListener('click', () => {
+      this.closeModal();
+      gameController.fullResetLevel();
+    });
+    actions.appendChild(resetBtn);
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'rr-btn-gold';
+    closeBtn.innerHTML = `<span>Back</span>`;
+    closeBtn.addEventListener('click', () => this.dismissModal());
+    actions.appendChild(closeBtn);
+
+    card.appendChild(actions);
+    this.modalContainer.appendChild(card);
+  }
+}
