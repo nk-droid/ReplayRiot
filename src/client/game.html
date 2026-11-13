@@ -13,6 +13,21 @@
     <div id="app">
       <div id="game-container"></div>
     </div>
+    <div
+      id="rr-loader"
+      class="rr-loader"
+      role="progressbar"
+      aria-label="Loading Replay Riot"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      aria-valuenow="0"
+    >
+      <div class="rr-loader-logo">REPLAY <span>RIOT</span></div>
+      <div class="rr-loader-track">
+        <div class="rr-loader-fill" id="rr-loader-fill"></div>
+      </div>
+      <div class="rr-loader-label" id="rr-loader-label">Loading art · 0%</div>
+    </div>
     <script type="module" src="game.ts"></script>
   </body>
 </html>

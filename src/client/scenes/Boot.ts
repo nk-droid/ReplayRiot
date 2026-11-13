@@ -1,4 +1,5 @@
 import { Scene } from 'phaser';
+import { reportDownloadProgress } from '../ui/LoadingScreen';
 
 export class Boot extends Scene {
   constructor() {
@@ -6,6 +7,7 @@ export class Boot extends Scene {
   }
 
   preload(): void {
+    this.load.on('progress', (value: number) => reportDownloadProgress(value));
     this.load.image('clocktower-bg', 'assets/clocktower-bg.png');
     this.load.image('bg-bell-sanctum', 'assets/bg-bell-sanctum.jpg');
     this.load.image('bg-arcane-archives', 'assets/bg-arcane-archives.jpg');

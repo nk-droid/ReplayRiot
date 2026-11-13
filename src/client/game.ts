@@ -11,6 +11,7 @@ import { Game as MainGame, setSharedGameUI } from './scenes/Game';
 import { Preloader } from './scenes/Preloader';
 import { gameController } from './state/GameController';
 import { GameUI } from './ui/GameUI';
+import { hideLoadingScreen, texturesReady } from './ui/LoadingScreen';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: AUTO,
@@ -32,7 +33,7 @@ export const startGame = (parent: string): PhaserGame => {
   return game;
 };
 
-/** Never wait on a slow or unreachable server before the first screen. */
+/** Never strand players on the loader if the server is slow or down. */
 const INIT_TIMEOUT_MS = 6000;
 
 const readInitialModal = (): string => {
@@ -51,7 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (ui) {
     setSharedGameUI(ui);
     startStageLayout();
-    // Nothing runs until the first screen decides what's next.
+    // Nothing runs behind the loader; the first screen decides what's next.
     gameController.pausedForModal = true;
   }
   const initialModal = readInitialModal();
@@ -61,9 +62,9 @@ document.addEventListener('DOMContentLoaded', () => {
     new Promise<void>((resolve) => window.setTimeout(resolve, INIT_TIMEOUT_MS)),
   ]);
 
-  // Open the first screen once the player's data is in, so every page
-  // shows real data.
-  void initReady.then(() => {
+  // Loader → first screen directly, once sprites AND the player's data are
+  // ready, so nothing flashes in between and every page shows real data.
+  void Promise.all([texturesReady, initReady]).then(() => {
     if (ui) {
       const hash = window.location.hash;
       if (initialModal === 'ranks' || hash === '#leaderboard') {
@@ -80,6 +81,7 @@ document.addEventListener('DOMContentLoaded', () => {
       // Splash shortcuts close to the main screen, not straight into a run.
       if (!ui.isChambersPageOpen()) ui.markReturnToMain();
     }
+    hideLoadingScreen();
   });
   startGame('game-container');
 });

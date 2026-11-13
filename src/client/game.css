@@ -2452,6 +2452,62 @@ button {
   color: #062b2a;
 }
 
+/* ───────────────────────── Loading screen ───────────────────────── */
+.rr-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: radial-gradient(circle at 50% 40%, #1d113b 0%, #090514 100%);
+  transition: opacity 0.4s ease;
+}
+
+.rr-loader.done {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.rr-loader-logo {
+  font-size: 26px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  color: #e9f6ff;
+}
+
+.rr-loader-logo span {
+  color: #ff4fd8;
+}
+
+.rr-loader-track {
+  width: min(280px, 70vw);
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.rr-loader-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #00f5ff, #c77dff, #ffd166);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.18s ease-out;
+}
+
+.rr-loader-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #a594d8;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Floating HUD: no full-width slab over the level, just the pills. */
 .rr-topbar {
   background: transparent;
