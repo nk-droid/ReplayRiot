@@ -1,3 +1,5 @@
+import type { CustomLevelSpec } from './editor';
+
 export type InputBitmask = number;
 
 export const INPUT_NONE = 0;
@@ -77,7 +79,31 @@ export type CommunityGhost = {
   ghostRun: GhostRun;
 };
 
-export type PostKind = 'chamber' | 'none';
+/** Present when the post is a player-made chamber. */
+export type CustomLevelInfo = {
+  id: string;
+  title: string;
+  creator: string;
+  spec: CustomLevelSpec;
+  parClones: number;
+  parTimeMs: number;
+  clears: number;
+  /** The creator's verified run: proof the chamber is solvable. */
+  solution: {
+    ghostRuns: GhostRun[];
+    winningInputs: number[];
+  };
+};
+
+export type PostKind = 'custom' | 'chamber' | 'none';
+
+/** Stored as Reddit postData (<= 2KB) so the feed splash can render context instantly. */
+export type ReplayRiotPostData = {
+  kind: 'custom';
+  levelId: string;
+  title: string;
+  creator: string;
+};
 
 export type InitResponse = {
   type: 'init';
@@ -90,6 +116,7 @@ export type InitResponse = {
   leaderboard: LeaderboardEntry[];
   communityGhosts: CommunityGhost[];
   postKind: PostKind;
+  customLevel: CustomLevelInfo | null;
 };
 
 export type ErrorResponse = {
@@ -120,6 +147,20 @@ export type SubmitRunResponse = {
   attempts: number;
   timeMs: number;
   stars: number;
+};
+
+export type PublishLevelRequest = {
+  title: string;
+  spec: CustomLevelSpec;
+  ghostRuns: GhostRun[];
+  winningInputs: number[];
+};
+
+export type PublishLevelResponse = {
+  type: 'publish-level';
+  levelId: string;
+  postId: string;
+  postUrl: string;
 };
 
 export type TutorialCompleteResponse = {

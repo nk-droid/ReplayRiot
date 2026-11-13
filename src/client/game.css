@@ -1498,6 +1498,23 @@ button {
   }
 }
 
+/* ───────────────────────── Create button, banners ───────────────────────── */
+.rr-icon-btn.create {
+  border-color: rgba(255, 190, 11, 0.7);
+  color: #ffd670;
+}
+
+.rr-replay-banner.verify {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-color: #00f5d4;
+  background: rgba(10, 60, 66, 0.92);
+  box-shadow: 0 0 22px rgba(0, 245, 212, 0.4);
+  white-space: nowrap;
+}
+
 /* ───────────────────────── Tutorial coach ───────────────────────── */
 .rr-coach {
   pointer-events: auto;
@@ -1618,9 +1635,211 @@ button {
   }
 }
 
+/* ───────────────────────── Chamber editor chrome ───────────────────────── */
+.rr-editor-bar {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-self: center;
+  max-width: 100%;
+  background: rgba(14, 8, 34, 0.9);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(157, 78, 221, 0.55);
+  border-radius: 16px;
+  padding: 6px 10px;
+  box-shadow:
+    0 8px 26px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.rr-editor-bar.bottom {
+  justify-content: space-between;
+  width: min(820px, 100%);
+}
+
+.rr-editor-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+
+.rr-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: rgba(40, 22, 80, 0.85);
+  border: 1.5px solid rgba(199, 125, 255, 0.35);
+  color: #d9ccff;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.rr-tool-btn:hover {
+  border-color: #00f5ff;
+  color: #ffffff;
+}
+
+.rr-tool-btn.active {
+  background: linear-gradient(180deg, #ffd670, #f59e0b);
+  border-color: #fff3b0;
+  color: #1a0c30;
+  box-shadow: 0 0 12px rgba(255, 190, 11, 0.45);
+}
+
+.rr-tool-btn.theme {
+  max-width: 190px;
+}
+
+.rr-tool-btn.theme span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rr-theme-swatch {
+  width: 22px;
+  height: 16px;
+  border-radius: 4px;
+  background-size: cover;
+  background-position: center;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  flex-shrink: 0;
+}
+
+.rr-editor-colors {
+  display: inline-flex;
+  gap: 6px;
+  padding: 0 4px;
+}
+
+.rr-color-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--dot);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.rr-color-dot.active {
+  border-color: #ffffff;
+  box-shadow:
+    0 0 0 2px var(--dot),
+    0 0 12px var(--dot);
+  transform: scale(1.08);
+}
+
+.rr-color-dot.dim {
+  opacity: 0.45;
+}
+
+.rr-editor-status {
+  flex: 1;
+  min-width: 180px;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 7px 12px;
+  border-radius: 10px;
+  text-align: left;
+}
+
+.rr-editor-status.ok {
+  color: #7dffe1;
+  background: rgba(0, 245, 212, 0.1);
+  border: 1px solid rgba(0, 245, 212, 0.35);
+}
+
+.rr-editor-status.warn {
+  color: #ffe08a;
+  background: rgba(255, 190, 11, 0.1);
+  border: 1px solid rgba(255, 190, 11, 0.35);
+}
+
+.rr-editor-status.error {
+  color: #ffb3cf;
+  background: rgba(255, 42, 133, 0.14);
+  border: 1px solid rgba(255, 42, 133, 0.5);
+}
+
+.rr-editor-status.shake {
+  animation: rrShake 0.35s ease;
+}
+
+@keyframes rrShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+
+.rr-editor-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.rr-btn-ghost.compact,
+.rr-btn-gold.compact {
+  min-width: 0;
+  padding: 8px 14px;
+  font-size: 12.5px;
+}
+
+.rr-btn-gold.compact.disabled {
+  filter: grayscale(0.7);
+  opacity: 0.7;
+}
+
 /* ───────────────────────── Modal additions ───────────────────────── */
+.rr-modal-badge.ok {
+  background: rgba(0, 245, 212, 0.16);
+  border-color: #00f5d4;
+  color: #7dffe1;
+}
+
 .rr-victory-title.small {
   font-size: 26px;
+}
+
+.rr-context-box {
+  text-align: left;
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  font-size: 12.5px;
+  color: #e3d9ff;
+  line-height: 1.4;
+}
+
+.rr-context-box.creator {
+  background: rgba(0, 245, 212, 0.07);
+  border: 1px solid rgba(0, 245, 212, 0.45);
+}
+
+.rr-context-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 5px;
+  color: #ffffff;
+  font-size: 13px;
 }
 
 .rr-chip-row {
@@ -1642,6 +1861,12 @@ button {
   font-size: 11.5px;
   font-weight: 700;
   color: #efe6ff;
+}
+
+.rr-chip.ok {
+  background: rgba(0, 245, 212, 0.14);
+  border-color: #00f5d4;
+  color: #7dffe1;
 }
 
 .rr-feature-tiles {
@@ -1708,6 +1933,43 @@ button {
   text-overflow: ellipsis;
 }
 
+.rr-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+  margin: 4px 0 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #c8b6ff;
+}
+
+.rr-field input {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffffff;
+  background: rgba(10, 5, 26, 0.85);
+  border: 1.5px solid rgba(199, 125, 255, 0.6);
+  border-radius: 12px;
+  padding: 10px 12px;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.rr-field input:focus {
+  border-color: #00f5ff;
+  box-shadow: 0 0 0 3px rgba(0, 245, 255, 0.18);
+}
+
+.rr-field-error {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ff9ec2;
+  margin-bottom: 10px;
+}
+
 /* Keep the play HUD on one row: secondary buttons go icon-only first. */
 @media (max-width: 1400px) {
   .rr-icon-btn.collapse-md span {
@@ -1720,8 +1982,24 @@ button {
   }
 }
 
+.rr-compact .rr-tool-btn {
+  padding: 0 8px;
+  font-size: 11px;
+}
+
+.rr-compact .rr-tool-btn.theme span:last-child {
+  display: none;
+}
+
+.rr-compact .rr-replay-banner.verify {
+  white-space: normal;
+  max-width: calc(100% - 32px);
+  text-align: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .rr-coach {
+  .rr-coach,
+  .rr-editor-status.shake {
     animation: none;
   }
 }
@@ -1914,6 +2192,10 @@ button {
   font-size: 14.5px;
 }
 
+.rr-compact .rr-replay-banner.verify {
+  top: 54px;
+}
+
 /* ───────────────────────── Controls & run actions ─────────────────────────
    The level is full width and sits on the bottom edge, so nothing docks at
    the bottom: Record / Reset live in the top bar next to the clone slots,
@@ -1980,6 +2262,19 @@ button {
   width: 72px;
   height: 72px;
   border-radius: 50%;
+}
+
+/* Editor: both bars stack at the top so the grid can sit on the bottom. */
+.rr-ui-layer.editing {
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.rr-ui-layer.editing .rr-editor-bar.bottom {
+  width: auto;
+  max-width: 100%;
+  align-self: center;
+  justify-content: center;
 }
 
 /* Chambers: stage selection as its own full-screen page */
@@ -2054,6 +2349,89 @@ button {
   padding: 4px 10px;
   border-radius: 12px;
   background: rgba(14, 8, 34, 0.72);
+}
+
+/* Compact editor: one icon row (tools · colours · backdrop · actions) so the
+   grid keeps as much width as possible; the status floats over the sky and
+   never blocks painting. */
+.rr-compact .rr-ui-layer.editing {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 6px;
+}
+
+.rr-compact .rr-editor-bar {
+  padding: 4px 6px;
+  gap: 4px;
+  border-radius: 14px;
+}
+
+.rr-compact .rr-editor-bar .rr-tool-btn span:not(.rr-theme-swatch),
+.rr-compact .rr-editor-actions .rr-btn-ghost span {
+  display: none;
+}
+
+.rr-compact .rr-tool-btn {
+  width: 34px;
+  height: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+.rr-compact .rr-color-dot {
+  width: 22px;
+  height: 22px;
+}
+
+.rr-compact .rr-editor-actions {
+  gap: 4px;
+  width: auto;
+}
+
+.rr-compact .rr-editor-actions .rr-btn-ghost.compact {
+  width: 34px;
+  height: 32px;
+  padding: 0;
+}
+
+.rr-compact .rr-editor-actions .rr-btn-gold.compact {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.rr-compact .rr-ui-layer.editing .rr-editor-bar.bottom {
+  position: static;
+}
+
+.rr-compact .rr-editor-status {
+  position: absolute;
+  top: 54px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 0;
+  max-width: calc(100% - 24px);
+  padding: 4px 10px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.rr-compact .rr-editor-status.shake {
+  animation: none;
+}
+
+.rr-compact .rr-ui-layer.editing {
+  align-content: flex-start;
+}
+
+.rr-compact .rr-ui-layer.editing .rr-editor-bar {
+  align-self: flex-start;
 }
 
 /* ───────────────────────── Chamber carousel ─────────────────────────
@@ -2327,7 +2705,9 @@ button {
 .rr-record-btn,
 .rr-reset-btn,
 .rr-icon-btn,
+.rr-tool-btn,
 .rr-car-nav,
+.rr-editor-actions .rr-btn-ghost.compact,
 .rr-chambers .rr-modal-close-btn,
 .rr-dock-tile,
 .rr-timer-pill,
@@ -2343,7 +2723,9 @@ button {
 .rr-record-btn,
 .rr-reset-btn,
 .rr-icon-btn,
+.rr-tool-btn,
 .rr-car-nav,
+.rr-editor-actions .rr-btn-ghost.compact,
 .rr-chambers .rr-modal-close-btn,
 .rr-dock-tile {
   color: #ffffff;
@@ -2358,7 +2740,9 @@ button {
 .rr-record-btn:hover,
 .rr-reset-btn:hover,
 .rr-icon-btn:hover,
+.rr-tool-btn:hover,
 .rr-car-nav:hover,
+.rr-editor-actions .rr-btn-ghost.compact:hover,
 .rr-chambers .rr-modal-close-btn:hover,
 .rr-dock-tile:hover {
   background: var(--rr-glass-bg-hover);
@@ -2373,7 +2757,9 @@ button {
 .rr-record-btn:active,
 .rr-reset-btn:active,
 .rr-icon-btn:active,
+.rr-tool-btn:active,
 .rr-car-nav:active,
+.rr-editor-actions .rr-btn-ghost.compact:active,
 .rr-chambers .rr-modal-close-btn:active,
 .rr-dock-tile:active {
   background: var(--rr-glass-bg-press);
@@ -2402,9 +2788,13 @@ button {
     0 0 18px rgba(0, 245, 255, 0.2);
 }
 
-/* Gold glass: standing on a switch (record now!). */
+/* Gold glass: standing on a switch (record now!), selected tool, publish. */
 .rr-record-btn.pulse-highlight,
-.rr-record-btn.pulse-highlight:hover {
+.rr-record-btn.pulse-highlight:hover,
+.rr-tool-btn.active,
+.rr-tool-btn.active:hover,
+.rr-editor-actions .rr-btn-gold.compact,
+.rr-editor-actions .rr-btn-gold.compact:hover {
   background: var(--rr-glass-gold);
   -webkit-backdrop-filter: blur(14px) saturate(160%);
   backdrop-filter: blur(14px) saturate(160%);
@@ -2416,12 +2806,22 @@ button {
     0 0 18px rgba(255, 190, 11, 0.45);
 }
 
+.rr-editor-actions .rr-btn-gold.compact:active {
+  transform: scale(0.96);
+}
+
+.rr-icon-btn.create,
+.rr-icon-btn.create:hover {
+  border-color: rgba(255, 214, 112, 0.75);
+  color: #ffe6a3;
+}
+
 .rr-timer-pill {
   color: #7ff9ff;
 }
 
 /* ───────────────────────── Main screen dock ─────────────────────────
-   Ghosts & Ranks · Collection · How it works · Settings, as one
+   Ghosts & Ranks · Create · Collection · How it works · Settings, as one
    organised row of glass tiles under the chamber carousel. */
 .rr-car-dock {
   flex-shrink: 0;
@@ -2449,6 +2849,12 @@ button {
 .rr-dock-tile .rr-svg-icon {
   width: 17px;
   height: 17px;
+}
+
+.rr-dock-tile.create,
+.rr-dock-tile.create:hover {
+  border-color: rgba(255, 214, 112, 0.75);
+  color: #ffe6a3;
 }
 
 .rr-car-count {

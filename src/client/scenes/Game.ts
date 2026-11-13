@@ -15,9 +15,21 @@ import {
   type ActorState,
   type SimulationState,
 } from '../../shared/simulation';
+import {
+  describePlacementProblem,
+  EDITOR_CELL,
+  EDITOR_COLS,
+  EDITOR_ROWS,
+  laserFloorRow,
+} from '../../shared/editor';
 import { WORLD_HEIGHT, WORLD_WIDTH, type LevelDef } from '../../shared/levels';
 import { canRecordInTutorial } from '../../shared/tutorial';
-import { getStageLayout, onStageLayout, type StageLayout } from '../layout';
+import {
+  clientToGame,
+  getStageLayout,
+  onStageLayout,
+  type StageLayout,
+} from '../layout';
 import {
   getOrCreatePlatformTexture,
   type CharacterFrame,
@@ -118,7 +130,9 @@ export const setSharedGameUI = (ui: GameUI): void => {
 export class Game extends Scene {
   private sim!: SimulationState;
   private accumulatorSec = 0;
+  private editorGraphics!: Phaser.GameObjects.Graphics;
   private markerLabel!: Phaser.GameObjects.Text;
+  private hoverCell: { col: number; row: number } | null = null;
 
   private bgImage: Phaser.GameObjects.Image | null = null;
   /** World-space rect the camera currently shows (wider than the level). */
@@ -210,6 +224,7 @@ export class Game extends Scene {
     // 2. Graphics Layers: worldGraphics (depth 11, over stone for embedded wires) and fxGraphics (depth 25)
     this.worldGraphics = this.add.graphics().setDepth(11);
     this.fxGraphics = this.add.graphics().setDepth(25);
+    this.editorGraphics = this.add.graphics().setDepth(40);
     this.markerLabel = this.add
       .text(0, 0, '', {
         fontFamily: 'Inter, system-ui, sans-serif',
@@ -223,6 +238,53 @@ export class Game extends Scene {
       .setDepth(41)
       .setResolution(2)
       .setVisible(false);
+
+    // Chamber editor: paint cells with the pointer (mouse or touch drag).
+    // DOM events + clientToGame, because the stage may be rotated 90° on
+    // phones and Phaser's own pointer maths assumes an unrotated canvas.
+    const canvasEl = this.game.canvas;
+    let painting = false;
+    const onEditorPointer = (
+      e: PointerEvent,
+      phase: 'down' | 'move' | 'up'
+    ): void => {
+      if (gameController.mode !== 'edit' || gameController.pausedForModal) {
+        this.hoverCell = null;
+        painting = false;
+        return;
+      }
+      if (phase === 'down') {
+        painting = true;
+        canvasEl.setPointerCapture(e.pointerId);
+      }
+      const gamePt = clientToGame(e.clientX, e.clientY);
+      const wp = this.cameras.main.getWorldPoint(gamePt.x, gamePt.y);
+      const col = Math.floor(wp.x / EDITOR_CELL);
+      const row = Math.floor(wp.y / EDITOR_CELL);
+      const inside =
+        col >= 0 && col < EDITOR_COLS && row >= 0 && row < EDITOR_ROWS;
+      this.hoverCell =
+        inside && e.pointerType !== 'touch' ? { col, row } : null;
+      if (phase === 'up') {
+        painting = false;
+        gameController.applyEditorPointer(col, row, 'up');
+      } else if (inside && (phase === 'down' || painting)) {
+        gameController.applyEditorPointer(col, row, phase);
+      }
+    };
+    const onDown = (e: PointerEvent): void => onEditorPointer(e, 'down');
+    const onMove = (e: PointerEvent): void => onEditorPointer(e, 'move');
+    const onUp = (e: PointerEvent): void => onEditorPointer(e, 'up');
+    canvasEl.addEventListener('pointerdown', onDown);
+    canvasEl.addEventListener('pointermove', onMove);
+    canvasEl.addEventListener('pointerup', onUp);
+    canvasEl.addEventListener('pointercancel', onUp);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      canvasEl.removeEventListener('pointerdown', onDown);
+      canvasEl.removeEventListener('pointermove', onMove);
+      canvasEl.removeEventListener('pointerup', onUp);
+      canvasEl.removeEventListener('pointercancel', onUp);
+    });
 
     // 3. Keyboard Input Setup
     if (this.input.keyboard) {
@@ -249,6 +311,18 @@ export class Game extends Scene {
         ) {
           this.recordCurrentAttemptAndOpenModal();
         }
+      });
+      // Phaser captures WASD/Space/arrows (so Space can't re-click a focused
+      // HUD button). Release that only while typing in a field, e.g. the
+      // chamber title, so those letters reach the input.
+      const keyboard = this.input.keyboard;
+      const isTextField = (el: EventTarget | null): boolean =>
+        el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
+      document.addEventListener('focusin', (e) => {
+        if (isTextField(e.target)) keyboard.disableGlobalCapture();
+      });
+      document.addEventListener('focusout', (e) => {
+        if (isTextField(e.target)) keyboard.enableGlobalCapture();
       });
     }
 
@@ -523,7 +597,7 @@ export class Game extends Scene {
 
   private recordCurrentAttemptAndOpenModal(): void {
     const mode = gameController.mode;
-    if (this.sim.status !== 'running') {
+    if (mode === 'edit' || this.sim.status !== 'running') {
       return;
     }
 
@@ -582,6 +656,11 @@ export class Game extends Scene {
     // The simulation still advances in fixed 1/60s ticks, so it stays
     // deterministic; this only keeps the pacing honest.
     const clampedDeltaSec = Math.min(this.game.loop.rawDelta / 1000, 0.1);
+
+    if (gameController.mode === 'edit') {
+      this.renderWorldAndActors(clampedDeltaSec);
+      return;
+    }
 
     if (
       !gameController.pausedForModal &&
@@ -744,6 +823,15 @@ export class Game extends Scene {
     }
 
     const sim = this.sim;
+
+    // Creator test run: this escape becomes the chamber's official solution.
+    if (gameController.mode === 'verify') {
+      const solution = gameController.captureVerifiedSolution(sim);
+      this.time.delayedCall(this.escapeHoldMs(), () =>
+        sharedGameUiInstance?.openPublishModal(solution)
+      );
+      return;
+    }
 
     const attempts = gameController.ghostRuns.length + 1;
     const stars = calculateStars(sim.level, attempts, ticksToMs(sim.tick));
@@ -1188,6 +1276,7 @@ export class Game extends Scene {
     }
 
     this.drawTutorialMarker(fx, pulse);
+    this.drawEditorOverlay();
 
     // 10b. Clone-assist rings
     for (let i = this.assistRings.length - 1; i >= 0; i -= 1) {
@@ -1335,8 +1424,8 @@ export class Game extends Scene {
 
   /**
    * Sizes the canvas to the screen and lays the level out full width with
-   * its floor on the bottom edge (centred with backdrop on the sides only on
-   * extreme ultra-wide screens).
+   * its floor on the bottom edge (centred with backdrop on the sides only in
+   * the editor, or on extreme ultra-wide screens).
    */
   private applyViewport(layout: StageLayout): void {
     const scale = layout.renderScale;
@@ -1349,16 +1438,25 @@ export class Game extends Scene {
     cam.setSize(width, height);
 
     // The chamber's walls span the screen width and its floor sits on the
-    // bottom edge. Play guarantees the exit, key, sentinels and spawn stay
+    // bottom edge. The editor must keep every grid row clear of its
+    // toolbars; play only guarantees the exit, key, sentinels and spawn stay
     // on screen (true for every chamber on common phones and desktops).
     const level = this.sim?.level ?? gameController.currentLevel;
-    const frame = levelFrame(level);
+    const editing = gameController.mode === 'edit';
+    const frame: LevelFrame = editing
+      ? { left: 0, right: WORLD_WIDTH, bottom: EDITOR_ROWS * EDITOR_CELL }
+      : levelFrame(level);
     this.frame = frame;
     const frameWidth = frame.right - frame.left;
-    const cssPerWorld = Math.min(
-      layout.stageWidth / frameWidth,
-      layout.stageHeight / Math.max(1, frame.bottom - levelGuardTop(level))
-    );
+    const cssPerWorld = editing
+      ? Math.min(
+          layout.stageWidth / frameWidth,
+          Math.max(1, layout.stageHeight - layout.safeTop) / frame.bottom
+        )
+      : Math.min(
+          layout.stageWidth / frameWidth,
+          layout.stageHeight / Math.max(1, frame.bottom - levelGuardTop(level))
+        );
     const zoom = cssPerWorld * scale;
     cam.setZoom(zoom);
 
@@ -1540,5 +1638,101 @@ export class Game extends Scene {
       .setScale(k)
       .setPosition(target.x, tipY - 13 * k)
       .setVisible(true);
+  }
+
+  /** Grid, hover cursor and placement problems while editing a chamber. */
+  private drawEditorOverlay(): void {
+    const g = this.editorGraphics;
+    g.clear();
+    if (gameController.mode !== 'edit') return;
+
+    const width = EDITOR_COLS * EDITOR_CELL;
+    const height = EDITOR_ROWS * EDITOR_CELL;
+    g.fillStyle(0x0b0719, 0.28);
+    g.fillRect(0, 0, width, height);
+    g.lineStyle(1, 0xffffff, 0.09);
+    for (let c = 0; c <= EDITOR_COLS; c += 1) {
+      g.lineBetween(c * EDITOR_CELL, 0, c * EDITOR_CELL, height);
+    }
+    for (let r = 0; r <= EDITOR_ROWS; r += 1) {
+      g.lineBetween(0, r * EDITOR_CELL, width, r * EDITOR_CELL);
+    }
+    g.lineStyle(2, 0xc77dff, 0.7);
+    g.strokeRect(0, 0, width, height);
+
+    const spec = gameController.editorSpec;
+
+    // Laser beams preview (they are off-screen data until play, so sketch them)
+    for (const ls of spec.lasers) {
+      const floor = laserFloorRow(spec, ls);
+      const cx = ls.col * EDITOR_CELL + EDITOR_CELL / 2;
+      g.lineStyle(3, switchColorHex(ls.color), 0.5);
+      g.lineBetween(cx, ls.row * EDITOR_CELL + 30, cx, floor * EDITOR_CELL);
+    }
+
+    // Spawn marker
+    if (spec.spawn) {
+      const x = spec.spawn.col * EDITOR_CELL;
+      const y = spec.spawn.row * EDITOR_CELL;
+      g.lineStyle(2, 0xffffff, 0.85);
+      g.strokeRoundedRect(x + 3, y + 3, EDITOR_CELL - 6, EDITOR_CELL - 6, 6);
+    }
+
+    // Objects that are no longer valid (e.g. the floor under a switch was erased)
+    const flagIfInvalid = (
+      kind: 'switch' | 'laser' | 'spawn' | 'exit',
+      pos: { col: number; row: number }
+    ): void => {
+      if (describePlacementProblem(spec, kind, pos)) {
+        const x = pos.col * EDITOR_CELL;
+        const y = pos.row * EDITOR_CELL;
+        g.lineStyle(3, 0xff2a55, 0.95);
+        g.strokeRect(x + 2, y + 2, EDITOR_CELL - 4, EDITOR_CELL - 4);
+        g.lineBetween(x + 8, y + 8, x + EDITOR_CELL - 8, y + EDITOR_CELL - 8);
+        g.lineBetween(x + EDITOR_CELL - 8, y + 8, x + 8, y + EDITOR_CELL - 8);
+      }
+    };
+    if (spec.spawn) flagIfInvalid('spawn', spec.spawn);
+    if (spec.exit) flagIfInvalid('exit', spec.exit);
+    for (const sw of spec.switches) flagIfInvalid('switch', sw);
+    for (const ls of spec.lasers) flagIfInvalid('laser', ls);
+
+    // Hover cursor, red when the current tool can't go there
+    const hover = this.hoverCell;
+    if (hover) {
+      const tool = gameController.editorTool;
+      const isObject =
+        tool === 'switch' ||
+        tool === 'laser' ||
+        tool === 'spawn' ||
+        tool === 'exit';
+      const blocked =
+        isObject &&
+        describePlacementProblem(spec, tool, {
+          ...hover,
+          color: gameController.editorColor,
+        }) !== null;
+      const color = blocked
+        ? 0xff2a55
+        : tool === 'erase'
+          ? 0xff85b3
+          : isObject && (tool === 'switch' || tool === 'laser')
+            ? switchColorHex(gameController.editorColor)
+            : 0x00f5ff;
+      g.fillStyle(color, 0.18);
+      g.fillRect(
+        hover.col * EDITOR_CELL,
+        hover.row * EDITOR_CELL,
+        EDITOR_CELL,
+        EDITOR_CELL
+      );
+      g.lineStyle(2, color, 0.95);
+      g.strokeRect(
+        hover.col * EDITOR_CELL,
+        hover.row * EDITOR_CELL,
+        EDITOR_CELL,
+        EDITOR_CELL
+      );
+    }
   }
 }

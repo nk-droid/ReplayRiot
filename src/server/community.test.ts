@@ -1,10 +1,156 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import {
+  compileCustomLevel,
+  createBlankSpec,
+  createStarterSpec,
+  EDITOR_COLS,
+  parseCustomLevelSpec,
+  validateCustomLevelSpec,
+  withTile,
+  type CustomLevelSpec,
+} from '../shared/editor';
 import { parseGhostRun, sanitizeText } from '../shared/guards';
 import { getLevelById } from '../shared/levels';
-import { solveCampaignLevel } from '../shared/presets';
-import { createInitialSimulation, stepSimulation } from '../shared/simulation';
+import { solveCampaignLevel, solveLevelWithScript } from '../shared/presets';
+import {
+  createInitialSimulation,
+  stepSimulation,
+  ticksToMs,
+  verifyRun,
+} from '../shared/simulation';
 import { nextTutorialStep, type TutorialStep } from '../shared/tutorial';
+
+const compileDraft = (spec: CustomLevelSpec) =>
+  compileCustomLevel(spec, {
+    id: 'custom-test',
+    title: 'Test Chamber',
+    creator: 'u/tester',
+    parClones: 1,
+    parTimeMs: 10000,
+  });
+
+const solveStarter = () =>
+  solveLevelWithScript(compileDraft(createStarterSpec()), {
+    clones: [
+      {
+        actions: [
+          { kind: 'runTo', x: 460, stopOnSwitch: 'sw-c0' },
+          { kind: 'wait', ticks: 20 },
+        ],
+      },
+    ],
+    finalPlayer: [
+      { kind: 'runTo', x: 540 },
+      { kind: 'waitForSwitch', switchId: 'sw-c0' },
+      { kind: 'runTo', x: 615 },
+      { kind: 'jumpTo', x: 660 },
+      { kind: 'jumpTo', x: 820 },
+    ],
+  });
+
+void describe('Player-made chamber editor', () => {
+  void it('ships a starter chamber that validates, compiles and is solvable', () => {
+    const spec = createStarterSpec();
+    assert.deepEqual(validateCustomLevelSpec(spec), []);
+
+    const level = compileDraft(spec);
+    assert.equal(level.switches.length, 1);
+    assert.equal(level.lasers.length, 1);
+    assert.equal(level.maxClones, 1);
+    assert.deepEqual(level.exit.requiredSwitchIds, ['sw-c0']);
+    assert.deepEqual(level.lasers[0]!.controlledBySwitchIds, ['sw-c0']);
+    // Stone rows merge into rectangles instead of one platform per cell.
+    assert.equal(level.platforms.filter((p) => p.style === 'stone').length, 4);
+
+    const solution = solveStarter();
+    assert.equal(solution.escaped, true, solution.failReason);
+    assert.equal(solution.ghostRuns.length, 1);
+  });
+
+  void it('verifies the creator run server-side and rejects a run without the clone', () => {
+    const level = compileDraft(createStarterSpec());
+    const solution = solveStarter();
+
+    const verified = verifyRun(
+      level,
+      solution.ghostRuns,
+      solution.winningInputs
+    );
+    assert.equal(verified.escaped, true);
+    assert.equal(verified.ticks, solution.ticks);
+    assert.equal(ticksToMs(60), 1000);
+
+    // Same inputs without the switch-holding clone: the portal stays locked.
+    const tampered = verifyRun(level, [], solution.winningInputs);
+    assert.equal(tampered.escaped, false);
+  });
+
+  void it('explains what is missing or misplaced', () => {
+    const blank = validateCustomLevelSpec(createBlankSpec());
+    assert.ok(blank.some((e) => e.includes('spawn')));
+    assert.ok(blank.some((e) => e.includes('exit')));
+    assert.ok(blank.some((e) => e.includes('switch')));
+
+    const starter = createStarterSpec();
+    // Remove the floor under the switch.
+    const floating = withTile(starter, 11, 12, '.');
+    assert.ok(
+      validateCustomLevelSpec(floating).some((e) =>
+        e.includes('Switches must sit')
+      )
+    );
+
+    const orphanLaser: CustomLevelSpec = {
+      ...starter,
+      lasers: [...starter.lasers, { col: 5, row: 4, color: 'cyan' }],
+    };
+    assert.ok(
+      validateCustomLevelSpec(orphanLaser).some((e) =>
+        e.includes('cyan switch')
+      )
+    );
+
+    const spawnInBeam: CustomLevelSpec = {
+      ...starter,
+      spawn: { col: 14, row: 9 },
+    };
+    assert.ok(
+      validateCustomLevelSpec(spawnInBeam).some((e) => e.includes('laser beam'))
+    );
+  });
+
+  void it('rejects malformed specs from untrusted clients', () => {
+    const good = createStarterSpec();
+    assert.ok(parseCustomLevelSpec(JSON.parse(JSON.stringify(good))));
+    assert.equal(
+      parseCustomLevelSpec({ ...good, tiles: good.tiles.slice(1) }),
+      null
+    );
+    assert.equal(
+      parseCustomLevelSpec({ ...good, tiles: `<${good.tiles.slice(1)}` }),
+      null
+    );
+    assert.equal(
+      parseCustomLevelSpec({
+        ...good,
+        switches: [{ col: 1, row: 1, color: 'red' }],
+      }),
+      null
+    );
+    assert.equal(
+      parseCustomLevelSpec({ ...good, exit: { col: EDITOR_COLS, row: 0 } }),
+      null
+    );
+    assert.equal(
+      parseCustomLevelSpec({
+        ...good,
+        switches: [0, 1, 2, 3].map((c) => ({ col: c, row: 1, color: 'amber' })),
+      }),
+      null
+    );
+  });
+});
 
 void describe('First 30 seconds tutorial', () => {
   void it('walks reach-switch → record → watch-clone → escape → done on the tutorial run', () => {

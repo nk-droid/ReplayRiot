@@ -12,7 +12,7 @@
  * report swapped sizes, which would break its fit maths and pointer mapping.
  */
 
-export type ControlsLayout = 'keyboard' | 'touch';
+export type ControlsLayout = 'keyboard' | 'touch' | 'editor';
 
 export type StageLayout = {
   rotated: boolean;
@@ -88,11 +88,21 @@ export const applyStageLayout = (): StageLayout => {
     ? `translateX(${viewportWidth}px) rotate(90deg)`
     : '';
 
-  const controls: ControlsLayout = touch ? 'touch' : 'keyboard';
+  const editing = visibleBottom('.rr-editor-bar.top') !== null;
+  const controls: ControlsLayout = editing
+    ? 'editor'
+    : touch
+      ? 'touch'
+      : 'keyboard';
 
-  // Everything interactive sits at the top; touch movement/jump float over
-  // the level's bottom corners.
-  const hudBottom = visibleBottom('.rr-topbar') ?? 0;
+  // Everything interactive sits at the top (the editor stacks both bars
+  // there); touch movement/jump float over the level's bottom corners.
+  const hudBottom = editing
+    ? Math.max(
+        visibleBottom('.rr-editor-bar.top') ?? 0,
+        visibleBottom('.rr-editor-bar.bottom') ?? 0
+      )
+    : (visibleBottom('.rr-topbar') ?? 0);
   const safeTop = hudBottom + GAP;
 
   const renderScale = Math.min(

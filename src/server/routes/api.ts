@@ -3,12 +3,15 @@ import { context, redis, reddit } from '@devvit/web/server';
 import { isT3 } from '@devvit/web/shared';
 import type {
   CommunityGhost,
+  CustomLevelInfo,
   ErrorResponse,
   InitResponse,
   LeaderboardEntry,
   PostKind,
   PostVictoryCommentRequest,
   PostVictoryCommentResponse,
+  PublishLevelResponse,
+  ReplayRiotPostData,
   SelectSkinRequest,
   SelectSkinResponse,
   ShareGhostRequest,
@@ -20,17 +23,20 @@ import type {
 } from '../../shared/api';
 import { previousUtcDate, utcDateString } from '../../shared/dates';
 import {
+  compileCustomLevel,
+  CUSTOM_LEVEL_PREFIX,
+  parseCustomLevelSpec,
+  PUBLISH_DAILY_LIMIT,
+  sanitizeLevelTitle,
+  validateCustomLevelSpec,
+} from '../../shared/editor';
+import {
   isRecord,
   parseGhostRuns,
   parseInputs,
   sanitizeText,
 } from '../../shared/guards';
-import {
-  DEFAULT_LEVEL_ID,
-  getLevelById,
-  LEVELS,
-  type LevelDef,
-} from '../../shared/levels';
+import { DEFAULT_LEVEL_ID, getLevelById } from '../../shared/levels';
 import {
   buildSeedCommunityGhosts,
   buildSeedLeaderboard,
@@ -43,12 +49,21 @@ import {
 } from '../../shared/simulation';
 import { TUTORIAL_LEVEL_ID } from '../../shared/tutorial';
 import {
+  incrementCustomClears,
+  loadCustomLevel,
+  newCustomLevelId,
+  resolveLevel,
+  saveCustomLevel,
+  toCustomLevelInfo,
+} from '../core/customLevels';
+import {
   ALL_SKINS,
   createDefaultProfile,
   getCommunityGhosts,
   getLeaderboard,
   getProfile,
   getRunner,
+  postUrlFor,
   recordGhostUpvote,
   saveCommunityGhosts,
   saveLeaderboardEntry,
@@ -68,9 +83,6 @@ const readJson = async (req: {
     return null;
   }
 };
-
-const campaignLevel = (levelId: string): LevelDef | null =>
-  LEVELS.find((lvl) => lvl.id === levelId) ?? null;
 
 const isSkinId = (value: unknown): value is (typeof ALL_SKINS)[number] =>
   typeof value === 'string' && ALL_SKINS.some((s) => s === value);
@@ -92,8 +104,18 @@ api.get('/init', async (c) => {
           : Promise.resolve(undefined),
       ]);
 
-    const postKind: PostKind = boundLevelId ? 'chamber' : 'none';
-    const leaderboard = await getLeaderboard();
+    let postKind: PostKind = boundLevelId ? 'chamber' : 'none';
+    let customLevel: CustomLevelInfo | null = null;
+
+    if (boundLevelId?.startsWith(CUSTOM_LEVEL_PREFIX)) {
+      const stored = await loadCustomLevel(boundLevelId);
+      if (stored) {
+        customLevel = await toCustomLevelInfo(stored);
+        postKind = 'custom';
+      }
+    }
+
+    const leaderboard = await getLeaderboard(customLevel?.id);
     const playersToday = rawPlayersToday ? parseInt(rawPlayersToday, 10) : 0;
     const communityClears = rawClears ? parseInt(rawClears, 10) : 0;
 
@@ -101,13 +123,14 @@ api.get('/init', async (c) => {
       type: 'init',
       postId,
       username: runner.name,
-      dailyLevelId: boundLevelId ?? DEFAULT_LEVEL_ID,
+      dailyLevelId: customLevel?.id ?? boundLevelId ?? DEFAULT_LEVEL_ID,
       playersToday,
       communityGoalProgress: Math.min(100, communityClears * 5),
       profile,
       leaderboard,
       communityGhosts,
       postKind,
+      customLevel,
     });
   } catch (error) {
     console.error(`API Init Error for post ${postId}:`, error);
@@ -123,6 +146,7 @@ api.get('/init', async (c) => {
       leaderboard: buildSeedLeaderboard(),
       communityGhosts: buildSeedCommunityGhosts(),
       postKind: 'none',
+      customLevel: null,
     });
   }
 });
@@ -136,7 +160,7 @@ api.post('/submit-run', async (c) => {
     const body = await readJson(c.req);
     if (!isRecord(body)) return c.json(fail('Malformed run'), 400);
 
-    const level = campaignLevel(sanitizeText(body.levelId, 60));
+    const level = await resolveLevel(sanitizeText(body.levelId, 60));
     if (!level) return c.json(fail('Unknown chamber'), 400);
 
     const ghostRuns = parseGhostRuns(
@@ -220,12 +244,19 @@ api.post('/submit-run', async (c) => {
       winningInputs,
     };
 
-    const [leaderboard] = await Promise.all([
+    if (level.id.startsWith(CUSTOM_LEVEL_PREFIX)) {
+      await incrementCustomClears(level.id);
+    }
+
+    const [ranked] = await Promise.all([
       saveLeaderboardEntry(entry),
       saveProfile(profile),
       redis.incrBy(`stats:${todayUtc}:players`, 1),
       redis.incrBy('stats:communityClears', 1),
     ]);
+    const leaderboard = level.id.startsWith(CUSTOM_LEVEL_PREFIX)
+      ? [...ranked, ...(await getLeaderboard())]
+      : ranked;
 
     return c.json<SubmitRunResponse>({
       type: 'submit-run',
@@ -245,11 +276,118 @@ api.post('/submit-run', async (c) => {
   }
 });
 
+/**
+ * Publishes a player-made chamber as a new post. The creator's run must
+ * escape when replayed from spawn, so every published chamber is solvable.
+ */
+api.post('/levels/publish', async (c) => {
+  try {
+    const runner = await getRunner();
+    if (!runner.raw)
+      return c.json(fail('Log in to Reddit to publish a chamber.'), 401);
+
+    const body = await readJson(c.req);
+    if (!isRecord(body)) return c.json(fail('Malformed chamber'), 400);
+
+    const spec = parseCustomLevelSpec(body.spec);
+    if (!spec) return c.json(fail('That chamber could not be read.'), 400);
+    const problems = validateCustomLevelSpec(spec);
+    if (problems[0]) return c.json(fail(problems[0]), 400);
+
+    const title = sanitizeLevelTitle(body.title) || 'Untitled Chamber';
+    const draft = compileCustomLevel(spec, {
+      id: 'verify',
+      title,
+      creator: runner.name,
+      parClones: 0,
+      parTimeMs: 0,
+    });
+    const ghostRuns = parseGhostRuns(
+      body.ghostRuns,
+      draft.maxClones,
+      MAX_RUN_TICKS
+    );
+    const winningInputs = parseInputs(body.winningInputs, MAX_RUN_TICKS);
+    if (!ghostRuns || !winningInputs)
+      return c.json(fail('Malformed solution'), 400);
+
+    const verified = verifyRun(draft, ghostRuns, winningInputs);
+    if (!verified.escaped) {
+      return c.json(
+        fail(
+          'Your run did not reach the exit on replay. Beat the chamber again, then publish.'
+        ),
+        400
+      );
+    }
+
+    const quotaKey = `levels:published:${runner.raw}:${utcDateString()}`;
+    const publishedToday = Number((await redis.get(quotaKey)) ?? '0') || 0;
+    if (publishedToday >= PUBLISH_DAILY_LIMIT) {
+      return c.json(
+        fail(
+          `You can publish ${PUBLISH_DAILY_LIMIT} chambers a day. Come back tomorrow!`
+        ),
+        429
+      );
+    }
+
+    const id = newCustomLevelId();
+    const parTimeMs = ticksToMs(verified.ticks);
+    const postData: ReplayRiotPostData = {
+      kind: 'custom',
+      levelId: id,
+      title,
+      creator: runner.name,
+    };
+    const post = await reddit.submitCustomPost({
+      title: `Replay Riot • "${title}" — a chamber by ${runner.name}`,
+      postData,
+    });
+
+    await Promise.all([
+      saveCustomLevel({
+        id,
+        title,
+        creator: runner.name,
+        spec,
+        parClones: ghostRuns.length,
+        parTimeMs,
+        createdAt: Date.now(),
+        postId: post.id,
+        solution: { ghostRuns, winningInputs },
+      }),
+      redis.set(`post:level:${post.id}`, id),
+      redis.incrBy(quotaKey, 1),
+      redis.expire(quotaKey, 60 * 60 * 48),
+    ]);
+
+    try {
+      await reddit.submitComment({
+        id: post.id,
+        text: `🛠 **${runner.name} built this chamber and beat it before publishing** — ${ghostRuns.length} clone${ghostRuns.length === 1 ? '' : 's'}, ${(parTimeMs / 1000).toFixed(2)}s.\n\nMatch their clone count and time for 3 stars. Stuck? The creator's verified run is in the chamber briefing.`,
+      });
+    } catch (err) {
+      console.warn('Could not post the creator comment:', err);
+    }
+
+    return c.json<PublishLevelResponse>({
+      type: 'publish-level',
+      levelId: id,
+      postId: post.id,
+      postUrl: postUrlFor(post.id),
+    });
+  } catch (error) {
+    console.error('Publish level error:', error);
+    return c.json(fail('Failed to publish your chamber'), 400);
+  }
+});
+
 api.post('/share-ghost', async (c) => {
   try {
     const body = await c.req.json<ShareGhostRequest>();
     const runner = await getRunner();
-    const level = campaignLevel(sanitizeText(body.levelId, 60));
+    const level = await resolveLevel(sanitizeText(body.levelId, 60));
     const [run] = parseGhostRuns([body.ghostRun], 1, MAX_RUN_TICKS) ?? [];
     if (!level || !run) return c.json(fail('Malformed ghost'), 400);
 
@@ -333,7 +471,7 @@ api.post('/post-victory-comment', async (c) => {
     const body = await c.req.json<PostVictoryCommentRequest>();
     const runner = await getRunner();
     const level =
-      campaignLevel(sanitizeText(body.levelId, 60)) ?? getLevelById('');
+      (await resolveLevel(sanitizeText(body.levelId, 60))) ?? getLevelById('');
     const stars = Math.max(0, Math.min(3, Math.round(Number(body.stars) || 0)));
     const starDisplay = '★'.repeat(stars) + '☆'.repeat(3 - stars);
     const timeSec = ((Number(body.timeMs) || 0) / 1000).toFixed(2);

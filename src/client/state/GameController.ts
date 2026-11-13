@@ -4,6 +4,7 @@ import {
   INPUT_NONE,
   INPUT_RIGHT,
   type CommunityGhost,
+  type CustomLevelInfo,
   type GhostRun,
   type InitResponse,
   type InputBitmask,
@@ -11,6 +12,7 @@ import {
   type PlayerProfile,
   type PostKind,
   type PostVictoryCommentResponse,
+  type PublishLevelResponse,
   type RelicId,
   type SelectSkinResponse,
   type ShareGhostResponse,
@@ -19,6 +21,23 @@ import {
   type TutorialCompleteResponse,
   type UpvoteGhostResponse,
 } from '../../shared/api';
+import {
+  compileCustomLevel,
+  createStarterSpec,
+  describePlacementProblem,
+  EDITOR_MAX_LASERS,
+  EDITOR_MAX_SWITCHES,
+  EDITOR_THEMES,
+  objectAt,
+  parseCustomLevelSpec,
+  tileAt,
+  validateCustomLevelSpec,
+  withoutObjectAt,
+  withTile,
+  type CustomLevelSpec,
+  type EditorColor,
+  type EditorTile,
+} from '../../shared/editor';
 import { isRecord } from '../../shared/guards';
 import { getLevelById, LEVELS, type LevelDef } from '../../shared/levels';
 import {
@@ -58,12 +77,23 @@ export type AttemptSummary = {
   recordedGhost: GhostRun;
 };
 
-/** play: normal chambers · tutorial: guided first run */
-export type PlayMode = 'play' | 'tutorial';
+/** play: normal chambers · tutorial: guided first run · edit: chamber editor · verify: creator test run */
+export type PlayMode = 'play' | 'tutorial' | 'edit' | 'verify';
+
+export type EditorTool =
+  'stone' | 'ledge' | 'switch' | 'laser' | 'exit' | 'spawn' | 'erase';
+
+export type VerifiedSolution = {
+  ghostRuns: GhostRun[];
+  winningInputs: number[];
+  ticks: number;
+};
 
 type Listener = () => void;
 
 const TUTORIAL_STORAGE_KEY = 'rr_tutorial_done';
+const DRAFT_STORAGE_KEY = 'rr_editor_draft';
+export const DRAFT_LEVEL_ID = 'draft';
 
 const readStorage = (key: string): string | null => {
   try {
@@ -79,6 +109,19 @@ const writeStorage = (key: string, value: string): void => {
   } catch {
     // Storage can be blocked in sandboxed iframes; the server copy still wins.
   }
+};
+
+const loadDraftSpec = (): CustomLevelSpec => {
+  const raw = readStorage(DRAFT_STORAGE_KEY);
+  if (raw) {
+    try {
+      const parsed = parseCustomLevelSpec(JSON.parse(raw));
+      if (parsed) return parsed;
+    } catch {
+      // Fall through to the starter chamber.
+    }
+  }
+  return createStarterSpec();
 };
 
 const postJson = async <T>(
@@ -131,10 +174,20 @@ export class GameController {
     ? 'play'
     : 'tutorial';
   public postKind: PostKind = 'none';
+  public customLevel: CustomLevelInfo | null = null;
   private postLevelIdFromInit: string | null = null;
+  private knownLevels = new Map<string, LevelDef>();
 
   public tutorialStep: TutorialStep = 'reach-switch';
   public tutorialNotice: string | null = null;
+
+  public editorSpec: CustomLevelSpec = loadDraftSpec();
+  public editorTool: EditorTool = 'stone';
+  public editorColor: EditorColor = 'amber';
+  public editorNotice: string | null = null;
+  private editorStroke: 'paint' | 'erase' | null = null;
+  private editorLastCell = '';
+  public verifiedSolution: VerifiedSolution | null = null;
 
   public currentLevel: LevelDef = readStorage(TUTORIAL_STORAGE_KEY)
     ? LEVELS[1]!
@@ -188,18 +241,33 @@ export class GameController {
     }
   }
 
-  /** Campaign chamber by id. */
+  /** Campaign chambers plus any player-made chamber this post introduced. */
   public resolveLevel(levelId: string): LevelDef {
-    return getLevelById(levelId);
+    return (
+      this.knownLevels.get(levelId) ??
+      LEVELS.find((lvl) => lvl.id === levelId) ??
+      getLevelById(levelId)
+    );
+  }
+
+  /** False for player-made chambers from other posts (their layout isn't loaded here). */
+  public isKnownLevel(levelId: string): boolean {
+    return (
+      this.knownLevels.has(levelId) || LEVELS.some((lvl) => lvl.id === levelId)
+    );
   }
 
   public levelTitle(levelId: string): string {
     return this.resolveLevel(levelId).title;
   }
 
-  /** The chamber this Reddit post is about (or the player's next chamber). */
+  /** The chamber this Reddit post is about (player-made or bound chamber). */
   public postLevelId(): string {
-    return this.postLevelIdFromInit ?? this.nextCampaignLevelId();
+    return (
+      this.customLevel?.id ??
+      this.postLevelIdFromInit ??
+      this.nextCampaignLevelId()
+    );
   }
 
   /** First campaign chamber the player hasn't cleared (after the tutorial). */
@@ -227,10 +295,25 @@ export class GameController {
       this.leaderboard = data.leaderboard;
       this.communityGhosts = data.communityGhosts;
       this.postKind = data.postKind;
+      this.customLevel = data.customLevel;
       // Only posts bound to a chamber (mod challenge posts) pin a chamber;
       // plain posts start from the player's next uncleared chamber.
       this.postLevelIdFromInit =
         data.postKind === 'chamber' ? data.dailyLevelId : null;
+
+      if (data.customLevel) {
+        const info = data.customLevel;
+        this.knownLevels.set(
+          info.id,
+          compileCustomLevel(info.spec, {
+            id: info.id,
+            title: info.title,
+            creator: info.creator,
+            parClones: info.parClones,
+            parTimeMs: info.parTimeMs,
+          })
+        );
+      }
 
       if (this.profile.tutorialDone) {
         writeStorage(TUTORIAL_STORAGE_KEY, '1');
@@ -239,7 +322,9 @@ export class GameController {
       const untouched =
         !this.hasSelectedLevelManually &&
         this.ghostRuns.length === 0 &&
-        !this.isWatchingReplay;
+        !this.isWatchingReplay &&
+        this.mode !== 'edit' &&
+        this.mode !== 'verify';
       if (untouched) {
         if (this.needsTutorial()) {
           this.startTutorial(false);
@@ -263,7 +348,7 @@ export class GameController {
     this.resetScene();
   }
 
-  /** Wandering off (Atlas, ghosts) mid-tutorial counts as skipping it. */
+  /** Wandering off (Atlas, editor, ghosts) mid-tutorial counts as skipping it. */
   private leaveTutorialIfActive(): void {
     if (this.mode === 'tutorial') {
       writeStorage(TUTORIAL_STORAGE_KEY, '1');
@@ -554,6 +639,240 @@ export class GameController {
       this.profile = result.data.profile;
       this.notifyUi();
     }
+  }
+
+  // ── Chamber editor ───────────────────────────────────────────────────────
+
+  public compileDraft(): LevelDef {
+    const level = compileCustomLevel(this.editorSpec, {
+      id: DRAFT_LEVEL_ID,
+      title: 'Your Chamber',
+      creator: this.username,
+      parClones: 0,
+      parTimeMs: 0,
+    });
+    return {
+      ...level,
+      dayLabel: 'Chamber Editor',
+      subtitle: 'Test run: escape your own chamber to unlock publishing.',
+    };
+  }
+
+  public editorProblems(): string[] {
+    return validateCustomLevelSpec(this.editorSpec);
+  }
+
+  public openEditor(): void {
+    soundManager.playUiClick();
+    this.leaveTutorialIfActive();
+    this.mode = 'edit';
+    this.isWatchingReplay = false;
+    this.pausedForModal = false;
+    this.editorNotice = null;
+    this.currentLevel = this.compileDraft();
+    this.ghostRuns = [];
+    this.resetScene();
+    this.notifyUi();
+  }
+
+  public exitEditor(): void {
+    this.mode = 'play';
+    this.goToPostLevel();
+  }
+
+  public setEditorTool(tool: EditorTool): void {
+    soundManager.playUiClick();
+    this.editorTool = tool;
+    this.editorNotice = null;
+    this.notifyUi();
+  }
+
+  public setEditorColor(color: EditorColor): void {
+    soundManager.playUiClick();
+    this.editorColor = color;
+    if (this.editorTool !== 'switch' && this.editorTool !== 'laser') {
+      this.editorTool = 'switch';
+    }
+    this.notifyUi();
+  }
+
+  public cycleEditorTheme(): void {
+    this.commitSpec({
+      ...this.editorSpec,
+      theme: (this.editorSpec.theme + 1) % EDITOR_THEMES.length,
+    });
+  }
+
+  public resetEditorToStarter(): void {
+    this.commitSpec(createStarterSpec());
+  }
+
+  private commitSpec(spec: CustomLevelSpec): void {
+    if (spec === this.editorSpec) return;
+    this.editorSpec = spec;
+    this.verifiedSolution = null;
+    writeStorage(DRAFT_STORAGE_KEY, JSON.stringify(spec));
+    if (this.mode === 'edit') {
+      this.currentLevel = this.compileDraft();
+      this.resetScene();
+    }
+    this.notifyUi();
+  }
+
+  private setNotice(text: string | null): void {
+    if (this.editorNotice !== text) {
+      this.editorNotice = text;
+      this.notifyUi();
+    }
+  }
+
+  /** Pointer input from the scene, already converted to grid cells. */
+  public applyEditorPointer(
+    col: number,
+    row: number,
+    phase: 'down' | 'move' | 'up'
+  ): void {
+    if (this.mode !== 'edit') return;
+    if (phase === 'up') {
+      this.editorStroke = null;
+      this.editorLastCell = '';
+      return;
+    }
+    const cellKey = `${col},${row}`;
+    if (
+      phase === 'move' &&
+      (this.editorStroke === null || cellKey === this.editorLastCell)
+    ) {
+      return;
+    }
+    this.editorLastCell = cellKey;
+
+    const tool = this.editorTool;
+    const spec = this.editorSpec;
+
+    if (tool === 'stone' || tool === 'ledge' || tool === 'erase') {
+      const tile: EditorTile = tool === 'stone' ? '#' : '=';
+      if (phase === 'down') {
+        this.editorStroke =
+          tool === 'erase' || tileAt(spec, col, row) === tile
+            ? 'erase'
+            : 'paint';
+      }
+      if (this.editorStroke === 'erase') {
+        const cleared = objectAt(spec, col, row)
+          ? withoutObjectAt(spec, col, row)
+          : withTile(spec, col, row, '.');
+        this.commitSpec(cleared);
+      } else {
+        this.commitSpec(
+          withTile(withoutObjectAt(spec, col, row), col, row, tile)
+        );
+      }
+      this.setNotice(null);
+      return;
+    }
+
+    if (phase !== 'down') return;
+    this.editorStroke = null;
+
+    const existing = objectAt(spec, col, row);
+    if (existing === tool) {
+      this.commitSpec(withoutObjectAt(spec, col, row));
+      this.setNotice(null);
+      soundManager.playUiClick();
+      return;
+    }
+    if (existing) {
+      this.setNotice('Something is already in that cell. Erase it first.');
+      return;
+    }
+
+    const color = this.editorColor;
+    const problem = describePlacementProblem(spec, tool, { col, row, color });
+    if (problem) {
+      this.setNotice(problem);
+      return;
+    }
+
+    if (tool === 'switch') {
+      if (spec.switches.length >= EDITOR_MAX_SWITCHES) {
+        this.setNotice(
+          `Chambers can have up to ${EDITOR_MAX_SWITCHES} switches.`
+        );
+        return;
+      }
+      this.commitSpec({
+        ...spec,
+        switches: [...spec.switches, { col, row, color }],
+      });
+    } else if (tool === 'laser') {
+      if (spec.lasers.length >= EDITOR_MAX_LASERS) {
+        this.setNotice(`Chambers can have up to ${EDITOR_MAX_LASERS} lasers.`);
+        return;
+      }
+      this.commitSpec({
+        ...spec,
+        lasers: [...spec.lasers, { col, row, color }],
+      });
+    } else if (tool === 'spawn') {
+      this.commitSpec({ ...spec, spawn: { col, row } });
+    } else {
+      this.commitSpec({ ...spec, exit: { col, row } });
+    }
+    soundManager.playSwitchOn();
+    this.setNotice(null);
+  }
+
+  /** Test run: the creator has to escape before Publish unlocks. */
+  public startVerification(): string | null {
+    const problem = this.editorProblems()[0];
+    if (problem) return problem;
+    soundManager.playUiClick();
+    this.mode = 'verify';
+    this.verifiedSolution = null;
+    this.currentLevel = this.compileDraft();
+    this.ghostRuns = [];
+    this.isWatchingReplay = false;
+    this.pausedForModal = false;
+    this.resetScene();
+    this.notifyUi();
+    return null;
+  }
+
+  public backToEditor(): void {
+    soundManager.playUiClick();
+    this.mode = 'edit';
+    this.pausedForModal = false;
+    this.currentLevel = this.compileDraft();
+    this.ghostRuns = [];
+    this.resetScene();
+    this.notifyUi();
+  }
+
+  public captureVerifiedSolution(sim: SimulationState): VerifiedSolution {
+    const solution: VerifiedSolution = {
+      ghostRuns: [...this.ghostRuns],
+      winningInputs: [...sim.recordedInputs],
+      ticks: sim.tick,
+    };
+    this.verifiedSolution = solution;
+    return solution;
+  }
+
+  public async publishDraft(
+    title: string
+  ): Promise<{ ok: true; postUrl: string } | { ok: false; message: string }> {
+    const solution = this.verifiedSolution;
+    if (!solution) {
+      return { ok: false, message: 'Beat your chamber first, then publish.' };
+    }
+    const result = await postJson<PublishLevelResponse>('/api/levels/publish', {
+      title,
+      spec: this.editorSpec,
+      ghostRuns: solution.ghostRuns,
+      winningInputs: solution.winningInputs,
+    });
+    return result.ok ? { ok: true, postUrl: result.data.postUrl } : result;
   }
 
   public getCombinedInput(

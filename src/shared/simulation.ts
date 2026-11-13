@@ -710,7 +710,8 @@ export type RunVerification = {
 
 /**
  * Replays a submitted run from spawn with the exact same deterministic engine
- * the client used. This is the source of truth for escapes and times.
+ * the client used. This is the source of truth for escapes, times and
+ * "guaranteed solvable" player-made levels.
  */
 export const verifyRun = (
   level: LevelDef,

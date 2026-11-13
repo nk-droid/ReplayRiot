@@ -2,11 +2,18 @@ import {
   context,
   exitExpandedMode,
   getWebViewMode,
+  navigateTo,
   showToast,
 } from '@devvit/web/client';
 import type { GhostRun, RelicId, SkinId } from '../../shared/api';
+import {
+  EDITOR_COLORS,
+  EDITOR_THEMES,
+  EDITOR_TITLE_MAX,
+  type EditorColor,
+} from '../../shared/editor';
 import { LEVELS, type LevelDef } from '../../shared/levels';
-import type { SimulationState } from '../../shared/simulation';
+import { ticksToMs, type SimulationState } from '../../shared/simulation';
 import {
   playerSwitchId,
   TUTORIAL_COPY,
@@ -21,6 +28,8 @@ import { soundManager } from '../audio/SoundManager';
 import {
   gameController,
   type AttemptSummary,
+  type EditorTool,
+  type VerifiedSolution,
   type VictorySummary,
 } from '../state/GameController';
 
@@ -41,10 +50,12 @@ const SVG_ICONS = {
   right: `<svg class="rr-touch-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.5 5.5L16 12l-7.5 6.5V5.5z"/></svg>`,
   up: `<svg class="rr-touch-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.5 15.5L12 8l6.5 7.5H5.5z"/></svg>`,
   share: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v4.5h8V9"/><polyline points="5.5 5 8 2.5 10.5 5"/><line x1="8" y1="2.5" x2="8" y2="10.5"/></svg>`,
+  create: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M8 1.5v5M5.5 4h5"/></svg>`,
   runner: `<svg class="rr-svg-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 3.5c2 0 3.5 1.3 3.5 3.2 0 1.4-.8 2.5-2 3l1.2 2.3 3.1-1.3.7 1.8-3.8 1.8-1.6-2.2-1 2.7 3 2.5-1.1 1.7-3.4-2.3-2.5 3.3-1.8-1.1 2.8-3.9 1-3.3c-1.8.4-3.7.2-5.4-.5l1.2-2.2c1.6.5 3.1.4 4.3-.3l.8-2.2c-.8-.6-1.2-1.5-1-2.5.3-1.6 1.7-2.8 3.2-2.8z"/></svg>`,
   ghost: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13.5V7a4.5 4.5 0 0 1 9 0v6.5l-2.2-1.6-2.3 1.6-2.3-1.6-2.2 1.6z"/><circle cx="6.5" cy="6.8" r="0.7" fill="currentColor"/><circle cx="9.5" cy="6.8" r="0.7" fill="currentColor"/></svg>`,
   flag: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.5v-12"/><path d="M4 2.5h8l-2 3 2 3H4" fill="currentColor"/></svg>`,
   bolt: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.5 1L3.5 9h4l-1 6 6-8h-4l1-6z"/></svg>`,
+  wrench: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 1.8a3.4 3.4 0 0 0-3.2 4.5L2.2 11.5a1.5 1.5 0 0 0 2.1 2.1l5.2-5.2a3.4 3.4 0 0 0 4.5-3.2l-2 1.2-1.7-.5-.5-1.7z"/></svg>`,
   bulb: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12.5h4M6.6 14.5h2.8"/><path d="M8 1.5a4.5 4.5 0 0 0-2.7 8.1c.4.3.7.8.7 1.4h4c0-.6.3-1.1.7-1.4A4.5 4.5 0 0 0 8 1.5z"/></svg>`,
   skull: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5a5.5 5.5 0 0 0-5.5 5.5c0 1.8.9 3.4 2.3 4.4v2.6h6.4v-2.6A5.5 5.5 0 0 0 8 1.5z"/><circle cx="5.9" cy="7.4" r="1.1" fill="currentColor"/><circle cx="10.1" cy="7.4" r="1.1" fill="currentColor"/><path d="M7 14v-1.6M9 14v-1.6"/></svg>`,
   steps: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><ellipse cx="5" cy="5.2" rx="2.1" ry="3.3"/><ellipse cx="11" cy="9.6" rx="2.1" ry="3.3"/><rect x="3.2" y="9.2" width="3.6" height="1.8" rx="0.9"/><rect x="9.2" y="13.4" width="3.6" height="1.8" rx="0.9"/></svg>`,
@@ -61,6 +72,52 @@ const SVG_ICONS = {
 /** Rank badge (1st/2nd/3rd get gold/silver/bronze) instead of medal emoji. */
 const rankBadge = (rank: number): string =>
   `<span class="rr-medal m${Math.min(rank, 4)}">${rank}</span>`;
+
+const TOOL_ICONS: Record<EditorTool, string> = {
+  stone: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 8h12M8 3v5M5 8v5M11 8v5"/></svg>`,
+  ledge: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="1.5" y="6" width="13" height="3.5" rx="1.5"/><path d="M4 12.5v-3M12 12.5v-3" stroke-dasharray="1.5 1.5"/></svg>`,
+  switch: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 10.5h10"/><rect x="4.5" y="7.5" width="7" height="3" rx="1.2" fill="currentColor"/><path d="M1.5 13.5h13"/></svg>`,
+  laser: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.5 1L3.5 9h4l-1 6 6-8h-4l1-6z"/></svg>`,
+  exit: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 14.5V7a5 5 0 0 1 10 0v7.5z"/><path d="M1.5 14.5h13"/></svg>`,
+  spawn: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.5v-12"/><path d="M4 2.5h8l-2 3 2 3H4"/></svg>`,
+  erase: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 14h8"/><path d="M2.5 10.5l6-6.5 5 4.5-5.5 5.5H6z"/></svg>`,
+};
+
+const EDITOR_TOOLS: Array<{ id: EditorTool; label: string; hint: string }> = [
+  {
+    id: 'stone',
+    label: 'Stone',
+    hint: 'Paint solid stone. Drag to paint, tap stone to erase.',
+  },
+  {
+    id: 'ledge',
+    label: 'Ledge',
+    hint: 'One-way ledge you can jump up through.',
+  },
+  {
+    id: 'switch',
+    label: 'Switch',
+    hint: 'Pressure plate. Sits on a platform. The portal needs every switch held.',
+  },
+  {
+    id: 'laser',
+    label: 'Laser',
+    hint: 'Tap where the emitter goes; it fires down. Its colour’s switches turn it off.',
+  },
+  { id: 'exit', label: 'Exit', hint: 'The portal. Sits on a platform.' },
+  {
+    id: 'spawn',
+    label: 'Start',
+    hint: 'Where the runner (and every clone) starts.',
+  },
+  { id: 'erase', label: 'Erase', hint: 'Remove tiles and objects.' },
+];
+
+const COLOR_HEX: Record<EditorColor, string> = {
+  amber: '#ffbe0b',
+  cyan: '#00f5d4',
+  magenta: '#ff2a85',
+};
 
 const RELIC_META: Record<RelicId, { name: string; desc: string }> = {
   'echo-hourglass': {
@@ -144,7 +201,7 @@ const formatTimeMs = (ms: number): string => {
   return `${String(mins).padStart(2, '0')}:${secs}`;
 };
 
-/** Titles and usernames are user content: never inject them raw. */
+/** Player-made titles and usernames are user content: never inject them raw. */
 const escapeHtml = (text: string): string =>
   text
     .replace(/&/g, '&amp;')
@@ -176,7 +233,16 @@ export class GameUI {
   private switchHintBannerEl: HTMLElement;
   private replayBannerEl: HTMLElement;
   private replayTextEl: HTMLElement;
+  private topBarEl: HTMLElement;
+  private bottomBarEl: HTMLElement;
+  private verifyBannerEl: HTMLElement;
   private coachEl: HTMLElement;
+  private editorTopEl: HTMLElement;
+  private editorBottomEl: HTMLElement;
+  private editorStatusEl: HTMLElement;
+  private editorToolButtons = new Map<EditorTool, HTMLButtonElement>();
+  private editorColorButtons = new Map<EditorColor, HTMLButtonElement>();
+  private editorThemeBtn: HTMLButtonElement;
   /** Clone slot index → time its "assist" glow ends (survives HUD rebuilds). */
   private slotAssistUntil = new Map<number, number>();
   /** What dismissing the open modal means (✕, backdrop tap and Esc all agree). */
@@ -197,6 +263,7 @@ export class GameUI {
     // 1. Top Neon HUD Bar
     const topBar = document.createElement('header');
     topBar.className = 'rr-topbar';
+    this.topBarEl = topBar;
 
     const leftBrand = document.createElement('div');
     leftBrand.className = 'rr-brand-group';
@@ -247,7 +314,7 @@ export class GameUI {
     this.timerEl.textContent = '00:00.0';
     rightGroup.appendChild(this.timerEl);
 
-    // Navigation (chambers, ranks, collection, settings) lives on the
+    // Navigation (chambers, ranks, create, collection, settings) lives on the
     // main screen; during a run the bar keeps only hints, sound and Home.
     const helpBtn = document.createElement('button');
     helpBtn.type = 'button';
@@ -277,7 +344,7 @@ export class GameUI {
     homeBtn.type = 'button';
     homeBtn.className = 'rr-icon-btn rr-home-btn';
     homeBtn.innerHTML = `${SVG_ICONS.home}<span>Home</span>`;
-    homeBtn.title = 'Main screen: chambers, ranks, collection';
+    homeBtn.title = 'Main screen: chambers, ranks, create, collection';
     homeBtn.setAttribute('aria-label', 'Home');
     homeBtn.addEventListener('click', () => this.openChambersPage());
     rightGroup.appendChild(homeBtn);
@@ -311,14 +378,42 @@ export class GameUI {
     this.replayBannerEl.appendChild(stopReplayBtn);
     this.root.appendChild(this.replayBannerEl);
 
+    // Creator test-run banner
+    this.verifyBannerEl = document.createElement('div');
+    this.verifyBannerEl.className = 'rr-replay-banner verify hidden';
+    const verifyText = document.createElement('span');
+    verifyText.className = 'rr-banner-text';
+    verifyText.innerHTML = `${SVG_ICONS.wrench}<span>Test run · escape to unlock Publish</span>`;
+    const backToEditorBtn = document.createElement('button');
+    backToEditorBtn.type = 'button';
+    backToEditorBtn.className = 'rr-btn-small-gold';
+    backToEditorBtn.innerHTML = `<span>Back to Editor</span>`;
+    backToEditorBtn.addEventListener('click', () =>
+      gameController.backToEditor()
+    );
+    this.verifyBannerEl.appendChild(verifyText);
+    this.verifyBannerEl.appendChild(backToEditorBtn);
+    this.root.appendChild(this.verifyBannerEl);
+
     // Tutorial coach card
     this.coachEl = document.createElement('div');
     this.coachEl.className = 'rr-coach hidden';
     this.root.appendChild(this.coachEl);
 
+    // Chamber editor chrome (replaces the play HUD while editing)
+    this.editorTopEl = document.createElement('div');
+    this.editorTopEl.className = 'rr-editor-bar top hidden';
+    this.editorBottomEl = document.createElement('div');
+    this.editorBottomEl.className = 'rr-editor-bar bottom hidden';
+    this.editorStatusEl = document.createElement('div');
+    this.editorStatusEl.className = 'rr-editor-status';
+    this.editorThemeBtn = document.createElement('button');
+    this.buildEditorChrome();
+
     // 3. Bottom Controls & Mini Progress Timeline
     const bottomBar = document.createElement('footer');
     bottomBar.className = 'rr-bottombar';
+    this.bottomBarEl = bottomBar;
 
     // Left D-Pad (Move Left / Right)
     const dpadGroup = document.createElement('div');
@@ -361,6 +456,8 @@ export class GameUI {
     bottomBar.appendChild(jumpGroup);
 
     this.root.appendChild(bottomBar);
+    this.root.appendChild(this.editorTopEl);
+    this.root.appendChild(this.editorBottomEl);
 
     // 4. Modal Overlay Container (supports backdrop click and Escape key to close)
     this.modalContainer = document.createElement('div');
@@ -434,15 +531,26 @@ export class GameUI {
 
   public refreshStaticHud(): void {
     const lvl = gameController.currentLevel;
+    const mode = gameController.mode;
     const ghosts = gameController.isWatchingReplay
       ? gameController.replayGhostRuns
       : gameController.ghostRuns;
 
+    const editing = mode === 'edit';
+    this.root.classList.toggle('editing', editing);
     // Run controls do nothing useful during a replay (Reset would silently
     // abandon it), so hide them; Back on the replay bar is the way out.
     this.root.classList.toggle('watching', gameController.isWatchingReplay);
+    this.topBarEl.classList.toggle('hidden', editing);
+    this.bottomBarEl.classList.toggle('hidden', editing);
+    this.editorTopEl.classList.toggle('hidden', !editing);
+    this.editorBottomEl.classList.toggle('hidden', !editing);
+    this.verifyBannerEl.classList.toggle('hidden', mode !== 'verify');
+    if (editing) {
+      this.refreshEditorChrome();
+    }
     this.refreshCoach();
-    // The HUD may have changed size: refit the canvas.
+    // Bars may have changed size (editor ↔ play): refit the canvas.
     requestStageLayout();
 
     // Sleek icon-only Runner & Ghost Capsule
@@ -482,6 +590,7 @@ export class GameUI {
     const canRecord =
       playerOnSwitch &&
       !gameController.isWatchingReplay &&
+      gameController.mode !== 'edit' &&
       (gameController.mode !== 'tutorial' ||
         gameController.tutorialStep === 'record');
 
@@ -641,6 +750,7 @@ export class GameUI {
       <div class="rr-modal-badge">${escapeHtml(lvl.dayLabel)}</div>
       <h2 class="rr-modal-title">${escapeHtml(lvl.title)}</h2>
       <p class="rr-modal-subtitle">${escapeHtml(lvl.subtitle)}</p>
+      ${this.renderPostContextHtml(lvl.id)}
 
       <div class="rr-how-steps">
         <div class="rr-how-step">
@@ -678,6 +788,27 @@ export class GameUI {
 
     const btnRow = document.createElement('div');
     btnRow.className = 'rr-modal-actions';
+
+    const custom = gameController.customLevel;
+    if (custom && custom.id === lvl.id) {
+      const watchSolutionBtn = document.createElement('button');
+      watchSolutionBtn.type = 'button';
+      watchSolutionBtn.className = 'rr-btn-ghost';
+      watchSolutionBtn.innerHTML = `${SVG_ICONS.play}<span>Watch Creator’s Run (spoiler)</span>`;
+      watchSolutionBtn.addEventListener('click', () => {
+        const toMain = this.returnToMain;
+        this.watchReplay(
+          custom.id,
+          custom.solution.ghostRuns,
+          custom.solution.winningInputs,
+          () => {
+            this.openBriefingModal();
+            if (toMain) this.markReturnToMain();
+          }
+        );
+      });
+      btnRow.appendChild(watchSolutionBtn);
+    }
 
     if (gameController.mode !== 'tutorial') {
       const tutorialBtn = document.createElement('button');
@@ -789,7 +920,10 @@ export class GameUI {
         fail: 'Could not share right now. Try again in a moment.',
       }
     );
-    secondaryRow.appendChild(shareBtn);
+    // Draft chambers aren't published yet, so their clones can't be shared.
+    if (gameController.mode !== 'verify') {
+      secondaryRow.appendChild(shareBtn);
+    }
 
     actions.appendChild(secondaryRow);
     card.appendChild(actions);
@@ -912,31 +1046,52 @@ export class GameUI {
     }
 
     const campaignIdx = LEVELS.findIndex((l) => l.id === victory.level.id);
-    const nextLevel = LEVELS[campaignIdx + 1];
-    const nextBtn = document.createElement('button');
-    nextBtn.type = 'button';
-    nextBtn.className = 'rr-btn-gold';
-    if (nextLevel) {
-      nextBtn.innerHTML = `<span>Next: ${escapeHtml(nextLevel.title)}</span>${SVG_ICONS.play}`;
-      nextBtn.addEventListener('click', () => {
+    if (campaignIdx === -1) {
+      // Player-made chamber: the natural next step is making one.
+      const buildBtn = document.createElement('button');
+      buildBtn.type = 'button';
+      buildBtn.className = 'rr-btn-gold';
+      buildBtn.innerHTML = `${SVG_ICONS.create}<span>Build Your Own</span>`;
+      buildBtn.addEventListener('click', () => {
         this.closeModal();
-        gameController.selectLevel(nextLevel.id);
+        gameController.openEditor();
       });
+      actions.appendChild(buildBtn);
     } else {
-      // Last campaign chamber: no wrap-around to the tutorial.
-      nextBtn.innerHTML = `${SVG_ICONS.atlas}<span>All Chambers</span>`;
-      nextBtn.addEventListener('click', () => this.openChambersPage());
+      const nextLevel = LEVELS[campaignIdx + 1];
+      const nextBtn = document.createElement('button');
+      nextBtn.type = 'button';
+      nextBtn.className = 'rr-btn-gold';
+      if (nextLevel) {
+        nextBtn.innerHTML = `<span>Next: ${escapeHtml(nextLevel.title)}</span>${SVG_ICONS.play}`;
+        nextBtn.addEventListener('click', () => {
+          this.closeModal();
+          gameController.selectLevel(nextLevel.id);
+        });
+      } else {
+        // Last campaign chamber: no wrap-around to the tutorial.
+        nextBtn.innerHTML = `${SVG_ICONS.atlas}<span>All Chambers</span>`;
+        nextBtn.addEventListener('click', () => this.openChambersPage());
+      }
+      actions.appendChild(nextBtn);
     }
-    actions.appendChild(nextBtn);
 
     card.appendChild(actions);
     this.modalContainer.appendChild(card);
   }
 
   // Modal 4: The Atlas (Level Select, Daily Streak & Community Goal)
-  /** Chambers to offer, in campaign order. */
+  /** Chambers to offer, in order: this post's player-made chamber, then the campaign. */
   private chamberItems(): ChamberItem[] {
     const items: ChamberItem[] = [];
+    const custom = gameController.customLevel;
+    if (custom) {
+      items.push({
+        level: gameController.resolveLevel(custom.id),
+        badge: 'Player-made',
+        tone: 'cyan',
+      });
+    }
     const newPlayer = gameController.needsTutorial();
     for (const level of LEVELS) {
       if (newPlayer && level.id === TUTORIAL_LEVEL_ID) {
@@ -1043,6 +1198,7 @@ export class GameUI {
     const dockItems: Array<{
       icon: string;
       label: string;
+      accent?: string;
       action: () => void;
     }> = [
       {
@@ -1050,6 +1206,15 @@ export class GameUI {
         label: 'Ghosts & Ranks',
         action: () =>
           this.openFromMain(() => this.openLeaderboardModal('leaderboard')),
+      },
+      {
+        icon: SVG_ICONS.create,
+        label: 'Create',
+        accent: 'create',
+        action: () => {
+          this.closeModal();
+          gameController.openEditor();
+        },
       },
       {
         icon: SVG_ICONS.collection,
@@ -1073,7 +1238,7 @@ export class GameUI {
     for (const item of dockItems) {
       const tile = document.createElement('button');
       tile.type = 'button';
-      tile.className = 'rr-dock-tile';
+      tile.className = `rr-dock-tile ${item.accent ?? ''}`;
       tile.innerHTML = `${item.icon}<span>${item.label}</span>`;
       tile.setAttribute('aria-label', item.label);
       tile.addEventListener('click', () => item.action());
@@ -1087,7 +1252,9 @@ export class GameUI {
       const id = item.level.id;
       const alreadyLoaded =
         gameController.currentLevel.id === id &&
-        !gameController.isWatchingReplay;
+        !gameController.isWatchingReplay &&
+        gameController.mode !== 'edit' &&
+        gameController.mode !== 'verify';
       soundManager.playUiClick();
       this.closeModal();
       if (alreadyLoaded) return; // resume as-is (keeps recorded clones)
@@ -1323,7 +1490,10 @@ export class GameUI {
         listContainer.appendChild(row);
       }
     } else {
-      for (const cg of gameController.communityGhosts) {
+      const ghosts = gameController.communityGhosts.filter((cg) =>
+        gameController.isKnownLevel(cg.levelId)
+      );
+      for (const cg of ghosts) {
         const row = document.createElement('div');
         row.className = 'rr-lb-row';
         const lvlName = gameController.levelTitle(cg.levelId);
@@ -1590,6 +1760,169 @@ export class GameUI {
     this.modalContainer.appendChild(card);
   }
 
+  /** Player-made chamber credits, shown in the briefing. */
+  private renderPostContextHtml(levelId: string): string {
+    const custom = gameController.customLevel;
+    if (custom && custom.id === levelId) {
+      return `
+        <div class="rr-context-box creator">
+          <div class="rr-context-head">${SVG_ICONS.create}<strong>Player-made chamber</strong></div>
+          <div class="rr-chip-row">
+            <span class="rr-chip ok">✓ Verified solvable</span>
+            <span class="rr-chip">Creator: ${custom.parClones} clone${custom.parClones === 1 ? '' : 's'} · ${(custom.parTimeMs / 1000).toFixed(2)}s</span>
+            <span class="rr-chip">${custom.clears} clear${custom.clears === 1 ? '' : 's'}</span>
+          </div>
+        </div>`;
+    }
+    return '';
+  }
+
+  // ── Chamber editor chrome ────────────────────────────────────────────────
+
+  private buildEditorChrome(): void {
+    const tools = document.createElement('div');
+    tools.className = 'rr-editor-tools';
+    for (const tool of EDITOR_TOOLS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'rr-tool-btn';
+      btn.title = tool.hint;
+      btn.innerHTML = `${TOOL_ICONS[tool.id]}<span>${tool.label}</span>`;
+      btn.addEventListener('click', () =>
+        gameController.setEditorTool(tool.id)
+      );
+      this.editorToolButtons.set(tool.id, btn);
+      tools.appendChild(btn);
+    }
+
+    const colors = document.createElement('div');
+    colors.className = 'rr-editor-colors';
+    colors.title =
+      'Switch & laser colour: a laser turns off while every switch of its colour is held';
+    for (const color of EDITOR_COLORS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'rr-color-dot';
+      btn.style.setProperty('--dot', COLOR_HEX[color]);
+      btn.setAttribute('aria-label', `${color} switches and lasers`);
+      btn.addEventListener('click', () => gameController.setEditorColor(color));
+      this.editorColorButtons.set(color, btn);
+      colors.appendChild(btn);
+    }
+
+    this.editorThemeBtn.type = 'button';
+    this.editorThemeBtn.className = 'rr-tool-btn theme';
+    this.editorThemeBtn.title = 'Change the backdrop';
+    this.editorThemeBtn.addEventListener('click', () =>
+      gameController.cycleEditorTheme()
+    );
+
+    this.editorTopEl.appendChild(tools);
+    this.editorTopEl.appendChild(colors);
+    this.editorTopEl.appendChild(this.editorThemeBtn);
+
+    const actions = document.createElement('div');
+    actions.className = 'rr-editor-actions';
+
+    const starterBtn = document.createElement('button');
+    starterBtn.type = 'button';
+    starterBtn.className = 'rr-btn-ghost compact';
+    starterBtn.innerHTML = `${SVG_ICONS.reset}<span>Starter</span>`;
+    starterBtn.title = 'Replace your draft with the starter chamber';
+    let armedUntil = 0;
+    starterBtn.addEventListener('click', () => {
+      soundManager.playUiClick();
+      if (Date.now() < armedUntil) {
+        armedUntil = 0;
+        starterBtn.innerHTML = `${SVG_ICONS.reset}<span>Starter</span>`;
+        gameController.resetEditorToStarter();
+        return;
+      }
+      armedUntil = Date.now() + 2500;
+      starterBtn.innerHTML = `${SVG_ICONS.reset}<span>Tap again to reset</span>`;
+      window.setTimeout(() => {
+        starterBtn.innerHTML = `${SVG_ICONS.reset}<span>Starter</span>`;
+      }, 2500);
+    });
+
+    const exitBtn = document.createElement('button');
+    exitBtn.type = 'button';
+    exitBtn.className = 'rr-btn-ghost compact';
+    exitBtn.innerHTML = `${SVG_ICONS.close}<span>Exit</span>`;
+    exitBtn.title = 'Leave the editor (your draft is kept)';
+    exitBtn.addEventListener('click', () => {
+      soundManager.playUiClick();
+      gameController.exitEditor();
+      this.openChambersPage({ withSound: false });
+    });
+
+    const testBtn = document.createElement('button');
+    testBtn.type = 'button';
+    testBtn.className = 'rr-btn-gold compact';
+    testBtn.dataset.role = 'test';
+    testBtn.addEventListener('click', () => {
+      const solved = gameController.verifiedSolution;
+      if (solved) {
+        soundManager.playUiClick();
+        this.openPublishModal(solved);
+        return;
+      }
+      const problem = gameController.startVerification();
+      if (problem) {
+        this.editorStatusEl.className = 'rr-editor-status error shake';
+        this.editorStatusEl.textContent = problem;
+      }
+    });
+
+    actions.appendChild(starterBtn);
+    actions.appendChild(exitBtn);
+    actions.appendChild(testBtn);
+    this.editorBottomEl.appendChild(this.editorStatusEl);
+    this.editorBottomEl.appendChild(actions);
+  }
+
+  private refreshEditorChrome(): void {
+    const tool = gameController.editorTool;
+    for (const [id, btn] of this.editorToolButtons) {
+      btn.classList.toggle('active', id === tool);
+    }
+    const colorRelevant = tool === 'switch' || tool === 'laser';
+    for (const [color, btn] of this.editorColorButtons) {
+      btn.classList.toggle('active', color === gameController.editorColor);
+      btn.classList.toggle('dim', !colorRelevant);
+    }
+    const spec = gameController.editorSpec;
+    const theme = EDITOR_THEMES[spec.theme] ?? EDITOR_THEMES[0]!;
+    this.editorThemeBtn.innerHTML = `<span class="rr-theme-swatch" style="background-image:url('${theme.url}')"></span><span>${escapeHtml(theme.name)}</span>`;
+
+    const problems = gameController.editorProblems();
+    const notice = gameController.editorNotice;
+    const counts = `Switches ${spec.switches.length}/3 · Lasers ${spec.lasers.length}/4`;
+    if (notice) {
+      this.editorStatusEl.className = 'rr-editor-status error';
+      this.editorStatusEl.textContent = notice;
+    } else if (problems[0]) {
+      this.editorStatusEl.className = 'rr-editor-status warn';
+      this.editorStatusEl.textContent = `${problems[0]}  ·  ${counts}`;
+    } else {
+      this.editorStatusEl.className = 'rr-editor-status ok';
+      this.editorStatusEl.textContent = gameController.verifiedSolution
+        ? '✓ Beaten! Ready to publish.'
+        : `✓ Ready. Beat it once to publish  ·  ${counts}`;
+    }
+
+    const testBtn =
+      this.editorBottomEl.querySelector<HTMLButtonElement>(
+        '[data-role="test"]'
+      );
+    if (testBtn) {
+      testBtn.innerHTML = gameController.verifiedSolution
+        ? `${SVG_ICONS.share}<span>Publish</span>`
+        : `${SVG_ICONS.play}<span>Test &amp; Publish</span>`;
+      testBtn.classList.toggle('disabled', problems.length > 0);
+    }
+  }
+
   // ── Guided tutorial ──────────────────────────────────────────────────────
 
   private refreshCoach(): void {
@@ -1653,7 +1986,10 @@ export class GameUI {
     const actions = document.createElement('div');
     actions.className = 'rr-modal-actions vertical';
 
-    const label = 'Start the Campaign';
+    const custom = gameController.customLevel;
+    const label = custom
+      ? `Play “${escapeHtml(custom.title)}”`
+      : 'Start the Campaign';
     const goBtn = document.createElement('button');
     goBtn.type = 'button';
     goBtn.className = 'rr-btn-gold large';
@@ -1682,6 +2018,108 @@ export class GameUI {
     });
     card.appendChild(actions);
     this.modalContainer.appendChild(card);
+  }
+
+  // ── Publish a verified chamber ───────────────────────────────────────────
+
+  public openPublishModal(solution: VerifiedSolution): void {
+    gameController.pausedForModal = true;
+    this.beginModal();
+
+    const clones = solution.ghostRuns.length;
+    const seconds = (ticksToMs(solution.ticks) / 1000).toFixed(2);
+    const subreddit = subredditName();
+
+    const card = document.createElement('div');
+    card.className = 'rr-modal-card victory-card';
+    card.innerHTML = `
+      <div class="rr-modal-badge ok">✓ Chamber verified</div>
+      <h2 class="rr-victory-title small">You beat your own chamber!</h2>
+      <p class="rr-modal-subtitle">This run becomes the official solution, so everyone knows it can be done.</p>
+      <div class="rr-victory-metrics">
+        <div class="rr-metric-box"><small>Clones</small><strong>${clones}</strong></div>
+        <div class="rr-metric-box"><small>Time</small><strong>${seconds}s</strong></div>
+      </div>
+    `;
+
+    const field = document.createElement('label');
+    field.className = 'rr-field';
+    field.innerHTML = `<span>Chamber name</span>`;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.maxLength = EDITOR_TITLE_MAX;
+    input.placeholder = 'e.g. The Long Way Round';
+    input.autocomplete = 'off';
+    field.appendChild(input);
+    card.appendChild(field);
+
+    const errorEl = document.createElement('div');
+    errorEl.className = 'rr-field-error hidden';
+    card.appendChild(errorEl);
+
+    const actions = document.createElement('div');
+    actions.className = 'rr-modal-actions vertical';
+
+    const publishBtn = document.createElement('button');
+    publishBtn.type = 'button';
+    publishBtn.className = 'rr-btn-gold large';
+    publishBtn.innerHTML = `${SVG_ICONS.share}<span>Publish to r/${escapeHtml(subreddit)}</span>`;
+    publishBtn.addEventListener('click', () => {
+      const title = input.value.trim();
+      if (!title) {
+        errorEl.textContent = 'Give your chamber a name first.';
+        errorEl.classList.remove('hidden');
+        input.focus();
+        return;
+      }
+      soundManager.playUiClick();
+      publishBtn.disabled = true;
+      publishBtn.innerHTML = `<span>Publishing…</span>`;
+      errorEl.classList.add('hidden');
+      void gameController.publishDraft(title).then((result) => {
+        if (result.ok) {
+          soundManager.playVictory();
+          showToast('Chamber published! Opening your post…');
+          navigateTo(result.postUrl);
+          return;
+        }
+        publishBtn.disabled = false;
+        publishBtn.innerHTML = `${SVG_ICONS.share}<span>Publish to r/${escapeHtml(subreddit)}</span>`;
+        errorEl.textContent = result.message;
+        errorEl.classList.remove('hidden');
+      });
+    });
+    actions.appendChild(publishBtn);
+
+    const secondary = document.createElement('div');
+    secondary.className = 'rr-secondary-row';
+    const againBtn = document.createElement('button');
+    againBtn.type = 'button';
+    againBtn.className = 'rr-btn-ghost';
+    againBtn.innerHTML = `${SVG_ICONS.reset}<span>Beat It Faster</span>`;
+    againBtn.addEventListener('click', () => {
+      this.closeModal();
+      gameController.startVerification();
+    });
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'rr-btn-ghost';
+    editBtn.innerHTML = `${SVG_ICONS.create}<span>Keep Editing</span>`;
+    editBtn.addEventListener('click', () => {
+      this.closeModal();
+      gameController.backToEditor();
+    });
+    secondary.appendChild(againBtn);
+    secondary.appendChild(editBtn);
+    actions.appendChild(secondary);
+
+    this.attachModalCloseButton(card, () => {
+      this.closeModal();
+      gameController.backToEditor();
+    });
+    card.appendChild(actions);
+    this.modalContainer.appendChild(card);
+    window.setTimeout(() => input.focus(), 60);
   }
 
   /** Brief glow on a clone's HUD slot when it presses a switch for you. */

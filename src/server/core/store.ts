@@ -5,6 +5,7 @@ import type {
   PlayerProfile,
   SkinId,
 } from '../../shared/api';
+import { CUSTOM_LEVEL_PREFIX } from '../../shared/editor';
 import {
   buildSeedCommunityGhosts,
   buildSeedLeaderboard,
@@ -71,7 +72,13 @@ export const saveProfile = async (profile: PlayerProfile): Promise<void> => {
   await redis.set(`profile:${profile.username}`, JSON.stringify(profile));
 };
 
-const LEADERBOARD_KEY = 'leaderboard:global';
+const isCustomLevelId = (levelId: string): boolean =>
+  levelId.startsWith(CUSTOM_LEVEL_PREFIX);
+
+const leaderboardKeyFor = (levelId: string): string =>
+  isCustomLevelId(levelId)
+    ? `leaderboard:custom:${levelId}`
+    : 'leaderboard:global';
 
 const readLeaderboard = async (
   key: string
@@ -87,10 +94,16 @@ const readLeaderboard = async (
   return null;
 };
 
-/** Best runs for every campaign chamber (seeded until real runs land). */
-export const getLeaderboard = async (): Promise<LeaderboardEntry[]> => {
-  const global = (await readLeaderboard(LEADERBOARD_KEY)) ?? [];
-  return global.length > 0 ? global : buildSeedLeaderboard();
+/** Campaign boards plus, when given, one player-made chamber's board. */
+export const getLeaderboard = async (
+  customLevelId?: string
+): Promise<LeaderboardEntry[]> => {
+  const global = (await readLeaderboard('leaderboard:global')) ?? [];
+  const campaign = global.length > 0 ? global : buildSeedLeaderboard();
+  if (!customLevelId) return campaign;
+  const custom =
+    (await readLeaderboard(leaderboardKeyFor(customLevelId))) ?? [];
+  return [...custom, ...campaign];
 };
 
 const rankEntries = (entries: LeaderboardEntry[]): LeaderboardEntry[] => {
@@ -114,12 +127,17 @@ const rankEntries = (entries: LeaderboardEntry[]): LeaderboardEntry[] => {
   return combined;
 };
 
-/** Upserts a player's best run (fewest attempts, then fastest). */
+/**
+ * Upserts a player's best run. Player-made chambers get their own key so the
+ * campaign board (sent on every load) doesn't grow with every new chamber.
+ */
 export const saveLeaderboardEntry = async (
   entry: LeaderboardEntry
 ): Promise<LeaderboardEntry[]> => {
+  const key = leaderboardKeyFor(entry.levelId);
   const existing =
-    (await readLeaderboard(LEADERBOARD_KEY)) ?? buildSeedLeaderboard();
+    (await readLeaderboard(key)) ??
+    (isCustomLevelId(entry.levelId) ? [] : buildSeedLeaderboard());
   const previous = existing.find(
     (e) => e.username === entry.username && e.levelId === entry.levelId
   );
@@ -136,7 +154,7 @@ export const saveLeaderboardEntry = async (
       ]
     : existing;
   const ranked = rankEntries(next);
-  await redis.set(LEADERBOARD_KEY, JSON.stringify(ranked));
+  await redis.set(key, JSON.stringify(ranked));
   return ranked;
 };
 
