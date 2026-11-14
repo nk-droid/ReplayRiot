@@ -420,6 +420,7 @@ api.post('/levels/publish', async (c) => {
         createdAt: Date.now(),
         postId: post.id,
         solution: { ghostRuns, winningInputs },
+        rules: 'echo',
       }),
       redis.set(`post:level:${post.id}`, id),
       redis.incrBy(quotaKey, 1),

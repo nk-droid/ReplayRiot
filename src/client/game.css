@@ -282,6 +282,50 @@ button {
   box-shadow: 0 0 12px rgba(199, 125, 255, 0.65);
 }
 
+.rr-runner-slot.ghost-3.filled {
+  background: rgba(0, 245, 212, 0.22);
+  border: 1.5px solid #00f5d4;
+  box-shadow: 0 0 12px rgba(0, 245, 212, 0.65);
+}
+
+/* A clone that died doing its job: shattered, stone, eaten or lost. */
+.rr-runner-slot.fate {
+  box-shadow: none;
+  animation: rrSlotFate 0.5s ease;
+}
+
+.rr-runner-slot.fate-shattered {
+  background: rgba(127, 231, 255, 0.16);
+  border: 1.5px dashed #7fe7ff;
+  color: #7fe7ff;
+}
+
+.rr-runner-slot.fate-petrified {
+  background: rgba(155, 150, 170, 0.35);
+  border: 1.5px solid #c9c4d8;
+  color: #e6e2f0;
+}
+
+.rr-runner-slot.fate-devoured {
+  background: rgba(159, 216, 255, 0.14);
+  border: 1.5px dashed #9fd8ff;
+  color: #9fd8ff;
+}
+
+.rr-runner-slot.fate-lost {
+  opacity: 0.5;
+  border: 1.5px dashed rgba(255, 255, 255, 0.4);
+}
+
+@keyframes rrSlotFate {
+  0% {
+    transform: scale(1.5);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 .rr-runner-slot.empty {
   opacity: 0.25;
   filter: grayscale(1);
@@ -2042,6 +2086,22 @@ button {
 .rr-context-box.creator {
   background: rgba(0, 245, 212, 0.07);
   border: 1px solid rgba(0, 245, 212, 0.45);
+}
+
+/* The clone power or hazard a chamber introduces. */
+.rr-context-box.teach {
+  background: linear-gradient(
+    135deg,
+    rgba(127, 231, 255, 0.12),
+    rgba(199, 125, 255, 0.1)
+  );
+  border: 1px solid rgba(127, 231, 255, 0.6);
+  box-shadow: 0 0 18px rgba(127, 231, 255, 0.15);
+}
+
+.rr-context-box.teach .rr-context-head {
+  color: #7fe7ff;
+  text-transform: none;
 }
 
 .rr-context-head {

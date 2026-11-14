@@ -154,6 +154,33 @@ export class SoundManager {
     });
   }
 
+  /** You land on a clone's head: a soft, hollow bonk. */
+  public playEchoStep(): void {
+    this.playTone(330, 440, 0.08, 'triangle', 0.09, 0);
+    this.playTone(660, 880, 0.1, 'sine', 0.05, 0.03);
+  }
+
+  /** A clone runs into a laser: glassy shatter and a fizzing short. */
+  public playCloneShatter(): void {
+    this.playNoise(6000, 1200, 0.35, 0.12, 0);
+    this.playTone(1760, 2640, 0.12, 'triangle', 0.07, 0);
+    this.playTone(2200, 1100, 0.18, 'sine', 0.05, 0.05);
+    this.playTone(220, 90, 0.3, 'sawtooth', 0.05, 0.08);
+  }
+
+  /** A clone turns to stone: a heavy grinding thud. */
+  public playPetrify(): void {
+    this.playNoise(700, 120, 0.4, 0.14, 0);
+    this.playTone(140, 60, 0.35, 'square', 0.07, 0);
+  }
+
+  /** A sentinel eats a clone: chomp, then a sleepy slide down. */
+  public playDevour(): void {
+    this.playTone(260, 110, 0.09, 'square', 0.09, 0);
+    this.playTone(240, 100, 0.09, 'square', 0.08, 0.11);
+    this.playTone(523.25, 261.63, 0.5, 'sine', 0.06, 0.25);
+  }
+
   /** A crumbling ledge starts to give way. */
   public playCrumbleShake(): void {
     this.playNoise(500, 200, 0.25, 0.07, 0);
@@ -168,6 +195,17 @@ export class SoundManager {
   /** A crumbling ledge grows back. */
   public playCrumbleRestore(): void {
     this.playTone(392, 587.33, 0.16, 'triangle', 0.05, 0);
+  }
+
+  /** A shorted laser powers back up. */
+  public playLaserRestore(): void {
+    this.playTone(180, 900, 0.18, 'sawtooth', 0.05, 0);
+  }
+
+  /** A sentinel wakes from its nap. */
+  public playSentinelWake(): void {
+    this.playTone(220, 440, 0.12, 'square', 0.06, 0);
+    this.playTone(330, 660, 0.12, 'square', 0.05, 0.1);
   }
 
   /** The boss shatters: falling crash into a bright rising chord. */

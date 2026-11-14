@@ -2,15 +2,31 @@
 
 **Cooperate with your past selves — and Reddit's time-clones — to escape the Clocktower.**
 
-Replay Riot is a deterministic 2D time-clone puzzle-platformer built for Reddit using **Devvit Web**, **Phaser 4**, **TypeScript**, **Hono**, and **Redis**. Every attempt is recorded at 60 Hz as a bitmask input stream: rewind and your previous runs materialize alongside you as translucent echo clones that hold switches, extend energy bridges, shut down lasers, and bait patrolling sentinels.
+Replay Riot is a deterministic 2D time-clone puzzle-platformer built for Reddit using **Devvit Web**, **Phaser 4**, **TypeScript**, **Hono**, and **Redis**. Every attempt is recorded at 60 Hz as a bitmask input stream: rewind and your previous runs materialize alongside you as echo clones that hold switches, become steps you can climb, short out lasers, turn to stone on spikes and feed patrolling sentinels.
 
 ---
 
 ## Core Time-Clone Mechanic
 
-1. **Attempt 1 (Record Clone):** Navigate to a pressure plate, laser cutoff, or decoy perch, then press **Record Clone (`R`)**.
+1. **Attempt 1 (Record Clone):** Run to a pressure plate, a spot where you'll need a step, or straight into a hazard, then press **Record Clone (`R`)**. Failed runs are saved as clones too.
 2. **Attempt 2+ (Synchronize):** Your previous attempts replay frame-for-frame alongside you from the chamber spawn. Hold gates open together, stabilize disappearing stone bridges, collect the Chrono-Key, and escape through the unlocked exit portal.
 3. **Reddit Community Ghosts:** Recruit recorded ghost clones shared by other Redditors into your squad, upvote helpful ghosts, race ghost replays on per-chamber leaderboards, or publish your victory scorecard straight into the post's Reddit comment thread.
+
+---
+
+## Clone powers
+
+Clones are solid and mortal, so every run you record is a tool:
+
+- **Echo step:** clones are solid underfoot. Stand on a clone's head to reach higher; a walking clone carries you. A clone can stand on any clone recorded before it (never a later one, so every replay stays exact), so clones stack into towers.
+- **Short circuit:** a clone that runs into a live laser shatters and shorts it out for 2 seconds. Lasers no plate controls can only be crossed this way.
+- **Stone step:** a clone that falls on spikes turns to stone. Statues are solid, safe to stand on and weigh down plates.
+- **Sentinel food:** a sentinel that catches a clone eats it and sleeps for 3 seconds, harmless.
+- **Heavy plates** need two bodies at once: you, clones, statues or crates.
+
+Two hazards test timing: **crumbling ledges** fall half a second after anyone (clones too) lands on them and grow back 5 seconds later, and **pulsing lasers** switch on and off by themselves, with a flicker before they fire.
+
+The campaign introduces one power per chamber, with a "New" card in the briefing, then combines them; the last chambers need three clones with different jobs, in the right order and on time. The chambers live in `src/shared/chambers.ts`. Each one is solved by the scripted solver in `presets.ts`, and a test checks that every solution needs every clone it uses.
 
 ---
 
@@ -27,7 +43,7 @@ Replay Riot is a deterministic 2D time-clone puzzle-platformer built for Reddit 
 
 ## Features
 
-- **19 Distinct Campaign Chambers Across 10 Biomes:** Progress from single-switch tutorials (`Clocktower Courtyard`) through disappearing bridges (`Bell Sanctum`, `Void Causeway`), crate mechanics (`Gearwork Foundry`), key vaults (`Crystal Caverns`), sentinel distraction puzzles (`Forbidden Archives`, `Phantom Catacombs`), and 3-clone finale gauntlets (`Sovereign Throne`).
+- **19 Campaign Chambers Across 18 Backdrops:** From a one-switch tutorial (`Courtyard`) through one new clone power per chamber (echo steps in `Bell Sanctum`, stone steps in `Crystal Caverns`, short circuits in `Storm Belfry`, crumbling causeways, heavy plates, clone towers, sentinel feeding), the Lagwarden boss fight, and combination chambers up to three-clone finales (`Sovereign Throne`, `Eclipse Gate`). Backdrops that aren't preloaded load the first time their chamber opens.
 - **Deterministic 60 Hz Physics Engine (`src/shared/simulation.ts`):** Identical shared simulation logic drives client gameplay, ghost playback, replay scrubbing, and headless solvability tests.
 - **Reddit-Native Social Loops (`src/server/routes/api.ts`):**
   - Per-chamber leaderboards backed by Redis with watchable ghost + winning input replays.
@@ -41,11 +57,12 @@ Replay Riot is a deterministic 2D time-clone puzzle-platformer built for Reddit 
 - A grid editor (24×13 cells) for stone, one-way ledges, switches, lasers, the exit and the start point. A laser turns off while every switch of its colour is held; the portal opens while every switch is held.
 - **Test & Publish:** the creator must beat their own chamber first. That run (clones + inputs) becomes the official solution, and the server replays it with the shared engine before it creates the post, so every published chamber is provably solvable.
 - Each chamber gets its own Reddit post (`postData.kind = 'custom'`), its own leaderboard, a clear counter, and a "Watch Creator's Run" spoiler. Limit: 5 publishes per creator per day.
+- New chambers are stored with `rules: 'echo'` and play with solid, mortal clones. Chambers published before that keep the classic, intangible clones (`classicClones`), so their stored solutions still replay.
 
 ### Daily Relay Chain (automatic)
 
 - `devvit.json → scheduler.tasks.daily-challenge` runs at 00:05 UTC: it opens today's post and freezes yesterday's board. The mod menu item and the install trigger reuse the same idempotent path, so a day never gets two posts.
-- **The relay:** clone slot 1 on the daily is a community ghost, snapshotted at rollover. It is the most-upvoted ghost for that chamber that actually does a job when replayed alone (holds a switch, baits a sentinel or grabs the key). Redditors rank before seeded bots, and a bot relay is the fallback. Ghosts only work on the chamber they were recorded on, so candidates are always picked per chamber. Players can swap in another ghost for that chamber via **Ghosts → Use as Relay**.
+- **The relay:** clone slot 1 on the daily is a community ghost, snapshotted at rollover. It is the most-upvoted ghost for that chamber that actually does a job when replayed alone (holds a switch, baits or feeds a sentinel, grabs the key, shorts a laser or turns to stone). Redditors rank before seeded bots, and a bot relay is the fallback. Ghosts only work on the chamber they were recorded on, so candidates are always picked per chamber. Players can swap in another ghost for that chamber via **Ghosts → Use as Relay**.
 - Only runs that include a community ghost (matched by recorded inputs) count for the daily board. Upvotes are one per Redditor per ghost.
 
 ### Reddit-native rewards
@@ -92,7 +109,7 @@ Replay Riot is a deterministic 2D time-clone puzzle-platformer built for Reddit 
 
 ## Project Structure
 
-- `src/shared/` — Shared deterministic 60 Hz simulation (`simulation.ts`), 19 campaign levels (`levels.ts`), seeded dev bot presets & physics solver (`presets.ts`), API contracts (`api.ts`), chamber editor model + compiler (`editor.ts`), boss powers (`bosses.ts`), daily rotation / relay pick / scoreboard text (`daily.ts`), flair rules (`flair.ts`), tutorial steps (`tutorial.ts`), and input guards (`guards.ts`).
+- `src/shared/` — Shared deterministic 60 Hz simulation (`simulation.ts`), the campaign (`levels.ts`, with the clone-power chambers in `chambers.ts`), seeded dev bot presets & physics solver (`presets.ts`), API contracts (`api.ts`), chamber editor model + compiler (`editor.ts`), boss powers (`bosses.ts`), daily rotation / relay pick / scoreboard text (`daily.ts`), flair rules (`flair.ts`), tutorial steps (`tutorial.ts`), and input guards (`guards.ts`).
 - `src/client/` — Entrypoints (`splash.html`, `game.html`), Phaser scenes (`Boot.ts`, `Preloader.ts`, `Game.ts`), procedural + sheet asset loaders (`AssetGenerator.ts`), Web Audio synthesizer (`SoundManager.ts`), and HUD/modals/editor chrome (`GameUI.ts`, `GameController.ts`).
 - `src/server/` — Hono backend API (`routes/api.ts`), scheduler task (`routes/scheduler.ts`), Redis/Reddit helpers (`core/store.ts`, `core/daily.ts`, `core/customLevels.ts`, `core/flair.ts`), Devvit lifecycle endpoints (`index.ts`), and tests (`simulation.test.ts`, `community.test.ts`).
 

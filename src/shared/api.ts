@@ -1,4 +1,4 @@
-import type { CustomLevelSpec } from './editor';
+import type { ChamberRules, CustomLevelSpec } from './editor';
 
 export type InputBitmask = number;
 
@@ -26,7 +26,8 @@ export type GhostRun = {
   skinId: string;
 };
 
-export type SkinId = 'hooded-runner' | 'cyber-cat' | 'chrono-mage' | 'void-knight';
+export type SkinId =
+  'hooded-runner' | 'cyber-cat' | 'chrono-mage' | 'void-knight';
 
 export type RelicId =
   | 'echo-hourglass'
@@ -111,6 +112,8 @@ export type CustomLevelInfo = {
   parClones: number;
   parTimeMs: number;
   clears: number;
+  /** 'echo' once published under solid, mortal clones; absent = classic. */
+  rules?: ChamberRules;
   /** The creator's verified run: proof the chamber is solvable. */
   solution: {
     ghostRuns: GhostRun[];

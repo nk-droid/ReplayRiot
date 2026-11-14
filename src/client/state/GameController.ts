@@ -354,6 +354,7 @@ export class GameController {
             creator: info.creator,
             parClones: info.parClones,
             parTimeMs: info.parTimeMs,
+            classicClones: info.rules !== 'echo',
           })
         );
       }

@@ -356,7 +356,15 @@ export type CustomLevelMeta = {
   creator: string;
   parClones: number;
   parTimeMs: number;
+  /** Published before clones became solid and mortal: keep the old rules. */
+  classicClones?: boolean;
 };
+
+/**
+ * Rules a stored chamber was published under. Chambers without it predate
+ * echo rules (solid, mortal clones) and replay with classic clones.
+ */
+export type ChamberRules = 'echo';
 
 /**
  * Compiles a grid spec into a playable LevelDef. Tolerates incomplete specs
@@ -455,6 +463,7 @@ export const compileCustomLevel = (
       requiredSwitchIds: switchIds,
       requiresKey: false,
     },
+    ...(meta.classicClones ? { classicClones: true } : {}),
     hints: [
       'The portal opens only while every switch is held. A laser switches off while all switches of its colour are held.',
       `3 stars: escape with ${meta.parClones} clone${meta.parClones === 1 ? '' : 's'} in ${parSec}s or less, like the creator.`,

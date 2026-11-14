@@ -15,6 +15,8 @@ import {
   type LaserDef,
   type LevelDef,
   type PlatformDef,
+  type Point,
+  type SpikeStripDef,
   type SwitchDef,
 } from './levels';
 
@@ -29,10 +31,24 @@ export const GRAVITY = 1150;
 export const JUMP_VELOCITY = -495;
 export const MAX_FALL_SPEED = 640;
 
+/** A clone that runs into a live laser shatters and shorts the beam this long. */
+export const LASER_SHORT_TICKS = 120;
+/** A sentinel that eats a clone dozes (still and harmless) this long. */
+export const SENTINEL_STUN_TICKS = 180;
 /** A crumbling ledge gives way this long after someone stands on it… */
 export const CRUMBLE_DELAY_TICKS = 30;
 /** …and grows back this long after it fell. */
 export const CRUMBLE_RESPAWN_TICKS = 300;
+
+/**
+ * What became of a clone. Clones are solid and mortal: a laser shatters one
+ * (shorting the beam), spikes turn one to stone (a statue you can stand on),
+ * a sentinel eats one (then dozes off) and the abyss swallows one.
+ */
+export type CloneFate =
+  'active' | 'shattered' | 'petrified' | 'devoured' | 'lost';
+
+export type FailCause = '' | 'laser' | 'spikes' | 'sentinel' | 'fall';
 
 export type ActorState = {
   id: string;
@@ -53,6 +69,13 @@ export type ActorState = {
   prevJumpPressed: boolean;
   moveCount: number;
   lastMoveDir: number;
+  fate: CloneFate;
+  /** Tick the fate changed (-1 while active). */
+  fateTick: number;
+  /** x at the start of the tick: whoever stands on this clone moves with it. */
+  prevX: number;
+  /** Index of the clone this actor is standing on, or -1. */
+  rideIdx: number;
   /** Id of the platform this actor is standing on, or ''. */
   groundId: string;
 };
@@ -76,6 +99,8 @@ export type SentinelState = {
   radius: number;
   alerted: boolean;
   distractedByGhost: boolean;
+  /** Ticks left asleep after eating a clone (still and harmless). */
+  stunTicks: number;
 };
 
 export type CrumbleState = {
@@ -91,6 +116,7 @@ export type SimulationState = {
   tick: number;
   status: SimulationStatus;
   failReason: string;
+  failCause: FailCause;
   player: ActorState;
   ghosts: ActorState[];
   ghostRuns: GhostRun[];
@@ -102,6 +128,8 @@ export type SimulationState = {
   /** Bodies on each plate this tick (heavy plates need more than one). */
   switchLoad: Record<string, number>;
   activeLasers: Record<string, boolean>;
+  /** Ticks left on each laser's short circuit. */
+  laserShorts: Record<string, number>;
   crumbles: Record<string, CrumbleState>;
   crates: CrateState[];
   sentinels: SentinelState[];
@@ -111,54 +139,63 @@ export type SimulationState = {
   events: string[];
 };
 
+const makeActor = (
+  who: Pick<
+    ActorState,
+    'id' | 'label' | 'roleLabel' | 'isGhost' | 'ghostIndex' | 'skinId'
+  >,
+  spawn: Point
+): ActorState => ({
+  ...who,
+  x: spawn.x,
+  y: spawn.y,
+  vx: 0,
+  vy: 0,
+  facing: 1,
+  onGround: false,
+  alive: true,
+  coyoteTicks: 0,
+  jumpBufferTicks: 0,
+  prevJumpPressed: false,
+  moveCount: 0,
+  lastMoveDir: 0,
+  fate: 'active',
+  fateTick: -1,
+  prevX: spawn.x,
+  rideIdx: -1,
+  groundId: '',
+});
+
 export const createInitialSimulation = (
   level: LevelDef,
   ghostRuns: GhostRun[],
   playerSkin: SkinId = 'hooded-runner'
 ): SimulationState => {
-  const player: ActorState = {
-    id: 'player',
-    label: 'You',
-    roleLabel: level.key ? 'Get the key & escape' : 'Reach the exit',
-    isGhost: false,
-    ghostIndex: -1,
-    skinId: playerSkin,
-    x: level.spawn.x,
-    y: level.spawn.y,
-    vx: 0,
-    vy: 0,
-    facing: 1,
-    onGround: false,
-    alive: true,
-    coyoteTicks: 0,
-    jumpBufferTicks: 0,
-    prevJumpPressed: false,
-    moveCount: 0,
-    lastMoveDir: 0,
-    groundId: '',
-  };
+  const player = makeActor(
+    {
+      id: 'player',
+      label: 'You',
+      roleLabel: level.key ? 'Get the key & escape' : 'Reach the exit',
+      isGhost: false,
+      ghostIndex: -1,
+      skinId: playerSkin,
+    },
+    level.spawn
+  );
 
-  const ghosts: ActorState[] = ghostRuns.map((run, idx) => ({
-    id: run.id,
-    label: `Clone ${idx + 1}`,
-    roleLabel: run.roleLabel || `Attempt ${run.attemptNumber}`,
-    isGhost: true,
-    ghostIndex: idx,
-    skinId: playerSkin,
-    x: level.spawn.x,
-    y: level.spawn.y,
-    vx: 0,
-    vy: 0,
-    facing: 1,
-    onGround: false,
-    alive: true,
-    coyoteTicks: 0,
-    jumpBufferTicks: 0,
-    prevJumpPressed: false,
-    moveCount: 0,
-    lastMoveDir: 0,
-    groundId: '',
-  }));
+  const ghosts: ActorState[] = ghostRuns.map((run, idx) =>
+    makeActor(
+      {
+        id: run.id,
+        label: `Clone ${idx + 1}`,
+        roleLabel: run.roleLabel || `Attempt ${run.attemptNumber}`,
+        isGhost: true,
+        ghostIndex: idx,
+        skinId: playerSkin,
+      },
+      level.spawn
+    )
+  );
 
   const crates: CrateState[] = level.crates.map((c) => ({
     id: c.id,
@@ -179,6 +216,7 @@ export const createInitialSimulation = (
     radius: s.radius,
     alerted: false,
     distractedByGhost: false,
+    stunTicks: 0,
   }));
 
   const activeSwitches: Record<string, boolean> = {};
@@ -189,8 +227,10 @@ export const createInitialSimulation = (
   }
 
   const activeLasers: Record<string, boolean> = {};
+  const laserShorts: Record<string, number> = {};
   for (const ls of level.lasers) {
     activeLasers[ls.id] = true;
+    laserShorts[ls.id] = 0;
   }
 
   const crumbles: Record<string, CrumbleState> = {};
@@ -203,6 +243,7 @@ export const createInitialSimulation = (
     tick: 0,
     status: 'running',
     failReason: '',
+    failCause: '',
     player,
     ghosts,
     ghostRuns,
@@ -212,6 +253,7 @@ export const createInitialSimulation = (
     activeSwitches,
     switchLoad,
     activeLasers,
+    laserShorts,
     crumbles,
     crates,
     sentinels,
@@ -230,9 +272,7 @@ export const createInitialSimulation = (
 const planarDistance = (dx: number, dy: number): number =>
   Math.sqrt(dx * dx + dy * dy);
 
-/** The one rule for "standing on a pressure plate" (engine, HUD and effects). */
-export const isActorOnSwitch = (actor: ActorState, sw: SwitchDef): boolean => {
-  if (!actor.alive) return false;
+const onSwitchGeometry = (actor: ActorState, sw: SwitchDef): boolean => {
   const centerX = actor.x + ACTOR_WIDTH / 2;
   const bottom = actor.y + ACTOR_HEIGHT;
   return (
@@ -241,6 +281,14 @@ export const isActorOnSwitch = (actor: ActorState, sw: SwitchDef): boolean => {
     Math.abs(bottom - sw.y) <= 18
   );
 };
+
+/** The one rule for "standing on a pressure plate" (engine, HUD and effects). */
+export const isActorOnSwitch = (actor: ActorState, sw: SwitchDef): boolean =>
+  actor.alive && onSwitchGeometry(actor, sw);
+
+/** Statues are stone: they weigh a plate down too. */
+const pressesSwitch = (actor: ActorState, sw: SwitchDef): boolean =>
+  (actor.alive || actor.fate === 'petrified') && onSwitchGeometry(actor, sw);
 
 const crateOnSwitch = (crate: CrateState, sw: SwitchDef): boolean => {
   const crateCenterX = crate.x + crate.size / 2;
@@ -282,6 +330,29 @@ export const laserPulseOn = (ls: LaserDef, tick: number): boolean => {
   return phase < ls.pulse.onTicks;
 };
 
+/** A clone is solid while it lives, and forever once it has turned to stone. */
+export const isSolidBody = (actor: ActorState): boolean =>
+  actor.isGhost && (actor.fate === 'active' || actor.fate === 'petrified');
+
+/**
+ * Clones an actor can stand on. A clone only stands on clones recorded before
+ * it (its past), exactly as when it was recorded, so every replay stays
+ * exact; you stand on all of them.
+ */
+const bodiesUnder = (
+  state: SimulationState,
+  actor: ActorState
+): ActorState[] => {
+  if (state.level.classicClones) return [];
+  const limit = actor.isGhost ? actor.ghostIndex : state.ghosts.length;
+  const bodies: ActorState[] = [];
+  for (let i = 0; i < limit; i += 1) {
+    const ghost = state.ghosts[i]!;
+    if (isSolidBody(ghost)) bodies.push(ghost);
+  }
+  return bodies;
+};
+
 /** A pushed crate can't slide into a wall. */
 const stopCrateAtWalls = (
   crate: CrateState,
@@ -303,7 +374,8 @@ const stepActorPhysics = (
   actor: ActorState,
   input: InputBitmask,
   solidPlatforms: PlatformDef[],
-  crates: CrateState[]
+  crates: CrateState[],
+  bodies: readonly ActorState[]
 ): void => {
   if (!actor.alive) {
     return;
@@ -365,8 +437,16 @@ const stepActorPhysics = (
   // Apply gravity
   actor.vy = Math.min(actor.vy + GRAVITY * DT, MAX_FALL_SPEED);
 
+  // Riders move with the clone under their feet.
+  let carry = 0;
+  if (actor.rideIdx >= 0) {
+    const mount = bodies.find((b) => b.ghostIndex === actor.rideIdx);
+    if (mount) carry = mount.x - mount.prevX;
+  }
+
   // Horizontal movement & collisions
-  const nextX = actor.x + actor.vx * DT;
+  const dx = actor.vx * DT + carry;
+  const nextX = actor.x + dx;
   actor.x = Math.max(32, Math.min(WORLD_WIDTH - 32 - ACTOR_WIDTH, nextX));
 
   for (const plat of solidPlatforms) {
@@ -379,9 +459,9 @@ const stepActorPhysics = (
       actor.y + ACTOR_HEIGHT > plat.y + 4 &&
       actor.y < plat.y + plat.height - 4
     ) {
-      if (actor.vx > 0) {
+      if (dx > 0) {
         actor.x = plat.x - ACTOR_WIDTH;
-      } else if (actor.vx < 0) {
+      } else if (dx < 0) {
         actor.x = plat.x + plat.width;
       }
     }
@@ -415,6 +495,7 @@ const stepActorPhysics = (
   const prevBottom = actor.y + ACTOR_HEIGHT;
   actor.y += actor.vy * DT;
   actor.onGround = false;
+  actor.rideIdx = -1;
   actor.groundId = '';
 
   for (const plat of solidPlatforms) {
@@ -462,11 +543,95 @@ const stepActorPhysics = (
       actor.groundId = '';
     }
   }
+
+  // Landing on a clone's head (echo step) or a statue
+  for (const body of bodies) {
+    const overlapsX =
+      actor.x + ACTOR_WIDTH > body.x + 3 && actor.x < body.x + ACTOR_WIDTH - 3;
+    if (
+      overlapsX &&
+      actor.vy >= 0 &&
+      prevBottom <= body.y + 12 &&
+      actor.y + ACTOR_HEIGHT >= body.y
+    ) {
+      actor.y = body.y - ACTOR_HEIGHT;
+      actor.vy = 0;
+      actor.onGround = true;
+      actor.rideIdx = body.ghostIndex;
+      actor.groundId = '';
+    }
+  }
+};
+
+/** A statue has no will of its own: it just drops onto whatever is below. */
+const settleStatue = (
+  statue: ActorState,
+  solidPlatforms: PlatformDef[]
+): void => {
+  if (statue.y > WORLD_HEIGHT + 80) return;
+  const prevBottom = statue.y + ACTOR_HEIGHT;
+  statue.vy = Math.min(statue.vy + GRAVITY * DT, MAX_FALL_SPEED);
+  statue.y += statue.vy * DT;
+  statue.onGround = false;
+  statue.groundId = '';
+  for (const plat of solidPlatforms) {
+    const overlapsX =
+      statue.x + ACTOR_WIDTH > plat.x + 2 && statue.x < plat.x + plat.width - 2;
+    if (
+      overlapsX &&
+      prevBottom <= plat.y + 12 &&
+      statue.y + ACTOR_HEIGHT >= plat.y
+    ) {
+      statue.y = plat.y - ACTOR_HEIGHT;
+      statue.vy = 0;
+      statue.onGround = true;
+      statue.groundId = plat.id;
+    }
+  }
+};
+
+const endClone = (
+  state: SimulationState,
+  ghost: ActorState,
+  fate: Exclude<CloneFate, 'active'>
+): void => {
+  ghost.alive = false;
+  ghost.fate = fate;
+  ghost.fateTick = state.tick;
+  ghost.vx = 0;
+  ghost.rideIdx = -1;
+  if (fate !== 'petrified') ghost.vy = 0;
+};
+
+const failRun = (
+  state: SimulationState,
+  cause: Exclude<FailCause, ''>,
+  reason: string
+): void => {
+  state.player.alive = false;
+  state.status = 'failed';
+  state.failCause = cause;
+  state.failReason = reason;
+  state.events.push(`player-died:${cause}`);
+};
+
+const touchesSpikes = (actor: ActorState, sp: SpikeStripDef): boolean => {
+  const spikeTop = sp.y - 14;
+  return (
+    actor.x + ACTOR_WIDTH > sp.x + 4 &&
+    actor.x < sp.x + sp.width - 4 &&
+    actor.y + ACTOR_HEIGHT >= spikeTop &&
+    actor.y <= sp.y + 6
+  );
 };
 
 /** Bodies standing on a platform this tick (they make crumbling ledges give way). */
-const anyoneStandsOn = (state: SimulationState, platId: string): boolean =>
-  [state.player, ...state.ghosts].some((a) => a.alive && a.groundId === platId);
+const anyoneStandsOn = (state: SimulationState, platId: string): boolean => {
+  if (state.player.alive && state.player.groundId === platId) return true;
+  return state.ghosts.some(
+    (g) => (g.alive || g.fate === 'petrified') && g.groundId === platId
+  );
+};
 
 const anythingInside = (state: SimulationState, plat: PlatformDef): boolean => {
   const overlaps = (x: number, y: number, w: number, h: number): boolean =>
@@ -475,8 +640,16 @@ const anythingInside = (state: SimulationState, plat: PlatformDef): boolean => {
     y + h > plat.y &&
     y < plat.y + plat.height;
   if (
-    [state.player, ...state.ghosts].some(
-      (a) => a.alive && overlaps(a.x, a.y, ACTOR_WIDTH, ACTOR_HEIGHT)
+    state.player.alive &&
+    overlaps(state.player.x, state.player.y, ACTOR_WIDTH, ACTOR_HEIGHT)
+  ) {
+    return true;
+  }
+  if (
+    state.ghosts.some(
+      (g) =>
+        (g.alive || g.fate === 'petrified') &&
+        overlaps(g.x, g.y, ACTOR_WIDTH, ACTOR_HEIGHT)
     )
   ) {
     return true;
@@ -524,6 +697,7 @@ export const stepSimulation = (
 
   state.events = [];
   const { level } = state;
+  const classic = Boolean(level.classicClones);
 
   // Record player input
   state.recordedInputs.push(playerInput);
@@ -532,6 +706,9 @@ export const stepSimulation = (
   const solidPlatforms = level.platforms.filter((p) =>
     isPlatformSolid(p, state.activeSwitches, state.crumbles)
   );
+
+  state.player.prevX = state.player.x;
+  for (const ghost of state.ghosts) ghost.prevX = ghost.x;
 
   // Step all ghosts along their recorded input timeline. A boss can freeze
   // them: frozen clones hold their exact state and their recording pauses,
@@ -544,13 +721,30 @@ export const stepSimulation = (
         run && state.ghostClock < run.inputs.length
           ? (run.inputs[state.ghostClock] ?? INPUT_NONE)
           : INPUT_NONE;
-      stepActorPhysics(ghost, ghostInput, solidPlatforms, state.crates);
+      stepActorPhysics(
+        ghost,
+        ghostInput,
+        solidPlatforms,
+        state.crates,
+        bodiesUnder(state, ghost)
+      );
     }
     state.ghostClock += 1;
   }
 
+  // Statues drop onto whatever is below them.
+  for (const ghost of state.ghosts) {
+    if (ghost.fate === 'petrified') settleStatue(ghost, solidPlatforms);
+  }
+
   // Step live player
-  stepActorPhysics(state.player, playerInput, solidPlatforms, state.crates);
+  stepActorPhysics(
+    state.player,
+    playerInput,
+    solidPlatforms,
+    state.crates,
+    bodiesUnder(state, state.player)
+  );
 
   // Step crates gravity
   for (const crate of state.crates) {
@@ -573,12 +767,12 @@ export const stepSimulation = (
   stepCrumbles(state);
 
   // Evaluate switches: a plate switches on once enough bodies weigh it down.
-  const allActors = [state.player, ...state.ghosts];
+  const bodies = [state.player, ...state.ghosts];
   for (const sw of level.switches) {
     const wasActive = Boolean(state.activeSwitches[sw.id]);
     let load = 0;
-    for (const actor of allActors) {
-      if (isActorOnSwitch(actor, sw)) load += 1;
+    for (const actor of bodies) {
+      if (pressesSwitch(actor, sw)) load += 1;
     }
     for (const crate of state.crates) {
       if (crateOnSwitch(crate, sw)) load += 1;
@@ -593,12 +787,24 @@ export const stepSimulation = (
     }
   }
 
-  // Evaluate lasers: cut while all their plates are held, off between pulses.
+  // Evaluate lasers: cut while all their plates are held, off between
+  // pulses, and dead while shorted out by a clone.
   for (const ls of level.lasers) {
-    const allPressed = ls.controlledBySwitchIds.every((id) =>
+    const shortLeft = state.laserShorts[ls.id] ?? 0;
+    if (shortLeft > 0) {
+      state.laserShorts[ls.id] = shortLeft - 1;
+      if (shortLeft === 1) state.events.push(`laser-restored:${ls.id}`);
+    }
+    const platesHeld = ls.controlledBySwitchIds.every((id) =>
       Boolean(state.activeSwitches[id])
     );
-    state.activeLasers[ls.id] = !allPressed && laserPulseOn(ls, state.tick);
+    const cut = classic
+      ? platesHeld
+      : ls.controlledBySwitchIds.length > 0 && platesHeld;
+    state.activeLasers[ls.id] =
+      !cut &&
+      laserPulseOn(ls, state.tick) &&
+      (state.laserShorts[ls.id] ?? 0) <= 0;
   }
 
   // Check laser collisions
@@ -609,19 +815,36 @@ export const stepSimulation = (
     const minY = Math.min(ls.y1, ls.y2) - 4;
     const maxY = Math.max(ls.y1, ls.y2) + 4;
 
-    // If a ghost hits an active laser, clamp it just outside the laser beam
     for (const ghost of state.ghosts) {
-      if (
-        ghost.x + ACTOR_WIDTH > minX &&
-        ghost.x < maxX &&
-        ghost.y + ACTOR_HEIGHT > minY &&
-        ghost.y < maxY
-      ) {
-        if (ls.x1 === ls.x2) {
+      if (!ghost.alive) continue;
+      if (classic) {
+        // Classic rules: clones can't enter a live beam, they stop at it.
+        if (
+          ghost.x + ACTOR_WIDTH > minX &&
+          ghost.x < maxX &&
+          ghost.y + ACTOR_HEIGHT > minY &&
+          ghost.y < maxY &&
+          ls.x1 === ls.x2
+        ) {
           ghost.x = ghost.vx >= 0 ? minX - ACTOR_WIDTH : maxX;
         }
+        continue;
+      }
+      // A clone that runs into the beam shatters and shorts it out.
+      if (
+        ghost.x + ACTOR_WIDTH > minX + 2 &&
+        ghost.x < maxX - 2 &&
+        ghost.y + ACTOR_HEIGHT > minY + 2 &&
+        ghost.y < maxY - 2
+      ) {
+        endClone(state, ghost, 'shattered');
+        state.laserShorts[ls.id] = LASER_SHORT_TICKS;
+        state.activeLasers[ls.id] = false;
+        state.events.push(`clone-shorted:${ghost.ghostIndex}:${ls.id}`);
+        break;
       }
     }
+    if (!state.activeLasers[ls.id]) continue;
 
     // If the live player hits an active laser -> Run Failed!
     if (
@@ -630,39 +853,47 @@ export const stepSimulation = (
       state.player.y + ACTOR_HEIGHT > minY + 2 &&
       state.player.y < maxY - 2
     ) {
-      state.player.alive = false;
-      state.status = 'failed';
-      state.failReason = 'Vaporized by Security Laser!';
-      state.events.push('player-died:laser');
+      failRun(state, 'laser', 'Vaporized by Security Laser!');
       return;
     }
   }
 
-  // Check spike collisions for live player
+  // Spikes turn clones to stone and kill you.
   for (const sp of level.spikes) {
-    const spikeTop = sp.y - 14;
-    if (
-      state.player.x + ACTOR_WIDTH > sp.x + 4 &&
-      state.player.x < sp.x + sp.width - 4 &&
-      state.player.y + ACTOR_HEIGHT >= spikeTop &&
-      state.player.y <= sp.y + 6
-    ) {
-      state.player.alive = false;
-      state.status = 'failed';
-      state.failReason = 'Impaled on Crystal Spikes!';
-      state.events.push('player-died:spikes');
+    if (!classic) {
+      for (const ghost of state.ghosts) {
+        if (ghost.alive && touchesSpikes(ghost, sp)) {
+          endClone(state, ghost, 'petrified');
+          state.events.push(`clone-petrified:${ghost.ghostIndex}:${sp.id}`);
+        }
+      }
+    }
+    if (touchesSpikes(state.player, sp)) {
+      failRun(state, 'spikes', 'Impaled on Crystal Spikes!');
       return;
     }
   }
 
-  // Step Spiky Sentinels (patrols + gets distracted by ghosts!)
+  // Step Spiky Sentinels: they chase clones in their lane, eat the first one
+  // they catch and doze off (harmless) for a while.
   for (const sen of state.sentinels) {
     sen.alerted = false;
     sen.distractedByGhost = false;
 
+    if (sen.stunTicks > 0) {
+      sen.stunTicks -= 1;
+      sen.vx = 0;
+      if (sen.stunTicks === 0) {
+        sen.vx = -sen.speed;
+        state.events.push(`sentinel-woke:${sen.id}`);
+      }
+      continue;
+    }
+
     // Check if any ghost is on the same height level to bait/distract the sentinel
     let targetGhost: ActorState | null = null;
     for (const ghost of state.ghosts) {
+      if (!ghost.alive) continue;
       const ghostCenterY = ghost.y + ACTOR_HEIGHT / 2;
       if (
         Math.abs(ghostCenterY - sen.y) < 42 &&
@@ -679,11 +910,22 @@ export const stepSimulation = (
       sen.distractedByGhost = true;
       const ghostCenterX = targetGhost.x + ACTOR_WIDTH / 2;
       const diff = ghostCenterX - sen.x;
-      if (Math.abs(diff) > sen.radius + 14) {
-        sen.vx = Math.sign(diff) * sen.speed * 1.25;
-        sen.x += sen.vx * DT;
+      if (classic) {
+        if (Math.abs(diff) > sen.radius + 14) {
+          sen.vx = Math.sign(diff) * sen.speed * 1.25;
+          sen.x += sen.vx * DT;
+        } else {
+          sen.vx = 0;
+        }
       } else {
-        sen.vx = 0;
+        const chase = sen.speed * 1.25;
+        if (Math.abs(diff) > chase * DT) {
+          sen.vx = Math.sign(diff) * chase;
+          sen.x += sen.vx * DT;
+        } else {
+          sen.vx = 0;
+          sen.x = ghostCenterX;
+        }
       }
     } else {
       // Normal patrol or charge at player if player is on bridge
@@ -707,22 +949,41 @@ export const stepSimulation = (
       }
     }
 
+    if (!classic) {
+      let ate = false;
+      for (const ghost of state.ghosts) {
+        if (!ghost.alive) continue;
+        const d = planarDistance(
+          ghost.x + ACTOR_WIDTH / 2 - sen.x,
+          ghost.y + ACTOR_HEIGHT / 2 - sen.y
+        );
+        if (d < sen.radius + 12) {
+          endClone(state, ghost, 'devoured');
+          sen.stunTicks = SENTINEL_STUN_TICKS;
+          sen.vx = 0;
+          sen.alerted = false;
+          sen.distractedByGhost = false;
+          state.events.push(`clone-devoured:${ghost.ghostIndex}:${sen.id}`);
+          ate = true;
+          break;
+        }
+      }
+      if (ate) continue;
+    }
+
     // Check collision with live player
     const pCenterX = state.player.x + ACTOR_WIDTH / 2;
     const pCenterY = state.player.y + ACTOR_HEIGHT / 2;
     const distToPlayer = planarDistance(pCenterX - sen.x, pCenterY - sen.y);
     if (distToPlayer < sen.radius + 12) {
-      state.player.alive = false;
-      state.status = 'failed';
-      state.failReason = 'Crushed by the Clockwork Sentinel!';
-      state.events.push('player-died:sentinel');
+      failRun(state, 'sentinel', 'Crushed by the Clockwork Sentinel!');
       return;
     }
   }
 
   // Check Key collection (player or ghost can grab it)
   if (level.key && !state.keyCollected && state.keyPosition) {
-    for (const actor of allActors) {
+    for (const actor of bodies) {
       if (!actor.alive) continue;
       const cx = actor.x + ACTOR_WIDTH / 2;
       const cy = actor.y + ACTOR_HEIGHT / 2;
@@ -762,12 +1023,19 @@ export const stepSimulation = (
     }
   }
 
+  // Clones that fall out of the world are gone.
+  if (!classic) {
+    for (const ghost of state.ghosts) {
+      if (ghost.alive && ghost.y > WORLD_HEIGHT + 40) {
+        endClone(state, ghost, 'lost');
+        state.events.push(`clone-lost:${ghost.ghostIndex}`);
+      }
+    }
+  }
+
   // Check if player fell out of world
   if (state.player.y > WORLD_HEIGHT + 40) {
-    state.player.alive = false;
-    state.status = 'failed';
-    state.failReason = 'Fell into the Clocktower Abyss!';
-    state.events.push('player-died:fall');
+    failRun(state, 'fall', 'Fell into the Clocktower Abyss!');
     return;
   }
 
@@ -784,10 +1052,19 @@ export const stepSimulation = (
 };
 
 export const inferGhostRoleLabel = (state: SimulationState): string => {
+  // A run that ended in a hazard still has a job: it becomes a sacrifice.
+  if (state.status === 'failed' && !state.level.classicClones) {
+    if (state.failCause === 'laser') return 'Shorts the laser';
+    if (state.failCause === 'spikes') return 'Turns to stone';
+    if (state.failCause === 'sentinel') return 'Feeds the sentinel';
+  }
   for (const sw of state.level.switches) {
-    if (state.activeSwitches[sw.id]) {
+    if (isActorOnSwitch(state.player, sw)) {
       return sw.label;
     }
+  }
+  if (state.player.rideIdx >= 0) {
+    return `Stands on Clone ${state.player.rideIdx + 1}`;
   }
   for (const sen of state.sentinels) {
     if (sen.alerted) {
@@ -862,9 +1139,10 @@ export const verifyRun = (
 };
 
 /**
- * Does this ghost, replayed alone, end up doing a job (holding a switch,
- * keeping a crate on one, carrying the key or baiting a sentinel)? Used to pick
- * relay ghosts that genuinely help instead of ones recorded from a fall.
+ * Does this ghost, replayed alone, do a job (hold a switch, keep a crate on
+ * one, carry the key, bait or feed a sentinel, short a laser or turn into a
+ * stone step)? Used to pick relay ghosts that genuinely help instead of ones
+ * recorded from a pointless fall.
  */
 export const ghostDoesUsefulWork = (
   level: LevelDef,
@@ -873,6 +1151,7 @@ export const ghostDoesUsefulWork = (
   const sim = createInitialSimulation(level, [ghost]);
   // Spectator mode: the live player stays inert at spawn so only the ghost acts.
   sim.player.alive = false;
+  let sacrificed = false;
   // Let the recording finish (a boss may pause it), then settle briefly.
   const settleClock = ghost.inputs.length + 90;
   for (
@@ -883,11 +1162,21 @@ export const ghostDoesUsefulWork = (
     i += 1
   ) {
     stepSimulation(sim, INPUT_NONE);
+    if (
+      sim.events.some(
+        (ev) =>
+          ev.startsWith('clone-shorted:') ||
+          ev.startsWith('clone-petrified:') ||
+          ev.startsWith('clone-devoured:')
+      )
+    ) {
+      sacrificed = true;
+    }
   }
   if (sim.status !== 'running') return false;
   const holdsSwitch = Object.values(sim.activeSwitches).some(Boolean);
   const baitsSentinel = sim.sentinels.some((s) => s.distractedByGhost);
-  return holdsSwitch || baitsSentinel || sim.keyCollected;
+  return holdsSwitch || baitsSentinel || sim.keyCollected || sacrificed;
 };
 
 export const calculateStars = (

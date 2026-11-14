@@ -12,11 +12,14 @@ import {
   DT,
   isActorOnSwitch,
   isPlatformSolid,
+  LASER_SHORT_TICKS,
   laserPulseOn,
+  SENTINEL_STUN_TICKS,
   stepSimulation,
   switchWeight,
   ticksToMs,
   type ActorState,
+  type CloneFate,
   type SimulationState,
 } from '../../shared/simulation';
 import {
@@ -127,7 +130,18 @@ const levelGuardTop = (level: LevelDef): number => {
 };
 
 const RELAY_TINT = 0xffd166;
+/** Clones turned to stone by spikes. */
+const STONE_TINT = 0x8f8a9e;
 const CRUMBLE_COLOR = 0xffa45c;
+/**
+ * The character art stands taller than the 38px hitbox, so whoever rides a
+ * clone is drawn this much higher to sit on its hood instead of inside it.
+ */
+const RIDE_LIFT = 13;
+
+/** Where a run of a clone of this colour is drawn (cyan / purple / relay gold). */
+const cloneColor = (idx: number, relaySlot: number): number =>
+  idx === relaySlot ? RELAY_TINT : idx % 2 === 0 ? 0x00f5ff : 0xc77dff;
 
 const switchColorHex = (color: string | undefined): number =>
   color === 'cyan' ? 0x00f5d4 : color === 'magenta' ? 0xff2a85 : 0xffbe0b;
@@ -159,6 +173,11 @@ export class Game extends Scene {
   private bridgeSprites: Map<string, Phaser.GameObjects.Image> = new Map();
   /** Crumbling ledges (also in platformSprites), by platform id. */
   private crumbleSprites: Map<string, Phaser.GameObjects.Image> = new Map();
+  /** Clone fates already shown, so each death plays its effect once. */
+  private shownFates: CloneFate[] = [];
+  /** Current (smoothed) rider lift per sprite. */
+  private spriteLift = new Map<Phaser.GameObjects.Image, number>();
+  private frameDtSec = 0;
   private switchSprites: Phaser.GameObjects.Image[] = [];
   private spikeSprites: Phaser.GameObjects.Image[] = [];
   private crateSprites: Phaser.GameObjects.Image[] = [];
@@ -453,13 +472,8 @@ export class Game extends Scene {
     this.applyViewport(getStageLayout());
 
     // 0. Switch parallax backdrop to match the current level's biome
-    const bgKey = this.textures.exists(level.bgKey)
-      ? level.bgKey
-      : 'clocktower-bg';
-    if (this.bgImage && this.textures.exists(bgKey)) {
-      this.bgImage.setTexture(bgKey);
-      this.fitBackground(0);
-    }
+    // (newer backdrops load on first visit instead of at boot).
+    this.showBackdrop(level);
 
     // 1. Create High-DPI Painted Stone Platform & Walkway Slab Sprites (depth 10)
     for (const plat of level.platforms) {
@@ -592,6 +606,9 @@ export class Game extends Scene {
       if (idx === relaySlot) sprite.setTint(RELAY_TINT).setAlpha(0.82);
       return sprite;
     });
+
+    this.shownFates = this.sim.ghosts.map(() => 'active');
+    this.spriteLift.clear();
 
     // 8. Create Live Player Sprite (depth 20) — clean, no floating text box
     this.playerSprite = this.add
@@ -751,7 +768,11 @@ export class Game extends Scene {
         }
 
         const wasOnGround = this.sim.player.onGround;
+        const wasRiding = this.sim.player.rideIdx;
         stepSimulation(this.sim, inputMask);
+        if (wasRiding < 0 && this.sim.player.rideIdx >= 0) {
+          this.celebrateEchoStep(this.sim.player.rideIdx);
+        }
         gameController.onTutorialTick(this.sim);
 
         if (
@@ -983,7 +1004,12 @@ export class Game extends Scene {
     }
 
     const centerX = actor.x + ACTOR_WIDTH / 2;
-    const bottomY = actor.y + ACTOR_HEIGHT + 3;
+    const target = this.visualLift(actor);
+    const current = this.spriteLift.get(sprite) ?? target;
+    const lift =
+      current + (target - current) * (1 - Math.exp(-this.frameDtSec * 28));
+    this.spriteLift.set(sprite, lift);
+    const bottomY = actor.y + ACTOR_HEIGHT + 3 - lift;
     sprite.setPosition(centerX, bottomY);
     sprite.setFlipX(actor.facing < 0);
 
@@ -1006,7 +1032,15 @@ export class Game extends Scene {
     }
   }
 
+  /** How far up to draw an actor standing on clones (stacks add up). */
+  private visualLift(actor: ActorState, depth = 0): number {
+    if (actor.rideIdx < 0 || depth > 4) return 0;
+    const mount = this.sim.ghosts[actor.rideIdx];
+    return mount ? RIDE_LIFT + this.visualLift(mount, depth + 1) : 0;
+  }
+
   private renderWorldAndActors(dtSec: number): void {
+    this.frameDtSec = dtSec;
     const g = this.worldGraphics;
     const fx = this.fxGraphics;
     g.clear();
@@ -1289,19 +1323,55 @@ export class Game extends Scene {
       lv.beam.setVisible(isOn);
 
       // Colour pip on the emitter: which switch colour turns this laser off.
+      // No switch: a white pip, only a short circuit stops this one.
       const ctrl = level.switches.find(
         (sw) => sw.id === ls.controlledBySwitchIds[0]
       );
+      fx.fillStyle(0x12092b, 0.95);
+      fx.fillCircle(ls.x1, ls.y1 + 14, 5.5);
       if (ctrl) {
-        fx.fillStyle(0x12092b, 0.95);
-        fx.fillCircle(ls.x1, ls.y1 + 14, 5.5);
         fx.fillStyle(switchColorHex(ctrl.color), 1);
         fx.fillCircle(ls.x1, ls.y1 + 14, 3.6);
+      } else {
+        fx.fillStyle(0xffffff, 0.9);
+        fx.fillCircle(ls.x1, ls.y1 + 14, 3.2);
+        fx.lineStyle(1.4, 0xff1e56, 0.9);
+        fx.strokeCircle(ls.x1, ls.y1 + 14, 5.5);
       }
 
-      if (ls.pulse && !isOn) {
+      const shortLeft = this.sim.laserShorts[ls.id] ?? 0;
+      const beamTop = ls.y1 + 32;
+      if (shortLeft > 0) {
+        // Shorted out by a clone: sparks and a countdown ring on the emitter.
+        const frac = shortLeft / LASER_SHORT_TICKS;
+        fx.lineStyle(3, 0x7fe7ff, 0.95);
+        fx.beginPath();
+        fx.arc(
+          ls.x1,
+          ls.y1 + 14,
+          11,
+          -Math.PI / 2,
+          -Math.PI / 2 + Math.PI * 2 * frac,
+          false
+        );
+        fx.strokePath();
+        if (this.sim.tick % 3 === 0) {
+          this.particles.push({
+            x: ls.x1 + (Math.random() - 0.5) * 12,
+            y: ls.y1 + 28,
+            vx: (Math.random() - 0.5) * 90,
+            vy: 20 + Math.random() * 60,
+            radius: 1.4 + Math.random() * 1.6,
+            alpha: 1,
+            color: Math.random() < 0.5 ? 0xffffff : 0x7fe7ff,
+          });
+        }
+        if (shortLeft < 30 && Math.floor(this.sim.tick / 3) % 2 === 0) {
+          fx.lineStyle(1.5, 0xff1e56, 0.5);
+          fx.lineBetween(ls.x1, beamTop, ls.x2, ls.y2);
+        }
+      } else if (ls.pulse && !isOn) {
         // Pulsing beam between pulses: its path, then a warning flicker.
-        const beamTop = ls.y1 + 32;
         const period = ls.pulse.onTicks + ls.pulse.offTicks;
         const phase = (this.sim.tick + (ls.pulse.offsetTicks ?? 0)) % period;
         const toOn = period - phase;
@@ -1338,6 +1408,38 @@ export class Game extends Scene {
         sp.setPosition(sen.x, sen.y);
         sp.setFlipX(sen.vx > 0);
 
+        // Asleep after eating a clone: tipped over, harmless, counting down.
+        const asleep = sen.stunTicks > 0;
+        sp.setAngle(asleep ? 16 : 0);
+        sp.setAlpha(asleep ? 0.78 : 1);
+        if (asleep) {
+          const frac = sen.stunTicks / SENTINEL_STUN_TICKS;
+          fx.lineStyle(3, 0x9fd8ff, 0.9);
+          fx.beginPath();
+          fx.arc(
+            sen.x,
+            sen.y,
+            sen.radius + 10,
+            -Math.PI / 2,
+            -Math.PI / 2 + Math.PI * 2 * frac,
+            false
+          );
+          fx.strokePath();
+          for (let z = 0; z < 3; z += 1) {
+            const t = (((this.sim.tick / 50 + z / 3) % 1) + 1) % 1;
+            const zx = sen.x + 14 + t * 18 + z * 2;
+            const zy = sen.y - 30 - t * 34;
+            const size = 4 + z * 1.6;
+            fx.lineStyle(2, 0xc9ecff, 0.9 * (1 - t));
+            fx.beginPath();
+            fx.moveTo(zx - size, zy - size);
+            fx.lineTo(zx + size, zy - size);
+            fx.lineTo(zx - size, zy + size);
+            fx.lineTo(zx + size, zy + size);
+            fx.strokePath();
+          }
+        }
+
         if (sen.alerted) {
           fx.fillStyle(0xff1e56, 0.95);
           fx.fillRoundedRect(sen.x - 10, sen.y - 42, 4, 11, 2);
@@ -1369,12 +1471,53 @@ export class Game extends Scene {
       }
     }
 
-    // 10. Update Ghost & Player Sprites
+    // 10. Update Ghost & Player Sprites. Living clones are solid: a cap of
+    // light on their heads shows where you can stand. Statues stay as stone;
+    // shattered, eaten and lost clones are gone.
     for (let i = 0; i < this.sim.ghosts.length; i += 1) {
       const ghost = this.sim.ghosts[i]!;
       const gs = this.ghostSprites[i];
-      if (gs) {
-        this.updateActorSprite(gs, ghost, this.ghostVariant(i, relaySlot));
+      if (!gs) continue;
+      const variant = this.ghostVariant(i, relaySlot);
+      if (ghost.fate === 'active') {
+        this.updateActorSprite(gs, ghost, variant);
+        if (!this.sim.level.classicClones) {
+          const color = cloneColor(i, relaySlot);
+          const ridden =
+            this.sim.player.rideIdx === i ||
+            this.sim.ghosts.some((g) => g.alive && g.rideIdx === i);
+          const capY = ghost.y + 3 - RIDE_LIFT - this.visualLift(ghost);
+          const cx = ghost.x + ACTOR_WIDTH / 2;
+          fx.fillStyle(color, ridden ? 0.35 : 0.18);
+          fx.fillEllipse(cx, capY, ACTOR_WIDTH + 6, 7);
+          fx.lineStyle(ridden ? 3 : 2.2, color, ridden ? 1 : 0.8);
+          fx.lineBetween(cx - 10, capY, cx + 10, capY);
+        }
+      } else if (ghost.fate === 'petrified') {
+        // A solid stone silhouette (the ghost art is see-through), cracked.
+        const tex = 'char-hooded-runner-idle-0';
+        if (this.textures.exists(tex)) gs.setTexture(tex);
+        gs.setTint(STONE_TINT).setTintMode(Phaser.TintModes.FILL).setAlpha(1);
+        gs.setPosition(ghost.x + ACTOR_WIDTH / 2, ghost.y + ACTOR_HEIGHT + 3);
+        gs.setVisible(true);
+        const sx = ghost.x + ACTOR_WIDTH / 2;
+        const top = ghost.y + 3 - RIDE_LIFT;
+        fx.lineStyle(1.6, 0x4a4558, 0.9);
+        fx.beginPath();
+        fx.moveTo(sx - 5, top + 8);
+        fx.lineTo(sx - 1, top + 18);
+        fx.lineTo(sx - 6, top + 28);
+        fx.lineTo(sx - 2, top + 40);
+        fx.strokePath();
+        fx.beginPath();
+        fx.moveTo(sx + 6, top + 22);
+        fx.lineTo(sx + 2, top + 32);
+        fx.lineTo(sx + 7, top + 44);
+        fx.strokePath();
+        fx.lineStyle(2, 0xe6e1f2, 0.7);
+        fx.lineBetween(sx - 10, top, sx + 10, top);
+      } else {
+        gs.setVisible(false);
       }
     }
 
@@ -1394,9 +1537,11 @@ export class Game extends Scene {
       fx,
       this.ghostSprites,
       (idx) =>
-        idx === relaySlot
-          ? { alpha: 0.82, tint: RELAY_TINT }
-          : { alpha: 1, tint: null },
+        this.sim.ghosts[idx]?.fate === 'petrified'
+          ? { alpha: 1, tint: STONE_TINT }
+          : idx === relaySlot
+            ? { alpha: 0.82, tint: RELAY_TINT }
+            : { alpha: 1, tint: null },
       this.viewRect
     );
     this.drawEditorOverlay();
@@ -1432,6 +1577,25 @@ export class Game extends Scene {
         fx.fillCircle(pt.x, pt.y, pt.radius);
       }
     }
+  }
+
+  /** Shows the chamber's backdrop, loading it first if boot didn't. */
+  private showBackdrop(level: LevelDef): void {
+    const apply = (key: string): void => {
+      if (!this.bgImage || !this.textures.exists(key)) return;
+      this.bgImage.setTexture(key);
+      this.fitBackground(0);
+    };
+    if (this.textures.exists(level.bgKey)) {
+      apply(level.bgKey);
+      return;
+    }
+    apply('clocktower-bg');
+    this.load.image(level.bgKey, level.bgAssetUrl);
+    this.load.once(`filecomplete-image-${level.bgKey}`, () => {
+      if (this.sim?.level.bgKey === level.bgKey) apply(level.bgKey);
+    });
+    this.load.start();
   }
 
   /** Cracks on crumbling ledges; they shake, fall, and fade back in. */
@@ -1503,10 +1667,100 @@ export class Game extends Scene {
     }
   }
 
-  /** Crumbling ledges giving way, falling and growing back. */
+  /** You landed on a clone's head. */
+  private celebrateEchoStep(ghostIdx: number): void {
+    const ghost = this.sim.ghosts[ghostIdx];
+    if (!ghost) return;
+    const relaySlot = gameController.isRelayRun() ? 0 : -1;
+    const color =
+      ghost.fate === 'petrified' ? 0xd9d4e8 : cloneColor(ghostIdx, relaySlot);
+    const x = ghost.x + ACTOR_WIDTH / 2;
+    soundManager.playEchoStep();
+    this.assistRings.push({ x, y: ghost.y, color, age: 0.35 });
+    for (let i = 0; i < 8; i += 1) {
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 22,
+        y: ghost.y,
+        vx: (Math.random() - 0.5) * 70,
+        vy: -10 - Math.random() * 30,
+        radius: 1.8 + Math.random() * 1.6,
+        alpha: 0.9,
+        color,
+      });
+    }
+  }
+
+  /** Clone deaths, short circuits, crumbling ledges and waking sentinels. */
   private showWorldEvent(ev: string): void {
-    const [kind, a] = ev.split(':');
-    if (kind === 'crumble-shake') {
+    const [kind, a, b] = ev.split(':');
+    const relaySlot = gameController.isRelayRun() ? 0 : -1;
+    const cloneAt = (
+      idx: string | undefined
+    ): { ghost: ActorState; i: number } | null => {
+      const i = Number(idx);
+      const ghost = this.sim.ghosts[i];
+      return ghost ? { ghost, i } : null;
+    };
+    const burst = (
+      x: number,
+      y: number,
+      count: number,
+      colors: number[],
+      speed: number
+    ): void => {
+      for (let i = 0; i < count; i += 1) {
+        const angle = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+        const v = speed * (0.4 + Math.random() * 0.6);
+        this.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * v,
+          vy: Math.sin(angle) * v - 20,
+          radius: 1.8 + Math.random() * 2.6,
+          alpha: 1,
+          color: colors[i % colors.length]!,
+        });
+      }
+    };
+
+    if (kind === 'clone-shorted') {
+      const hit = cloneAt(a);
+      const laser = this.sim.level.lasers.find((ls) => ls.id === b);
+      if (!hit) return;
+      const cx = hit.ghost.x + ACTOR_WIDTH / 2;
+      const cy = hit.ghost.y + ACTOR_HEIGHT / 2;
+      const color = cloneColor(hit.i, relaySlot);
+      soundManager.playCloneShatter();
+      burst(cx, cy, 26, [color, 0xffffff, 0xff1e56], 190);
+      this.cameras.main.shake(140, 0.003);
+      if (laser) {
+        burst(laser.x1, laser.y1 + 28, 12, [0x7fe7ff, 0xffffff], 120);
+      }
+      this.floatWorldLabel('SHORTED!', cx, hit.ghost.y - 8, 0x7fe7ff);
+      this.markCloneFate(hit.i, 'shattered');
+    } else if (kind === 'clone-petrified') {
+      const hit = cloneAt(a);
+      if (!hit) return;
+      const cx = hit.ghost.x + ACTOR_WIDTH / 2;
+      soundManager.playPetrify();
+      burst(cx, hit.ghost.y + ACTOR_HEIGHT - 6, 18, [0xb8b2c8, 0x6f6a80], 110);
+      this.ghostSprites[hit.i]?.setTint(STONE_TINT).setAlpha(1);
+      this.floatWorldLabel('STONE STEP', cx, hit.ghost.y - 8, 0xd9d4e8);
+      this.markCloneFate(hit.i, 'petrified');
+    } else if (kind === 'clone-devoured') {
+      const hit = cloneAt(a);
+      const sen = this.sim.sentinels.find((s) => s.id === b);
+      if (!hit) return;
+      const x = sen ? sen.x : hit.ghost.x + ACTOR_WIDTH / 2;
+      const y = sen ? sen.y : hit.ghost.y + ACTOR_HEIGHT / 2;
+      soundManager.playDevour();
+      burst(x, y, 20, [cloneColor(hit.i, relaySlot), 0xff8a3d, 0xffffff], 150);
+      this.floatWorldLabel('GULP! Zzz', x, y - 34, 0x9fd8ff);
+      this.markCloneFate(hit.i, 'devoured');
+    } else if (kind === 'clone-lost') {
+      const hit = cloneAt(a);
+      if (hit) this.markCloneFate(hit.i, 'lost');
+    } else if (kind === 'crumble-shake') {
       soundManager.playCrumbleShake();
     } else if (kind === 'crumble-fall') {
       const plat = this.sim.level.platforms.find((p) => p.id === a);
@@ -1526,7 +1780,59 @@ export class Game extends Scene {
       }
     } else if (kind === 'crumble-restore') {
       soundManager.playCrumbleRestore();
+    } else if (kind === 'laser-restored') {
+      soundManager.playLaserRestore();
+    } else if (kind === 'sentinel-woke') {
+      soundManager.playSentinelWake();
     }
+  }
+
+  /** Records a clone's death once (HUD slot + sprite). */
+  private markCloneFate(idx: number, fate: CloneFate): void {
+    if (this.shownFates[idx] === fate) return;
+    this.shownFates[idx] = fate;
+    sharedGameUiInstance?.markCloneFate(idx, fate);
+  }
+
+  /** A short tag that pops up in the world and floats away. */
+  private floatWorldLabel(
+    text: string,
+    x: number,
+    y: number,
+    color: number
+  ): void {
+    const label = this.add
+      .text(x, y, text, {
+        fontFamily: 'Inter, system-ui, sans-serif',
+        fontSize: '13px',
+        fontStyle: '900',
+        color: '#0b0719',
+        backgroundColor: `#${color.toString(16).padStart(6, '0')}`,
+        padding: { x: 7, y: 3 },
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(42)
+      .setResolution(2);
+    const k = this.worldTextScale();
+    label.setScale(0.6 * k);
+    this.assistLabels.push(label);
+    this.tweens.add({
+      targets: label,
+      scale: k,
+      duration: 160,
+      ease: 'Back.Out',
+    });
+    this.tweens.add({
+      targets: label,
+      y: y - 30,
+      alpha: 0,
+      delay: 650,
+      duration: 480,
+      onComplete: () => {
+        this.assistLabels = this.assistLabels.filter((l) => l !== label);
+        label.destroy();
+      },
+    });
   }
 
   /**

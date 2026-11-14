@@ -14,10 +14,11 @@ import {
   type EditorColor,
 } from '../../shared/editor';
 import { bossPhaseAt, type BossDef } from '../../shared/bosses';
-import { LEVELS, type LevelDef } from '../../shared/levels';
+import { LEVELS, type LevelDef, type MechanicId } from '../../shared/levels';
 import {
   switchWeight,
   ticksToMs,
+  type CloneFate,
   type SimulationState,
 } from '../../shared/simulation';
 import {
@@ -312,6 +313,67 @@ const CHAMBER_MECHANICS: Array<{
     count: (l) => (l.key ? 1 : 0),
   },
 ];
+
+/** The clone power or hazard a chamber introduces (briefing card). */
+const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
+  'echo-step': {
+    title: 'Clones are solid',
+    body: 'Stand on a clone’s head to reach higher. A clone that walks carries you with it.',
+  },
+  'clone-stack': {
+    title: 'Clone towers',
+    body: 'A clone can stand on any clone recorded before it. Stack them to climb higher.',
+  },
+  'laser-short': {
+    title: 'Short circuits',
+    body: 'A clone that runs into a laser shatters and shorts it out for 2 seconds.',
+  },
+  statue: {
+    title: 'Stone steps',
+    body: 'A clone that falls on spikes turns to stone. Stone is safe to stand on.',
+  },
+  'sentinel-feed': {
+    title: 'Feed the sentinel',
+    body: 'A sentinel that catches a clone eats it and sleeps for 3 seconds. Asleep, it can’t hurt you.',
+  },
+  'heavy-plate': {
+    title: 'Heavy plates',
+    body: 'Two pips, two bodies: you, clones, statues or crates, standing on it at once.',
+  },
+  crumble: {
+    title: 'Crumbling ledges',
+    body: 'They fall half a second after anyone lands, clones too, and grow back 5 seconds later.',
+  },
+  'pulse-laser': {
+    title: 'Pulsing lasers',
+    body: 'These beams switch on and off by themselves. A flicker warns you just before they fire.',
+  },
+};
+
+/** How a clone died, for its HUD slot. */
+const FATE_SLOTS: Record<
+  Exclude<CloneFate, 'active'>,
+  { title: string; icon: string }
+> = {
+  shattered: {
+    title: 'Shattered on a laser (shorted it out)',
+    icon: mechIcon('<path d="M9.5 1L3.5 9h4l-1 6 6-8h-4l1-6z"/>', true),
+  },
+  petrified: {
+    title: 'Turned to stone (a step you can stand on)',
+    icon: mechIcon(
+      '<path d="M3 13.5L4.5 5 8 2.5 11.5 5l1.5 8.5z" fill="currentColor"/>'
+    ),
+  },
+  devoured: {
+    title: 'Eaten by a sentinel (it fell asleep)',
+    icon: mechIcon('<path d="M4 4h5L4 9.5h5M9.5 8h3.5l-3.5 4.5h3.5"/>'),
+  },
+  lost: {
+    title: 'Fell into the abyss',
+    icon: mechIcon('<path d="M4 4l8 8M12 4l-8 8"/>'),
+  },
+};
 
 const DIFFICULTY_TIERS = ['Novice', 'Adept', 'Expert', 'Master'];
 
@@ -978,14 +1040,14 @@ export class GameUI {
       <div class="rr-modal-badge">${escapeHtml(lvl.dayLabel)}</div>
       <h2 class="rr-modal-title">${escapeHtml(lvl.title)}</h2>
       <p class="rr-modal-subtitle">${escapeHtml(lvl.subtitle)}</p>
-      ${this.renderBossHtml(lvl)}${this.renderPostContextHtml(lvl.id)}
+      ${this.renderTeachHtml(lvl)}${this.renderBossHtml(lvl)}${this.renderPostContextHtml(lvl.id)}
 
       <div class="rr-how-steps">
         <div class="rr-how-step">
           <div class="rr-step-num">1</div>
           <div>
             <strong>Run & Explore</strong>
-            <p>Reach a pressure plate, laser switch, or distract a sentinel.</p>
+            <p>Hold a plate, stand where you need a step, or throw a run into a hazard.</p>
           </div>
         </div>
         <div class="rr-how-step">
@@ -2234,6 +2296,17 @@ export class GameUI {
   }
 
   /** Daily relay info or player-made chamber credits, shown in the briefing. */
+  /** The clone power or hazard this chamber introduces. */
+  private renderTeachHtml(level: LevelDef): string {
+    if (!level.teaches) return '';
+    const lesson = MECHANIC_LESSONS[level.teaches];
+    return `
+      <div class="rr-context-box teach">
+        <div class="rr-context-head">${SVG_ICONS.bulb}<strong>New · ${escapeHtml(lesson.title)}</strong></div>
+        <p>${escapeHtml(lesson.body)}</p>
+      </div>`;
+  }
+
   /** Boss chambers: who you face and how they bend your clones. */
   private renderBossHtml(level: LevelDef): string {
     const boss = level.boss?.boss;
@@ -2643,6 +2716,19 @@ export class GameUI {
     card.appendChild(actions);
     this.modalContainer.appendChild(card);
     window.setTimeout(() => input.focus(), 60);
+  }
+
+  /** Marks a clone's HUD slot with how it died (until the run resets). */
+  public markCloneFate(ghostIdx: number, fate: CloneFate): void {
+    if (fate === 'active') return;
+    const slot = this.clonePillsEl.querySelector<HTMLElement>(
+      `.rr-runner-slot[data-slot="${ghostIdx}"]`
+    );
+    if (!slot) return;
+    const info = FATE_SLOTS[fate];
+    slot.classList.add('fate', `fate-${fate}`);
+    slot.title = info.title;
+    slot.innerHTML = info.icon;
   }
 
   /** Brief glow on a clone's HUD slot when it presses a switch for you. */

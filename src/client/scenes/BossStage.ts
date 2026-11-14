@@ -473,9 +473,10 @@ export class BossStage {
     const held = phase.kind === 'opening';
     const frozen = phase.kind === 'stop';
     ghostSprites.forEach((gs, idx) => {
-      if (held) {
+      const alive = sim.ghosts[idx]?.alive ?? false;
+      if (held && alive) {
         gs.setTint(0xb9a6e6).setAlpha(0.5);
-      } else if (frozen) {
+      } else if (frozen && alive) {
         gs.setTint(0x9fe9ff).setAlpha(0.75);
       } else {
         const look = ghostLook(idx);
@@ -488,6 +489,7 @@ export class BossStage {
 
     const focus = this.focusPoint();
     for (const ghost of sim.ghosts) {
+      if (!ghost.alive) continue;
       const gx = ghost.x + ACTOR_WIDTH / 2;
       const gy = ghost.y + ACTOR_HEIGHT / 2;
 

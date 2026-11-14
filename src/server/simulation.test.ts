@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  INPUT_JUMP,
   INPUT_LEFT,
   INPUT_NONE,
   INPUT_RIGHT,
@@ -14,7 +15,10 @@ import {
   CRUMBLE_DELAY_TICKS,
   CRUMBLE_RESPAWN_TICKS,
   createInitialSimulation,
+  LASER_SHORT_TICKS,
+  SENTINEL_STUN_TICKS,
   stepSimulation,
+  verifyRun,
   type SimulationState,
 } from '../shared/simulation';
 import {
@@ -300,6 +304,24 @@ const lab = (patch: Partial<LevelDef> = {}): LevelDef => ({
   ...patch,
 });
 
+/** Records a run from a list of [input, ticks] steps. */
+const record = (
+  level: LevelDef,
+  steps: Array<[InputBitmask, number]>,
+  ghosts: GhostRun[] = []
+): { run: GhostRun; sim: SimulationState } => {
+  const sim = createInitialSimulation(level, ghosts);
+  for (const [input, ticks] of steps) {
+    for (let i = 0; i < ticks && sim.status === 'running'; i += 1) {
+      stepSimulation(sim, input);
+    }
+  }
+  return {
+    run: buildGhostRunFromState(sim, '[BOT] Lab', ghosts.length + 1),
+    sim,
+  };
+};
+
 const play = (
   level: LevelDef,
   ghosts: GhostRun[],
@@ -404,5 +426,208 @@ void describe('Hazards', () => {
       states.push(Boolean(s.activeLasers.pulse))
     );
     assert.equal(states.filter(Boolean).length, 60, '30 on, 20 off, twice');
+  });
+});
+
+void describe('Clone powers', () => {
+  void it('lets you stand on a clone and ride it, and stacks clones only on earlier ones', () => {
+    const level = lab();
+    // Clone 1 waits a second, then walks right for a second.
+    const walker = record(level, [
+      [INPUT_NONE, 60],
+      [INPUT_RIGHT, 60],
+    ]).run;
+    // You hop straight up from the shared spawn and land on its head.
+    let rode = 0;
+    const sim = play(
+      level,
+      [walker],
+      [
+        [INPUT_JUMP, 20],
+        [INPUT_NONE, 120],
+      ],
+      (s) => {
+        if (s.player.rideIdx === 0) rode += 1;
+      }
+    );
+    assert.ok(rode > 60, 'You stand on the clone');
+    assert.ok(
+      Math.abs(sim.player.x - sim.ghosts[0]!.x) < 1,
+      'The walking clone carried you along'
+    );
+
+    // A clone recorded on top of clone 1 replays on top of it…
+    const climber = record(
+      level,
+      [
+        [INPUT_JUMP, 20],
+        [INPUT_NONE, 60],
+      ],
+      [walker]
+    ).run;
+    const stacked = play(level, [walker, climber], [[INPUT_NONE, 90]]);
+    assert.equal(stacked.ghosts[1]!.rideIdx, 0, 'Clone 2 stands on clone 1');
+    // …but a clone never stands on one recorded after it.
+    const swapped = play(level, [climber, walker], [[INPUT_NONE, 90]]);
+    assert.equal(swapped.ghosts[0]!.rideIdx, -1, 'Clone 1 ignores clone 2');
+  });
+
+  void it('shorts out a laser when a clone runs into it', () => {
+    const level = lab({
+      lasers: [
+        {
+          id: 'beam',
+          x1: 300,
+          y1: 200,
+          x2: 300,
+          y2: 500,
+          controlledBySwitchIds: [],
+        },
+      ],
+    });
+    const { run, sim: rec } = record(level, [[INPUT_RIGHT, 120]]);
+    assert.equal(rec.failCause, 'laser', 'The recording died in the beam');
+    let shortedAt = -1;
+    let backOnAt = -1;
+    const sim = play(level, [run], [[INPUT_NONE, 300]], (s) => {
+      if (
+        shortedAt < 0 &&
+        s.events.some((e) => e.startsWith('clone-shorted:0:beam'))
+      ) {
+        shortedAt = s.tick;
+      }
+      if (shortedAt >= 0 && backOnAt < 0 && s.activeLasers.beam)
+        backOnAt = s.tick;
+    });
+    assert.equal(sim.ghosts[0]!.fate, 'shattered');
+    assert.ok(shortedAt > 0);
+    assert.equal(
+      backOnAt - shortedAt,
+      LASER_SHORT_TICKS,
+      'Beam is down for the short'
+    );
+  });
+
+  void it('turns a clone on spikes into a stone step you can stand on', () => {
+    const level = getLevelById('crystal-caverns');
+    const solution = solveCampaignLevel(level);
+    let stoodOnStatue = false;
+    const sim = createInitialSimulation(level, solution.ghostRuns);
+    for (const input of solution.winningInputs) {
+      stepSimulation(sim, input);
+      if (sim.player.rideIdx === 0 && sim.ghosts[0]!.fate === 'petrified') {
+        stoodOnStatue = true;
+      }
+    }
+    assert.equal(sim.status, 'escaped');
+    assert.ok(stoodOnStatue, 'You crossed the pit on the statue');
+  });
+
+  void it('puts a sentinel to sleep (harmless) after it eats a clone', () => {
+    const level = lab({
+      platforms: [
+        { id: 'floor', x: 0, y: 500, width: 960, height: 40, style: 'stone' },
+      ],
+      sentinels: [
+        {
+          id: 'sen',
+          x: 400,
+          y: 474,
+          minX: 300,
+          maxX: 600,
+          speed: 110,
+          radius: 22,
+        },
+      ],
+    });
+    // Walks into the sentinel's patrol (the recording is caught there).
+    const { run } = record(level, [
+      [INPUT_RIGHT, 70],
+      [INPUT_NONE, 200],
+    ]);
+    let ateAt = -1;
+    let wokeAt = -1;
+    let passedWhileAsleep = false;
+    play(
+      level,
+      [run],
+      [
+        [INPUT_NONE, 60],
+        [INPUT_RIGHT, 200],
+      ],
+      (s) => {
+        const sen = s.sentinels[0]!;
+        if (
+          ateAt < 0 &&
+          s.events.some((e) => e.startsWith('clone-devoured:0:sen'))
+        ) {
+          ateAt = s.tick;
+        }
+        if (
+          ateAt >= 0 &&
+          wokeAt < 0 &&
+          s.events.includes('sentinel-woke:sen')
+        ) {
+          wokeAt = s.tick;
+        }
+        if (sen.stunTicks > 0 && Math.abs(s.player.x + 14 - sen.x) < 10) {
+          passedWhileAsleep = true;
+        }
+      }
+    );
+    assert.ok(ateAt > 0, 'The sentinel ate the clone');
+    assert.equal(
+      wokeAt - ateAt,
+      SENTINEL_STUN_TICKS,
+      'It slept for the full nap'
+    );
+    assert.ok(passedWhileAsleep, 'You walked right through it while it slept');
+  });
+
+  void it('keeps the old intangible clones in classic player chambers', () => {
+    const level = lab({
+      classicClones: true,
+      lasers: [
+        {
+          id: 'beam',
+          x1: 300,
+          y1: 200,
+          x2: 300,
+          y2: 500,
+          controlledBySwitchIds: ['nope'],
+        },
+      ],
+    });
+    const walker = record(lab(), [[INPUT_RIGHT, 120]]).run;
+    const sim = play(
+      level,
+      [walker],
+      [
+        [INPUT_JUMP, 20],
+        [INPUT_NONE, 160],
+      ]
+    );
+    assert.equal(
+      sim.ghosts[0]!.fate,
+      'active',
+      'The beam stops a classic clone, it does not kill it'
+    );
+    assert.ok(sim.ghosts[0]!.x < 300, 'Clamped outside the beam');
+    assert.equal(sim.player.rideIdx, -1, 'Classic clones are not solid');
+  });
+
+  void it('needs every clone each campaign solution uses', () => {
+    for (const level of LEVELS) {
+      const solution = solveCampaignLevel(level);
+      assert.ok(solution.escaped, `${level.id} solves`);
+      for (let drop = 0; drop < solution.ghostRuns.length; drop += 1) {
+        const fewer = solution.ghostRuns.filter((_, i) => i !== drop);
+        assert.equal(
+          verifyRun(level, fewer, solution.winningInputs).escaped,
+          false,
+          `${level.id}: the final run still escapes without clone ${drop + 1}`
+        );
+      }
+    }
   });
 });

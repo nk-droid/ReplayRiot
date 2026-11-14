@@ -4,6 +4,7 @@ import {
   compileCustomLevel,
   CUSTOM_LEVEL_PREFIX,
   parseCustomLevelSpec,
+  type ChamberRules,
   type CustomLevelSpec,
 } from '../../shared/editor';
 import { LEVELS, type LevelDef } from '../../shared/levels';
@@ -18,6 +19,8 @@ export type StoredCustomLevel = {
   createdAt: number;
   postId: string;
   solution: { ghostRuns: GhostRun[]; winningInputs: number[] };
+  /** Absent on chambers published before echo rules (they keep classic clones). */
+  rules?: ChamberRules;
 };
 
 const levelKey = (id: string): string => `custom:${id}`;
@@ -55,6 +58,7 @@ export const compileStoredLevel = (stored: StoredCustomLevel): LevelDef =>
     creator: stored.creator,
     parClones: stored.parClones,
     parTimeMs: stored.parTimeMs,
+    classicClones: stored.rules !== 'echo',
   });
 
 /** Campaign chamber or published player-made chamber; null if unknown. */
@@ -82,6 +86,7 @@ export const toCustomLevelInfo = async (
     parClones: stored.parClones,
     parTimeMs: stored.parTimeMs,
     clears,
+    ...(stored.rules ? { rules: stored.rules } : {}),
     solution: stored.solution,
   };
 };
