@@ -1939,16 +1939,6 @@ export class GameUI {
     card.appendChild(skinGrid);
     card.appendChild(relicGrid);
 
-    const closeRow = document.createElement('div');
-    closeRow.className = 'rr-modal-actions';
-    const closeBtn = document.createElement('button');
-    closeBtn.type = 'button';
-    closeBtn.className = 'rr-btn-ghost';
-    closeBtn.innerHTML = `<span>Back</span>`;
-    closeBtn.addEventListener('click', () => this.dismissModal());
-    closeRow.appendChild(closeBtn);
-    card.appendChild(closeRow);
-
     this.modalContainer.appendChild(card);
 
     // The tabs differ in height. Pin the dialog's top where the taller tab
