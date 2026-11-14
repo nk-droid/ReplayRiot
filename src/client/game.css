@@ -2938,6 +2938,27 @@ button {
   transform: scale(0.94);
 }
 
+/* Carousel arrows stay vertically centred; hovering grows them. */
+.rr-car-nav {
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease,
+    transform 0.16s ease;
+}
+
+.rr-car-nav:hover,
+.rr-car-nav:active {
+  transform: translateY(-50%);
+}
+
+.rr-car-nav:not(:disabled):hover {
+  transform: translateY(-50%) scale(1.18);
+}
+
+.rr-car-nav:not(:disabled):active {
+  transform: translateY(-50%) scale(1.06);
+}
+
 .rr-icon-btn .rr-svg-icon,
 .rr-icon-btn:hover .rr-svg-icon {
   color: currentColor;
