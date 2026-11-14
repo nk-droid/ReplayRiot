@@ -337,6 +337,8 @@ export class GameUI {
   /** Where the replay banner's Back goes after the run is restored. */
   private replayBack: (() => void) | null = null;
   private modalOpenedAt = 0;
+  /** Collection tab to reopen on (equipping a skin re-renders the page). */
+  private collectionTab: 'skins' | 'relics' = 'skins';
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -1768,13 +1770,17 @@ export class GameUI {
   }
 
   // Modal 6: Collection (Relics & Character Skins)
-  public openCollectionModal(): void {
+  public openCollectionModal(
+    tab: 'skins' | 'relics' = this.collectionTab
+  ): void {
     soundManager.playUiClick();
     gameController.pausedForModal = true;
     this.beginModal();
+    this.collectionTab = tab;
 
+    const profile = gameController.profile;
     const card = document.createElement('div');
-    card.className = 'rr-modal-card wide';
+    card.className = 'rr-modal-card wide rr-collection';
 
     card.innerHTML = `
       <div class="rr-modal-header-bar">
@@ -1783,52 +1789,42 @@ export class GameUI {
           <p class="rr-modal-subtitle">Equip runner skins and inspect ancient time relics recovered from your runs.</p>
         </div>
         <div class="rr-streak-badges">
-          <span class="rr-badge-Pill">${SVG_ICONS.gem}${gameController.profile.spiritInk} Spirit Ink</span>
-          <span class="rr-badge-Pill">${SVG_ICONS.atlas}${gameController.profile.mapFragments} Map Pieces</span>
+          <span class="rr-badge-Pill">${SVG_ICONS.gem}${profile.spiritInk} Spirit Ink</span>
+          <span class="rr-badge-Pill">${SVG_ICONS.atlas}${profile.mapFragments} Map Pieces</span>
         </div>
       </div>
     `;
 
     this.attachModalCloseButton(card);
 
-    // Skins Selector Grid
-    const skinTitle = document.createElement('h3');
-    skinTitle.className = 'rr-section-heading';
-    skinTitle.textContent = 'Runner Skins';
-    card.appendChild(skinTitle);
-
+    // Skins: character-select cards that fill the panel.
     const skinGrid = document.createElement('div');
-    skinGrid.className = 'rr-skins-grid';
+    skinGrid.className = 'rr-skins-grid rr-skin-select';
 
     for (const sk of SKIN_META) {
-      const isSelected = gameController.profile.selectedSkin === sk.id;
+      const isSelected = profile.selectedSkin === sk.id;
       const previewUrl = skinPreviewDataUrls[sk.id];
       const box = document.createElement('div');
       box.className = `rr-skin-card ${isSelected ? 'selected' : ''}`;
+      box.style.setProperty('--skin', sk.accent);
       const avatarHtml = previewUrl
         ? `<img src="${previewUrl}" alt="${sk.name}" class="rr-skin-preview-img" />`
         : `<div class="rr-skin-dot" style="background:${sk.accent}"></div>`;
 
       box.innerHTML = `
-        ${avatarHtml}
+        <div class="rr-skin-stage"><div class="rr-skin-figure">${avatarHtml}</div></div>
         <strong>${sk.name}</strong>
         <p>${sk.desc}</p>
         <button type="button" class="rr-btn-small-gold">${isSelected ? '<span>✓ Equipped</span>' : '<span>Equip</span>'}</button>
       `;
       box.addEventListener('click', () => {
         void gameController.selectSkin(sk.id);
-        this.openCollectionModal();
+        this.openCollectionModal('skins');
       });
       skinGrid.appendChild(box);
     }
-    card.appendChild(skinGrid);
 
-    // Relics Showcase
-    const relicTitle = document.createElement('h3');
-    relicTitle.className = 'rr-section-heading';
-    relicTitle.textContent = 'Recovered Time Relics';
-    card.appendChild(relicTitle);
-
+    // Relics
     const relicGrid = document.createElement('div');
     relicGrid.className = 'rr-skins-grid';
 
@@ -1845,7 +1841,7 @@ export class GameUI {
       'sovereign-crown',
     ];
     for (const rId of relicKeys) {
-      const unlocked = gameController.profile.unlockedRelics.includes(rId);
+      const unlocked = profile.unlockedRelics.includes(rId);
       const meta = RELIC_META[rId];
       const box = document.createElement('div');
       box.className = `rr-skin-card ${unlocked ? 'selected' : 'locked'}`;
@@ -1859,7 +1855,72 @@ export class GameUI {
       `;
       relicGrid.appendChild(box);
     }
-    card.appendChild(relicGrid);
+
+    // Tabs: one category at a time, switched in place.
+    const relicsFound = relicKeys.filter((id) =>
+      profile.unlockedRelics.includes(id)
+    ).length;
+    const tabs: Array<{
+      id: 'skins' | 'relics';
+      label: string;
+      icon: string;
+      count: string;
+      panel: HTMLElement;
+    }> = [
+      {
+        id: 'skins',
+        label: 'Runner Skins',
+        icon: SVG_ICONS.outfit,
+        count: String(SKIN_META.length),
+        panel: skinGrid,
+      },
+      {
+        id: 'relics',
+        label: 'Time Relics',
+        icon: SVG_ICONS.collection,
+        count: `${relicsFound}/${relicKeys.length}`,
+        panel: relicGrid,
+      },
+    ];
+
+    const tabsRow = document.createElement('div');
+    tabsRow.className = 'rr-tabs-row';
+    tabsRow.setAttribute('role', 'tablist');
+    const tabButtons: HTMLButtonElement[] = [];
+    const showTab = (id: 'skins' | 'relics'): void => {
+      this.collectionTab = id;
+      tabs.forEach((t, i) => {
+        const active = t.id === id;
+        tabButtons[i]?.classList.toggle('active', active);
+        tabButtons[i]?.setAttribute('aria-selected', String(active));
+        t.panel.classList.toggle('inactive', !active);
+        t.panel.setAttribute('aria-hidden', String(!active));
+      });
+    };
+    for (const t of tabs) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'rr-tab-btn';
+      btn.setAttribute('role', 'tab');
+      btn.innerHTML = `${t.icon}<span>${t.label}</span><span class="rr-tab-count">${t.count}</span>`;
+      btn.addEventListener('click', () => {
+        if (this.collectionTab === t.id) return;
+        soundManager.playUiClick();
+        showTab(t.id);
+      });
+      tabButtons.push(btn);
+      tabsRow.appendChild(btn);
+      t.panel.setAttribute('role', 'tabpanel');
+    }
+    // Both panels share one cell, so the dialog keeps the taller one's size
+    // and the tabs never move when switching.
+    const panels = document.createElement('div');
+    panels.className = 'rr-collection-panels';
+    panels.appendChild(skinGrid);
+    panels.appendChild(relicGrid);
+    card.appendChild(tabsRow);
+    card.appendChild(panels);
+    showTab(tab);
 
     const closeRow = document.createElement('div');
     closeRow.className = 'rr-modal-actions';
@@ -1947,7 +2008,7 @@ export class GameUI {
     openSkinsBtn.className = 'rr-btn-small-gold';
     openSkinsBtn.innerHTML = `<span>Change Skin</span>`;
     openSkinsBtn.addEventListener('click', () => {
-      this.openCollectionModal();
+      this.openCollectionModal('skins');
     });
     skinRow.appendChild(openSkinsBtn);
     settingsList.appendChild(skinRow);
