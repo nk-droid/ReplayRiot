@@ -2652,25 +2652,43 @@ button {
   left: 50%;
   top: 50%;
   width: var(--card-w, 300px);
-  border-radius: 18px;
+  border-radius: 20px;
   overflow: hidden;
-  background: #1a0f36;
-  border: 1.5px solid rgba(199, 125, 255, 0.4);
+  border: 2px solid transparent;
+  background:
+    linear-gradient(180deg, #24154a 0%, #140b2c 100%) padding-box,
+    linear-gradient(
+        150deg,
+        rgba(199, 125, 255, 0.8) 0%,
+        rgba(0, 245, 255, 0.35) 50%,
+        rgba(199, 125, 255, 0.8) 100%
+      )
+      border-box;
   box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
   cursor: pointer;
   transition:
     transform 0.36s cubic-bezier(0.2, 0.8, 0.2, 1),
     opacity 0.25s ease,
     filter 0.25s ease,
-    border-color 0.25s ease;
+    box-shadow 0.25s ease;
   will-change: transform;
 }
 
 .rr-car-card.is-center {
-  border-color: #ffd166;
+  background:
+    linear-gradient(180deg, #2b1756 0%, #170c33 100%) padding-box,
+    linear-gradient(
+        150deg,
+        #fff1b8 0%,
+        #ffbe0b 30%,
+        #ff8a3d 55%,
+        #ffd166 80%,
+        #fff1b8 100%
+      )
+      border-box;
   box-shadow:
-    0 18px 40px rgba(0, 0, 0, 0.6),
-    0 0 26px rgba(255, 209, 102, 0.28);
+    0 20px 44px rgba(0, 0, 0, 0.6),
+    0 0 40px rgba(255, 190, 11, 0.3);
 }
 
 .rr-car-card.is-side {
@@ -2681,11 +2699,13 @@ button {
   filter: brightness(0.8) saturate(0.95);
 }
 
+/* Art: level medal, status, region and clone slots sit over the backdrop. */
 .rr-car-thumb {
   position: relative;
   aspect-ratio: 2.1 / 1;
   background-size: cover;
   background-position: center;
+  overflow: hidden;
 }
 
 .rr-car-thumb::after {
@@ -2694,55 +2714,202 @@ button {
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgba(10, 5, 26, 0) 40%,
-    rgba(10, 5, 26, 0.85) 100%
+    rgba(10, 5, 26, 0.45) 0%,
+    rgba(10, 5, 26, 0) 30%,
+    rgba(10, 5, 26, 0) 52%,
+    rgba(20, 11, 44, 0.96) 100%
   );
 }
 
-.rr-car-day {
+/* A light sweep across the focused chamber's art. */
+.rr-car-thumb::before {
+  content: '';
   position: absolute;
-  left: 12px;
-  bottom: 8px;
+  inset: 0;
   z-index: 1;
-  font-size: 12px;
-  font-weight: 800;
-  color: #00f5ff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.22) 50%,
+    transparent 62%
+  );
+  transform: translateX(-130%);
+}
+
+.rr-car-card.is-center .rr-car-thumb::before {
+  animation: rrCardShine 4.2s ease-in-out 0.5s infinite;
+}
+
+@keyframes rrCardShine {
+  0% {
+    transform: translateX(-130%);
+  }
+  40%,
+  100% {
+    transform: translateX(130%);
+  }
+}
+
+.rr-car-medal {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  z-index: 2;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.6))
+    drop-shadow(0 0 6px rgba(199, 125, 255, 0.55));
+}
+
+.rr-car-medal.gold {
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.6))
+    drop-shadow(0 0 7px rgba(255, 190, 11, 0.6));
+}
+
+/* Hex medal with a darker rim: the rim is the medal, the face is inset. */
+.rr-car-level {
+  position: relative;
+  width: 42px;
+  height: 47px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  color: #ffffff;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: #3b1773;
+  isolation: isolate;
+}
+
+.rr-car-level::before {
+  content: '';
+  position: absolute;
+  inset: 2.5px;
+  z-index: -1;
+  clip-path: inherit;
+  background: linear-gradient(160deg, #e9dcff 0%, #a56bff 45%, #4b1d99 100%);
+}
+
+.rr-car-medal.gold .rr-car-level {
+  color: #2a1400;
+  background: #8a4b00;
+}
+
+.rr-car-medal.gold .rr-car-level::before {
+  background: linear-gradient(160deg, #fff3b0 0%, #ffbe0b 48%, #d97a00 100%);
+}
+
+.rr-car-level small {
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  opacity: 0.85;
+}
+
+.rr-car-level b {
+  font-size: 17px;
+  font-weight: 900;
+}
+
+.rr-car-level .rr-svg-icon {
+  width: 18px;
+  height: 18px;
 }
 
 .rr-car-badge {
   position: absolute;
-  left: 10px;
   top: 10px;
-  z-index: 1;
-  padding: 3px 9px;
+  right: 10px;
+  z-index: 2;
+  padding: 4px 9px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 900;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
 .rr-car-badge.gold {
-  background: #ffd166;
+  background: linear-gradient(180deg, #ffe58f, #ffbe0b);
   color: #2a1a00;
 }
 
 .rr-car-badge.cyan {
-  background: #00f5d4;
+  background: linear-gradient(180deg, #8bfff0, #00d9bd);
   color: #062b2a;
 }
 
+.rr-car-badge.cleared {
+  background: rgba(6, 36, 40, 0.88);
+  border: 1px solid #00f5d4;
+  color: #7dffe1;
+}
+
+.rr-car-badge.new {
+  background: linear-gradient(180deg, #ff86c0, #ff2a85);
+  color: #ffffff;
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.45),
+    0 0 10px rgba(255, 42, 133, 0.55);
+}
+
+.rr-car-region {
+  position: absolute;
+  left: 12px;
+  bottom: 9px;
+  z-index: 2;
+  max-width: 58%;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #8ffbff;
+  text-shadow:
+    0 0 8px rgba(0, 245, 255, 0.55),
+    0 1px 3px rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rr-car-clones {
+  position: absolute;
+  right: 10px;
+  bottom: 7px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(8, 4, 22, 0.72);
+  border: 1px solid rgba(0, 245, 255, 0.5);
+  color: #8ffbff;
+}
+
+.rr-car-clones .rr-svg-icon {
+  width: 13px;
+  height: 13px;
+}
+
+/* Body: title, briefing, difficulty + mechanics, then score and Play. */
 .rr-car-body {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 10px 14px 12px;
+  gap: 7px;
+  padding: 8px 14px 12px;
+  text-align: center;
 }
 
 .rr-car-body h3 {
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 900;
+  letter-spacing: 0.01em;
   color: #ffffff;
+  text-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.35),
+    0 0 14px rgba(199, 125, 255, 0.4);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2759,20 +2926,284 @@ button {
   overflow: hidden;
 }
 
+.rr-car-mechs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  overflow: hidden;
+  padding: 2px 4px 4px;
+}
+
+.rr-car-tier {
+  --tier: #5cf2c7;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px 0 7px;
+  border-radius: 999px;
+  border: 1px solid var(--tier);
+  background: color-mix(in srgb, var(--tier) 14%, transparent);
+  color: var(--tier);
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.rr-car-tier.t1 {
+  --tier: #6fd3ff;
+}
+
+.rr-car-tier.t2 {
+  --tier: #d29bff;
+}
+
+.rr-car-tier.t3 {
+  --tier: #ffb347;
+}
+
+.rr-car-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+}
+
+.rr-car-bars i {
+  width: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.25;
+}
+
+.rr-car-bars i:nth-child(1) {
+  height: 5px;
+}
+
+.rr-car-bars i:nth-child(2) {
+  height: 7px;
+}
+
+.rr-car-bars i:nth-child(3) {
+  height: 9px;
+}
+
+.rr-car-bars i:nth-child(4) {
+  height: 11px;
+}
+
+.rr-car-bars i.on {
+  opacity: 1;
+}
+
+.rr-car-mech {
+  --mech: #c8b6ff;
+  position: relative;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--mech);
+  background: color-mix(in srgb, var(--mech) 12%, rgba(8, 4, 22, 0.6));
+  border: 1px solid color-mix(in srgb, var(--mech) 45%, transparent);
+}
+
+.rr-car-mech .rr-svg-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.rr-car-mech b {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  min-width: 13px;
+  height: 13px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: #0b0719;
+  border: 1px solid var(--mech);
+  color: #ffffff;
+  font-size: 8.5px;
+  font-weight: 900;
+  line-height: 11px;
+}
+
+.rr-car-mech.m-switch {
+  --mech: #ffbe0b;
+}
+
+.rr-car-mech.m-laser {
+  --mech: #ff4d79;
+}
+
+.rr-car-mech.m-bridge {
+  --mech: #00f5d4;
+}
+
+.rr-car-mech.m-crate {
+  --mech: #e8a96a;
+}
+
+.rr-car-mech.m-spike {
+  --mech: #c77dff;
+}
+
+.rr-car-mech.m-sentinel {
+  --mech: #ff7a45;
+}
+
+.rr-car-mech.m-key {
+  --mech: #ffd166;
+}
+
 .rr-car-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.rr-car-score {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
 }
 
 .rr-car-stars {
-  font-size: 15px;
-  letter-spacing: 2px;
-  color: rgba(255, 255, 255, 0.35);
+  display: inline-flex;
+  gap: 4px;
 }
 
-.rr-car-stars.earned {
-  color: #ffbe0b;
+.rr-car-star {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.16);
+  background: rgba(8, 4, 22, 0.7);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.7),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.rr-car-star svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+}
+
+.rr-car-star.on {
+  color: #ffd166;
+  background: radial-gradient(
+    circle,
+    rgba(255, 190, 11, 0.35) 0%,
+    rgba(8, 4, 22, 0.7) 72%
+  );
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(255, 209, 102, 0.5),
+    0 0 10px rgba(255, 190, 11, 0.4);
+}
+
+.rr-car-star.on svg {
+  filter: drop-shadow(0 0 3px rgba(255, 190, 11, 0.8));
+}
+
+.rr-car-best {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #a594d8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.rr-car-best strong {
+  color: #ffe6a3;
+}
+
+/* Chunky arcade Play button: raised gold slab that presses down. */
+.rr-car-play {
+  position: relative;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #2a1400;
+  cursor: pointer;
+  background: linear-gradient(180deg, #fff1a8 0%, #ffcf3f 45%, #ffaa00 100%);
+  box-shadow:
+    0 4px 0 #b86a00,
+    0 8px 18px rgba(255, 170, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  transition:
+    transform 0.1s ease,
+    box-shadow 0.1s ease,
+    filter 0.14s ease;
+}
+
+.rr-car-play .rr-svg-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.rr-car-play:hover {
+  filter: brightness(1.07);
+}
+
+.rr-car-play:active {
+  transform: translateY(3px);
+  box-shadow:
+    0 1px 0 #b86a00,
+    0 4px 10px rgba(255, 170, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.rr-car-play::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 20px 2px rgba(255, 200, 60, 0.6);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.rr-car-card.is-center .rr-car-play::after {
+  animation: rrPlayGlow 2.2s ease-in-out infinite;
+}
+
+@keyframes rrPlayGlow {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 .rr-car-card:not(.is-center) .rr-car-play {
@@ -2829,6 +3260,40 @@ button {
   font-size: 19px;
 }
 
+.rr-compact .rr-car-body {
+  gap: 5px;
+  padding: 6px 10px 9px;
+}
+
+.rr-compact .rr-car-body h3 {
+  font-size: 15px;
+}
+
+.rr-compact .rr-car-foot {
+  padding-top: 6px;
+}
+
+.rr-compact .rr-car-star {
+  width: 18px;
+  height: 18px;
+}
+
+.rr-compact .rr-car-star svg {
+  width: 12px;
+  height: 12px;
+}
+
+.rr-compact .rr-car-play {
+  height: 32px;
+  padding: 0 14px;
+  font-size: 12.5px;
+}
+
+.rr-compact .rr-car-medal {
+  transform: scale(0.82);
+  transform-origin: top left;
+}
+
 .rr-compact .rr-modal-backdrop.as-page .rr-modal-card.rr-chambers {
   padding-top: 12px;
   padding-bottom: 10px;
@@ -2838,6 +3303,10 @@ button {
 @media (prefers-reduced-motion: reduce) {
   .rr-car-card {
     transition: none;
+  }
+  .rr-car-card.is-center .rr-car-thumb::before,
+  .rr-car-card.is-center .rr-car-play::after {
+    animation: none;
   }
 }
 

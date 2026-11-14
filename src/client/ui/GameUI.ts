@@ -221,6 +221,84 @@ type ChamberItem = {
   tone: 'gold' | 'cyan';
 };
 
+const mechIcon = (body: string, filled = false): string =>
+  `<svg class="rr-svg-icon" viewBox="0 0 16 16" ${filled ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'} aria-hidden="true">${body}</svg>`;
+
+/** What a chamber is built from, shown as icon chips on its card. */
+const CHAMBER_MECHANICS: Array<{
+  id: string;
+  label: string;
+  icon: string;
+  count: (level: LevelDef) => number;
+}> = [
+  {
+    id: 'switch',
+    label: 'Pressure switches',
+    icon: mechIcon(
+      '<path d="M1.5 13h13"/><rect x="4" y="8.5" width="8" height="3" rx="1.2" fill="currentColor"/>'
+    ),
+    count: (l) => l.switches.length,
+  },
+  {
+    id: 'laser',
+    label: 'Lasers',
+    icon: mechIcon('<path d="M9.5 1L3.5 9h4l-1 6 6-8h-4l1-6z"/>', true),
+    count: (l) => l.lasers.length,
+  },
+  {
+    id: 'bridge',
+    label: 'Phasing bridges & gates',
+    icon: mechIcon(
+      '<path d="M1.5 6.5h13M1.5 10h13"/><path d="M4.5 6.5V10M8 6.5V10M11.5 6.5V10"/>'
+    ),
+    count: (l) => l.platforms.filter((p) => p.style === 'bridge').length,
+  },
+  {
+    id: 'crate',
+    label: 'Crates',
+    icon: mechIcon(
+      '<rect x="2.5" y="2.5" width="11" height="11" rx="1.2"/><path d="M2.5 2.5l11 11M13.5 2.5l-11 11"/>'
+    ),
+    count: (l) => l.crates.length,
+  },
+  {
+    id: 'spike',
+    label: 'Crystal spikes',
+    icon: mechIcon('<path d="M1.5 13.5L4.5 5l3 8.5 3-8.5 3 8.5"/>'),
+    count: (l) => l.spikes.length,
+  },
+  {
+    id: 'sentinel',
+    label: 'Sentinels',
+    icon: mechIcon(
+      '<circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v2.3M8 12.2v2.3M1.5 8h2.3M12.2 8h2.3M3.4 3.4l1.6 1.6M11 11l1.6 1.6M3.4 12.6L5 11M11 5l1.6-1.6"/>'
+    ),
+    count: (l) => l.sentinels.length,
+  },
+  {
+    id: 'key',
+    label: 'Chrono-Key',
+    icon: mechIcon(
+      '<circle cx="5" cy="8" r="3"/><path d="M8 8h6.5M12 8v2.5M14.2 8v2"/>'
+    ),
+    count: (l) => (l.key ? 1 : 0),
+  },
+];
+
+const DIFFICULTY_TIERS = ['Novice', 'Adept', 'Expert', 'Master'];
+
+/**
+ * The campaign runs gentlest to hardest, so its quarters are the tiers.
+ * Player-made chambers are ranked by how many clones they need.
+ */
+const difficultyTier = (level: LevelDef): number => {
+  const idx = LEVELS.findIndex((l) => l.id === level.id);
+  if (idx === -1) return Math.min(3, Math.max(0, level.maxClones));
+  return Math.min(3, Math.floor((idx * 4) / LEVELS.length));
+};
+
+const STAR_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z"/></svg>`;
+
 /** The Devvit context is only injected inside Reddit; stay safe in local previews. */
 const subredditName = (): string => context?.subredditName ?? 'ReplayRiot';
 
@@ -1146,23 +1224,74 @@ export class GameUI {
 
   private buildChamberCard(item: ChamberItem): HTMLElement {
     const { level } = item;
-    const stars = gameController.profile.starsByLevel[level.id] ?? 0;
-    const starStr = [1, 2, 3].map((n) => (n <= stars ? '★' : '☆')).join('');
+    const profile = gameController.profile;
+    const stars = profile.starsByLevel[level.id] ?? 0;
+    const cleared = stars > 0;
+    const levelNumber = /^Lv (\d+)/.exec(level.dayLabel)?.[1] ?? null;
+    const region = level.dayLabel.split('•').pop()?.trim() ?? '';
+    const tier = difficultyTier(level);
+
+    const status = item.badge
+      ? `<span class="rr-car-badge ${item.tone}">${escapeHtml(item.badge)}</span>`
+      : cleared
+        ? '<span class="rr-car-badge cleared">✓ Cleared</span>'
+        : '<span class="rr-car-badge new">New</span>';
+
+    const clones = level.maxClones;
+    const mechanics = CHAMBER_MECHANICS.map((m) => ({
+      ...m,
+      n: m.count(level),
+    }))
+      .filter((m) => m.n > 0)
+      .map(
+        (m) =>
+          `<span class="rr-car-mech m-${m.id}" title="${m.label}${m.n > 1 ? ` ×${m.n}` : ''}">${m.icon}${m.n > 1 ? `<b>${m.n}</b>` : ''}</span>`
+      )
+      .join('');
+    const tierBars = [0, 1, 2, 3]
+      .map((i) => `<i class="${i <= tier ? 'on' : ''}"></i>`)
+      .join('');
+    const starSockets = [1, 2, 3]
+      .map(
+        (n) =>
+          `<span class="rr-car-star ${n <= stars ? 'on' : ''}">${STAR_SVG}</span>`
+      )
+      .join('');
+
+    const bestMs = profile.bestTimeMsByLevel[level.id];
+    const scoreLine =
+      bestMs !== undefined
+        ? `Best <strong>${(bestMs / 1000).toFixed(2)}s</strong>`
+        : `3★ in ${level.parAttempts} runs · ${Math.round(level.parTimeMs / 1000)}s`;
+
     const card = document.createElement('div');
-    card.className = 'rr-car-card';
+    card.className = `rr-car-card${cleared ? ' cleared' : ''}`;
     card.setAttribute('role', 'button');
     card.setAttribute('aria-label', `${level.dayLabel}: ${level.title}`);
     card.innerHTML = `
       <div class="rr-car-thumb" style="background-image:url('${level.bgAssetUrl}')">
-        ${item.badge ? `<span class="rr-car-badge ${item.tone}">${escapeHtml(item.badge)}</span>` : ''}
-        <span class="rr-car-day">${escapeHtml(level.dayLabel)}</span>
+        <span class="rr-car-medal ${cleared ? 'gold' : ''}"><span class="rr-car-level">${
+          levelNumber
+            ? `<small>LV</small><b>${levelNumber}</b>`
+            : SVG_ICONS.create
+        }</span></span>
+        ${status}
+        <span class="rr-car-region">${escapeHtml(region)}</span>
+        <span class="rr-car-clones" title="${clones} clone slot${clones === 1 ? '' : 's'}">${SVG_ICONS.ghost.repeat(clones)}</span>
       </div>
       <div class="rr-car-body">
         <h3>${escapeHtml(level.title)}</h3>
         <p class="rr-car-sub">${escapeHtml(level.subtitle)}</p>
+        <div class="rr-car-mechs">
+          <span class="rr-car-tier t${tier}" title="Difficulty"><span class="rr-car-bars">${tierBars}</span>${DIFFICULTY_TIERS[tier] ?? ''}</span>
+          ${mechanics}
+        </div>
         <div class="rr-car-foot">
-          <span class="rr-car-stars ${stars > 0 ? 'earned' : ''}">${starStr}</span>
-          <button type="button" class="rr-btn-small-gold rr-car-play">${SVG_ICONS.play}<span>Play</span></button>
+          <div class="rr-car-score">
+            <span class="rr-car-stars" aria-label="${stars} of 3 stars">${starSockets}</span>
+            <small class="rr-car-best">${scoreLine}</small>
+          </div>
+          <button type="button" class="rr-car-play">${SVG_ICONS.play}<span>Play</span></button>
         </div>
       </div>
     `;
@@ -1338,13 +1467,14 @@ export class GameUI {
     const sizeCards = (): void => {
       const layout = getStageLayout();
       const compact = document.documentElement.classList.contains('rr-compact');
-      const bodyHeight = compact ? 86 : 122;
+      const body = cards[index]?.querySelector<HTMLElement>('.rr-car-body');
+      const bodyHeight = body?.offsetHeight || (compact ? 112 : 168);
       const trackHeight = track.clientHeight || layout.stageHeight * 0.5;
       cardWidth = Math.round(
         Math.max(
           180,
           Math.min(
-            340,
+            372,
             layout.stageWidth * 0.36,
             (trackHeight - bodyHeight - 16) * 2.1
           )
