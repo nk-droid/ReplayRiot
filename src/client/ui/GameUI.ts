@@ -13,7 +13,7 @@ import {
   EDITOR_TITLE_MAX,
   type EditorColor,
 } from '../../shared/editor';
-import { ghostDelayTicks } from '../../shared/bosses';
+import { bossPhaseAt, type BossDef } from '../../shared/bosses';
 import { LEVELS, type LevelDef } from '../../shared/levels';
 import { ticksToMs, type SimulationState } from '../../shared/simulation';
 import {
@@ -23,6 +23,7 @@ import {
 } from '../../shared/tutorial';
 import { getStageLayout, onStageLayout, requestStageLayout } from '../layout';
 import {
+  bossPowerPreviewDataUrls,
   bossPreviewDataUrls,
   relicPreviewDataUrls,
   skinPreviewDataUrls,
@@ -311,7 +312,9 @@ export class GameUI {
   // Live HUD elements
   private clonePillsEl: HTMLElement;
   private timerEl: HTMLElement;
-  private bossChipEl: HTMLElement;
+  private bossBarEl: HTMLElement;
+  private bossBarFor: string | null = null;
+  private bossBarState = '';
   private muteBtnEl: HTMLButtonElement;
   private recordCloneBtnEl: HTMLButtonElement;
   private switchHintBannerEl: HTMLElement;
@@ -397,11 +400,6 @@ export class GameUI {
     const rightGroup = document.createElement('div');
     rightGroup.className = 'rr-top-actions';
 
-    // Boss chambers: who is bending your clones (pulses while they are held)
-    this.bossChipEl = document.createElement('div');
-    this.bossChipEl.className = 'rr-boss-chip hidden';
-    rightGroup.appendChild(this.bossChipEl);
-
     this.timerEl = document.createElement('div');
     this.timerEl.className = 'rr-timer-pill';
     this.timerEl.textContent = '00:00.0';
@@ -441,6 +439,12 @@ export class GameUI {
     homeBtn.setAttribute('aria-label', 'Home');
     homeBtn.addEventListener('click', () => this.openChambersPage());
     rightGroup.appendChild(homeBtn);
+
+    // Boss chambers: the boss bar sits between the run controls and the
+    // timer — its seals break as clones hold the exit switches.
+    this.bossBarEl = document.createElement('div');
+    this.bossBarEl.className = 'rr-boss-bar hidden';
+    topBar.appendChild(this.bossBarEl);
 
     topBar.appendChild(rightGroup);
     this.root.appendChild(topBar);
@@ -650,10 +654,25 @@ export class GameUI {
     }
     this.refreshCoach();
     const boss = lvl.boss?.boss;
-    this.bossChipEl.classList.toggle('hidden', !boss || editing);
-    if (boss) {
-      this.bossChipEl.innerHTML = `${SVG_ICONS.skull}<span>${escapeHtml(boss.name)}</span>`;
-      this.bossChipEl.title = `${boss.name}: ${boss.powerText}`;
+    this.bossBarEl.classList.toggle('hidden', !boss || editing);
+    if (boss && this.bossBarFor !== lvl.id) {
+      this.bossBarFor = lvl.id;
+      this.bossBarState = '';
+      const seals =
+        lvl.exit.requiredSwitchIds.length + (lvl.exit.requiresKey ? 1 : 0);
+      const portrait = bossPreviewDataUrls[boss.id];
+      this.bossBarEl.title = `${boss.name}: ${boss.powerText}`;
+      this.bossBarEl.innerHTML = `
+        ${portrait ? `<img class="rr-boss-bar-portrait" src="${portrait}" alt="" />` : ''}
+        <div class="rr-boss-bar-info">
+          <div class="rr-boss-bar-top">
+            <strong>${escapeHtml(boss.name)}</strong>
+            <span class="rr-boss-bar-status"></span>
+          </div>
+          <div class="rr-boss-bar-seals">${'<i class="on"></i>'.repeat(seals)}</div>
+        </div>`;
+    } else if (!boss) {
+      this.bossBarFor = null;
     }
     // Bars may have changed size (editor ↔ play): refit the canvas.
     requestStageLayout();
@@ -699,10 +718,7 @@ export class GameUI {
 
   public updateLiveFrame(sim: SimulationState, elapsedMs: number): void {
     this.timerEl.textContent = formatTimeMs(elapsedMs);
-    this.bossChipEl.classList.toggle(
-      'holding',
-      sim.ghosts.length > 0 && sim.tick < ghostDelayTicks(sim.level.boss)
-    );
+    this.updateBossBar(sim);
 
     // Highlight Record Clone button when player is holding a switch
     const playerOnSwitch = playerSwitchId(sim) !== null;
@@ -720,6 +736,74 @@ export class GameUI {
       'hidden',
       !canRecord || gameController.mode === 'tutorial'
     );
+  }
+
+  /** Boss bar: what the boss is doing right now and which seals still stand. */
+  private updateBossBar(sim: SimulationState): void {
+    const placement = sim.level.boss;
+    if (!placement) return;
+    const p = placement.boss.power;
+    const phase = bossPhaseAt(placement, sim.tick);
+    const secs = (ticks: number): string => (ticks / 60).toFixed(1);
+    let state = 'calm';
+    let status: string;
+    if (sim.status === 'escaped') {
+      state = 'defeated';
+      status = 'Defeated!';
+    } else if (sim.exitUnlocked) {
+      state = 'vulnerable';
+      status = 'Seals broken · escape!';
+    } else if (phase.kind === 'opening' && sim.ghosts.length > 0) {
+      state = 'opening';
+      status = `Holding clones · ${secs(phase.ticksLeft)}s`;
+    } else if (phase.kind === 'stop') {
+      state = 'stop';
+      status = `TIME STOP · ${secs(phase.ticksLeft)}s`;
+    } else if (phase.kind === 'windup') {
+      state = 'windup';
+      status = `Time stop in ${secs(phase.ticksLeft)}s`;
+    } else {
+      const toStop =
+        phase.kind === 'calm'
+          ? phase.ticksToWindup + p.windupTicks
+          : phase.ticksLeft + p.pulseEveryTicks - p.pulseHoldTicks;
+      status = `Time stop in ${secs(toStop)}s`;
+    }
+
+    const intact = [
+      ...sim.level.exit.requiredSwitchIds.map((id) => !sim.activeSwitches[id]),
+      ...(sim.level.exit.requiresKey ? [!sim.keyCollected] : []),
+    ];
+    const key = `${state}|${status}|${intact.map(Number).join('')}`;
+    if (key === this.bossBarState) return;
+    this.bossBarState = key;
+    this.bossBarEl.className = `rr-boss-bar state-${state}`;
+    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
+    if (statusEl) statusEl.textContent = status;
+    this.bossBarEl
+      .querySelectorAll('.rr-boss-bar-seals i')
+      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
+  }
+
+  /** Boss title card when you enter a boss chamber. */
+  public showBossIntro(boss: BossDef): void {
+    this.root.querySelector('.rr-boss-intro')?.remove();
+    const portrait =
+      bossPowerPreviewDataUrls[boss.id] ?? bossPreviewDataUrls[boss.id];
+    const intro = document.createElement('div');
+    intro.className = 'rr-boss-intro';
+    intro.innerHTML = `
+      <div class="rr-boss-intro-band">
+        ${portrait ? `<img src="${portrait}" alt="" />` : ''}
+        <div class="rr-boss-intro-text">
+          <span class="rr-boss-intro-kicker">${SVG_ICONS.skull}Boss</span>
+          <h2>${escapeHtml(boss.name)}</h2>
+          <p class="rr-boss-intro-epithet">${escapeHtml(boss.epithet)}</p>
+          <p class="rr-boss-intro-power">${escapeHtml(boss.powerText)}</p>
+        </div>
+      </div>`;
+    this.root.appendChild(intro);
+    window.setTimeout(() => intro.remove(), 2400);
   }
 
   private dismissModal(e?: MouseEvent): void {

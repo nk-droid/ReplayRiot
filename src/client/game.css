@@ -3796,48 +3796,269 @@ button {
   text-transform: uppercase;
 }
 
-.rr-boss-chip {
-  display: inline-flex;
+/* Boss bar: portrait, name, live status and the exit seals as a health bar. */
+.rr-boss-bar {
+  --boss: #ff6f8c;
+  flex: 0 1 320px;
+  min-width: 0;
+  margin: 0 auto;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 12px;
+  gap: 8px;
+  height: 42px;
+  padding: 0 12px 0 4px;
   border-radius: 999px;
-  background: rgba(46, 8, 24, 0.9);
-  border: 1px solid rgba(255, 111, 140, 0.6);
-  color: #ffb3c1;
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: 0.04em;
+  background: linear-gradient(
+    180deg,
+    rgba(58, 10, 30, 0.92),
+    rgba(26, 6, 18, 0.92)
+  );
+  border: 1px solid color-mix(in srgb, var(--boss) 70%, transparent);
+  box-shadow:
+    0 6px 18px rgba(5, 2, 20, 0.45),
+    0 0 14px color-mix(in srgb, var(--boss) 30%, transparent);
+  pointer-events: auto;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.rr-boss-bar.state-opening {
+  --boss: #ffd166;
+}
+
+.rr-boss-bar.state-windup,
+.rr-boss-bar.state-stop {
+  --boss: #7fe7ff;
+}
+
+.rr-boss-bar.state-stop {
+  animation: rrBossBarPulse 0.5s ease-in-out infinite;
+}
+
+.rr-boss-bar.state-vulnerable {
+  --boss: #ff4d79;
+  animation: rrBossBarPulse 0.7s ease-in-out infinite;
+}
+
+.rr-boss-bar.state-defeated {
+  --boss: #5cf2c7;
+}
+
+@keyframes rrBossBarPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 6px color-mix(in srgb, var(--boss) 30%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 22px color-mix(in srgb, var(--boss) 85%, transparent);
+  }
+}
+
+.rr-boss-bar-portrait {
+  flex-shrink: 0;
+  height: 36px;
+  width: 36px;
+  object-fit: cover;
+  object-position: center 18%;
+  border-radius: 50%;
+  border: 2px solid var(--boss);
+  background: rgba(8, 4, 22, 0.8);
+}
+
+.rr-boss-bar-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rr-boss-bar-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
   white-space: nowrap;
 }
 
-.rr-boss-chip .rr-svg-icon {
-  width: 15px;
-  height: 15px;
+.rr-boss-bar-top strong {
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ffe0e7;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.rr-boss-chip.holding {
-  animation: rrBossHolding 0.8s ease-in-out infinite;
+.rr-boss-bar-status {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--boss);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-@keyframes rrBossHolding {
-  0%,
-  100% {
-    box-shadow: 0 0 0 rgba(255, 60, 100, 0);
-  }
-  50% {
-    box-shadow: 0 0 16px rgba(255, 60, 100, 0.75);
-  }
+.rr-boss-bar-seals {
+  display: flex;
+  gap: 3px;
+  height: 7px;
 }
 
-.rr-compact .rr-boss-chip {
-  height: 30px;
-  padding: 0 9px;
+.rr-boss-bar-seals i {
+  flex: 1;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  transition: background 0.2s ease;
 }
 
-.rr-compact .rr-boss-chip span {
+.rr-boss-bar-seals i.on {
+  background: linear-gradient(90deg, #ff4d79, #ff8a5c);
+  box-shadow: 0 0 6px rgba(255, 77, 121, 0.6);
+}
+
+.rr-compact .rr-boss-bar {
+  flex: 0 1 120px;
+  height: 34px;
+  gap: 6px;
+  padding: 0 10px 0 2px;
+}
+
+.rr-compact .rr-boss-bar-portrait {
+  height: 28px;
+  width: 28px;
+}
+
+.rr-compact .rr-boss-bar-top {
   display: none;
+}
+
+/* Title card when you enter a boss chamber. */
+.rr-boss-intro {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(10, 2, 12, 0.55) 0%,
+    rgba(10, 2, 12, 0) 70%
+  );
+  animation: rrBossIntroFade 2.4s ease forwards;
+}
+
+.rr-boss-intro-band {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  padding: 14px 8% 14px 6%;
+  background: linear-gradient(
+    90deg,
+    rgba(120, 10, 45, 0) 0%,
+    rgba(120, 10, 45, 0.92) 18%,
+    rgba(70, 8, 50, 0.92) 82%,
+    rgba(70, 8, 50, 0) 100%
+  );
+  border-top: 2px solid rgba(255, 111, 140, 0.8);
+  border-bottom: 2px solid rgba(255, 111, 140, 0.8);
+  justify-content: center;
+  animation: rrBossIntroBand 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+.rr-boss-intro-band img {
+  height: 150px;
+  width: auto;
+  margin: -40px 0 -20px;
+  filter: drop-shadow(0 0 18px rgba(127, 231, 255, 0.6));
+}
+
+.rr-boss-intro-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 420px;
+}
+
+.rr-boss-intro-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #ff9eb1;
+}
+
+.rr-boss-intro-text h2 {
+  font-size: 34px;
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  text-shadow:
+    0 3px 0 rgba(0, 0, 0, 0.45),
+    0 0 22px rgba(255, 77, 121, 0.7);
+}
+
+.rr-boss-intro-epithet {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #ffd166;
+}
+
+.rr-boss-intro-power {
+  margin-top: 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ffe0e7;
+}
+
+.rr-compact .rr-boss-intro-band img {
+  height: 104px;
+  margin: -24px 0 -12px;
+}
+
+.rr-compact .rr-boss-intro-text h2 {
+  font-size: 24px;
+}
+
+@keyframes rrBossIntroFade {
+  0%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes rrBossIntroBand {
+  0% {
+    transform: translateX(-60%) skewX(-12deg);
+    opacity: 0;
+  }
+  14% {
+    transform: translateX(0) skewX(0);
+    opacity: 1;
+  }
+  86% {
+    transform: translateX(0) skewX(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(40%) skewX(-8deg);
+    opacity: 0;
+  }
 }
 
 .rr-result-chip.boss {
@@ -3848,7 +4069,9 @@ button {
 
 @media (prefers-reduced-motion: reduce) {
   .rr-car-boss,
-  .rr-boss-chip.holding {
+  .rr-boss-bar,
+  .rr-boss-intro,
+  .rr-boss-intro-band {
     animation: none;
   }
 }

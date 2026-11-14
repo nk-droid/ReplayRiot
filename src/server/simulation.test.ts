@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { INPUT_NONE, INPUT_RIGHT } from '../shared/api';
-import { ghostDelayTicks } from '../shared/bosses';
+import { INPUT_LEFT, INPUT_NONE, INPUT_RIGHT } from '../shared/api';
+import { clonesFrozenAt } from '../shared/bosses';
 import { getLevelById, LEVELS, type LevelDef } from '../shared/levels';
 import {
   buildGhostRunFromState,
@@ -38,30 +38,48 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
     assert.equal(sim2.ghosts[0]!.y, finalYAttempt1);
   });
 
-  void it('lets a boss hold clones at spawn before their recording replays', () => {
+  void it('lets a boss freeze clones without changing the run they replay', () => {
     const level = getLevelById('archive-relay');
-    const delay = ghostDelayTicks(level.boss);
-    assert.equal(level.boss?.boss.id, 'lagwarden');
-    assert.ok(delay > 0);
+    const boss = level.boss;
+    assert.equal(boss?.boss.id, 'lagwarden');
+    if (!boss) return;
+    const p = boss.boss.power;
+
+    // Opening hold, then a time-stop at the end of every pulse cycle.
+    const firstStop = p.openingHoldTicks + p.pulseEveryTicks - p.pulseHoldTicks;
+    assert.equal(clonesFrozenAt(boss, 0), true);
+    assert.equal(clonesFrozenAt(boss, p.openingHoldTicks - 1), true);
+    assert.equal(clonesFrozenAt(boss, p.openingHoldTicks), false);
+    assert.equal(clonesFrozenAt(boss, firstStop - 1), false);
+    assert.equal(clonesFrozenAt(boss, firstStop), true);
+    assert.equal(clonesFrozenAt(boss, firstStop + p.pulseHoldTicks), false);
+    assert.equal(clonesFrozenAt(undefined, 0), false);
+
+    // Record a back-and-forth run without the boss (it stays on the start ledge).
     const plain: LevelDef = { ...level };
     delete plain.boss;
-
     const recording = createInitialSimulation(plain, []);
-    for (let i = 0; i < 30; i += 1) {
-      stepSimulation(recording, INPUT_RIGHT);
+    const length = 480;
+    for (let i = 0; i < length; i += 1) {
+      stepSimulation(recording, Math.floor(i / 25) % 2 === 0 ? INPUT_RIGHT : INPUT_LEFT);
     }
     const ghost = buildGhostRunFromState(recording, '[BOT] Tester', 1);
 
+    // Under the boss the clone is held, frozen by time-stops, then finishes
+    // exactly where the recording did.
     const held = createInitialSimulation(level, [ghost]);
-    for (let i = 0; i < delay; i += 1) {
+    for (let i = 0; i < p.openingHoldTicks; i += 1) {
       stepSimulation(held, INPUT_NONE);
     }
     assert.equal(held.ghosts[0]!.x, level.spawn.x, 'Clone waits at spawn while held');
-
-    for (let i = 0; i < 30; i += 1) {
+    let frozenTicks = 0;
+    while (held.ghostClock < length) {
+      if (clonesFrozenAt(boss, held.tick)) frozenTicks += 1;
       stepSimulation(held, INPUT_NONE);
     }
-    assert.equal(held.ghosts[0]!.x, recording.player.x, 'Then replays the exact same run');
+    assert.ok(frozenTicks >= p.pulseHoldTicks, 'At least one time-stop landed mid-run');
+    assert.equal(held.ghosts[0]!.x, recording.player.x, 'Same final x as the recording');
+    assert.equal(held.ghosts[0]!.y, recording.player.y, 'Same final y as the recording');
   });
 
   void it('unlocks exit portal and disables security laser when a ghost holds a switch', () => {

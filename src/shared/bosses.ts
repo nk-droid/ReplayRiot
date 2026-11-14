@@ -1,12 +1,23 @@
 /**
  * Boss chambers: a boss bends how clones replay. Every power is a pure rule
- * over the tick count and recorded inputs, so runs stay deterministic and the
- * server can still verify each escape by replaying it.
+ * over the tick count, so runs stay deterministic and the server can still
+ * verify each escape by replaying it.
  */
 export type BossPower = {
-  /** Clones are held at spawn this many ticks before their recording starts. */
-  kind: 'ghost-delay';
-  ticks: number;
+  /**
+   * Freezes every clone: once at the start, then in timed pulses. A frozen
+   * clone holds its exact position and its recording pauses, so it replays
+   * the same run, only later. It keeps holding any switch it stands on.
+   */
+  kind: 'clone-freeze';
+  /** Clones are frozen this many ticks before their recording starts. */
+  openingHoldTicks: number;
+  /** After the opening hold, a time-stop lands once every this many ticks… */
+  pulseEveryTicks: number;
+  /** …and freezes clones for this many ticks. */
+  pulseHoldTicks: number;
+  /** Warning before each time-stop (presentation only). */
+  windupTicks: number;
 };
 
 export type BossDef = {
@@ -32,13 +43,63 @@ export const LAGWARDEN: BossDef = {
   id: 'lagwarden',
   name: 'The Lagwarden',
   epithet: 'Jailer of the Archives',
-  powerText: 'Holds every clone at the start for 1.5s before it moves.',
-  power: { kind: 'ghost-delay', ticks: 90 },
+  powerText:
+    'Holds your clones for 1.5s at the start, then stops time every 5s, freezing them for 1s.',
+  power: {
+    kind: 'clone-freeze',
+    openingHoldTicks: 90,
+    pulseEveryTicks: 300,
+    pulseHoldTicks: 60,
+    windupTicks: 60,
+  },
   sheetUrl: 'assets/bosses/lagwarden.jpg',
 };
 
-/** Ticks clones wait at spawn before replaying (0 outside boss chambers). */
-export const ghostDelayTicks = (
-  placement: BossPlacement | undefined
-): number =>
-  placement?.boss.power.kind === 'ghost-delay' ? placement.boss.power.ticks : 0;
+/** What the boss is doing on a given tick (progress runs 0 → 1). */
+export type BossPhase =
+  | { kind: 'opening'; progress: number; ticksLeft: number }
+  | { kind: 'calm'; ticksToWindup: number }
+  | { kind: 'windup'; progress: number; ticksLeft: number }
+  | { kind: 'stop'; progress: number; ticksLeft: number };
+
+export const bossPhaseAt = (
+  placement: BossPlacement,
+  tick: number
+): BossPhase => {
+  const p = placement.boss.power;
+  if (tick < p.openingHoldTicks) {
+    return {
+      kind: 'opening',
+      progress: tick / p.openingHoldTicks,
+      ticksLeft: p.openingHoldTicks - tick,
+    };
+  }
+  const cycle = (tick - p.openingHoldTicks) % p.pulseEveryTicks;
+  const stopAt = p.pulseEveryTicks - p.pulseHoldTicks;
+  const windupAt = Math.max(0, stopAt - p.windupTicks);
+  if (cycle >= stopAt) {
+    return {
+      kind: 'stop',
+      progress: (cycle - stopAt) / p.pulseHoldTicks,
+      ticksLeft: p.pulseEveryTicks - cycle,
+    };
+  }
+  if (cycle >= windupAt) {
+    return {
+      kind: 'windup',
+      progress: (cycle - windupAt) / Math.max(1, stopAt - windupAt),
+      ticksLeft: stopAt - cycle,
+    };
+  }
+  return { kind: 'calm', ticksToWindup: windupAt - cycle };
+};
+
+/** True on ticks when a boss holds every clone still (never outside boss chambers). */
+export const clonesFrozenAt = (
+  placement: BossPlacement | undefined,
+  tick: number
+): boolean => {
+  if (!placement) return false;
+  const phase = bossPhaseAt(placement, tick).kind;
+  return phase === 'opening' || phase === 'stop';
+};

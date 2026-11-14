@@ -8,7 +8,7 @@ import {
   type InputBitmask,
   type SkinId,
 } from './api';
-import { ghostDelayTicks } from './bosses';
+import { clonesFrozenAt } from './bosses';
 import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
@@ -80,6 +80,8 @@ export type SimulationState = {
   player: ActorState;
   ghosts: ActorState[];
   ghostRuns: GhostRun[];
+  /** How far clones are through their recordings (a boss can pause them). */
+  ghostClock: number;
   recordedInputs: InputBitmask[];
   recordedKeyframes: GhostKeyframe[];
   activeSwitches: Record<string, boolean>;
@@ -178,6 +180,7 @@ export const createInitialSimulation = (
     player,
     ghosts,
     ghostRuns,
+    ghostClock: 0,
     recordedInputs: [],
     recordedKeyframes: [{ tick: 0, x: level.spawn.x, y: level.spawn.y }],
     activeSwitches,
@@ -398,17 +401,20 @@ export const stepSimulation = (
     isPlatformSolid(p, state.activeSwitches)
   );
 
-  // Step all ghosts using their recorded input timeline (boss chambers can
-  // hold them at spawn for a while before their recording starts).
-  const ghostTick = state.tick - ghostDelayTicks(level.boss);
-  for (let i = 0; i < state.ghosts.length; i += 1) {
-    const ghost = state.ghosts[i]!;
-    const run = state.ghostRuns[i];
-    const ghostInput =
-      run && ghostTick >= 0 && ghostTick < run.inputs.length
-        ? (run.inputs[ghostTick] ?? INPUT_NONE)
-        : INPUT_NONE;
-    stepActorPhysics(ghost, ghostInput, solidPlatforms, state.crates);
+  // Step all ghosts along their recorded input timeline. A boss can freeze
+  // them: frozen clones hold their exact state and their recording pauses,
+  // so they replay the same run, only later.
+  if (!clonesFrozenAt(level.boss, state.tick)) {
+    for (let i = 0; i < state.ghosts.length; i += 1) {
+      const ghost = state.ghosts[i]!;
+      const run = state.ghostRuns[i];
+      const ghostInput =
+        run && state.ghostClock < run.inputs.length
+          ? (run.inputs[state.ghostClock] ?? INPUT_NONE)
+          : INPUT_NONE;
+      stepActorPhysics(ghost, ghostInput, solidPlatforms, state.crates);
+    }
+    state.ghostClock += 1;
   }
 
   // Step live player
@@ -748,11 +754,15 @@ export const ghostDoesUsefulWork = (
   const sim = createInitialSimulation(level, [ghost]);
   // Spectator mode: the live player stays inert at spawn so only the ghost acts.
   sim.player.alive = false;
-  const settleTicks = Math.min(
-    ghost.inputs.length + ghostDelayTicks(level.boss) + 90,
-    MAX_RUN_TICKS
-  );
-  for (let i = 0; i < settleTicks && sim.status === 'running'; i += 1) {
+  // Let the recording finish (a boss may pause it), then settle briefly.
+  const settleClock = ghost.inputs.length + 90;
+  for (
+    let i = 0;
+    i < MAX_RUN_TICKS &&
+    sim.status === 'running' &&
+    sim.ghostClock < settleClock;
+    i += 1
+  ) {
     stepSimulation(sim, INPUT_NONE);
   }
   if (sim.status !== 'running') return false;

@@ -431,7 +431,7 @@ export const LEVEL_SOLUTIONS: Record<string, LevelSolutionScript> = {
         actions: [
           // The Lagwarden holds clone 1, so wait for the laser to drop first.
           { kind: 'runTo', x: 195 },
-          { kind: 'waitForSwitch', switchId: 'sw-t4-1', maxTicks: 420 },
+          { kind: 'waitForSwitch', switchId: 'sw-t4-1', maxTicks: 600 },
           { kind: 'jumpTo', x: 350 },
           { kind: 'runTo', x: 492, stopOnSwitch: 'sw-t4-2' },
           { kind: 'wait', ticks: 20 },
@@ -440,7 +440,7 @@ export const LEVEL_SOLUTIONS: Record<string, LevelSolutionScript> = {
     ],
     finalPlayer: [
       { kind: 'runTo', x: 195 },
-      { kind: 'waitForSwitch', switchId: 'sw-t4-1', maxTicks: 420 },
+      { kind: 'waitForSwitch', switchId: 'sw-t4-1', maxTicks: 600 },
       { kind: 'jumpTo', x: 350 },
       { kind: 'runTo', x: 435 },
       { kind: 'jumpTo', x: 505 },

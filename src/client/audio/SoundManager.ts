@@ -80,6 +80,31 @@ export class SoundManager {
     this.playTone(392, 784, 0.24, 'triangle', 0.12, 0.12);
   }
 
+  /** A boss winds up: one dry clock tick. */
+  public playClockTick(): void {
+    this.playTone(1800, 1400, 0.03, 'square', 0.05, 0);
+  }
+
+  /** Time stops: a deep falling sweep with a glassy shimmer. */
+  public playTimeStop(): void {
+    this.playTone(520, 70, 0.55, 'sawtooth', 0.09, 0);
+    this.playTone(1320, 990, 0.35, 'sine', 0.05, 0.02);
+  }
+
+  /** A seal breaks and the boss flinches. */
+  public playBossHit(): void {
+    this.playTone(160, 60, 0.22, 'square', 0.1, 0);
+    this.playTone(520, 260, 0.16, 'triangle', 0.08, 0.03);
+  }
+
+  /** The boss shatters: falling crash into a bright rising chord. */
+  public playBossDefeat(): void {
+    this.playTone(300, 40, 0.6, 'sawtooth', 0.1, 0);
+    this.playTone(523.25, 1046.5, 0.4, 'triangle', 0.1, 0.25);
+    this.playTone(659.25, 1318.5, 0.45, 'triangle', 0.09, 0.35);
+    this.playTone(783.99, 1567.98, 0.55, 'sine', 0.09, 0.45);
+  }
+
   public playKeyPickup(): void {
     this.playTone(783.99, 987.77, 0.1, 'sine', 0.15, 0);
     this.playTone(987.77, 1318.5, 0.12, 'sine', 0.15, 0.07);

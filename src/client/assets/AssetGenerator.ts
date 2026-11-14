@@ -358,6 +358,48 @@ let cachedWalkwaySlabCanvas: HTMLCanvasElement | null = null;
 export const skinPreviewDataUrls: Partial<Record<SkinId, string>> = {};
 /** Boss portraits (front pose) for cards and the briefing, by boss id. */
 export const bossPreviewDataUrls: Record<string, string> = {};
+/** Boss power-pose portraits (title card), by boss id. */
+export const bossPowerPreviewDataUrls: Record<string, string> = {};
+
+/**
+ * A soft rim-light halo in the shape of a sprite: the silhouette is filled
+ * with one colour and stamped in a ring of offsets (works without canvas
+ * filters, which older WebViews lack).
+ */
+const buildGlowCanvas = (
+  src: HTMLCanvasElement,
+  color: string,
+  radius: number
+): HTMLCanvasElement => {
+  const pad = radius * 2;
+  const silhouette = document.createElement('canvas');
+  silhouette.width = src.width;
+  silhouette.height = src.height;
+  const sctx = silhouette.getContext('2d');
+  const out = document.createElement('canvas');
+  out.width = src.width + pad * 2;
+  out.height = src.height + pad * 2;
+  const octx = out.getContext('2d');
+  if (!sctx || !octx) return out;
+  sctx.drawImage(src, 0, 0);
+  sctx.globalCompositeOperation = 'source-in';
+  sctx.fillStyle = color;
+  sctx.fillRect(0, 0, src.width, src.height);
+
+  const rings = [radius, radius * 0.6, radius * 0.3];
+  for (const r of rings) {
+    for (let i = 0; i < 12; i += 1) {
+      const a = (i / 12) * Math.PI * 2;
+      octx.globalAlpha = 0.09;
+      octx.drawImage(
+        silhouette,
+        pad + Math.cos(a) * r,
+        pad + Math.sin(a) * r
+      );
+    }
+  }
+  return out;
+};
 
 /**
  * Cuts one pose out of a turnaround sheet (poses side by side in equal
@@ -444,13 +486,22 @@ export const createTextureSteps = (scene: Phaser.Scene): TextureStep[] => {
           if (!sheet) continue;
           const idle = extractTurnaroundPose(sheet, 0, 5);
           const power = extractTurnaroundPose(sheet, 4, 5);
-          if (!scene.textures.exists(`boss-${boss.id}-idle`)) {
-            scene.textures.addCanvas(`boss-${boss.id}-idle`, idle);
-          }
-          if (!scene.textures.exists(`boss-${boss.id}-power`)) {
-            scene.textures.addCanvas(`boss-${boss.id}-power`, power);
+          const textures: Array<[string, HTMLCanvasElement]> = [
+            [`boss-${boss.id}-idle`, idle],
+            [`boss-${boss.id}-power`, power],
+            [`boss-${boss.id}-idle-glow`, buildGlowCanvas(idle, '#c77dff', 16)],
+            [
+              `boss-${boss.id}-power-glow`,
+              buildGlowCanvas(power, '#7fe7ff', 18),
+            ],
+          ];
+          for (const [key, canvas] of textures) {
+            if (!scene.textures.exists(key)) {
+              scene.textures.addCanvas(key, canvas);
+            }
           }
           bossPreviewDataUrls[boss.id] = idle.toDataURL();
+          bossPowerPreviewDataUrls[boss.id] = power.toDataURL();
         }
       },
     },

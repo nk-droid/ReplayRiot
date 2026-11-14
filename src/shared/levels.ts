@@ -2289,7 +2289,7 @@ const ARCHETYPE_LEVELS: LevelDef[] = [
       'Clone 1 holds the cyan plate to cut the laser; clone 2 holds the amber plate for the bridge.',
       'On the final run, wait at the laser until it drops, then cross once the bridge is solid.',
     ],
-    boss: { boss: LAGWARDEN, x: 648, y: 332, height: 176 },
+    boss: { boss: LAGWARDEN, x: 646, y: 314, height: 200 },
   },
   { ...buildTier5Level(14, 0, themeAt(3), 'Foundry Crate Lift'), id: 'foundry-crate-lift' },
   { ...buildTier6Level(15, 0, themeAt(4), 'Crystal Key Vault'), id: 'crystal-key-vault' },

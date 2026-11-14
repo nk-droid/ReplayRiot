@@ -74,10 +74,11 @@ Replay Riot is a deterministic 2D time-clone puzzle-platformer built for Reddit 
 
 ### Boss chambers
 
-- **Lv 10 is a boss fight against the Lagwarden**, who holds every clone at the start for 1.5s before it replays. Your clones still do their jobs, just later than you recorded them, so the run has to be timed around the delay.
-- Boss powers live in `src/shared/bosses.ts` and are pure rules over the tick count and recorded inputs, so runs stay deterministic and the server still verifies every escape by replaying it.
-- The boss looms behind the chamber. While it holds your clones it switches to its power pose, chains them and counts down their release. The chamber card, briefing, HUD and victory screen call it out.
-- Boss art lives in `public/assets/bosses/` as five-pose turnaround sheets on #00FF00 (front, three-quarter, side, back, power). Only bosses that appear in a chamber are downloaded.
+- **Lv 10 is a boss fight against the Lagwarden.** He holds your clones for 1.5s at the start, then stops time every 5s, freezing them for 1s. A frozen clone keeps its exact position and keeps holding any switch it stands on; its recording just pauses, so it replays the same run, later. Your run has to be timed around the stops.
+- Boss powers live in `src/shared/bosses.ts` as pure rules over the tick count (clones have their own replay clock, `ghostClock`), so runs stay deterministic and the server still verifies every escape by replaying it.
+- The boss is on stage behind the chamber (`src/client/scenes/BossStage.ts`): he idles on a rotating time sigil with a rim-light aura, winds up (stopwatch charge, accelerating ticks), lands each time-stop with a shockwave, chains held clones and encases frozen ones, flinches when a seal breaks and dissolves when you escape.
+- A title card introduces the boss, and the HUD boss bar shows his status and the exit **seals** as a health bar: each switch a clone holds breaks one.
+- Boss art lives in `public/assets/bosses/` as five-pose turnaround sheets on #00FF00 (front, three-quarter, side, back, power). Sheets for bosses in use are full 2752×1536 so they stay sharp; only bosses that appear in a chamber are downloaded.
 
 ### Server-verified runs
 

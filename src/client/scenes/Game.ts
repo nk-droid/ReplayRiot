@@ -22,7 +22,6 @@ import {
   EDITOR_ROWS,
   laserFloorRow,
 } from '../../shared/editor';
-import { ghostDelayTicks } from '../../shared/bosses';
 import { WORLD_HEIGHT, WORLD_WIDTH, type LevelDef } from '../../shared/levels';
 import { canRecordInTutorial } from '../../shared/tutorial';
 import {
@@ -37,6 +36,7 @@ import {
   type CharacterVariant,
 } from '../assets/AssetGenerator';
 import { soundManager } from '../audio/SoundManager';
+import { BossStage } from './BossStage';
 import { gameController } from '../state/GameController';
 import type { GameUI } from '../ui/GameUI';
 
@@ -117,6 +117,7 @@ const levelGuardTop = (level: LevelDef): number => {
     level.exit.y - 125,
     ...level.sentinels.map((sen) => sen.y - sen.radius),
     ...(level.key ? [level.key.y - 30] : []),
+    ...(level.boss ? [level.boss.y - level.boss.height - 14] : []),
   ];
   return Phaser.Math.Clamp(Math.min(...tops) - 16, 0, WORLD_HEIGHT - 120);
 };
@@ -161,8 +162,11 @@ export class Game extends Scene {
   private ghostSprites: Phaser.GameObjects.Image[] = [];
   private sentinelSprites: Phaser.GameObjects.Image[] = [];
   private keySprite: Phaser.GameObjects.Image | null = null;
-  /** Boss chambers: the boss looming behind the level. */
-  private bossSprite: Phaser.GameObjects.Image | null = null;
+  /** Boss chambers: the boss on stage behind the level. */
+  private bossStage: BossStage | null = null;
+  /** The boss title card plays once per visit to a boss chamber. */
+  private bossIntroShownFor: string | null = null;
+  private bossIntroUntil = 0;
 
   private particles: DustParticle[] = [];
   private assistRings: AssistRing[] = [];
@@ -406,9 +410,9 @@ export class Game extends Scene {
       this.keySprite = null;
     }
 
-    if (this.bossSprite) {
-      this.bossSprite.destroy();
-      this.bossSprite = null;
+    if (this.bossStage) {
+      this.bossStage.destroy();
+      this.bossStage = null;
     }
   }
 
@@ -603,15 +607,10 @@ export class Game extends Scene {
         .setDepth(18);
     }
 
-    // 11. Boss (depth 9): looms behind the platforms, never in the way
+    // 11. Boss (depth 8–9): on stage behind the platforms, never in the way
     const boss = this.sim.level.boss;
-    const bossKey = boss ? `boss-${boss.boss.id}-idle` : '';
-    if (boss && this.textures.exists(bossKey)) {
-      this.bossSprite = this.add
-        .image(boss.x, boss.y, bossKey)
-        .setOrigin(0.5, 1)
-        .setDepth(9);
-      this.bossSprite.setScale(boss.height / this.bossSprite.height);
+    if (boss && this.textures.exists(`boss-${boss.boss.id}-idle`)) {
+      this.bossStage = new BossStage(this, boss, () => this.worldTextScale());
     }
 
     if (sharedGameUiInstance) {
@@ -695,10 +694,14 @@ export class Game extends Scene {
       return;
     }
 
+    this.maybeShowBossIntro();
+    const bossIntroPlaying = performance.now() < this.bossIntroUntil;
+
     if (
       !gameController.pausedForModal &&
       this.sim.status === 'running' &&
-      !this.replayHalted
+      !this.replayHalted &&
+      !bossIntroPlaying
     ) {
       this.accumulatorSec += clampedDeltaSec;
 
@@ -734,15 +737,6 @@ export class Game extends Scene {
         stepSimulation(this.sim, inputMask);
         gameController.onTutorialTick(this.sim);
 
-        const bossDelay = ghostDelayTicks(this.sim.level.boss);
-        if (
-          bossDelay > 0 &&
-          this.sim.tick === bossDelay &&
-          this.sim.ghosts.length > 0
-        ) {
-          this.releaseHeldClones();
-        }
-
         if (
           wasOnGround &&
           !this.sim.player.onGround &&
@@ -761,6 +755,16 @@ export class Game extends Scene {
         const assistedSwitches = this.detectGhostAssists();
 
         for (const ev of this.sim.events) {
+          // Boss chambers: every exit seal a clone (or you) takes hurts it.
+          if (
+            this.bossStage &&
+            ev.startsWith('switch-on:') &&
+            this.sim.level.exit.requiredSwitchIds.includes(
+              ev.slice('switch-on:'.length)
+            )
+          ) {
+            this.bossStage.sealBroken();
+          }
           if (
             ev.startsWith('switch-on:') &&
             !assistedSwitches.has(ev.slice('switch-on:'.length))
@@ -779,6 +783,7 @@ export class Game extends Scene {
             this.handleSimulationFailed();
           } else if (ev === 'level-escaped') {
             soundManager.playVictory();
+            this.bossStage?.defeat();
             this.playEscapeAnimation();
             this.handleSimulationEscaped();
           }
@@ -1005,8 +1010,8 @@ export class Game extends Scene {
       fx.fillCircle(mote.x, mote.y, mote.size);
     }
 
-    // 2. Ghost Dotted Trajectory Arcs (a boss can hold clones, shifting them)
-    const ghostDelay = ghostDelayTicks(level.boss);
+    // 2. Ghost Dotted Trajectory Arcs (dots a clone has already replayed are
+    // brighter; a boss can pause clones, so use their own clock)
     const relaySlot = gameController.isRelayRun() ? 0 : -1;
     for (let i = 0; i < this.sim.ghostRuns.length; i += 1) {
       const run = this.sim.ghostRuns[i]!;
@@ -1014,7 +1019,7 @@ export class Game extends Scene {
         i === relaySlot ? RELAY_TINT : i % 2 === 0 ? 0x00f5ff : 0xc77dff;
       for (let k = 0; k < run.keyframes.length; k += 1) {
         const kf = run.keyframes[k]!;
-        const isPast = kf.tick + ghostDelay <= this.sim.tick;
+        const isPast = kf.tick <= this.sim.ghostClock;
         g.fillStyle(arcColor, isPast ? 0.62 : 0.28);
         g.fillCircle(kf.x + ACTOR_WIDTH / 2, kf.y + ACTOR_HEIGHT / 2, 2.5);
       }
@@ -1321,7 +1326,17 @@ export class Game extends Scene {
     }
 
     this.drawTutorialMarker(fx, pulse);
-    this.drawBoss(fx, pulse);
+    this.bossStage?.update(
+      this.sim,
+      dtSec,
+      fx,
+      this.ghostSprites,
+      (idx) =>
+        idx === relaySlot
+          ? { alpha: 0.82, tint: RELAY_TINT }
+          : { alpha: 1, tint: null },
+      this.viewRect
+    );
     this.drawEditorOverlay();
 
     // 10b. Clone-assist rings
@@ -1461,114 +1476,6 @@ export class Game extends Scene {
     }
 
     sharedGameUiInstance?.pulseCloneSlot(ghostIdx);
-  }
-
-  /**
-   * The boss idles behind the chamber. While it holds your clones at the
-   * start it raises its power: clones dim, chains run from the boss to each
-   * of them, and a ring counts down to their release.
-   */
-  private drawBoss(fx: Phaser.GameObjects.Graphics, pulse: number): void {
-    const placement = this.sim.level.boss;
-    const sprite = this.bossSprite;
-    if (!placement || !sprite) return;
-    const delay = ghostDelayTicks(placement);
-    const holding = this.sim.ghosts.length > 0 && this.sim.tick < delay;
-
-    const key = `boss-${placement.boss.id}-${holding ? 'power' : 'idle'}`;
-    if (sprite.texture.key !== key && this.textures.exists(key)) {
-      sprite.setTexture(key);
-      sprite.setScale(placement.height / sprite.height);
-    }
-    sprite.y = placement.y + Math.sin(this.sim.tick * 0.05) * 3;
-
-    const relaySlot = gameController.isRelayRun() ? 0 : -1;
-    this.ghostSprites.forEach((gs, idx) => {
-      const base = idx === relaySlot ? 0.82 : 1;
-      gs.setAlpha(holding ? 0.45 : base);
-    });
-    if (!holding) return;
-
-    const remaining = 1 - this.sim.tick / delay;
-    const handX = placement.x;
-    const handY = placement.y - placement.height * 0.5;
-    for (const ghost of this.sim.ghosts) {
-      const gx = ghost.x + ACTOR_WIDTH / 2;
-      const gy = ghost.y + ACTOR_HEIGHT / 2;
-      const dist = Math.hypot(gx - handX, gy - handY);
-      const links = Math.max(2, Math.floor(dist / 13));
-      fx.lineStyle(1.5, 0xc77dff, 0.25 + 0.2 * pulse);
-      fx.lineBetween(handX, handY, gx, gy);
-      for (let k = 1; k < links; k += 1) {
-        const t = k / links;
-        fx.lineStyle(2, k % 2 === 0 ? 0xc77dff : 0x8a7bb0, 0.85);
-        fx.strokeCircle(
-          handX + (gx - handX) * t,
-          handY + (gy - handY) * t,
-          3.2
-        );
-      }
-      fx.lineStyle(3, 0xffd166, 0.95);
-      fx.beginPath();
-      fx.arc(
-        gx,
-        gy,
-        27,
-        -Math.PI / 2,
-        -Math.PI / 2 + Math.PI * 2 * remaining,
-        false
-      );
-      fx.strokePath();
-    }
-  }
-
-  /** The boss lets the held clones go: chime, burst and a RELEASED tag. */
-  private releaseHeldClones(): void {
-    soundManager.playCloneRelease();
-    for (const ghost of this.sim.ghosts) {
-      const x = ghost.x + ACTOR_WIDTH / 2;
-      const y = ghost.y + ACTOR_HEIGHT / 2;
-      this.assistRings.push({ x, y, color: 0xc77dff, age: 0 });
-      for (let i = 0; i < 10; i += 1) {
-        const angle = (i / 10) * Math.PI * 2;
-        this.particles.push({
-          x,
-          y,
-          vx: Math.cos(angle) * 80,
-          vy: Math.sin(angle) * 80,
-          radius: 2.2,
-          alpha: 1,
-          color: i % 2 === 0 ? 0xc77dff : 0xffd166,
-        });
-      }
-    }
-    const first = this.sim.ghosts[0];
-    if (!first) return;
-    const label = this.add
-      .text(first.x + ACTOR_WIDTH / 2, first.y - 10, 'RELEASED!', {
-        fontFamily: 'Inter, system-ui, sans-serif',
-        fontSize: '13px',
-        fontStyle: '900',
-        color: '#0b0719',
-        backgroundColor: '#c77dff',
-        padding: { x: 7, y: 3 },
-      })
-      .setOrigin(0.5, 1)
-      .setDepth(42)
-      .setResolution(2)
-      .setScale(this.worldTextScale());
-    this.assistLabels.push(label);
-    this.tweens.add({
-      targets: label,
-      y: label.y - 30,
-      alpha: 0,
-      delay: 500,
-      duration: 500,
-      onComplete: () => {
-        this.assistLabels = this.assistLabels.filter((l) => l !== label);
-        label.destroy();
-      },
-    });
   }
 
   /**
@@ -1730,9 +1637,35 @@ export class Game extends Scene {
     sharedGameUiInstance?.setReplayResult({ escaped: false });
   }
 
-  /** Longer beat when a clone assist just opened the way, so it's seen. */
+  /**
+   * Longer beat when a clone assist just opened the way, or a boss is
+   * being defeated, so the moment is seen.
+   */
   private escapeHoldMs(): number {
+    if (this.bossStage) return 1700;
     return performance.now() - this.lastAssistAtMs < 1200 ? 1100 : 450;
+  }
+
+  /** Boss chambers open with a title card; the run waits until it clears. */
+  private maybeShowBossIntro(): void {
+    const boss = this.sim.level.boss;
+    if (!boss) {
+      this.bossIntroShownFor = null;
+      return;
+    }
+    if (
+      this.bossIntroShownFor === this.sim.level.id ||
+      gameController.pausedForModal ||
+      gameController.isWatchingReplay ||
+      gameController.mode !== 'play'
+    ) {
+      return;
+    }
+    this.bossIntroShownFor = this.sim.level.id;
+    this.bossIntroUntil = performance.now() + 2300;
+    soundManager.playTimeStop();
+    this.cameras.main.shake(260, 0.004);
+    sharedGameUiInstance?.showBossIntro(boss.boss);
   }
 
   private ghostVariant(idx: number, relaySlot: number): CharacterVariant {
