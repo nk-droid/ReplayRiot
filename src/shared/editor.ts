@@ -54,52 +54,52 @@ export type EditorTheme = { key: string; url: string; name: string };
 export const EDITOR_THEMES: readonly EditorTheme[] = [
   {
     key: 'clocktower-bg',
-    url: 'assets/clocktower-bg.png',
+    url: 'assets/backgrounds/moonlit-courtyard.png',
     name: 'Moonlit Courtyard',
   },
   {
     key: 'bg-bell-sanctum',
-    url: 'assets/bg-bell-sanctum.jpg',
+    url: 'assets/backgrounds/bell-sanctum.jpg',
     name: 'Bell Sanctum',
   },
   {
     key: 'bg-gearwork-foundry',
-    url: 'assets/bg-gearwork-foundry.jpg',
+    url: 'assets/backgrounds/gearwork-foundry.jpg',
     name: 'Gearwork Foundry',
   },
   {
     key: 'bg-crystal-caverns',
-    url: 'assets/bg-crystal-caverns.jpg',
+    url: 'assets/backgrounds/crystal-caverns.jpg',
     name: 'Crystal Caverns',
   },
   {
     key: 'bg-arcane-archives',
-    url: 'assets/bg-arcane-archives.jpg',
+    url: 'assets/backgrounds/arcane-archives.jpg',
     name: 'Arcane Archives',
   },
   {
     key: 'bg-starlight-observatory',
-    url: 'assets/bg-starlight-observatory.jpg',
+    url: 'assets/backgrounds/starlight-observatory.jpg',
     name: 'Observatory',
   },
   {
     key: 'bg-phantom-catacombs',
-    url: 'assets/bg-phantom-catacombs.jpg',
+    url: 'assets/backgrounds/phantom-catacombs.jpg',
     name: 'Catacombs',
   },
   {
     key: 'bg-neon-aqueduct',
-    url: 'assets/bg-neon-aqueduct.jpg',
+    url: 'assets/backgrounds/neon-aqueduct.jpg',
     name: 'Spirit Cistern',
   },
   {
     key: 'bg-rift-bridge',
-    url: 'assets/bg-rift-bridge.jpg',
+    url: 'assets/backgrounds/rift-bridge.jpg',
     name: 'Rift Bridge',
   },
   {
     key: 'bg-sovereign-throne',
-    url: 'assets/bg-sovereign-throne.jpg',
+    url: 'assets/backgrounds/sovereign-throne.jpg',
     name: 'Sovereign Throne',
   },
 ];

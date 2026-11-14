@@ -42,7 +42,7 @@ button {
       rgba(12, 6, 30, 0.02) 60%,
       rgba(10, 5, 26, 0.86) 100%
     ),
-    url('/assets/splash-hero.jpg');
+    url('/assets/ui/splash-hero.jpg');
   background-size: cover;
   background-position: center center;
   cursor: pointer;

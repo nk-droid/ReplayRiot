@@ -111,7 +111,7 @@ const HANDCRAFTED_LEVELS: LevelDef[] = [
     subtitle:
       'Your past attempt replays alongside you. Hold the switch first, then escape together!',
     bgKey: 'clocktower-bg',
-    bgAssetUrl: 'assets/clocktower-bg.png',
+    bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.png',
     maxClones: 2,
     parAttempts: 2,
     parTimeMs: 14000,
@@ -205,7 +205,7 @@ const HANDCRAFTED_LEVELS: LevelDef[] = [
     subtitle:
       'Two security lasers guard the sanctum. Coordinate your time-clones to clear the path!',
     bgKey: 'bg-bell-sanctum',
-    bgAssetUrl: 'assets/bg-bell-sanctum.jpg',
+    bgAssetUrl: 'assets/backgrounds/bell-sanctum.jpg',
     maxClones: 2,
     parAttempts: 3,
     parTimeMs: 22000,
@@ -362,7 +362,7 @@ const HANDCRAFTED_LEVELS: LevelDef[] = [
     subtitle:
       'Ascend the terraced bell-chamber by chaining switches and a laser barrier.',
     bgKey: 'bg-gearwork-foundry',
-    bgAssetUrl: 'assets/bg-gearwork-foundry.jpg',
+    bgAssetUrl: 'assets/backgrounds/gearwork-foundry.jpg',
     maxClones: 2,
     parAttempts: 3,
     parTimeMs: 24000,
@@ -503,7 +503,7 @@ const HANDCRAFTED_LEVELS: LevelDef[] = [
     subtitle:
       'Hold the circuit switch, use a second clone to distract the Spiky Sentinel, and snatch the Golden Key!',
     bgKey: 'bg-arcane-archives',
-    bgAssetUrl: 'assets/bg-arcane-archives.jpg',
+    bgAssetUrl: 'assets/backgrounds/arcane-archives.jpg',
     maxClones: 2,
     parAttempts: 3,
     parTimeMs: 26000,
@@ -619,7 +619,7 @@ const HANDCRAFTED_LEVELS: LevelDef[] = [
     subtitle:
       'Power the luminous crystal bridge from the cavern floor, then shut off the upper laser beam.',
     bgKey: 'bg-crystal-caverns',
-    bgAssetUrl: 'assets/bg-crystal-caverns.jpg',
+    bgAssetUrl: 'assets/backgrounds/crystal-caverns.jpg',
     maxClones: 2,
     parAttempts: 3,
     parTimeMs: 22000,
@@ -710,7 +710,7 @@ const HANDCRAFTED_LEVELS: LevelDef[] = [
     subtitle:
       'Scale the astral terrace to disable the starlight laser and push the crate onto the dome switch.',
     bgKey: 'bg-starlight-observatory',
-    bgAssetUrl: 'assets/bg-starlight-observatory.jpg',
+    bgAssetUrl: 'assets/backgrounds/starlight-observatory.jpg',
     maxClones: 2,
     parAttempts: 3,
     parTimeMs: 24000,
@@ -800,7 +800,7 @@ const HANDCRAFTED_LEVELS: LevelDef[] = [
     subtitle:
       'Lower the crypt barrier gate, lure the patrolling sentinel away from the key, and escape!',
     bgKey: 'bg-phantom-catacombs',
-    bgAssetUrl: 'assets/bg-phantom-catacombs.jpg',
+    bgAssetUrl: 'assets/backgrounds/phantom-catacombs.jpg',
     maxClones: 2,
     parAttempts: 3,
     parTimeMs: 25000,
@@ -877,7 +877,7 @@ const HANDCRAFTED_LEVELS: LevelDef[] = [
     subtitle:
       'Channel two cistern pressure plates to cross the glowing viaducts above the spirit-ink basin.',
     bgKey: 'bg-neon-aqueduct',
-    bgAssetUrl: 'assets/bg-neon-aqueduct.jpg',
+    bgAssetUrl: 'assets/backgrounds/neon-aqueduct.jpg',
     maxClones: 2,
     parAttempts: 3,
     parTimeMs: 24000,
@@ -976,7 +976,7 @@ const HANDCRAFTED_LEVELS: LevelDef[] = [
     subtitle:
       'Bridge the cosmic time-rift by chaining both disappearing stone causeways over spike chasms.',
     bgKey: 'bg-rift-bridge',
-    bgAssetUrl: 'assets/bg-rift-bridge.jpg',
+    bgAssetUrl: 'assets/backgrounds/rift-bridge.jpg',
     maxClones: 2,
     parAttempts: 3,
     parTimeMs: 25000,
@@ -1076,7 +1076,7 @@ const HANDCRAFTED_LEVELS: LevelDef[] = [
     subtitle:
       'Unite 3 time-clones to breach the final sanctum: stabilize the bridge, distract the sentinel, lift the gate, and claim the key!',
     bgKey: 'bg-sovereign-throne',
-    bgAssetUrl: 'assets/bg-sovereign-throne.jpg',
+    bgAssetUrl: 'assets/backgrounds/sovereign-throne.jpg',
     maxClones: 3,
     parAttempts: 4,
     parTimeMs: 32000,
@@ -1193,61 +1193,61 @@ const BIOME_THEMES: BiomeTheme[] = [
   {
     region: 'Courtyard',
     bgKey: 'clocktower-bg',
-    bgAssetUrl: 'assets/clocktower-bg.png',
+    bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.png',
     relicId: 'echo-hourglass',
   },
   {
     region: 'Bell Sanctum',
     bgKey: 'bg-bell-sanctum',
-    bgAssetUrl: 'assets/bg-bell-sanctum.jpg',
+    bgAssetUrl: 'assets/backgrounds/bell-sanctum.jpg',
     relicId: 'time-shard',
   },
   {
     region: 'Arcane Archives',
     bgKey: 'bg-arcane-archives',
-    bgAssetUrl: 'assets/bg-arcane-archives.jpg',
+    bgAssetUrl: 'assets/backgrounds/arcane-archives.jpg',
     relicId: 'arcane-grimoire',
   },
   {
     region: 'Gearwork Foundry',
     bgKey: 'bg-gearwork-foundry',
-    bgAssetUrl: 'assets/bg-gearwork-foundry.jpg',
+    bgAssetUrl: 'assets/backgrounds/gearwork-foundry.jpg',
     relicId: 'foundry-core',
   },
   {
     region: 'Crystal Caverns',
     bgKey: 'bg-crystal-caverns',
-    bgAssetUrl: 'assets/bg-crystal-caverns.jpg',
+    bgAssetUrl: 'assets/backgrounds/crystal-caverns.jpg',
     relicId: 'clockwork-key',
   },
   {
     region: 'Observatory',
     bgKey: 'bg-starlight-observatory',
-    bgAssetUrl: 'assets/bg-starlight-observatory.jpg',
+    bgAssetUrl: 'assets/backgrounds/starlight-observatory.jpg',
     relicId: 'astral-compass',
   },
   {
     region: 'Catacombs',
     bgKey: 'bg-phantom-catacombs',
-    bgAssetUrl: 'assets/bg-phantom-catacombs.jpg',
+    bgAssetUrl: 'assets/backgrounds/phantom-catacombs.jpg',
     relicId: 'phantom-lantern',
   },
   {
     region: 'Spirit Aqueduct',
     bgKey: 'bg-neon-aqueduct',
-    bgAssetUrl: 'assets/bg-neon-aqueduct.jpg',
+    bgAssetUrl: 'assets/backgrounds/neon-aqueduct.jpg',
     relicId: 'alchemical-vial',
   },
   {
     region: 'Void Causeway',
     bgKey: 'bg-rift-bridge',
-    bgAssetUrl: 'assets/bg-rift-bridge.jpg',
+    bgAssetUrl: 'assets/backgrounds/rift-bridge.jpg',
     relicId: 'starlight-lens',
   },
   {
     region: 'Sovereign Throne',
     bgKey: 'bg-sovereign-throne',
-    bgAssetUrl: 'assets/bg-sovereign-throne.jpg',
+    bgAssetUrl: 'assets/backgrounds/sovereign-throne.jpg',
     relicId: 'sovereign-crown',
   },
 ];

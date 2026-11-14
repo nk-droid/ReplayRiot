@@ -1094,7 +1094,7 @@ export class GameUI {
           <small>Map Piece</small>
         </div>
         <div class="rr-reward-item highlight">
-          <img src="${relicPreviewDataUrls[victory.level.rewardRelicId] ?? 'assets/relic-hourglass.png'}" alt="${relicInfo.name}" class="rr-relic-thumb" />
+          <img src="${relicPreviewDataUrls[victory.level.rewardRelicId] ?? 'assets/ui/relic-hourglass.png'}" alt="${relicInfo.name}" class="rr-relic-thumb" />
           <strong>${relicInfo.name}</strong>
           <small>${victory.newlyUnlockedRelic ? 'New Relic!' : 'Relic Synced'}</small>
         </div>
@@ -1866,7 +1866,7 @@ export class GameUI {
       const unlocked = profile.unlockedRelics.includes(rId);
       const meta = RELIC_META[rId];
       const relicImgUrl =
-        relicPreviewDataUrls[rId] ?? 'assets/relic-hourglass.png';
+        relicPreviewDataUrls[rId] ?? 'assets/ui/relic-hourglass.png';
       relicGrid.appendChild(
         itemCard({
           index,

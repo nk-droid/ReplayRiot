@@ -945,7 +945,7 @@ export const createTextureSteps = (scene: Phaser.Scene): TextureStep[] => {
       run: () => {
       // 8. Generate Distinct High-Res Relic Preview Icons for Victory & Collection Modals
       if (!relicPreviewDataUrls['echo-hourglass']) {
-        relicPreviewDataUrls['echo-hourglass'] = 'assets/relic-hourglass.png';
+        relicPreviewDataUrls['echo-hourglass'] = 'assets/ui/relic-hourglass.png';
       }
 
       if (!relicPreviewDataUrls['time-shard']) {
