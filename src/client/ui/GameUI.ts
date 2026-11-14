@@ -1198,13 +1198,11 @@ export class GameUI {
       closeEl.setAttribute('aria-label', 'Back to the post');
     }
 
-    const touch = getStageLayout().controls === 'touch';
     const head = document.createElement('div');
     head.className = 'rr-car-head';
     head.innerHTML = `
       <div>
         <h2 class="rr-modal-title">Choose a chamber</h2>
-        <p class="rr-modal-subtitle">${touch ? 'Swipe' : 'Use ← →'} to browse · earlier on the left, next on the right</p>
       </div>
       <div class="rr-streak-badges">
         <span class="rr-badge-Pill rr-car-count" aria-live="polite"></span>

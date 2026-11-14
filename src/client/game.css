@@ -2628,10 +2628,6 @@ button {
 }
 
 .rr-car-head .rr-modal-title {
-  margin-bottom: 2px;
-}
-
-.rr-car-head .rr-modal-subtitle {
   margin-bottom: 0;
 }
 
@@ -2825,8 +2821,7 @@ button {
   cursor: default;
 }
 
-.rr-compact .rr-chambers .rr-car-sub,
-.rr-compact .rr-car-head .rr-modal-subtitle {
+.rr-compact .rr-chambers .rr-car-sub {
   display: none;
 }
 
