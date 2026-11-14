@@ -1344,77 +1344,94 @@ button {
   padding-right: 0;
 }
 
-.rr-collection-panels {
-  display: grid;
+.rr-modal-card.wide.rr-collection {
+  max-width: 860px;
 }
 
-.rr-skin-select {
-  grid-auto-rows: 1fr;
+/* Pinned at the top (offset set in JS) so switching tabs never moves it. */
+.rr-modal-card.rr-collection.anchored {
+  align-self: flex-start;
 }
 
-.rr-skin-select .rr-skin-card {
-  --skin: #c77dff;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 14px 12px 16px;
+/* Skins and relics: one card size (five per row, so the ten relics make two
+   full rows and the skins centre), each item idling on a glowing pedestal. */
+.rr-collection .rr-skins-grid {
+  --cols: 5;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.rr-collection .rr-skins-grid > .rr-item-card {
+  width: calc((100% - (var(--cols) - 1) * 10px) / var(--cols));
+  height: 200px;
+}
+
+.rr-item-card {
+  --glow: #c77dff;
+  justify-content: flex-start;
+  gap: 5px;
+  padding: 12px 10px;
+  overflow: hidden;
   background:
     radial-gradient(
-      ellipse 80% 42% at 50% 42%,
-      color-mix(in srgb, var(--skin) 26%, transparent),
+      ellipse 75% 34% at 50% 24%,
+      color-mix(in srgb, var(--glow) 22%, transparent),
       transparent 72%
     ),
     linear-gradient(180deg, rgba(36, 21, 74, 0.92), rgba(16, 9, 36, 0.96));
 }
 
-.rr-skin-stage {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.rr-skin-figure {
+.rr-item-art {
   position: relative;
+  flex-shrink: 0;
   width: 100%;
-  padding-bottom: 8px;
+  height: 74px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 7px;
 }
 
-/* Glowing pedestal under the runner. */
-.rr-skin-figure::after {
+.rr-item-art::after {
   content: '';
   position: absolute;
   left: 50%;
   bottom: 0;
-  width: 72%;
-  height: 16px;
+  width: 58%;
+  height: 11px;
   transform: translateX(-50%);
   border-radius: 50%;
   background: radial-gradient(
     ellipse,
-    color-mix(in srgb, var(--skin) 70%, transparent) 0%,
+    color-mix(in srgb, var(--glow) 70%, transparent) 0%,
     transparent 70%
   );
 }
 
-.rr-skin-select .rr-skin-preview-img {
+.rr-item-img {
   position: relative;
   z-index: 1;
-  display: block;
-  width: 100%;
-  max-width: 160px;
-  height: auto;
-  margin: 0 auto;
-  transition: transform 0.2s ease;
+  height: 62px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.6));
+  animation: rrItemIdle 2.4s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * -0.35s);
 }
 
-/* The equipped runner idles in place. */
-.rr-skin-card.selected .rr-skin-figure .rr-skin-preview-img {
-  animation: rrSkinIdle 2.4s ease-in-out infinite;
+.rr-item-art .rr-skin-dot {
+  position: relative;
+  z-index: 1;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 8px;
+  animation: rrItemIdle 2.4s ease-in-out infinite;
 }
 
-@keyframes rrSkinIdle {
+@keyframes rrItemIdle {
   0%,
   100% {
     translate: 0 0;
@@ -1425,52 +1442,40 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rr-skin-card.selected .rr-skin-figure .rr-skin-preview-img {
+  .rr-item-img,
+  .rr-item-art .rr-skin-dot {
     animation: none;
   }
 }
 
-.rr-skin-select .rr-skin-card:hover .rr-skin-preview-img {
-  transform: translateY(-4px) scale(1.04);
+.rr-item-card strong {
+  font-size: 13px;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-.rr-skin-select .rr-skin-dot {
-  width: 64px;
-  height: 64px;
-  margin: 0 auto 12px;
+.rr-item-card p {
+  font-size: 10.5px;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-.rr-skin-select .rr-skin-card strong {
-  font-size: 14px;
+.rr-item-card > .rr-btn-small-gold,
+.rr-item-card > .rr-relic-status {
+  margin-top: auto;
+  flex-shrink: 0;
 }
 
-.rr-skin-select .rr-skin-card p {
-  font-size: 11px;
-  min-height: 2.6em;
-}
-
-/* Phones: the dialog already fills the screen, so each tab takes its own
-   height and the runners stay compact. */
-.rr-compact .rr-collection-panels > .inactive {
-  display: none;
-}
-
-.rr-compact .rr-skin-select {
-  grid-auto-rows: auto;
-}
-
-.rr-compact .rr-skin-select .rr-skin-preview-img {
-  width: auto;
-  height: 96px;
-}
-
-.rr-collection-panels > * {
-  grid-area: 1 / 1;
-}
-
-.rr-collection-panels > .inactive {
-  visibility: hidden;
-  pointer-events: none;
+.rr-compact .rr-item-card > .rr-relic-status {
+  gap: 4px;
+  font-size: 9.5px;
+  white-space: nowrap;
 }
 
 .rr-list-container {
@@ -1594,13 +1599,6 @@ button {
   opacity: 0.55;
 }
 
-.rr-skin-preview-img {
-  width: 52px;
-  height: 52px;
-  object-fit: contain;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.6));
-}
-
 .rr-skin-dot {
   width: 24px;
   height: 24px;
@@ -1616,12 +1614,6 @@ button {
   font-size: 10.5px;
   color: #c8b6ff;
   line-height: 1.3;
-}
-
-.rr-relic-card-img {
-  width: 42px;
-  height: 42px;
-  border-radius: 8px;
 }
 
 .rr-relic-status {

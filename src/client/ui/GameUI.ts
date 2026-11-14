@@ -1797,32 +1797,54 @@ export class GameUI {
 
     this.attachModalCloseButton(card);
 
-    // Skins: character-select cards that fill the panel.
-    const skinGrid = document.createElement('div');
-    skinGrid.className = 'rr-skins-grid rr-skin-select';
+    // Skins and relics share one card design and size; every item idles
+    // (bobs) on a glowing pedestal, offset per card so they don't move in sync.
+    const itemCard = (opts: {
+      index: number;
+      glow: string;
+      state: string;
+      art: string;
+      name: string;
+      desc: string;
+      foot: string;
+    }): HTMLElement => {
+      const box = document.createElement('div');
+      box.className = `rr-skin-card rr-item-card ${opts.state}`;
+      box.style.setProperty('--glow', opts.glow);
+      box.style.setProperty('--i', String(opts.index));
+      box.innerHTML = `
+        <div class="rr-item-art">${opts.art}</div>
+        <strong title="${opts.name}">${opts.name}</strong>
+        <p title="${opts.desc}">${opts.desc}</p>
+        ${opts.foot}
+      `;
+      return box;
+    };
 
-    for (const sk of SKIN_META) {
+    // Skins
+    const skinGrid = document.createElement('div');
+    skinGrid.className = 'rr-skins-grid';
+
+    SKIN_META.forEach((sk, index) => {
       const isSelected = profile.selectedSkin === sk.id;
       const previewUrl = skinPreviewDataUrls[sk.id];
-      const box = document.createElement('div');
-      box.className = `rr-skin-card ${isSelected ? 'selected' : ''}`;
-      box.style.setProperty('--skin', sk.accent);
-      const avatarHtml = previewUrl
-        ? `<img src="${previewUrl}" alt="${sk.name}" class="rr-skin-preview-img" />`
-        : `<div class="rr-skin-dot" style="background:${sk.accent}"></div>`;
-
-      box.innerHTML = `
-        <div class="rr-skin-stage"><div class="rr-skin-figure">${avatarHtml}</div></div>
-        <strong>${sk.name}</strong>
-        <p>${sk.desc}</p>
-        <button type="button" class="rr-btn-small-gold">${isSelected ? '<span>✓ Equipped</span>' : '<span>Equip</span>'}</button>
-      `;
+      const box = itemCard({
+        index,
+        glow: sk.accent,
+        state: isSelected ? 'selected' : '',
+        art: previewUrl
+          ? `<img src="${previewUrl}" alt="${sk.name}" class="rr-item-img" />`
+          : `<div class="rr-skin-dot" style="background:${sk.accent}"></div>`,
+        name: sk.name,
+        desc: sk.desc,
+        foot: `<button type="button" class="rr-btn-small-gold">${isSelected ? '<span>✓ Equipped</span>' : '<span>Equip</span>'}</button>`,
+      });
       box.addEventListener('click', () => {
         void gameController.selectSkin(sk.id);
         this.openCollectionModal('skins');
       });
       skinGrid.appendChild(box);
-    }
+    });
 
     // Relics
     const relicGrid = document.createElement('div');
@@ -1840,21 +1862,23 @@ export class GameUI {
       'alchemical-vial',
       'sovereign-crown',
     ];
-    for (const rId of relicKeys) {
+    relicKeys.forEach((rId, index) => {
       const unlocked = profile.unlockedRelics.includes(rId);
       const meta = RELIC_META[rId];
-      const box = document.createElement('div');
-      box.className = `rr-skin-card ${unlocked ? 'selected' : 'locked'}`;
       const relicImgUrl =
         relicPreviewDataUrls[rId] ?? 'assets/relic-hourglass.png';
-      box.innerHTML = `
-        <img src="${relicImgUrl}" alt="${meta.name}" class="rr-relic-card-img" />
-        <strong>${meta.name}</strong>
-        <p>${meta.desc}</p>
-        <span class="rr-relic-status">${unlocked ? '✓ Unlocked' : `${SVG_ICONS.lock}Beat level to unlock`}</span>
-      `;
-      relicGrid.appendChild(box);
-    }
+      relicGrid.appendChild(
+        itemCard({
+          index,
+          glow: unlocked ? '#ffbe0b' : '#8a7bb0',
+          state: unlocked ? 'selected' : 'locked',
+          art: `<img src="${relicImgUrl}" alt="${meta.name}" class="rr-item-img" />`,
+          name: meta.name,
+          desc: meta.desc,
+          foot: `<span class="rr-relic-status">${unlocked ? '✓ Unlocked' : `${SVG_ICONS.lock}Beat level to unlock`}</span>`,
+        })
+      );
+    });
 
     // Tabs: one category at a time, switched in place.
     const relicsFound = relicKeys.filter((id) =>
@@ -1869,7 +1893,7 @@ export class GameUI {
     }> = [
       {
         id: 'skins',
-        label: 'Runner Skins',
+        label: 'Skins',
         icon: SVG_ICONS.outfit,
         count: String(SKIN_META.length),
         panel: skinGrid,
@@ -1887,14 +1911,12 @@ export class GameUI {
     tabsRow.className = 'rr-tabs-row';
     tabsRow.setAttribute('role', 'tablist');
     const tabButtons: HTMLButtonElement[] = [];
-    const showTab = (id: 'skins' | 'relics'): void => {
-      this.collectionTab = id;
+    const showPanel = (id: 'skins' | 'relics'): void => {
       tabs.forEach((t, i) => {
         const active = t.id === id;
         tabButtons[i]?.classList.toggle('active', active);
         tabButtons[i]?.setAttribute('aria-selected', String(active));
-        t.panel.classList.toggle('inactive', !active);
-        t.panel.setAttribute('aria-hidden', String(!active));
+        t.panel.classList.toggle('hidden', !active);
       });
     };
     for (const t of tabs) {
@@ -1906,21 +1928,16 @@ export class GameUI {
       btn.addEventListener('click', () => {
         if (this.collectionTab === t.id) return;
         soundManager.playUiClick();
-        showTab(t.id);
+        this.collectionTab = t.id;
+        showPanel(t.id);
       });
       tabButtons.push(btn);
       tabsRow.appendChild(btn);
       t.panel.setAttribute('role', 'tabpanel');
     }
-    // Both panels share one cell, so the dialog keeps the taller one's size
-    // and the tabs never move when switching.
-    const panels = document.createElement('div');
-    panels.className = 'rr-collection-panels';
-    panels.appendChild(skinGrid);
-    panels.appendChild(relicGrid);
     card.appendChild(tabsRow);
-    card.appendChild(panels);
-    showTab(tab);
+    card.appendChild(skinGrid);
+    card.appendChild(relicGrid);
 
     const closeRow = document.createElement('div');
     closeRow.className = 'rr-modal-actions';
@@ -1933,6 +1950,25 @@ export class GameUI {
     card.appendChild(closeRow);
 
     this.modalContainer.appendChild(card);
+
+    // The tabs differ in height. Pin the dialog's top where the taller tab
+    // (relics) sits when centred, so the header and tabs never move; a
+    // shorter tab just ends sooner.
+    const anchorDialog = (): void => {
+      showPanel('relics');
+      card.style.marginTop = '0px';
+      const style = window.getComputedStyle(this.modalContainer);
+      const room =
+        this.modalContainer.clientHeight -
+        parseFloat(style.paddingTop) -
+        parseFloat(style.paddingBottom);
+      card.style.marginTop = `${Math.max(0, (room - card.offsetHeight) / 2)}px`;
+      showPanel(this.collectionTab);
+    };
+    card.classList.add('anchored');
+    anchorDialog();
+    const unsubscribe = onStageLayout(() => anchorDialog());
+    this.modalCleanup = unsubscribe;
   }
 
   // Modal 7: Settings Modal
