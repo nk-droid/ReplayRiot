@@ -43,7 +43,6 @@ import {
   sameInputs,
   sanitizeText,
 } from '../../shared/guards';
-import { getLevelById } from '../../shared/levels';
 import {
   buildSeedCommunityGhosts,
   buildSeedLeaderboard,
@@ -535,8 +534,8 @@ api.post('/post-victory-comment', async (c) => {
   try {
     const body = await c.req.json<PostVictoryCommentRequest>();
     const runner = await getRunner();
-    const level =
-      (await resolveLevel(sanitizeText(body.levelId, 60))) ?? getLevelById('');
+    const level = await resolveLevel(sanitizeText(body.levelId, 60));
+    if (!level) return c.json(fail('Unknown chamber'), 400);
     const stars = Math.max(0, Math.min(3, Math.round(Number(body.stars) || 0)));
     const starDisplay = '★'.repeat(stars) + '☆'.repeat(3 - stars);
     const timeSec = ((Number(body.timeMs) || 0) / 1000).toFixed(2);

@@ -26,7 +26,7 @@ Clones are solid and mortal, so every run you record is a tool:
 
 Two hazards test timing: **crumbling ledges** fall half a second after anyone (clones too) lands on them and grow back 5 seconds later, and **pulsing lasers** switch on and off by themselves, with a flicker before they fire.
 
-The campaign introduces one power per chamber, with a "New" card in the briefing, then combines them; the last chambers need three clones with different jobs, in the right order and on time. The chambers live in `src/shared/chambers.ts`. Each one is solved by the scripted solver in `presets.ts`, and a test checks that every solution needs every clone it uses.
+A chamber can introduce a power with a "New" card in its briefing (`LevelDef.teaches`). Every campaign chamber gets a scripted solution in `presets.ts`, and a test checks that each solution needs every clone it uses.
 
 ---
 
@@ -43,7 +43,7 @@ The campaign introduces one power per chamber, with a "New" card in the briefing
 
 ## Features
 
-- **19 Campaign Chambers Across 18 Backdrops:** From a one-switch tutorial (`Courtyard`) through one new clone power per chamber (echo steps in `Bell Sanctum`, stone steps in `Crystal Caverns`, short circuits in `Storm Belfry`, crumbling causeways, heavy plates, clone towers, sentinel feeding), the Lagwarden boss fight, and combination chambers up to three-clone finales (`Sovereign Throne`, `Eclipse Gate`). Backdrops that aren't preloaded load the first time their chamber opens.
+- **Campaign (being rebuilt):** the campaign is empty right now while new chambers are built (`LEVELS` in `src/shared/levels.ts`). Until then the chamber picker says so, there's no daily post, and player-made chambers, the editor and community ghosts keep working. 20 backdrops and 20 boss sheets are ready for the new chambers; backdrops that aren't preloaded load the first time their chamber opens.
 - **Deterministic 60 Hz Physics Engine (`src/shared/simulation.ts`):** Identical shared simulation logic drives client gameplay, ghost playback, replay scrubbing, and headless solvability tests.
 - **Reddit-Native Social Loops (`src/server/routes/api.ts`):**
   - Per-chamber leaderboards backed by Redis with watchable ghost + winning input replays.
@@ -61,7 +61,7 @@ The campaign introduces one power per chamber, with a "New" card in the briefing
 
 ### Daily Relay Chain (automatic)
 
-- `devvit.json → scheduler.tasks.daily-challenge` runs at 00:05 UTC: it opens today's post and freezes yesterday's board. The mod menu item and the install trigger reuse the same idempotent path, so a day never gets two posts.
+- `devvit.json → scheduler.tasks.daily-challenge` runs at 00:05 UTC: it opens today's post and freezes yesterday's board. The mod menu item and the install trigger reuse the same idempotent path, so a day never gets two posts. No post is made while no campaign chamber has room for a relay clone.
 - **The relay:** clone slot 1 on the daily is a community ghost, snapshotted at rollover. It is the most-upvoted ghost for that chamber that actually does a job when replayed alone (holds a switch, baits or feeds a sentinel, grabs the key, shorts a laser or turns to stone). Redditors rank before seeded bots, and a bot relay is the fallback. Ghosts only work on the chamber they were recorded on, so candidates are always picked per chamber. Players can swap in another ghost for that chamber via **Ghosts → Use as Relay**.
 - Only runs that include a community ghost (matched by recorded inputs) count for the daily board. Upvotes are one per Redditor per ghost.
 
@@ -73,14 +73,14 @@ The campaign introduces one power per chamber, with a "New" card in the briefing
 
 ### First 30 seconds
 
-- New players start in a guided tutorial. **R only works while standing on the switch**, then the next attempt starts immediately so they watch their clone hold the switch while they walk out. Falls retry instantly without saving a junk clone.
+- New players start in a guided tutorial once the campaign has its tutorial chamber (`clocktower-tutorial`). **R only works while standing on the switch**, then the next attempt starts immediately so they watch their clone hold the switch while they walk out. Falls retry instantly without saving a junk clone.
 
 ### Mobile & feel
 
 - **Always landscape on phones:** the Reddit app keeps its WebView in portrait, so on touch devices with a portrait viewport `src/client/layout.ts` rotates the whole stage 90°. You play with the phone held sideways. Real landscape (or rotation unlocked) needs no rotation. Phaser runs in `Scale.NONE` and the layout code sizes the canvas itself, because rotated elements report swapped sizes. Editor touches are mapped back through the rotation (`clientToGame`).
 - **Walls to the screen edges:** the canvas covers the whole screen, and the camera frames each chamber's real extent: its outer walls (or the runner's x-limits, whichever reaches further) span the screen width, and its lowest floor sits on the bottom edge. Backdrop art fills the height above. The camera only narrows the view on screens so wide that the exit, key, sentinels or spawn would leave the top edge. The editor frames its 24×13 grid the same way, keeping every row below the toolbar.
 - **Nothing docked at the bottom:** Record Clone and Full Reset sit in the top HUD next to the clone slots. On touch screens, glass ◀ ▶ and Jump float over the bottom corners. The HUD is floating pills, not a full-width bar.
-- **Main screen (after Play):** a horizontal chamber carousel. The current chamber is large in the middle (today's relay, the post's player-made chamber, or Lv 1 "Start here" for new players), with earlier chambers stacked left and later ones right. Browse by swipe (one chamber per swipe, mapped through the landscape rotation on phones), arrows, ←/→ or mouse wheel; tap a side card to centre it, and tap the centre card or press Enter to play. Picking the loaded chamber resumes it with its clones. ✕ closes the game (`exitExpandedMode`) and returns to the post's PLAY screen; Reddit only allows that from a tap, so Esc does nothing on this page. Under the carousel, one row of glass tiles holds everything else: Ghosts & Ranks, Create, Collection, How it works and Settings. Pages opened from there (and from the splash shortcuts) return to the main screen when closed. The loading screen stays up until both the sprites and the player's data are ready, then hands off straight to the first screen, so nothing flashes in between and every page shows real data (6 s fallback). Replays return to where they were started: leaderboard → leaderboard, result → result, creator's run → hints. Reddit actions (post scorecard, share clone or ghost) lock after one send, so a double tap can't post twice.
+- **Main screen (after Play):** a horizontal chamber carousel. The current chamber is large in the middle (today's relay, the post's player-made chamber, or Lv 1 "Start here" for new players), with earlier chambers stacked left and later ones right. With no chambers to show it says "No chambers yet" and points to Create. Browse by swipe (one chamber per swipe, mapped through the landscape rotation on phones), arrows, ←/→ or mouse wheel; tap a side card to centre it, and tap the centre card or press Enter to play. Picking the loaded chamber resumes it with its clones. ✕ closes the game (`exitExpandedMode`) and returns to the post's PLAY screen; Reddit only allows that from a tap, so Esc does nothing on this page. Under the carousel, one row of glass tiles holds everything else: Ghosts & Ranks, Create, Collection, How it works and Settings. Pages opened from there (and from the splash shortcuts) return to the main screen when closed. The loading screen stays up until both the sprites and the player's data are ready, then hands off straight to the first screen, so nothing flashes in between and every page shows real data (6 s fallback). Replays return to where they were started: leaderboard → leaderboard, result → result, creator's run → hints. Reddit actions (post scorecard, share clone or ghost) lock after one send, so a double tap can't post twice.
 - **Run HUD:** only run controls (clone slots, Record, Reset), the timer, chamber hints (?), sound (wide screens) and **Home**, which returns to the main screen.
 - **Compact screens** (stage ≤ 760px wide or ≤ 500px tall): Record and Reset shorten to "Record" and ↺, Home becomes an icon, and the editor's two toolbars merge into one icon row.
 - **One glass button style:** every in-game action shares the frosted-glass look of ◀ ▶ / Jump. That covers Record, Reset, the HUD buttons, the main-screen tiles, the editor tools and actions, and the carousel's arrows and close. Colour is kept only where it means something: Record has Jump's cyan rim and turns gold while you stand on a switch, gold also marks the selected tool and Publish, and Create has a gold rim. Touch controls They use `touch-action: none` and support multi-touch (hold → while tapping Jump). The tutorial says "tap Record" on touch.
@@ -91,7 +91,7 @@ The campaign introduces one power per chamber, with a "New" card in the briefing
 
 ### Boss chambers
 
-- **Lv 10 is a boss fight against the Lagwarden.** He holds your clones for 1.5s at the start, then stops time every 5s, freezing them for 1s. A frozen clone keeps its exact position and keeps holding any switch it stands on; its recording just pauses, so it replays the same run, later. Your run has to be timed around the stops.
+- **A chamber with `boss` set is a boss fight.** The first boss, the Lagwarden, holds your clones for 1.5s at the start, then stops time every 5s, freezing them for 1s. A frozen clone keeps its exact position and keeps holding any switch it stands on; its recording just pauses, so it replays the same run, later. Your run has to be timed around the stops.
 - Boss powers live in `src/shared/bosses.ts` as pure rules over the tick count (clones have their own replay clock, `ghostClock`), so runs stay deterministic and the server still verifies every escape by replaying it.
 - The boss is on stage behind the chamber (`src/client/scenes/BossStage.ts`), animated from a 16-frame sheet: it emerges from its time sigil, roars and taunts on your first visit, idles with a rim-light aura in a darkened, red-lit arena, winds up and casts each time-stop, and chains held clones and encases frozen ones.
 - Each exit **seal** is a chain from its switch to the boss. A clone (or you) on the switch snaps it and the boss recoils; with every seal gone it rages. It laughs when you fall and crumbles to sand when you escape.
@@ -109,7 +109,7 @@ The campaign introduces one power per chamber, with a "New" card in the briefing
 
 ## Project Structure
 
-- `src/shared/` — Shared deterministic 60 Hz simulation (`simulation.ts`), the campaign (`levels.ts`, with the clone-power chambers in `chambers.ts`), seeded dev bot presets & physics solver (`presets.ts`), API contracts (`api.ts`), chamber editor model + compiler (`editor.ts`), boss powers (`bosses.ts`), daily rotation / relay pick / scoreboard text (`daily.ts`), flair rules (`flair.ts`), tutorial steps (`tutorial.ts`), and input guards (`guards.ts`).
+- `src/shared/` — Shared deterministic 60 Hz simulation (`simulation.ts`), the campaign (`levels.ts`), seeded dev bot presets & physics solver (`presets.ts`), API contracts (`api.ts`), chamber editor model + compiler (`editor.ts`), boss powers (`bosses.ts`), daily rotation / relay pick / scoreboard text (`daily.ts`), flair rules (`flair.ts`), tutorial steps (`tutorial.ts`), and input guards (`guards.ts`).
 - `src/client/` — Entrypoints (`splash.html`, `game.html`), Phaser scenes (`Boot.ts`, `Preloader.ts`, `Game.ts`), procedural + sheet asset loaders (`AssetGenerator.ts`), Web Audio synthesizer (`SoundManager.ts`), and HUD/modals/editor chrome (`GameUI.ts`, `GameController.ts`).
 - `src/server/` — Hono backend API (`routes/api.ts`), scheduler task (`routes/scheduler.ts`), Redis/Reddit helpers (`core/store.ts`, `core/daily.ts`, `core/customLevels.ts`, `core/flair.ts`), Devvit lifecycle endpoints (`index.ts`), and tests (`simulation.test.ts`, `community.test.ts`).
 
@@ -123,5 +123,5 @@ Requires **Node.js 24+** (`engines.node >= 24.0.0`).
 - `npm run test:types` — Type-check TypeScript project references (`tsc --build`)
 - `npm run lint` — Run ESLint across `src/**/*.{ts,tsx}`
 - `npm run build` — Build client (`splash.html`, `game.html`) and server bundles with Vite
-- `for f in simulation community; do ./node_modules/.bin/esbuild src/server/$f.test.ts --bundle --platform=node --format=esm --outfile=/tmp/$f.test.mjs; done && node --test /tmp/simulation.test.mjs /tmp/community.test.mjs` — Run the engine + 19-chamber solvability suite and the editor / relay / flair / tutorial suite
+- `for f in simulation community; do ./node_modules/.bin/esbuild src/server/$f.test.ts --bundle --platform=node --format=esm --outfile=/tmp/$f.test.mjs; done && node --test /tmp/simulation.test.mjs /tmp/community.test.mjs` — Run the engine, clone power and campaign solvability suite and the editor / relay / flair / tutorial suite
 - `npm run dev` — Launch Devvit live playtest on Reddit (`devvit playtest`)

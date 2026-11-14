@@ -1,8 +1,9 @@
 import type { CommunityGhost, DailyBoardEntry } from './api';
 import { formatDailyDate } from './dates';
-import { DEFAULT_LEVEL_ID, LEVELS, type LevelDef } from './levels';
+import { LEVELS, type LevelDef } from './levels';
 import { solveCampaignLevel } from './presets';
 import { ghostDoesUsefulWork, ticksToMs } from './simulation';
+import { TUTORIAL_LEVEL_ID } from './tutorial';
 
 export { formatDailyDate, previousUtcDate, utcDateString } from './dates';
 
@@ -15,15 +16,23 @@ export const RELAY_BOT_NAME = '[BOT] Relay Keeper';
  * one and the player records the rest themselves.
  */
 export const getDailyEligibleLevels = (): LevelDef[] =>
-  LEVELS.filter((lvl) => lvl.id !== DEFAULT_LEVEL_ID && lvl.maxClones >= 2);
+  LEVELS.filter((lvl) => lvl.id !== TUTORIAL_LEVEL_ID && lvl.maxClones >= 2);
 
-export const getDailyLevelIdForDate = (date: string): string => {
-  const eligible = getDailyEligibleLevels();
+/** The chamber a date lands on in a rotation, or null if there's none. */
+export const pickDailyLevelId = (
+  date: string,
+  eligible: readonly LevelDef[]
+): string | null => {
+  if (eligible.length === 0) return null;
   const dayNumber = Math.floor(Date.parse(`${date}T00:00:00Z`) / DAY_MS);
   const idx =
     ((dayNumber % eligible.length) + eligible.length) % eligible.length;
-  return eligible[idx]?.id ?? DEFAULT_LEVEL_ID;
+  return eligible[idx]?.id ?? null;
 };
+
+/** Today's relay chamber, or null while no chamber has room for a relay. */
+export const getDailyLevelIdForDate = (date: string): string | null =>
+  pickDailyLevelId(date, getDailyEligibleLevels());
 
 export const isBotName = (username: string): boolean =>
   username.startsWith('[BOT]');
@@ -88,7 +97,8 @@ export const describeFastest = (entry: DailyBoardEntry): string =>
 
 export type ScoreboardInput = {
   date: string;
-  level: LevelDef;
+  /** Title and label of the day's chamber (it may have been retired since). */
+  level: Pick<LevelDef, 'title' | 'dayLabel'>;
   relay: CommunityGhost | null;
   entries: readonly DailyBoardEntry[];
   runners: number;

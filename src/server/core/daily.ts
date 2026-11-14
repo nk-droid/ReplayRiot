@@ -97,6 +97,9 @@ export const toDailyInfo = async (record: DailyRecord): Promise<DailyInfo> => {
   };
 };
 
+/** Shown for days whose chamber has since been retired from the campaign. */
+const RETIRED_CHAMBER = { title: 'Retired chamber', dayLabel: 'Campaign' };
+
 const renderFor = async (
   record: DailyRecord,
   final: boolean,
@@ -108,7 +111,7 @@ const renderFor = async (
   );
   return renderDailyScoreboard({
     date: record.date,
-    level: getLevelById(record.levelId),
+    level: getLevelById(record.levelId) ?? RETIRED_CHAMBER,
     relay: record.relay,
     entries,
     runners,
@@ -119,13 +122,18 @@ const renderFor = async (
 
 /**
  * Creates the day's Relay Chain post exactly once, no matter how many callers
- * race (cron, mod menu, install trigger).
+ * race (cron, mod menu, install trigger). Returns null while no campaign
+ * chamber has room for a relay clone, so nothing is posted.
  */
 export const ensureDailyPost = async (
   date: string
-): Promise<{ record: DailyRecord; created: boolean }> => {
+): Promise<{ record: DailyRecord; created: boolean } | null> => {
   const existing = await getDailyRecord(date);
   if (existing) return { record: existing, created: false };
+
+  const levelId = getDailyLevelIdForDate(date);
+  const level = levelId ? getLevelById(levelId) : null;
+  if (!level) return null;
 
   const claim = await redis.incrBy(lockKey(date), 1);
   await redis.expire(lockKey(date), 300);
@@ -136,7 +144,6 @@ export const ensureDailyPost = async (
   }
 
   try {
-    const level = getLevelById(getDailyLevelIdForDate(date));
     const relay = pickRelayGhost(level, await getCommunityGhosts());
     const relayAuthor = relay?.username ?? 'the community';
     const postData: ReplayRiotPostData = {

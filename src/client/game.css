@@ -3213,6 +3213,35 @@ button {
   opacity: 1;
 }
 
+/* Chamber picker with nothing to pick (the campaign is being rebuilt). */
+.rr-car-empty {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(420px, 86%);
+  padding: 20px 24px;
+  border-radius: 18px;
+  text-align: center;
+  background: rgba(20, 10, 40, 0.78);
+  border: 1px solid rgba(199, 125, 255, 0.45);
+  box-shadow: 0 0 24px rgba(127, 231, 255, 0.12);
+  color: #e3d9ff;
+}
+
+.rr-car-empty strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 18px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.rr-car-empty p {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .rr-car-mech {
   --mech: #c8b6ff;
   position: relative;

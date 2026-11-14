@@ -8,7 +8,7 @@ import {
   type GhostRun,
   type InputBitmask,
 } from '../shared/api';
-import { clonesFrozenAt } from '../shared/bosses';
+import { clonesFrozenAt, LAGWARDEN } from '../shared/bosses';
 import { getLevelById, LEVELS, type LevelDef } from '../shared/levels';
 import {
   buildGhostRunFromState,
@@ -27,32 +27,98 @@ import {
   solveCampaignLevel,
 } from '../shared/presets';
 
+/** A bare test chamber: one long floor at y 500, spawn on the left. */
+const lab = (patch: Partial<LevelDef> = {}): LevelDef => ({
+  id: 'lab',
+  dayLabel: 'Lab',
+  title: 'Lab',
+  subtitle: '',
+  bgKey: '',
+  bgAssetUrl: '',
+  maxClones: 3,
+  parAttempts: 1,
+  parTimeMs: 1,
+  parMoves: 1,
+  rewardRelicId: 'echo-hourglass',
+  spawn: { x: 100, y: 462 },
+  platforms: [
+    { id: 'floor', x: 0, y: 500, width: 960, height: 40, style: 'stone' },
+  ],
+  switches: [],
+  lasers: [],
+  spikes: [],
+  crates: [],
+  sentinels: [],
+  key: null,
+  exit: {
+    x: -500,
+    y: -500,
+    width: 68,
+    height: 86,
+    requiredSwitchIds: [],
+    requiresKey: false,
+  },
+  hints: [],
+  ...patch,
+});
+
+/** Records a run from a list of [input, ticks] steps. */
+const record = (
+  level: LevelDef,
+  steps: Array<[InputBitmask, number]>,
+  ghosts: GhostRun[] = []
+): { run: GhostRun; sim: SimulationState } => {
+  const sim = createInitialSimulation(level, ghosts);
+  for (const [input, ticks] of steps) {
+    for (let i = 0; i < ticks && sim.status === 'running'; i += 1) {
+      stepSimulation(sim, input);
+    }
+  }
+  return {
+    run: buildGhostRunFromState(sim, '[BOT] Lab', ghosts.length + 1),
+    sim,
+  };
+};
+
+const play = (
+  level: LevelDef,
+  ghosts: GhostRun[],
+  steps: Array<[InputBitmask, number]>,
+  onTick: (sim: SimulationState) => void = () => {}
+): SimulationState => {
+  const sim = createInitialSimulation(level, ghosts);
+  for (const [input, ticks] of steps) {
+    for (let i = 0; i < ticks && sim.status === 'running'; i += 1) {
+      stepSimulation(sim, input);
+      onTick(sim);
+    }
+  }
+  return sim;
+};
+
 void describe('Replay Riot Deterministic Time-Clone Engine', () => {
   void it('records player inputs and deterministically replays them as a Ghost Clone', () => {
-    const level = getLevelById('clocktower-tutorial');
+    const level = lab();
     const sim1 = createInitialSimulation(level, []);
-
     for (let i = 0; i < 40; i += 1) {
       stepSimulation(sim1, INPUT_RIGHT);
     }
-
-    const finalXAttempt1 = sim1.player.x;
-    const finalYAttempt1 = sim1.player.y;
     const ghost1 = buildGhostRunFromState(sim1, '[BOT] Tester', 1);
 
-    // Start Attempt 2 with ghost1 and verify the ghost reaches the exact same coordinate at tick 40
+    // The ghost reaches the exact same spot at tick 40.
     const sim2 = createInitialSimulation(level, [ghost1]);
     for (let i = 0; i < 40; i += 1) {
       stepSimulation(sim2, INPUT_NONE);
     }
-
     assert.equal(sim2.ghosts.length, 1);
-    assert.equal(sim2.ghosts[0]!.x, finalXAttempt1);
-    assert.equal(sim2.ghosts[0]!.y, finalYAttempt1);
+    assert.equal(sim2.ghosts[0]!.x, sim1.player.x);
+    assert.equal(sim2.ghosts[0]!.y, sim1.player.y);
   });
 
   void it('lets a boss freeze clones without changing the run they replay', () => {
-    const level = getLevelById('archive-relay');
+    const level = lab({
+      boss: { boss: LAGWARDEN, x: 760, y: 500, height: 200 },
+    });
     const boss = level.boss;
     assert.equal(boss?.boss.id, 'lagwarden');
     if (!boss) return;
@@ -69,8 +135,7 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
     assert.equal(clonesFrozenAt(undefined, 0), false);
 
     // Record a back-and-forth run without the boss (it stays on the start ledge).
-    const plain: LevelDef = { ...level };
-    delete plain.boss;
+    const plain = lab();
     const recording = createInitialSimulation(plain, []);
     const length = 480;
     for (let i = 0; i < length; i += 1) {
@@ -113,54 +178,63 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
     );
   });
 
-  void it('unlocks exit portal and disables security laser when a ghost holds a switch', () => {
-    const level = getLevelById('clocktower-tutorial');
-    const communityGhosts = buildSeedCommunityGhosts();
-    const tutGhost = communityGhosts.find(
-      (cg) => cg.levelId === 'clocktower-tutorial'
-    );
-    if (!tutGhost) {
-      throw new Error('Tutorial community ghost should exist');
-    }
+  void it('unlocks the exit and cuts the laser while a clone holds the switch', () => {
+    const level = lab({
+      switches: [
+        {
+          id: 'sw',
+          x: 300,
+          y: 500,
+          width: 48,
+          color: 'amber',
+          label: 'Holds the switch',
+          wirePoints: [],
+        },
+      ],
+      lasers: [
+        {
+          id: 'beam',
+          x1: 600,
+          y1: 200,
+          x2: 600,
+          y2: 500,
+          controlledBySwitchIds: ['sw'],
+        },
+      ],
+      exit: {
+        x: 850,
+        y: 500,
+        width: 68,
+        height: 86,
+        requiredSwitchIds: ['sw'],
+        requiresKey: false,
+      },
+    });
+    const { run } = record(level, [
+      [INPUT_RIGHT, 52],
+      [INPUT_NONE, 10],
+    ]);
+    const sim = play(level, [run], [[INPUT_NONE, 120]]);
+    assert.equal(sim.activeSwitches.sw, true, 'The clone holds the switch');
+    assert.equal(sim.activeLasers.beam, false, 'The laser is cut');
+    assert.equal(sim.exitUnlocked, true, 'The exit is open');
 
-    for (const cg of communityGhosts) {
+    for (const cg of buildSeedCommunityGhosts()) {
       assert.ok(
         cg.username.startsWith('[BOT]'),
         `Seeded ghost should be clearly labelled as a bot: ${cg.username}`
       );
     }
-
-    const sim = createInitialSimulation(level, [tutGhost.ghostRun]);
-    for (let i = 0; i < 180; i += 1) {
-      stepSimulation(sim, INPUT_NONE);
-    }
-
-    assert.equal(
-      sim.activeSwitches['sw-main'],
-      true,
-      'Ghost should hold down the portal switch'
-    );
-    assert.equal(
-      sim.activeLasers['laser-pit'],
-      false,
-      'Security laser should be turned off while switch is held'
-    );
-    assert.equal(
-      sim.exitUnlocked,
-      true,
-      'Exit portal should unlock when switch is held by ghost'
-    );
   });
 
-  void it('builds seed leaderboard whose recorded inputs deterministically escape', () => {
-    const lb = buildSeedLeaderboard();
-    assert.ok(lb.length >= 3);
-    for (const entry of lb) {
+  void it('builds a seed leaderboard whose recorded inputs deterministically escape', () => {
+    for (const entry of buildSeedLeaderboard()) {
       assert.ok(
         entry.username.startsWith('[BOT]'),
-        `Seeded leaderboard entry should be clearly labelled as a bot: ${entry.username}`
+        `Seed leaderboard entry should be clearly labelled as a bot: ${entry.username}`
       );
       const level = getLevelById(entry.levelId);
+      assert.ok(level, `${entry.levelId} should be a campaign chamber`);
       const sim = createInitialSimulation(level, entry.ghostRuns);
       for (const inp of entry.winningInputs) {
         if (sim.status !== 'running') break;
@@ -174,13 +248,7 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
     }
   });
 
-  void it('provides 19 distinct, geometrically sound chambers all genuinely solvable under real physics', () => {
-    assert.equal(
-      LEVELS.length,
-      19,
-      'Should define 19 curated campaign chambers'
-    );
-
+  void it('keeps every campaign chamber distinct, well-formed and solvable under real physics', () => {
     const ids = new Set<string>();
     const titles = new Set<string>();
 
@@ -268,75 +336,6 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
     }
   });
 });
-
-/** A bare test chamber: one long floor at y 500, spawn on the left. */
-const lab = (patch: Partial<LevelDef> = {}): LevelDef => ({
-  id: 'lab',
-  dayLabel: 'Lab',
-  title: 'Lab',
-  subtitle: '',
-  bgKey: '',
-  bgAssetUrl: '',
-  maxClones: 3,
-  parAttempts: 1,
-  parTimeMs: 1,
-  parMoves: 1,
-  rewardRelicId: 'echo-hourglass',
-  spawn: { x: 100, y: 462 },
-  platforms: [
-    { id: 'floor', x: 0, y: 500, width: 960, height: 40, style: 'stone' },
-  ],
-  switches: [],
-  lasers: [],
-  spikes: [],
-  crates: [],
-  sentinels: [],
-  key: null,
-  exit: {
-    x: -500,
-    y: -500,
-    width: 68,
-    height: 86,
-    requiredSwitchIds: [],
-    requiresKey: false,
-  },
-  hints: [],
-  ...patch,
-});
-
-/** Records a run from a list of [input, ticks] steps. */
-const record = (
-  level: LevelDef,
-  steps: Array<[InputBitmask, number]>,
-  ghosts: GhostRun[] = []
-): { run: GhostRun; sim: SimulationState } => {
-  const sim = createInitialSimulation(level, ghosts);
-  for (const [input, ticks] of steps) {
-    for (let i = 0; i < ticks && sim.status === 'running'; i += 1) {
-      stepSimulation(sim, input);
-    }
-  }
-  return {
-    run: buildGhostRunFromState(sim, '[BOT] Lab', ghosts.length + 1),
-    sim,
-  };
-};
-
-const play = (
-  level: LevelDef,
-  ghosts: GhostRun[],
-  steps: Array<[InputBitmask, number]>,
-  onTick: (sim: SimulationState) => void = () => {}
-): SimulationState => {
-  const sim = createInitialSimulation(level, ghosts);
-  for (const [input, ticks] of steps) {
-    for (let i = 0; i < ticks && sim.status === 'running'; i += 1) {
-      stepSimulation(sim, input);
-      onTick(sim);
-    }
-  }
-  return sim;
-};
 
 void describe('Hazards', () => {
   void it('needs two bodies on a heavy plate', () => {
@@ -509,18 +508,32 @@ void describe('Clone powers', () => {
   });
 
   void it('turns a clone on spikes into a stone step you can stand on', () => {
-    const level = getLevelById('crystal-caverns');
-    const solution = solveCampaignLevel(level);
+    const level = lab({
+      spikes: [{ id: 'sp', x: 300, y: 500, width: 200, orientation: 'up' }],
+    });
+    const { run, sim: rec } = record(level, [[INPUT_RIGHT, 60]]);
+    assert.equal(rec.failCause, 'spikes', 'The recording ran into the spikes');
+
     let stoodOnStatue = false;
-    const sim = createInitialSimulation(level, solution.ghostRuns);
-    for (const input of solution.winningInputs) {
-      stepSimulation(sim, input);
-      if (sim.player.rideIdx === 0 && sim.ghosts[0]!.fate === 'petrified') {
-        stoodOnStatue = true;
+    const sim = play(
+      level,
+      [run],
+      [
+        [INPUT_NONE, 70],
+        [INPUT_RIGHT, 33],
+        [INPUT_RIGHT | INPUT_JUMP, 12],
+        [INPUT_JUMP, 14],
+        [INPUT_NONE, 40],
+      ],
+      (s) => {
+        if (s.player.rideIdx === 0 && s.ghosts[0]!.fate === 'petrified') {
+          stoodOnStatue = true;
+        }
       }
-    }
-    assert.equal(sim.status, 'escaped');
-    assert.ok(stoodOnStatue, 'You crossed the pit on the statue');
+    );
+    assert.equal(sim.ghosts[0]!.fate, 'petrified');
+    assert.equal(sim.status, 'running', 'Standing on the statue is safe');
+    assert.ok(stoodOnStatue, 'You stood on the statue above the spikes');
   });
 
   void it('puts a sentinel to sleep (harmless) after it eats a clone', () => {

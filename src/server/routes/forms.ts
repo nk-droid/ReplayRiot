@@ -15,9 +15,10 @@ forms.post('/create-challenge', async (c) => {
     const { levelId, subtitle } = await c.req.json<ChallengeFormValues>();
     const rawLevelId = Array.isArray(levelId) ? levelId[0] : levelId;
     const selectedLevelId =
-      typeof rawLevelId === 'string' && rawLevelId.trim().length > 0
-        ? rawLevelId.trim()
-        : 'clocktower-day1';
+      typeof rawLevelId === 'string' ? rawLevelId.trim() : '';
+    if (!selectedLevelId) {
+      return c.json<UiResponse>({ showToast: 'Pick a chamber first' }, 400);
+    }
     const tagline = typeof subtitle === 'string' ? subtitle.trim() : '';
 
     const post = await createPost(selectedLevelId, tagline);

@@ -8,7 +8,7 @@ import {
   type InputBitmask,
   type LeaderboardEntry,
 } from './api';
-import { getLevelById, type LevelDef } from './levels';
+import { LEVELS, type LevelDef } from './levels';
 import {
   ACTOR_WIDTH,
   buildGhostRunFromState,
@@ -50,6 +50,13 @@ export type LevelSolutionScript = {
 };
 
 const MAX_SIM_TICKS = 2400;
+
+const SEED_AUTHORS = [
+  '[BOT] Clockwork Echo',
+  '[BOT] Sanctum Relay',
+  '[BOT] Archive Guide',
+  '[BOT] Vault Decoy',
+];
 
 /** Idles until the condition holds (or the limit runs out). */
 const idleUntil = (
@@ -239,544 +246,8 @@ const executeWaypointActions = (
   }
 };
 
-export const LEVEL_SOLUTIONS: Record<string, LevelSolutionScript> = {
-  'clocktower-tutorial': {
-    clones: [
-      {
-        roleLabel: 'Holds portal switch',
-        actions: [
-          { kind: 'runTo', x: 255 },
-          { kind: 'jumpTo', x: 410 },
-          { kind: 'jumpTo', x: 629 },
-          { kind: 'runTo', x: 629, stopOnSwitch: 'sw-main' },
-          { kind: 'wait', ticks: 20 },
-        ],
-      },
-    ],
-    finalPlayer: [
-      { kind: 'runTo', x: 255 },
-      { kind: 'jumpTo', x: 410 },
-      { kind: 'jumpTo', x: 629 },
-      { kind: 'waitForSwitch', switchId: 'sw-main' },
-      { kind: 'runTo', x: 705 },
-      { kind: 'jumpTo', x: 825 },
-    ],
-  },
-  'moonlit-terrace': {
-    clones: [
-      {
-        roleLabel: 'Cuts Sanctum Laser',
-        actions: [
-          { kind: 'runTo', x: 205 },
-          { kind: 'jumpTo', x: 305 },
-          { kind: 'jumpTo', x: 402 },
-          { kind: 'runTo', x: 402, stopOnSwitch: 'sw-t2-1' },
-          { kind: 'wait', ticks: 20 },
-        ],
-      },
-    ],
-    finalPlayer: [
-      { kind: 'runTo', x: 205 },
-      { kind: 'jumpTo', x: 305 },
-      { kind: 'jumpTo', x: 490 },
-      { kind: 'waitForSwitch', switchId: 'sw-t2-1' },
-      { kind: 'runTo', x: 595 },
-      { kind: 'jumpTo', x: 725 },
-      { kind: 'runTo', x: 825 },
-    ],
-  },
-  'bell-chasm': {
-    clones: [
-      {
-        roleLabel: 'Echo step at the tower',
-        actions: [
-          { kind: 'runTo', x: 544 },
-          { kind: 'wait', ticks: 10 },
-        ],
-      },
-    ],
-    finalPlayer: [
-      { kind: 'runTo', x: 470 },
-      { kind: 'jumpTo', x: 544 },
-      { kind: 'jumpTo', x: 640 },
-      { kind: 'runTo', x: 840 },
-    ],
-  },
-  'crystal-caverns': {
-    clones: [
-      {
-        roleLabel: 'Turns to stone',
-        actions: [
-          { kind: 'runTo', x: 250 },
-          { kind: 'jumpTo', x: 465 },
-        ],
-      },
-    ],
-    finalPlayer: [
-      { kind: 'runTo', x: 270 },
-      { kind: 'jumpTo', x: 465 },
-      { kind: 'jumpTo', x: 690 },
-      { kind: 'runTo', x: 830 },
-    ],
-  },
-  'clocktower-day1': {
-    clones: [
-      {
-        roleLabel: 'Shorts the laser',
-        actions: [
-          { kind: 'wait', ticks: 200 },
-          { kind: 'runTo', x: 480 },
-        ],
-      },
-    ],
-    finalPlayer: [
-      { kind: 'runTo', x: 200 },
-      { kind: 'jumpTo', x: 200 },
-      { kind: 'jumpTo', x: 90 },
-      { kind: 'runTo', x: 380 },
-      { kind: 'waitForLaser', laserId: 'ce-laser', on: false },
-      { kind: 'runTo', x: 840 },
-    ],
-  },
-  'rift-bridge': {
-    clones: [
-      {
-        roleLabel: 'Holds the causeway seal',
-        actions: [
-          { kind: 'runTo', x: 185 },
-          { kind: 'jumpTo', x: 310 },
-          { kind: 'jumpTo', x: 450 },
-          { kind: 'jumpTo', x: 590 },
-          { kind: 'jumpTo', x: 730 },
-          { kind: 'runTo', x: 764, stopOnSwitch: 'rc-plate' },
-          { kind: 'wait', ticks: 20 },
-        ],
-      },
-    ],
-    finalPlayer: [
-      { kind: 'runTo', x: 185 },
-      { kind: 'jumpTo', x: 310 },
-      { kind: 'jumpTo', x: 450 },
-      { kind: 'jumpTo', x: 590 },
-      { kind: 'jumpTo', x: 730 },
-      { kind: 'runTo', x: 870 },
-    ],
-  },
-  'neon-aqueduct': {
-    clones: [
-      {
-        roleLabel: 'Weighs the plate with the crate',
-        actions: [
-          { kind: 'runTo', x: 500 },
-          { kind: 'wait', ticks: 20 },
-        ],
-      },
-    ],
-    finalPlayer: [
-      { kind: 'waitForSwitch', switchId: 'sc-heavy' },
-      { kind: 'runTo', x: 280 },
-      { kind: 'jumpTo', x: 420 },
-      { kind: 'jumpTo', x: 500 },
-      { kind: 'jumpTo', x: 640 },
-      { kind: 'runTo', x: 870 },
-    ],
-  },
-  'relay-tower': {
-    clones: [
-      {
-        roleLabel: 'Anchors the relay tower',
-        actions: [
-          { kind: 'runTo', x: 572, stopOnSwitch: 'rt-plate' },
-          { kind: 'wait', ticks: 20 },
-        ],
-      },
-      {
-        roleLabel: 'Stands on Clone 1',
-        actions: [
-          { kind: 'runTo', x: 500 },
-          { kind: 'jumpTo', x: 572 },
-          { kind: 'wait', ticks: 20 },
-        ],
-      },
-    ],
-    finalPlayer: [
-      { kind: 'wait', ticks: 40 },
-      { kind: 'runTo', x: 500 },
-      { kind: 'jumpTo', x: 572 },
-      { kind: 'jumpTo', x: 660 },
-      { kind: 'runTo', x: 840 },
-    ],
-  },
-  'starlight-observatory': {
-    clones: [
-      {
-        roleLabel: 'Extends the star bridge',
-        actions: [
-          { kind: 'runTo', x: 230, stopOnSwitch: 'co-plate' },
-          { kind: 'wait', ticks: 20 },
-        ],
-      },
-      {
-        roleLabel: 'Feeds the sentinel',
-        actions: [
-          { kind: 'runTo', x: 180 },
-          { kind: 'waitForSwitch', switchId: 'co-plate' },
-          { kind: 'wait', ticks: 120 },
-          { kind: 'jumpTo', x: 300 },
-          { kind: 'runTo', x: 640 },
-        ],
-      },
-    ],
-    finalPlayer: [
-      { kind: 'runTo', x: 215 },
-      { kind: 'runTo', x: 90 },
-      { kind: 'runTo', x: 180 },
-      { kind: 'jumpTo', x: 230 },
-      { kind: 'jumpTo', x: 290 },
-      { kind: 'runTo', x: 520 },
-      { kind: 'waitForSentinel', sentinelId: 'co-sentinel', asleep: true },
-      { kind: 'runTo', x: 850 },
-    ],
-  },
-  'foundry-crate-lift': {
-    clones: [
-      {
-        roleLabel: 'Drops the crate on the plate',
-        actions: [
-          { kind: 'runTo', x: 330 },
-          { kind: 'jumpTo', x: 380 },
-          { kind: 'wait', ticks: 70 },
-        ],
-      },
-      {
-        roleLabel: 'Shorts the laser',
-        actions: [
-          { kind: 'waitForSwitch', switchId: 'fc-heavy', maxTicks: 600 },
-          { kind: 'runTo', x: 850 },
-        ],
-      },
-    ],
-    finalPlayer: [
-      { kind: 'waitForSwitch', switchId: 'fc-heavy', maxTicks: 600 },
-      { kind: 'runTo', x: 760 },
-      { kind: 'waitForLaser', laserId: 'fc-laser', on: false },
-      { kind: 'runTo', x: 880 },
-    ],
-  },
-  'twin-crypt-bridges': {
-    clones: [
-      {
-        roleLabel: 'Pushes the crate, holds the far plate',
-        actions: [
-          { kind: 'runTo', x: 160 },
-          { kind: 'jumpTo', x: 300 },
-          { kind: 'runTo', x: 455 },
-          { kind: 'waitForLaser', laserId: 'tc-pulse', on: false },
-          { kind: 'runTo', x: 560, stopOnSwitch: 'tc-plate-b' },
-          { kind: 'wait', ticks: 20 },
-        ],
-      },
-    ],
-    finalPlayer: [
-      { kind: 'wait', ticks: 40 },
-      { kind: 'runTo', x: 150 },
-      { kind: 'jumpTo', x: 300 },
-      { kind: 'runTo', x: 455 },
-      { kind: 'waitForLaser', laserId: 'tc-pulse', on: false },
-      { kind: 'runTo', x: 610 },
-      { kind: 'waitForSwitch', switchId: 'tc-plate-b' },
-      { kind: 'runTo', x: 860 },
-    ],
-  },
-  'clocktower-vault': {
-    clones: [
-      {
-        roleLabel: 'Turns to stone',
-        actions: [
-          { kind: 'runTo', x: 270 },
-          { kind: 'jumpTo', x: 470 },
-        ],
-      },
-      {
-        roleLabel: 'Feeds the sentinel',
-        actions: [
-          { kind: 'wait', ticks: 60 },
-          { kind: 'runTo', x: 270 },
-          { kind: 'jumpTo', x: 470 },
-          { kind: 'jumpTo', x: 680 },
-          { kind: 'runTo', x: 800 },
-          { kind: 'jumpTo', x: 820 },
-          { kind: 'jumpTo', x: 690 },
-          { kind: 'runTo', x: 500 },
-        ],
-      },
-    ],
-    finalPlayer: [
-      { kind: 'wait', ticks: 60 },
-      { kind: 'runTo', x: 270 },
-      { kind: 'jumpTo', x: 470 },
-      { kind: 'jumpTo', x: 680 },
-      { kind: 'runTo', x: 880 },
-      { kind: 'jumpTo', x: 820 },
-      { kind: 'jumpTo', x: 690 },
-      { kind: 'waitForSentinel', sentinelId: 'vt-sentinel', asleep: true },
-      { kind: 'runTo', x: 120 },
-    ],
-  },
-  'crystal-key-vault': {
-    clones: [
-      {
-        roleLabel: 'Turns to stone',
-        actions: [
-          { kind: 'runTo', x: 380 },
-          { kind: 'jumpTo', x: 470 },
-        ],
-      },
-      {
-        roleLabel: 'Stands on the statue',
-        actions: [
-          { kind: 'wait', ticks: 60 },
-          { kind: 'runTo', x: 380 },
-          { kind: 'jumpTo', x: 470 },
-          { kind: 'wait', ticks: 20 },
-        ],
-      },
-    ],
-    finalPlayer: [
-      { kind: 'wait', ticks: 120 },
-      { kind: 'runTo', x: 380 },
-      { kind: 'jumpTo', x: 470 },
-      { kind: 'jumpTo', x: 455 },
-      { kind: 'jumpTo', x: 600 },
-      { kind: 'runTo', x: 840 },
-    ],
-  },
-  'phantom-catacombs': {
-    clones: [
-      {
-        roleLabel: 'Feeds the sentinel',
-        actions: [
-          { kind: 'runTo', x: 250 },
-          { kind: 'waitForLaser', laserId: 'pc-pulse1', on: false },
-          { kind: 'runTo', x: 370 },
-          { kind: 'waitForLaser', laserId: 'pc-pulse2', on: false },
-          { kind: 'runTo', x: 490 },
-          { kind: 'waitForLaser', laserId: 'pc-pulse3', on: false },
-          { kind: 'runTo', x: 700 },
-        ],
-      },
-    ],
-    finalPlayer: [
-      { kind: 'runTo', x: 250 },
-      { kind: 'waitForLaser', laserId: 'pc-pulse1', on: false },
-      { kind: 'runTo', x: 340 },
-      { kind: 'jumpTo', x: 340 },
-      { kind: 'waitForLaser', laserId: 'pc-pulse2', on: false },
-      { kind: 'runTo', x: 490 },
-      { kind: 'waitForLaser', laserId: 'pc-pulse3', on: false },
-      { kind: 'runTo', x: 600 },
-      { kind: 'waitForSentinel', sentinelId: 'pc-sentinel', asleep: true },
-      { kind: 'runTo', x: 860 },
-    ],
-  },
-  'sentinel-observatory': {
-    clones: [
-      {
-        roleLabel: 'Feeds the first sentinel',
-        actions: [{ kind: 'runTo', x: 300 }],
-      },
-      {
-        roleLabel: 'Weighs the plate with the crate',
-        actions: [
-          { kind: 'runTo', x: 180 },
-          { kind: 'waitForSentinel', sentinelId: 'so-s1', asleep: true },
-          { kind: 'runTo', x: 500 },
-          { kind: 'wait', ticks: 20 },
-        ],
-      },
-      {
-        roleLabel: 'Feeds the second sentinel',
-        actions: [
-          { kind: 'runTo', x: 180 },
-          { kind: 'waitForSentinel', sentinelId: 'so-s1', asleep: true },
-          { kind: 'runTo', x: 420 },
-          { kind: 'waitForSwitch', switchId: 'so-heavy' },
-          { kind: 'runTo', x: 700 },
-        ],
-      },
-    ],
-    finalPlayer: [
-      { kind: 'runTo', x: 180 },
-      { kind: 'waitForSentinel', sentinelId: 'so-s1', asleep: true },
-      { kind: 'runTo', x: 420 },
-      { kind: 'waitForSwitch', switchId: 'so-heavy' },
-      { kind: 'runTo', x: 600 },
-      { kind: 'waitForSentinel', sentinelId: 'so-s2', asleep: true },
-      { kind: 'runTo', x: 860 },
-    ],
-  },
-  'triple-aqueduct-relay': {
-    clones: [
-      {
-        roleLabel: 'Weighs the plate with the crate',
-        actions: [
-          { kind: 'runTo', x: 470 },
-          { kind: 'wait', ticks: 20 },
-        ],
-      },
-      {
-        roleLabel: 'Stands on Clone 1',
-        actions: [
-          { kind: 'runTo', x: 400 },
-          { kind: 'jumpTo', x: 470 },
-          { kind: 'wait', ticks: 20 },
-        ],
-      },
-      {
-        roleLabel: 'Shorts the summit beam',
-        actions: [
-          { kind: 'wait', ticks: 60 },
-          { kind: 'runTo', x: 400 },
-          { kind: 'jumpTo', x: 470 },
-          { kind: 'jumpTo', x: 620 },
-          { kind: 'runTo', x: 860 },
-        ],
-      },
-    ],
-    finalPlayer: [
-      { kind: 'wait', ticks: 60 },
-      { kind: 'runTo', x: 400 },
-      { kind: 'jumpTo', x: 470 },
-      { kind: 'jumpTo', x: 620 },
-      { kind: 'runTo', x: 760 },
-      { kind: 'waitForLaser', laserId: 'ta-beam', on: false },
-      { kind: 'runTo', x: 880 },
-    ],
-  },
-  'sovereign-throne': {
-    clones: [
-      {
-        roleLabel: 'Turns to stone',
-        actions: [
-          { kind: 'runTo', x: 230 },
-          { kind: 'jumpTo', x: 420 },
-        ],
-      },
-      {
-        roleLabel: 'Drops the crate on the plate',
-        actions: [
-          { kind: 'wait', ticks: 60 },
-          { kind: 'runTo', x: 230 },
-          { kind: 'jumpTo', x: 420 },
-          { kind: 'jumpTo', x: 610 },
-          { kind: 'jumpTo', x: 650 },
-          { kind: 'wait', ticks: 70 },
-        ],
-      },
-      {
-        roleLabel: 'Shorts the throne beam',
-        actions: [
-          { kind: 'wait', ticks: 60 },
-          { kind: 'runTo', x: 230 },
-          { kind: 'jumpTo', x: 420 },
-          { kind: 'jumpTo', x: 610 },
-          { kind: 'waitForSwitch', switchId: 'st-heavy', maxTicks: 600 },
-          { kind: 'runTo', x: 900 },
-        ],
-      },
-    ],
-    finalPlayer: [
-      { kind: 'wait', ticks: 60 },
-      { kind: 'runTo', x: 230 },
-      { kind: 'jumpTo', x: 420 },
-      { kind: 'jumpTo', x: 610 },
-      { kind: 'waitForSwitch', switchId: 'st-heavy', maxTicks: 600 },
-      { kind: 'runTo', x: 795 },
-      { kind: 'waitForLaser', laserId: 'st-beam', on: false },
-      { kind: 'runTo', x: 895 },
-    ],
-  },
-  'archive-relay': {
-    clones: [
-      {
-        roleLabel: 'Disables Relay Laser',
-        actions: [
-          { kind: 'runTo', x: 115 },
-          { kind: 'jumpTo', x: 172 },
-          { kind: 'runTo', x: 172, stopOnSwitch: 'sw-t4-1' },
-          { kind: 'wait', ticks: 20 },
-        ],
-      },
-      {
-        roleLabel: 'Extends Causeway & Exit',
-        actions: [
-          // The Lagwarden holds clone 1, so wait for the laser to drop first.
-          { kind: 'runTo', x: 195 },
-          { kind: 'waitForSwitch', switchId: 'sw-t4-1', maxTicks: 600 },
-          { kind: 'jumpTo', x: 350 },
-          { kind: 'runTo', x: 492, stopOnSwitch: 'sw-t4-2' },
-          { kind: 'wait', ticks: 20 },
-        ],
-      },
-    ],
-    finalPlayer: [
-      { kind: 'runTo', x: 195 },
-      { kind: 'waitForSwitch', switchId: 'sw-t4-1', maxTicks: 600 },
-      { kind: 'jumpTo', x: 350 },
-      { kind: 'runTo', x: 435 },
-      { kind: 'jumpTo', x: 505 },
-      { kind: 'waitForSwitch', switchId: 'sw-t4-2' },
-      { kind: 'runTo', x: 715 },
-      { kind: 'jumpTo', x: 845 },
-    ],
-  },
-  'sovereign-singularity': {
-    clones: [
-      {
-        roleLabel: 'Turns to stone',
-        actions: [
-          { kind: 'runTo', x: 230 },
-          { kind: 'jumpTo', x: 420 },
-        ],
-      },
-      {
-        roleLabel: 'Holds the sky bridge',
-        actions: [
-          { kind: 'wait', ticks: 60 },
-          { kind: 'runTo', x: 230 },
-          { kind: 'jumpTo', x: 420 },
-          { kind: 'jumpTo', x: 620 },
-          { kind: 'runTo', x: 686, stopOnSwitch: 'ss-plate' },
-          { kind: 'wait', ticks: 20 },
-        ],
-      },
-      {
-        roleLabel: 'Stands on Clone 2',
-        actions: [
-          { kind: 'wait', ticks: 150 },
-          { kind: 'runTo', x: 230 },
-          { kind: 'jumpTo', x: 420 },
-          { kind: 'jumpTo', x: 620 },
-          { kind: 'jumpTo', x: 686 },
-          { kind: 'wait', ticks: 20 },
-        ],
-      },
-    ],
-    finalPlayer: [
-      { kind: 'wait', ticks: 240 },
-      { kind: 'runTo', x: 230 },
-      { kind: 'jumpTo', x: 420 },
-      { kind: 'jumpTo', x: 620 },
-      { kind: 'jumpTo', x: 686 },
-      { kind: 'jumpTo', x: 760 },
-      { kind: 'jumpTo', x: 620 },
-      { kind: 'runTo', x: 500 },
-      { kind: 'waitForLaser', laserId: 'ss-pulse', on: true },
-      { kind: 'waitForLaser', laserId: 'ss-pulse', on: false },
-      { kind: 'runTo', x: 200 },
-    ],
-  },
-};
+/** Scripted solutions for campaign chambers, by chamber id. */
+export const LEVEL_SOLUTIONS: Record<string, LevelSolutionScript> = {};
 
 export type ScriptedSolution = {
   ghostRuns: GhostRun[];
@@ -834,123 +305,75 @@ export const solveLevelWithScript = (
   };
 };
 
-/** A solver clone as a recruitable community ghost (seeded bots only). */
-const seedGhost = (
-  id: string,
-  levelId: string,
-  cloneIndex: number,
-  author: string,
-  title: string,
-  upvotes: number
-): CommunityGhost | null => {
-  const run = solveCampaignLevel(getLevelById(levelId)).ghostRuns[cloneIndex];
-  if (!run) return null;
-  return {
-    id,
-    username: author,
-    levelId,
-    title,
-    roleLabel: run.roleLabel,
-    upvotes,
-    ghostRun: { ...run, author },
-  };
-};
-
+/**
+ * Seeded bot ghosts: the first solver clone of each campaign chamber, so
+ * the Ghosts page and relays have something to show before Redditors post.
+ */
 export const buildSeedCommunityGhosts = (): CommunityGhost[] =>
-  [
-    seedGhost(
-      'cg-day1-sw1',
-      'clocktower-day1',
-      0,
-      '[BOT] Clockwork Echo',
-      'Belfry Laser Breaker',
-      12
-    ),
-    seedGhost(
-      'cg-relay-1',
-      'relay-tower',
-      0,
-      '[BOT] Sanctum Relay',
-      'Tower Anchor',
-      9
-    ),
-    seedGhost(
-      'cg-tut-1',
-      'clocktower-tutorial',
-      0,
-      '[BOT] Courtyard Guide',
-      'Courtyard Switch Anchor',
-      14
-    ),
-    seedGhost(
-      'cg-cistern-1',
-      'neon-aqueduct',
-      0,
-      '[BOT] Foundry Guide',
-      'Crate & Plate Hauler',
-      7
-    ),
-    seedGhost(
-      'cg-vault-1',
-      'clocktower-vault',
-      0,
-      '[BOT] Archive Guide',
-      'Vault Stepping Stone',
-      8
-    ),
-    seedGhost(
-      'cg-vault-2',
-      'clocktower-vault',
-      1,
-      '[BOT] Vault Decoy',
-      'Sentinel Snack',
-      11
-    ),
-  ].filter((cg): cg is CommunityGhost => cg !== null);
+  LEVELS.flatMap((level, i) => {
+    const run = solveCampaignLevel(level).ghostRuns[0];
+    if (!run) return [];
+    const author = SEED_AUTHORS[i % SEED_AUTHORS.length] ?? '[BOT] Seed';
+    return [
+      {
+        id: `cg-${level.id}`,
+        username: author,
+        levelId: level.id,
+        title: `${level.title} helper`,
+        roleLabel: run.roleLabel,
+        upvotes: 5 + ((i * 7) % 10),
+        ghostRun: { ...run, author },
+      },
+    ];
+  });
 
+/** Seeded leaderboard: bot runs on the first campaign chamber that solves. */
 export const buildSeedLeaderboard = (): LeaderboardEntry[] => {
-  const level = getLevelById('relay-tower');
-  const solution = solveCampaignLevel(level);
-  const ghostRuns = solution.ghostRuns.map((run, i) => ({
-    ...run,
-    author: i === 0 ? '[BOT] Clockwork Echo' : '[BOT] Sanctum Relay',
-  }));
-  const timeMs = Math.round((solution.ticks / 60) * 1000);
-  const attempts = ghostRuns.length + 1;
-  const base = {
-    levelId: level.id,
-    attempts,
-    ghostRuns,
-    winningInputs: solution.winningInputs,
-  };
-  return [
-    {
-      ...base,
-      rank: 1,
-      username: '[BOT] Clockwork Echo',
-      timeMs,
-      moves: 10,
-      stars: 3,
-      skinId: 'chrono-mage',
-    },
-    {
-      ...base,
-      rank: 2,
-      username: '[BOT] Sanctum Relay',
-      timeMs: timeMs + 800,
-      moves: 11,
-      stars: 3,
-      skinId: 'cyber-cat',
-    },
-    {
-      ...base,
-      rank: 3,
-      username: '[BOT] Archive Guide',
-      attempts: attempts + 1,
-      timeMs: timeMs + 1900,
-      moves: 13,
-      stars: 2,
-      skinId: 'void-knight',
-    },
-  ];
+  for (const level of LEVELS) {
+    const solution = solveCampaignLevel(level);
+    if (!solution.escaped) continue;
+    const ghostRuns = solution.ghostRuns.map((run, i) => ({
+      ...run,
+      author: SEED_AUTHORS[i % SEED_AUTHORS.length] ?? '[BOT] Seed',
+    }));
+    const timeMs = Math.round((solution.ticks / 60) * 1000);
+    const attempts = ghostRuns.length + 1;
+    const base = {
+      levelId: level.id,
+      attempts,
+      ghostRuns,
+      winningInputs: solution.winningInputs,
+    };
+    return [
+      {
+        ...base,
+        rank: 1,
+        username: '[BOT] Clockwork Echo',
+        timeMs,
+        moves: 10,
+        stars: 3,
+        skinId: 'chrono-mage',
+      },
+      {
+        ...base,
+        rank: 2,
+        username: '[BOT] Sanctum Relay',
+        timeMs: timeMs + 800,
+        moves: 11,
+        stars: 3,
+        skinId: 'cyber-cat',
+      },
+      {
+        ...base,
+        rank: 3,
+        username: '[BOT] Archive Guide',
+        attempts: attempts + 1,
+        timeMs: timeMs + 1900,
+        moves: 13,
+        stars: 2,
+        skinId: 'void-knight',
+      },
+    ];
+  }
+  return [];
 };

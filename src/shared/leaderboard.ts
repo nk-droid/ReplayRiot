@@ -6,7 +6,7 @@ import { calculateStars, ticksToMs, verifyRun } from './simulation';
  * Bump when the engine or chamber layouts change in a way that could alter
  * replays: stored boards are then re-verified once on next read.
  */
-export const LEADERBOARD_ENGINE_VERSION = '2026-11-15.4';
+export const LEADERBOARD_ENGINE_VERSION = '2026-11-15.5';
 
 /**
  * Keeps only runs that still reach the exit when replayed with the current

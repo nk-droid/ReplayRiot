@@ -13,7 +13,14 @@ export const menu = new Hono();
  */
 menu.post('/post-create', async (c) => {
   try {
-    const { record, created } = await ensureDailyPost(utcDateString());
+    const result = await ensureDailyPost(utcDateString());
+    if (!result) {
+      return c.json<UiResponse>(
+        { showToast: 'No campaign chamber has room for a relay yet' },
+        200
+      );
+    }
+    const { record, created } = result;
     return c.json<UiResponse>(
       created
         ? { navigateTo: postUrlFor(record.postId) }
@@ -35,6 +42,12 @@ menu.post('/post-create', async (c) => {
 });
 
 menu.post('/custom-challenge-form', async (c) => {
+  if (LEVELS.length === 0) {
+    return c.json<UiResponse>(
+      { showToast: 'No campaign chambers to post yet' },
+      200
+    );
+  }
   return c.json<UiResponse>(
     {
       showForm: {

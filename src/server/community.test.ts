@@ -16,15 +16,15 @@ import {
   describeFastest,
   getDailyEligibleLevels,
   getDailyLevelIdForDate,
+  pickDailyLevelId,
   pickRelayGhost,
   previousUtcDate,
   renderDailyScoreboard,
 } from '../shared/daily';
 import { computeRiotFlair, isRiotFlairText } from '../shared/flair';
 import { parseGhostRun, sanitizeText } from '../shared/guards';
-import { getLevelById } from '../shared/levels';
 import { reverifyLeaderboard } from '../shared/leaderboard';
-import { solveCampaignLevel, solveLevelWithScript } from '../shared/presets';
+import { solveLevelWithScript } from '../shared/presets';
 import {
   createInitialSimulation,
   ghostDoesUsefulWork,
@@ -182,19 +182,33 @@ void describe('Player-made chamber editor', () => {
 
 void describe('Daily Relay Chain', () => {
   void it('rotates deterministically through chambers with room for a relay clone', () => {
-    const eligible = getDailyEligibleLevels();
-    assert.ok(eligible.length >= 10);
-    for (const lvl of eligible) {
+    for (const lvl of getDailyEligibleLevels()) {
       assert.ok(
         lvl.maxClones >= 2,
         `${lvl.id} needs 2+ clone slots for a relay`
       );
     }
-    const today = getDailyLevelIdForDate('2026-11-13');
-    assert.equal(getDailyLevelIdForDate('2026-11-13'), today);
+    const starter = compileDraft(createStarterSpec());
+    const rotation = ['a', 'b', 'c'].map((id) => ({
+      ...starter,
+      id,
+      maxClones: 2,
+    }));
+    const today = pickDailyLevelId('2026-11-13', rotation);
+    assert.ok(today);
+    assert.equal(pickDailyLevelId('2026-11-13', rotation), today);
     assert.notEqual(
-      getDailyLevelIdForDate(previousUtcDate('2026-11-13')),
+      pickDailyLevelId(previousUtcDate('2026-11-13'), rotation),
       today
+    );
+    assert.equal(
+      pickDailyLevelId('2026-11-13', []),
+      null,
+      'No relay day without a chamber'
+    );
+    assert.equal(
+      getDailyLevelIdForDate('2026-11-13'),
+      pickDailyLevelId('2026-11-13', getDailyEligibleLevels())
     );
     assert.equal(previousUtcDate('2026-03-01'), '2026-02-28');
   });
@@ -211,9 +225,8 @@ void describe('Daily Relay Chain', () => {
   });
 
   void it('prefers the most-upvoted useful Redditor ghost for the chamber', () => {
-    const level = getLevelById('clocktower-day1');
-    const solution = solveCampaignLevel(level);
-    const useful = solution.ghostRuns[0]!;
+    const level = compileDraft(createStarterSpec());
+    const useful = solveStarter().ghostRuns[0]!;
 
     const idleSim = createInitialSimulation(level, []);
     for (let i = 0; i < 30; i += 1) stepSimulation(idleSim, INPUT_NONE);
@@ -239,14 +252,14 @@ void describe('Daily Relay Chain', () => {
       'bot-top'
     );
     assert.equal(
-      pickRelayGhost(level, [ghosts[1]!])?.id,
-      `relay-bot-${level.id}`,
-      'falls back to the bot relay when no community ghost helps'
+      pickRelayGhost(level, [ghosts[1]!]),
+      null,
+      'no relay when no community ghost helps and there is no bot solution'
     );
   });
 
   void it('renders a scoreboard comment that names the fastest runner', () => {
-    const level = getLevelById('clocktower-day1');
+    const level = compileDraft(createStarterSpec());
     const entries = [
       { username: 'u/swift_one', clones: 2, timeMs: 12400, stars: 3 },
       { username: 'u/second', clones: 2, timeMs: 15000, stars: 3 },
@@ -266,7 +279,7 @@ void describe('Daily Relay Chain', () => {
         title: 'Hold *this* [link]',
         roleLabel: 'Holds switch',
         upvotes: 4,
-        ghostRun: solveCampaignLevel(level).ghostRuns[0]!,
+        ghostRun: solveStarter().ghostRuns[0]!,
       },
       entries,
       runners: 3,
@@ -311,9 +324,9 @@ void describe('Reddit-native rewards', () => {
 });
 
 void describe('First 30 seconds tutorial', () => {
-  void it('walks reach-switch → record → watch-clone → escape → done on the tutorial run', () => {
-    const level = getLevelById('clocktower-tutorial');
-    const solution = solveCampaignLevel(level);
+  void it('walks reach-switch → record → watch-clone → escape → done on a one-switch run', () => {
+    const level = compileDraft(createStarterSpec());
+    const solution = solveStarter();
 
     // Attempt 1: run to the switch (the clone's own inputs).
     const seen: TutorialStep[] = [];
@@ -365,8 +378,8 @@ void describe('Untrusted input guards', () => {
 
 void describe('Leaderboard integrity', () => {
   void it('keeps only runs that reach the exit and recomputes their stars', () => {
-    const level = getLevelById('clocktower-day1');
-    const solution = solveCampaignLevel(level);
+    const level = compileDraft(createStarterSpec());
+    const solution = solveStarter();
     const base = {
       rank: 1,
       username: 'u/runner',

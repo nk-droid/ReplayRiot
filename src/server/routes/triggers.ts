@@ -10,12 +10,14 @@ export const triggers = new Hono();
 triggers.post('/on-app-install', async (c) => {
   try {
     const input = await c.req.json<OnAppInstallRequest>();
-    const { record } = await ensureDailyPost(utcDateString());
+    const result = await ensureDailyPost(utcDateString());
 
     return c.json<TriggerResponse>(
       {
         status: 'success',
-        message: `Daily post ${record.postId} live in ${context.subredditName} (trigger: ${input.type})`,
+        message: result
+          ? `Daily post ${result.record.postId} live in ${context.subredditName} (trigger: ${input.type})`
+          : `No daily post yet: no campaign chamber has room for a relay (trigger: ${input.type})`,
       },
       200
     );

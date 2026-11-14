@@ -1100,7 +1100,7 @@ export class GameUI {
       btnRow.appendChild(watchSolutionBtn);
     }
 
-    if (gameController.mode !== 'tutorial') {
+    if (gameController.mode !== 'tutorial' && gameController.hasTutorial()) {
       const tutorialBtn = document.createElement('button');
       tutorialBtn.type = 'button';
       tutorialBtn.className = 'rr-btn-ghost';
@@ -1561,8 +1561,18 @@ export class GameUI {
     const track = document.createElement('div');
     track.className = 'rr-car-track';
     stage.appendChild(track);
-    stage.appendChild(prevBtn);
-    stage.appendChild(nextBtn);
+    if (items.length === 0) {
+      // No campaign chambers (and no player-made one on this post).
+      const empty = document.createElement('div');
+      empty.className = 'rr-car-empty';
+      empty.innerHTML = `
+        <strong>No chambers yet</strong>
+        <p>New chambers are on the way. Until then, build your own with Create.</p>`;
+      track.appendChild(empty);
+    } else {
+      stage.appendChild(prevBtn);
+      stage.appendChild(nextBtn);
+    }
     page.appendChild(stage);
 
     // Everything that isn't a chamber, in one organised row.
@@ -1595,14 +1605,18 @@ export class GameUI {
         label: 'Collection',
         action: () => this.openFromMain(() => this.openCollectionModal()),
       },
-      {
-        icon: SVG_ICONS.help,
-        label: 'How it works',
-        action: () => {
-          this.closeModal();
-          gameController.startTutorial();
-        },
-      },
+      ...(gameController.hasTutorial()
+        ? [
+            {
+              icon: SVG_ICONS.help,
+              label: 'How it works',
+              action: () => {
+                this.closeModal();
+                gameController.startTutorial();
+              },
+            },
+          ]
+        : []),
       {
         icon: SVG_ICONS.settings,
         label: 'Settings',
@@ -1665,7 +1679,11 @@ export class GameUI {
       });
       prevBtn.disabled = index === 0;
       nextBtn.disabled = index === items.length - 1;
-      if (countEl) countEl.textContent = `${index + 1} / ${items.length}`;
+      if (countEl) {
+        // The pill's display rule beats the hidden attribute, so hide inline.
+        countEl.style.display = items.length === 0 ? 'none' : '';
+        countEl.textContent = `${index + 1} / ${items.length}`;
+      }
     };
 
     // Size cards from the stage (CSS vw/vh are wrong when the stage is

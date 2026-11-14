@@ -26,6 +26,7 @@ import {
 import {
   compileCustomLevel,
   createStarterSpec,
+  CUSTOM_LEVEL_PREFIX,
   describePlacementProblem,
   EDITOR_MAX_LASERS,
   EDITOR_MAX_SWITCHES,
@@ -96,6 +97,43 @@ export type VerifiedSolution = {
 type Listener = () => void;
 
 const TUTORIAL_STORAGE_KEY = 'rr_tutorial_done';
+
+/**
+ * What the scene shows behind the main screen while there is no campaign
+ * chamber to load: an empty floor. It is never listed and has no clone slots.
+ */
+const IDLE_STAGE: LevelDef = {
+  id: 'idle',
+  dayLabel: 'Replay Riot',
+  title: 'Replay Riot',
+  subtitle: '',
+  bgKey: 'clocktower-bg',
+  bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.png',
+  maxClones: 0,
+  parAttempts: 1,
+  parTimeMs: 0,
+  parMoves: 0,
+  rewardRelicId: 'echo-hourglass',
+  spawn: { x: 466, y: 462 },
+  platforms: [
+    { id: 'idle-floor', x: 0, y: 500, width: 960, height: 40, style: 'stone' },
+  ],
+  switches: [],
+  lasers: [],
+  spikes: [],
+  crates: [],
+  sentinels: [],
+  key: null,
+  exit: {
+    x: -500,
+    y: -500,
+    width: 68,
+    height: 86,
+    requiredSwitchIds: [],
+    requiresKey: false,
+  },
+  hints: [],
+};
 const DRAFT_STORAGE_KEY = 'rr_editor_draft';
 export const DRAFT_LEVEL_ID = 'draft';
 
@@ -199,9 +237,12 @@ export class GameController {
   private editorLastCell = '';
   public verifiedSolution: VerifiedSolution | null = null;
 
-  public currentLevel: LevelDef = readStorage(TUTORIAL_STORAGE_KEY)
-    ? LEVELS[1]!
-    : getLevelById(TUTORIAL_LEVEL_ID);
+  public currentLevel: LevelDef =
+    (readStorage(TUTORIAL_STORAGE_KEY)
+      ? LEVELS.find((lvl) => lvl.id !== TUTORIAL_LEVEL_ID)
+      : getLevelById(TUTORIAL_LEVEL_ID)) ??
+    LEVELS[0] ??
+    IDLE_STAGE;
   public ghostRuns: GhostRun[] = [];
   public lastWinningInputs: number[] = [];
 
@@ -251,13 +292,12 @@ export class GameController {
     }
   }
 
-  /** Campaign chambers plus any player-made chamber this post introduced. */
+  /**
+   * Campaign chambers plus any player-made chamber this post introduced.
+   * Anything else resolves to the idle backdrop.
+   */
   public resolveLevel(levelId: string): LevelDef {
-    return (
-      this.knownLevels.get(levelId) ??
-      LEVELS.find((lvl) => lvl.id === levelId) ??
-      getLevelById(levelId)
-    );
+    return this.knownLevels.get(levelId) ?? getLevelById(levelId) ?? IDLE_STAGE;
   }
 
   /** False for player-made chambers from other posts (their layout isn't loaded here). */
@@ -268,11 +308,17 @@ export class GameController {
   }
 
   public levelTitle(levelId: string): string {
-    return this.resolveLevel(levelId).title;
+    if (this.isKnownLevel(levelId)) return this.resolveLevel(levelId).title;
+    return levelId.startsWith(CUSTOM_LEVEL_PREFIX)
+      ? 'Player-made chamber'
+      : 'Retired chamber';
   }
 
-  /** The chamber this Reddit post is about (daily, player-made, or bound chamber). */
-  public postLevelId(): string {
+  /**
+   * The chamber this Reddit post is about (daily, player-made, or bound
+   * chamber), else the next campaign chamber; null when there is none.
+   */
+  public postLevelId(): string | null {
     return (
       this.customLevel?.id ??
       this.daily?.levelId ??
@@ -282,12 +328,12 @@ export class GameController {
   }
 
   /** First campaign chamber the player hasn't cleared (after the tutorial). */
-  public nextCampaignLevelId(): string {
+  public nextCampaignLevelId(): string | null {
     const campaign = LEVELS.filter((lvl) => lvl.id !== TUTORIAL_LEVEL_ID);
     const next = campaign.find(
       (lvl) => (this.profile.starsByLevel[lvl.id] ?? 0) === 0
     );
-    return (next ?? campaign[campaign.length - 1] ?? LEVELS[0]!).id;
+    return (next ?? campaign[campaign.length - 1] ?? LEVELS[0])?.id ?? null;
   }
 
   public isRelayRun(): boolean {
@@ -321,7 +367,11 @@ export class GameController {
   }
 
   public needsTutorial(): boolean {
-    return !this.profile.tutorialDone && !readStorage(TUTORIAL_STORAGE_KEY);
+    return (
+      this.hasTutorial() &&
+      !this.profile.tutorialDone &&
+      !readStorage(TUTORIAL_STORAGE_KEY)
+    );
   }
 
   public async fetchInitData(): Promise<void> {
@@ -374,7 +424,7 @@ export class GameController {
           this.startTutorial(false);
         } else {
           this.mode = 'play';
-          this.loadLevel(this.postLevelId());
+          this.loadLevel(this.postLevelId() ?? IDLE_STAGE.id);
         }
       }
 
@@ -410,13 +460,20 @@ export class GameController {
     this.notifyUi();
   }
 
+  /** Loads the post's chamber, or the idle backdrop when there is none. */
   public goToPostLevel(): void {
-    this.selectLevel(this.postLevelId());
+    this.selectLevel(this.postLevelId() ?? IDLE_STAGE.id);
   }
 
   // ── Guided tutorial ──────────────────────────────────────────────────────
 
+  /** The guided tutorial needs its chamber in the campaign. */
+  public hasTutorial(): boolean {
+    return LEVELS.some((lvl) => lvl.id === TUTORIAL_LEVEL_ID);
+  }
+
   public startTutorial(withClick = true): void {
+    if (!this.hasTutorial()) return;
     if (withClick) soundManager.playUiClick();
     this.hasSelectedLevelManually = true;
     this.mode = 'tutorial';
@@ -453,7 +510,7 @@ export class GameController {
       void postJson<TutorialCompleteResponse>('/api/tutorial/complete', {});
     }
     this.mode = 'play';
-    this.loadLevel(this.postLevelId());
+    this.loadLevel(this.postLevelId() ?? IDLE_STAGE.id);
     this.notifyUi();
   }
 

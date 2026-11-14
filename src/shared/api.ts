@@ -138,7 +138,8 @@ export type InitResponse = {
   type: 'init';
   postId: string;
   username: string;
-  dailyLevelId: string;
+  /** The chamber this post is about, or today's relay chamber; null if neither. */
+  dailyLevelId: string | null;
   playersToday: number;
   communityGoalProgress: number;
   profile: PlayerProfile;

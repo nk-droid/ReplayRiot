@@ -13,11 +13,15 @@ scheduler.post('/daily-challenge', async (c) => {
   const today = utcDateString();
   let todayPostId: string | null = null;
   try {
-    const { record, created } = await ensureDailyPost(today);
-    todayPostId = record.postId;
-    console.log(
-      `Daily challenge ${today}: ${created ? 'created' : 'already live'} (${record.postId})`
-    );
+    const result = await ensureDailyPost(today);
+    if (result) {
+      todayPostId = result.record.postId;
+      console.log(
+        `Daily challenge ${today}: ${result.created ? 'created' : 'already live'} (${result.record.postId})`
+      );
+    } else {
+      console.log(`Daily challenge ${today}: no chamber has room for a relay`);
+    }
   } catch (err) {
     console.error(`Failed to create the daily challenge for ${today}:`, err);
   }
