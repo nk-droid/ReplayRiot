@@ -609,8 +609,16 @@ export class Game extends Scene {
 
     // 11. Boss (depth 8–9): on stage behind the platforms, never in the way
     const boss = this.sim.level.boss;
-    if (boss && this.textures.exists(`boss-${boss.boss.id}-idle`)) {
+    if (boss && this.textures.exists(`boss-${boss.boss.id}-f0`)) {
       this.bossStage = new BossStage(this, boss, () => this.worldTextScale());
+      // First visit: the boss stays off stage until its entrance plays.
+      if (
+        this.bossIntroShownFor !== this.sim.level.id &&
+        gameController.mode === 'play' &&
+        !gameController.isWatchingReplay
+      ) {
+        this.bossStage.awaitEntrance();
+      }
     }
 
     if (sharedGameUiInstance) {
@@ -763,7 +771,10 @@ export class Game extends Scene {
               ev.slice('switch-on:'.length)
             )
           ) {
-            this.bossStage.sealBroken();
+            this.bossStage.sealBroken(
+              ev.slice('switch-on:'.length),
+              this.sim.level
+            );
           }
           if (
             ev.startsWith('switch-on:') &&
@@ -829,6 +840,7 @@ export class Game extends Scene {
       return;
     }
 
+    this.bossStage?.taunt();
     const attemptNumber = gameController.ghostRuns.length + 1;
     const recordedGhost = buildGhostRunFromState(
       this.sim,
@@ -1653,18 +1665,21 @@ export class Game extends Scene {
       this.bossIntroShownFor = null;
       return;
     }
+    if (gameController.isWatchingReplay || gameController.mode !== 'play') {
+      this.bossStage?.cancelEntrance();
+      return;
+    }
     if (
       this.bossIntroShownFor === this.sim.level.id ||
-      gameController.pausedForModal ||
-      gameController.isWatchingReplay ||
-      gameController.mode !== 'play'
+      gameController.pausedForModal
     ) {
       return;
     }
     this.bossIntroShownFor = this.sim.level.id;
+    // The boss performs its entrance (emerge → rise → roar → taunt) while
+    // the title card is up; the run starts once it has finished.
     this.bossIntroUntil = performance.now() + 2300;
-    soundManager.playTimeStop();
-    this.cameras.main.shake(260, 0.004);
+    this.bossStage?.playEntrance();
     sharedGameUiInstance?.showBossIntro(boss.boss);
   }
 

@@ -27,16 +27,23 @@ export type BossDef = {
   /** One line shown on the card, briefing and HUD. */
   powerText: string;
   power: BossPower;
-  /** Turnaround sheet: five poses in a row (front, 3/4, side, back, power). */
+  /**
+   * Animation sheet on #00FF00: 16 frames in a 4×4 grid, in this order:
+   * idle ×4, emerge, rise, roar, taunt, wind-up, charged, cast, recover,
+   * hit, enraged, collapse, disintegrate.
+   */
   sheetUrl: string;
+  sheetGrid: { cols: number; rows: number };
 };
 
-/** Where a boss looms in its chamber (world px, feet position) and how tall. */
+/** Where a boss stands in its chamber (world px, feet position) and how tall. */
 export type BossPlacement = {
   boss: BossDef;
   x: number;
   y: number;
   height: number;
+  /** Mirror the art so the boss faces left (the sheets face right). */
+  faceLeft?: boolean;
 };
 
 export const LAGWARDEN: BossDef = {
@@ -53,6 +60,7 @@ export const LAGWARDEN: BossDef = {
     windupTicks: 60,
   },
   sheetUrl: 'assets/bosses/lagwarden.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
 };
 
 /** What the boss is doing on a given tick (progress runs 0 → 1). */

@@ -3935,29 +3935,30 @@ button {
   display: none;
 }
 
-/* Title card when you enter a boss chamber. */
+/* Title card when you enter a boss chamber: lower third, under the boss's
+   entrance, slamming in on its roar. */
 .rr-boss-intro {
   position: absolute;
   inset: 0;
   z-index: 60;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
+  padding-bottom: 9%;
   pointer-events: none;
-  background: radial-gradient(
-    ellipse at center,
-    rgba(10, 2, 12, 0.55) 0%,
-    rgba(10, 2, 12, 0) 70%
+  background: linear-gradient(
+    0deg,
+    rgba(10, 2, 12, 0.6) 0%,
+    rgba(10, 2, 12, 0) 45%
   );
   animation: rrBossIntroFade 2.4s ease forwards;
 }
 
 .rr-boss-intro-band {
   display: flex;
-  align-items: center;
-  gap: 18px;
+  justify-content: center;
   width: 100%;
-  padding: 14px 8% 14px 6%;
+  padding: 12px 8%;
   background: linear-gradient(
     90deg,
     rgba(120, 10, 45, 0) 0%,
@@ -3967,22 +3968,17 @@ button {
   );
   border-top: 2px solid rgba(255, 111, 140, 0.8);
   border-bottom: 2px solid rgba(255, 111, 140, 0.8);
-  justify-content: center;
+  opacity: 0;
   animation: rrBossIntroBand 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-}
-
-.rr-boss-intro-band img {
-  height: 150px;
-  width: auto;
-  margin: -40px 0 -20px;
-  filter: drop-shadow(0 0 18px rgba(127, 231, 255, 0.6));
 }
 
 .rr-boss-intro-text {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 2px;
-  max-width: 420px;
+  max-width: 520px;
+  text-align: center;
 }
 
 .rr-boss-intro-kicker {
@@ -4023,13 +4019,34 @@ button {
   color: #ffe0e7;
 }
 
-.rr-compact .rr-boss-intro-band img {
-  height: 104px;
-  margin: -24px 0 -12px;
+.rr-compact .rr-boss-intro {
+  padding-bottom: 6%;
+}
+
+.rr-compact .rr-boss-intro-band {
+  padding: 8px 6%;
 }
 
 .rr-compact .rr-boss-intro-text h2 {
   font-size: 24px;
+}
+
+.rr-compact .rr-boss-intro-power {
+  font-size: 11px;
+}
+
+/* Portrait phones: the chamber sits low, so the card takes the open space
+   above it and leaves the boss in view. */
+@media (max-aspect-ratio: 4/5) {
+  .rr-boss-intro {
+    align-items: center;
+    padding: 0 0 18%;
+    background: radial-gradient(
+      ellipse at center,
+      rgba(10, 2, 12, 0.55) 0%,
+      rgba(10, 2, 12, 0) 70%
+    );
+  }
 }
 
 @keyframes rrBossIntroFade {
@@ -4042,17 +4059,23 @@ button {
   }
 }
 
+/* Waits for the roar (~0.85s), slams in, holds, then slides away. */
 @keyframes rrBossIntroBand {
-  0% {
-    transform: translateX(-60%) skewX(-12deg);
+  0%,
+  34% {
+    transform: scale(1.35) skewX(-10deg);
     opacity: 0;
   }
-  14% {
-    transform: translateX(0) skewX(0);
+  42% {
+    transform: scale(0.97) skewX(0);
     opacity: 1;
   }
-  86% {
-    transform: translateX(0) skewX(0);
+  46% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  88% {
+    transform: translateX(0);
     opacity: 1;
   }
   100% {
@@ -4073,5 +4096,6 @@ button {
   .rr-boss-intro,
   .rr-boss-intro-band {
     animation: none;
+    opacity: 1;
   }
 }

@@ -4,7 +4,11 @@ export class SoundManager {
 
   private ensureContext(): AudioContext | null {
     if (this.muted) return null;
-    if (!this.ctx && typeof window !== 'undefined' && 'AudioContext' in window) {
+    if (
+      !this.ctx &&
+      typeof window !== 'undefined' &&
+      'AudioContext' in window
+    ) {
       this.ctx = new window.AudioContext();
     }
     if (this.ctx && this.ctx.state === 'suspended') {
@@ -95,6 +99,59 @@ export class SoundManager {
   public playBossHit(): void {
     this.playTone(160, 60, 0.22, 'square', 0.1, 0);
     this.playTone(520, 260, 0.16, 'triangle', 0.08, 0.03);
+  }
+
+  /** A burst of filtered noise, swept from one cutoff to another. */
+  private playNoise(
+    cutoffStart: number,
+    cutoffEnd: number,
+    durationSec: number,
+    volume = 0.1,
+    delaySec = 0
+  ): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime + delaySec;
+    const length = Math.ceil(ctx.sampleRate * durationSec);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i += 1) data[i] = Math.random() * 2 - 1;
+
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(cutoffStart, now);
+    filter.frequency.exponentialRampToValueAtTime(
+      Math.max(30, cutoffEnd),
+      now + durationSec
+    );
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    source.start(now);
+    source.stop(now + durationSec + 0.02);
+  }
+
+  /** The boss roars on its entrance: a growling, falling rumble. */
+  public playBossRoar(): void {
+    this.playNoise(900, 160, 0.9, 0.16, 0);
+    this.playTone(110, 55, 0.85, 'sawtooth', 0.1, 0);
+    this.playTone(82, 41, 0.9, 'square', 0.05, 0.05);
+  }
+
+  /** You fell and the boss laughs: four mocking, descending barks. */
+  public playBossLaugh(): void {
+    const notes = [196, 185, 165, 147];
+    notes.forEach((f, i) => {
+      this.playTone(f * 1.06, f, 0.11, 'sawtooth', 0.07, i * 0.14);
+    });
   }
 
   /** The boss shatters: falling crash into a bright rising chord. */

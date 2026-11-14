@@ -23,7 +23,6 @@ import {
 } from '../../shared/tutorial';
 import { getStageLayout, onStageLayout, requestStageLayout } from '../layout';
 import {
-  bossPowerPreviewDataUrls,
   bossPreviewDataUrls,
   relicPreviewDataUrls,
   skinPreviewDataUrls,
@@ -787,14 +786,13 @@ export class GameUI {
 
   /** Boss title card when you enter a boss chamber. */
   public showBossIntro(boss: BossDef): void {
+    // The boss performs its own entrance on stage, so the card sits in the
+    // lower third and slams in on its roar.
     this.root.querySelector('.rr-boss-intro')?.remove();
-    const portrait =
-      bossPowerPreviewDataUrls[boss.id] ?? bossPreviewDataUrls[boss.id];
     const intro = document.createElement('div');
     intro.className = 'rr-boss-intro';
     intro.innerHTML = `
       <div class="rr-boss-intro-band">
-        ${portrait ? `<img src="${portrait}" alt="" />` : ''}
         <div class="rr-boss-intro-text">
           <span class="rr-boss-intro-kicker">${SVG_ICONS.skull}Boss</span>
           <h2>${escapeHtml(boss.name)}</h2>

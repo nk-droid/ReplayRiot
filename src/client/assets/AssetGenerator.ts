@@ -2,20 +2,10 @@ import type * as Phaser from 'phaser';
 import type { RelicId, SkinId } from '../../shared/api';
 import { campaignBosses } from '../../shared/levels';
 
-export type CharacterVariant =
-  | SkinId
-  | 'ghost-cyan'
-  | 'ghost-purple';
+export type CharacterVariant = SkinId | 'ghost-cyan' | 'ghost-purple';
 
 export type CharacterFrame =
-  | 'idle-0'
-  | 'idle-1'
-  | 'run-0'
-  | 'run-1'
-  | 'run-2'
-  | 'run-3'
-  | 'jump'
-  | 'dead';
+  'idle-0' | 'idle-1' | 'run-0' | 'run-1' | 'run-2' | 'run-3' | 'jump' | 'dead';
 
 type CropBounds = {
   minX: number;
@@ -231,9 +221,7 @@ const extractMasterRegionCanvas = (
       const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
       const maxRB = Math.max(r, b);
       const isBackdropGreen =
-        g > r + 10 &&
-        g >= b &&
-        (dist < 42 || (g < 105 && g - maxRB > 12));
+        g > r + 10 && g >= b && (dist < 42 || (g < 105 && g - maxRB > 12));
 
       if (isBackdropGreen) {
         d[idx + 3] = 0;
@@ -356,19 +344,34 @@ let cachedStoneBlockCanvas: HTMLCanvasElement | null = null;
 let cachedWalkwaySlabCanvas: HTMLCanvasElement | null = null;
 
 export const skinPreviewDataUrls: Partial<Record<SkinId, string>> = {};
-/** Boss portraits (front pose) for cards and the briefing, by boss id. */
+export const relicPreviewDataUrls: Partial<Record<RelicId, string>> = {};
+/** Boss portraits (idle frame) for cards, the briefing and the boss bar. */
 export const bossPreviewDataUrls: Record<string, string> = {};
-/** Boss power-pose portraits (title card), by boss id. */
-export const bossPowerPreviewDataUrls: Record<string, string> = {};
+
+/** Layout of a boss's cut animation frames (every frame shares it). */
+export type BossFrameMeta = {
+  count: number;
+  /** Frame canvas size in px. */
+  width: number;
+  height: number;
+  /** Where the feet sit in every frame (px from the top). */
+  baseline: number;
+  /** Standing height of the idle frame, used to scale the boss in-game. */
+  figureHeight: number;
+  /** Glow textures are cut at 1/glowScale size with this padding. */
+  glowScale: number;
+  glowPad: number;
+};
+
+export const bossFrameMeta: Record<string, BossFrameMeta> = {};
 
 /**
- * A soft rim-light halo in the shape of a sprite: the silhouette is filled
- * with one colour and stamped in a ring of offsets (works without canvas
- * filters, which older WebViews lack).
+ * A soft halo in the shape of a sprite: the silhouette is filled white (tint
+ * it in-game) and stamped in a ring of offsets, which works without canvas
+ * filters that older WebViews lack.
  */
 const buildGlowCanvas = (
   src: HTMLCanvasElement,
-  color: string,
   radius: number
 ): HTMLCanvasElement => {
   const pad = radius * 2;
@@ -383,76 +386,249 @@ const buildGlowCanvas = (
   if (!sctx || !octx) return out;
   sctx.drawImage(src, 0, 0);
   sctx.globalCompositeOperation = 'source-in';
-  sctx.fillStyle = color;
+  sctx.fillStyle = '#ffffff';
   sctx.fillRect(0, 0, src.width, src.height);
 
-  const rings = [radius, radius * 0.6, radius * 0.3];
-  for (const r of rings) {
+  for (const r of [radius, radius * 0.6, radius * 0.3]) {
     for (let i = 0; i < 12; i += 1) {
       const a = (i / 12) * Math.PI * 2;
-      octx.globalAlpha = 0.09;
-      octx.drawImage(
-        silhouette,
-        pad + Math.cos(a) * r,
-        pad + Math.sin(a) * r
-      );
+      octx.globalAlpha = 0.1;
+      octx.drawImage(silhouette, pad + Math.cos(a) * r, pad + Math.sin(a) * r);
     }
   }
   return out;
 };
 
 /**
- * Cuts one pose out of a turnaround sheet (poses side by side in equal
- * columns on #00FF00), keys out the green and trims to the figure.
+ * Generated sheets sometimes put a frame on a fake "transparency"
+ * checkerboard instead of green: key out light, colourless pixels.
  */
-const extractTurnaroundPose = (
-  src: HTMLImageElement | HTMLCanvasElement,
-  index: number,
-  count: number
-): HTMLCanvasElement => {
-  const colW = Math.floor(src.width / count);
-  const margin = 6;
-  const workW = colW - margin * 2;
-  const workH = src.height - margin * 2;
-
-  const work = document.createElement('canvas');
-  work.width = workW;
-  work.height = workH;
-  const ctx = work.getContext('2d');
-  if (!ctx) return work;
-  ctx.drawImage(src, index * colW + margin, margin, workW, workH, 0, 0, workW, workH);
-  if (index === count - 1) {
-    // Generated sheets carry a small sparkle mark in the bottom-right
-    // corner: paint it green so it is keyed out with the backdrop.
-    ctx.fillStyle = '#00ff00';
-    ctx.fillRect(
-      workW - Math.round(src.width * 0.06),
-      workH - Math.round(src.height * 0.1),
-      workW,
-      workH
-    );
+const keyLightBackground = (
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number
+): void => {
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i] ?? 0;
+    const g = d[i + 1] ?? 0;
+    const b = d[i + 2] ?? 0;
+    const lo = Math.min(r, g, b);
+    const spread = Math.max(r, g, b) - lo;
+    if (spread < 28 && lo > 150) d[i + 3] = 0;
   }
+  ctx.putImageData(img, 0, 0);
+};
 
-  const bounds = chromaKeyGreenCanvas(ctx, workW, workH, false);
+/** Is this cell on green, or on a light checkerboard? (samples its border) */
+const cellBackground = (
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number
+): 'green' | 'light' => {
+  const d = ctx.getImageData(0, 0, w, h).data;
+  let green = 0;
+  let light = 0;
+  const visit = (x: number, y: number): void => {
+    const i = (y * w + x) * 4;
+    const r = d[i] ?? 0;
+    const g = d[i + 1] ?? 0;
+    const b = d[i + 2] ?? 0;
+    if (g > r + 50 && g > b + 50) green += 1;
+    else if (
+      Math.min(r, g, b) > 150 &&
+      Math.max(r, g, b) - Math.min(r, g, b) < 30
+    )
+      light += 1;
+  };
+  for (let x = 0; x < w; x += 4) {
+    visit(x, 2);
+    visit(x, h - 3);
+  }
+  for (let y = 0; y < h; y += 4) {
+    visit(2, y);
+    visit(w - 3, y);
+  }
+  return light > green ? 'light' : 'green';
+};
+
+/**
+ * The figure in a keyed cell: the tallest band of opaque rows (stray labels
+ * or specks under the figure form separate bands and are ignored), its
+ * horizontal extent, and an anchor x from the centre of mass of its lowest
+ * 30% (feet, robe, ground), which arm and spell effects don't move.
+ */
+const findFigure = (
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number
+): { top: number; bottom: number; anchorX: number } | null => {
+  const d = ctx.getImageData(0, 0, w, h).data;
+  const rows = new Array<number>(h).fill(0);
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      if ((d[(y * w + x) * 4 + 3] ?? 0) > 128) rows[y] = (rows[y] ?? 0) + 1;
+    }
+  }
+  let best: { top: number; bottom: number; mass: number } | null = null;
+  let start = -1;
+  let last = -1;
+  let mass = 0;
+  for (let y = 0; y <= h; y += 1) {
+    const filled = y < h && (rows[y] ?? 0) > 2;
+    if (filled) {
+      if (start < 0) {
+        start = y;
+        mass = 0;
+      }
+      last = y;
+      mass += rows[y] ?? 0;
+    } else if (start >= 0 && (y === h || y - last > 10)) {
+      if (!best || mass > best.mass) best = { top: start, bottom: last, mass };
+      start = -1;
+    }
+  }
+  if (!best) return null;
+  const from = Math.round(best.bottom - (best.bottom - best.top) * 0.3);
+  let sum = 0;
+  let n = 0;
+  for (let y = from; y <= best.bottom; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      if ((d[(y * w + x) * 4 + 3] ?? 0) > 128) {
+        sum += x;
+        n += 1;
+      }
+    }
+  }
+  return {
+    top: best.top,
+    bottom: best.bottom,
+    anchorX: n > 0 ? sum / n : w / 2,
+  };
+};
+
+/** Crops a canvas to its visible pixels (for portraits). */
+const trimCanvas = (src: HTMLCanvasElement): HTMLCanvasElement => {
+  const ctx = src.getContext('2d');
+  if (!ctx) return src;
+  const d = ctx.getImageData(0, 0, src.width, src.height).data;
+  let minX = src.width;
+  let minY = src.height;
+  let maxX = -1;
+  let maxY = -1;
+  for (let y = 0; y < src.height; y += 1) {
+    for (let x = 0; x < src.width; x += 1) {
+      if ((d[(y * src.width + x) * 4 + 3] ?? 0) > 40) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0) return src;
   const out = document.createElement('canvas');
-  out.width = bounds.width;
-  out.height = bounds.height;
+  out.width = maxX - minX + 1;
+  out.height = maxY - minY + 1;
   out
     .getContext('2d')
     ?.drawImage(
-      work,
-      bounds.minX,
-      bounds.minY,
-      bounds.width,
-      bounds.height,
+      src,
+      minX,
+      minY,
+      out.width,
+      out.height,
       0,
       0,
-      bounds.width,
-      bounds.height
+      out.width,
+      out.height
     );
   return out;
 };
-export const relicPreviewDataUrls: Partial<Record<RelicId, string>> = {};
+
+/**
+ * Cuts a boss animation sheet (cols × rows equal cells on #00FF00, thin grid
+ * lines allowed) into frames that all share one canvas size, with every
+ * figure's feet on the same baseline and its anchor centred, so the boss
+ * doesn't jitter when frames change.
+ */
+const extractAnimationFrames = (
+  src: HTMLImageElement | HTMLCanvasElement,
+  cols: number,
+  rows: number
+): { frames: HTMLCanvasElement[]; meta: BossFrameMeta } => {
+  const cellW = Math.floor(src.width / cols);
+  const cellH = Math.floor(src.height / rows);
+  const inset = Math.round(Math.min(cellW, cellH) * 0.02);
+  const w = cellW - inset * 2;
+  const h = cellH - inset * 2;
+  const outW = Math.round(w * 1.25);
+  const outH = h + 16;
+  const baseline = outH - 8;
+  const frames: HTMLCanvasElement[] = [];
+  let figureHeight = h * 0.85;
+
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      const work = document.createElement('canvas');
+      work.width = w;
+      work.height = h;
+      const wctx = work.getContext('2d', { willReadFrequently: true });
+      const out = document.createElement('canvas');
+      out.width = outW;
+      out.height = outH;
+      frames.push(out);
+      if (!wctx) continue;
+      wctx.drawImage(
+        src,
+        col * cellW + inset,
+        row * cellH + inset,
+        w,
+        h,
+        0,
+        0,
+        w,
+        h
+      );
+      if (cellBackground(wctx, w, h) === 'light') {
+        keyLightBackground(wctx, w, h);
+      } else {
+        chromaKeyGreenCanvas(wctx, w, h, false);
+      }
+      const fig = findFigure(wctx, w, h);
+      if (!fig) continue;
+      if (frames.length === 1) figureHeight = fig.bottom - fig.top + 1;
+      const bandH = fig.bottom - fig.top + 1;
+      out
+        .getContext('2d')
+        ?.drawImage(
+          work,
+          0,
+          fig.top,
+          w,
+          bandH,
+          Math.round(outW / 2 - fig.anchorX),
+          baseline - bandH,
+          w,
+          bandH
+        );
+    }
+  }
+
+  return {
+    frames,
+    meta: {
+      count: frames.length,
+      width: outW,
+      height: outH,
+      baseline,
+      figureHeight,
+      glowScale: 4,
+      glowPad: 10,
+    },
+  };
+};
 
 export type TextureStep = {
   label: string;
@@ -479,750 +655,801 @@ export const createTextureSteps = (scene: Phaser.Scene): TextureStep[] => {
     {
       label: 'Bosses',
       run: () => {
-        // Front pose for idling and portraits, the last pose while the boss
-        // uses its power.
+        // Cut every boss in the campaign into its animation frames, plus a
+        // small white glow per frame (tinted in-game for the rim light).
         for (const boss of campaignBosses()) {
           const sheet = getSourceImageElement(scene, `raw-boss-${boss.id}`);
           if (!sheet) continue;
-          const idle = extractTurnaroundPose(sheet, 0, 5);
-          const power = extractTurnaroundPose(sheet, 4, 5);
-          const textures: Array<[string, HTMLCanvasElement]> = [
-            [`boss-${boss.id}-idle`, idle],
-            [`boss-${boss.id}-power`, power],
-            [`boss-${boss.id}-idle-glow`, buildGlowCanvas(idle, '#c77dff', 16)],
-            [
-              `boss-${boss.id}-power-glow`,
-              buildGlowCanvas(power, '#7fe7ff', 18),
-            ],
-          ];
-          for (const [key, canvas] of textures) {
-            if (!scene.textures.exists(key)) {
-              scene.textures.addCanvas(key, canvas);
+          const { frames, meta } = extractAnimationFrames(
+            sheet,
+            boss.sheetGrid.cols,
+            boss.sheetGrid.rows
+          );
+          bossFrameMeta[boss.id] = meta;
+          frames.forEach((frame, i) => {
+            const key = `boss-${boss.id}-f${i}`;
+            if (!scene.textures.exists(key))
+              scene.textures.addCanvas(key, frame);
+
+            const small = document.createElement('canvas');
+            small.width = Math.ceil(frame.width / meta.glowScale);
+            small.height = Math.ceil(frame.height / meta.glowScale);
+            small
+              .getContext('2d')
+              ?.drawImage(frame, 0, 0, small.width, small.height);
+            const glowKey = `boss-${boss.id}-g${i}`;
+            if (!scene.textures.exists(glowKey)) {
+              scene.textures.addCanvas(
+                glowKey,
+                buildGlowCanvas(small, meta.glowPad / 2)
+              );
             }
-          }
-          bossPreviewDataUrls[boss.id] = idle.toDataURL();
-          bossPowerPreviewDataUrls[boss.id] = power.toDataURL();
+          });
+          const idle = frames[0];
+          if (idle) bossPreviewDataUrls[boss.id] = trimCanvas(idle).toDataURL();
         }
       },
     },
     {
       label: 'Relic icons',
       run: () => {
-      // 0. Extract All 10 Collectible Biome Relic Icons from Master Sheet (2752x1536, Row 6)
-      if (masterSheet) {
-        const relicCoords: Array<{ id: RelicId; x: number; w: number }> = [
-          { id: 'echo-hourglass', x: 45, w: 180 },
-          { id: 'time-shard', x: 305, w: 210 },
-          { id: 'astral-compass', x: 580, w: 215 },
-          { id: 'clockwork-key', x: 855, w: 215 },
-          { id: 'arcane-grimoire', x: 1125, w: 220 },
-          { id: 'foundry-core', x: 1400, w: 225 },
-          { id: 'starlight-lens', x: 1680, w: 220 },
-          { id: 'phantom-lantern', x: 1960, w: 215 },
-          { id: 'alchemical-vial', x: 2235, w: 210 },
-          { id: 'sovereign-crown', x: 2495, w: 230 },
-        ];
-        for (const rc of relicCoords) {
-          const iconCanvas = extractMasterRegionCanvas(
-            masterSheet,
-            rc.x,
-            1315,
-            rc.w,
-            213
-          );
-          relicPreviewDataUrls[rc.id] = iconCanvas.toDataURL();
+        // 0. Extract All 10 Collectible Biome Relic Icons from Master Sheet (2752x1536, Row 6)
+        if (masterSheet) {
+          const relicCoords: Array<{ id: RelicId; x: number; w: number }> = [
+            { id: 'echo-hourglass', x: 45, w: 180 },
+            { id: 'time-shard', x: 305, w: 210 },
+            { id: 'astral-compass', x: 580, w: 215 },
+            { id: 'clockwork-key', x: 855, w: 215 },
+            { id: 'arcane-grimoire', x: 1125, w: 220 },
+            { id: 'foundry-core', x: 1400, w: 225 },
+            { id: 'starlight-lens', x: 1680, w: 220 },
+            { id: 'phantom-lantern', x: 1960, w: 215 },
+            { id: 'alchemical-vial', x: 2235, w: 210 },
+            { id: 'sovereign-crown', x: 2495, w: 230 },
+          ];
+          for (const rc of relicCoords) {
+            const iconCanvas = extractMasterRegionCanvas(
+              masterSheet,
+              rc.x,
+              1315,
+              rc.w,
+              213
+            );
+            relicPreviewDataUrls[rc.id] = iconCanvas.toDataURL();
+          }
         }
-      }
       },
     },
     {
       label: 'Runner & clones',
       run: () => {
-      // 1. Extract High-Res Character Frames (280x280 native canvas for Retina crispness!)
-      if (heroSheet) {
-        const idleCanvas = extractQuadrantCanvas(heroSheet, 0, 0, false);
-        const runACanvas = extractQuadrantCanvas(heroSheet, 1, 0, false);
-        const runBCanvas = extractQuadrantCanvas(heroSheet, 0, 1, false);
-        const jumpCanvas = extractQuadrantCanvas(heroSheet, 1, 1, false);
+        // 1. Extract High-Res Character Frames (280x280 native canvas for Retina crispness!)
+        if (heroSheet) {
+          const idleCanvas = extractQuadrantCanvas(heroSheet, 0, 0, false);
+          const runACanvas = extractQuadrantCanvas(heroSheet, 1, 0, false);
+          const runBCanvas = extractQuadrantCanvas(heroSheet, 0, 1, false);
+          const jumpCanvas = extractQuadrantCanvas(heroSheet, 1, 1, false);
 
-        skinPreviewDataUrls['hooded-runner'] = idleCanvas.toDataURL();
+          skinPreviewDataUrls['hooded-runner'] = idleCanvas.toDataURL();
 
-        const charW = 280;
-        const charH = 280;
+          const charW = 280;
+          const charH = 280;
 
-        registerHighResTexture(
-          scene,
-          'char-hooded-runner-idle-0',
-          idleCanvas,
-          charW,
-          charH,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'char-hooded-runner-idle-1',
-          idleCanvas,
-          charW,
-          charH - 6,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'char-hooded-runner-run-0',
-          runACanvas,
-          charW,
-          charH,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'char-hooded-runner-run-1',
-          runACanvas,
-          charW,
-          charH - 6,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'char-hooded-runner-run-2',
-          runBCanvas,
-          charW,
-          charH,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'char-hooded-runner-run-3',
-          runBCanvas,
-          charW,
-          charH - 6,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'char-hooded-runner-jump',
-          jumpCanvas,
-          charW,
-          charH,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'char-hooded-runner-dead',
-          jumpCanvas,
-          charW,
-          charH,
-          true
-        );
-
-        const ghostCyanRun = skinsSheet
-          ? extractQuadrantCanvas(skinsSheet, 0, 0, false)
-          : createHologramCanvas(runACanvas, 'cyan');
-        const ghostPurpleRun = skinsSheet
-          ? extractQuadrantCanvas(skinsSheet, 1, 0, false)
-          : createHologramCanvas(runACanvas, 'purple');
-
-        const cyanIdle = createHologramCanvas(idleCanvas, 'cyan');
-        const cyanRunB = createHologramCanvas(runBCanvas, 'cyan');
-        const cyanJump = createHologramCanvas(jumpCanvas, 'cyan');
-
-        registerHighResTexture(
-          scene,
-          'char-ghost-cyan-idle-0',
-          cyanIdle,
-          charW,
-          charH,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'char-ghost-cyan-idle-1',
-          cyanIdle,
-          charW,
-          charH - 6,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'char-ghost-cyan-run-0',
-          ghostCyanRun,
-          charW,
-          charH,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'char-ghost-cyan-run-1',
-          ghostCyanRun,
-          charW,
-          charH - 6,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'char-ghost-cyan-run-2',
-          cyanRunB,
-          charW,
-          charH,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'char-ghost-cyan-run-3',
-          cyanRunB,
-          charW,
-          charH - 6,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'char-ghost-cyan-jump',
-          cyanJump,
-          charW,
-          charH,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'char-ghost-cyan-dead',
-          cyanJump,
-          charW,
-          charH,
-          true
-        );
-
-        const purpleIdle = createHologramCanvas(idleCanvas, 'purple');
-        const purpleRunB = createHologramCanvas(runBCanvas, 'purple');
-        const purpleJump = createHologramCanvas(jumpCanvas, 'purple');
-
-        registerHighResTexture(
-          scene,
-          'char-ghost-purple-idle-0',
-          purpleIdle,
-          charW,
-          charH,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'char-ghost-purple-idle-1',
-          purpleIdle,
-          charW,
-          charH - 6,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'char-ghost-purple-run-0',
-          ghostPurpleRun,
-          charW,
-          charH,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'char-ghost-purple-run-1',
-          ghostPurpleRun,
-          charW,
-          charH - 6,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'char-ghost-purple-run-2',
-          purpleRunB,
-          charW,
-          charH,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'char-ghost-purple-run-3',
-          purpleRunB,
-          charW,
-          charH - 6,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'char-ghost-purple-jump',
-          purpleJump,
-          charW,
-          charH,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'char-ghost-purple-dead',
-          purpleJump,
-          charW,
-          charH,
-          true
-        );
-
-        if (skinsSheet) {
-          const cyberCatRunCanvas = extractQuadrantCanvas(skinsSheet, 0, 1, false);
-          const chronoMageRunCanvas = extractQuadrantCanvas(
-            skinsSheet,
-            1,
-            1,
-            false
+          registerHighResTexture(
+            scene,
+            'char-hooded-runner-idle-0',
+            idleCanvas,
+            charW,
+            charH,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'char-hooded-runner-idle-1',
+            idleCanvas,
+            charW,
+            charH - 6,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'char-hooded-runner-run-0',
+            runACanvas,
+            charW,
+            charH,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'char-hooded-runner-run-1',
+            runACanvas,
+            charW,
+            charH - 6,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'char-hooded-runner-run-2',
+            runBCanvas,
+            charW,
+            charH,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'char-hooded-runner-run-3',
+            runBCanvas,
+            charW,
+            charH - 6,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'char-hooded-runner-jump',
+            jumpCanvas,
+            charW,
+            charH,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'char-hooded-runner-dead',
+            jumpCanvas,
+            charW,
+            charH,
+            true
           );
 
-          const cyberCatIdleCanvas = skinsPosesSheet
-            ? extractQuadrantCanvas(skinsPosesSheet, 0, 0, false)
-            : cyberCatRunCanvas;
-          const chronoMageIdleCanvas = skinsPosesSheet
-            ? extractQuadrantCanvas(skinsPosesSheet, 1, 0, false)
-            : chronoMageRunCanvas;
-          const voidKnightIdleCanvas = skinsPosesSheet
-            ? extractQuadrantCanvas(skinsPosesSheet, 0, 1, false)
-            : purpleIdle;
-          const voidKnightRunCanvas = skinsPosesSheet
-            ? extractQuadrantCanvas(skinsPosesSheet, 1, 1, false)
-            : ghostPurpleRun;
+          const ghostCyanRun = skinsSheet
+            ? extractQuadrantCanvas(skinsSheet, 0, 0, false)
+            : createHologramCanvas(runACanvas, 'cyan');
+          const ghostPurpleRun = skinsSheet
+            ? extractQuadrantCanvas(skinsSheet, 1, 0, false)
+            : createHologramCanvas(runACanvas, 'purple');
 
-          skinPreviewDataUrls['cyber-cat'] = cyberCatIdleCanvas.toDataURL();
-          skinPreviewDataUrls['chrono-mage'] = chronoMageIdleCanvas.toDataURL();
-          skinPreviewDataUrls['void-knight'] = voidKnightIdleCanvas.toDataURL();
+          const cyanIdle = createHologramCanvas(idleCanvas, 'cyan');
+          const cyanRunB = createHologramCanvas(runBCanvas, 'cyan');
+          const cyanJump = createHologramCanvas(jumpCanvas, 'cyan');
 
-          const skinMap: Array<{
-            id: SkinId;
-            idleCanvas: HTMLCanvasElement;
-            runCanvas: HTMLCanvasElement;
-          }> = [
-            {
-              id: 'cyber-cat',
-              idleCanvas: cyberCatIdleCanvas,
-              runCanvas: cyberCatRunCanvas,
-            },
-            {
-              id: 'chrono-mage',
-              idleCanvas: chronoMageIdleCanvas,
-              runCanvas: chronoMageRunCanvas,
-            },
-            {
-              id: 'void-knight',
-              idleCanvas: voidKnightIdleCanvas,
-              runCanvas: voidKnightRunCanvas,
-            },
-          ];
+          registerHighResTexture(
+            scene,
+            'char-ghost-cyan-idle-0',
+            cyanIdle,
+            charW,
+            charH,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'char-ghost-cyan-idle-1',
+            cyanIdle,
+            charW,
+            charH - 6,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'char-ghost-cyan-run-0',
+            ghostCyanRun,
+            charW,
+            charH,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'char-ghost-cyan-run-1',
+            ghostCyanRun,
+            charW,
+            charH - 6,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'char-ghost-cyan-run-2',
+            cyanRunB,
+            charW,
+            charH,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'char-ghost-cyan-run-3',
+            cyanRunB,
+            charW,
+            charH - 6,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'char-ghost-cyan-jump',
+            cyanJump,
+            charW,
+            charH,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'char-ghost-cyan-dead',
+            cyanJump,
+            charW,
+            charH,
+            true
+          );
 
-          for (const sk of skinMap) {
-            registerHighResTexture(
-              scene,
-              `char-${sk.id}-idle-0`,
-              sk.idleCanvas,
-              charW,
-              charH,
-              true
+          const purpleIdle = createHologramCanvas(idleCanvas, 'purple');
+          const purpleRunB = createHologramCanvas(runBCanvas, 'purple');
+          const purpleJump = createHologramCanvas(jumpCanvas, 'purple');
+
+          registerHighResTexture(
+            scene,
+            'char-ghost-purple-idle-0',
+            purpleIdle,
+            charW,
+            charH,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'char-ghost-purple-idle-1',
+            purpleIdle,
+            charW,
+            charH - 6,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'char-ghost-purple-run-0',
+            ghostPurpleRun,
+            charW,
+            charH,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'char-ghost-purple-run-1',
+            ghostPurpleRun,
+            charW,
+            charH - 6,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'char-ghost-purple-run-2',
+            purpleRunB,
+            charW,
+            charH,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'char-ghost-purple-run-3',
+            purpleRunB,
+            charW,
+            charH - 6,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'char-ghost-purple-jump',
+            purpleJump,
+            charW,
+            charH,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'char-ghost-purple-dead',
+            purpleJump,
+            charW,
+            charH,
+            true
+          );
+
+          if (skinsSheet) {
+            const cyberCatRunCanvas = extractQuadrantCanvas(
+              skinsSheet,
+              0,
+              1,
+              false
             );
-            registerHighResTexture(
-              scene,
-              `char-${sk.id}-idle-1`,
-              sk.idleCanvas,
-              charW,
-              charH - 6,
-              true
+            const chronoMageRunCanvas = extractQuadrantCanvas(
+              skinsSheet,
+              1,
+              1,
+              false
             );
-            registerHighResTexture(
-              scene,
-              `char-${sk.id}-run-0`,
-              sk.runCanvas,
-              charW,
-              charH,
-              true
-            );
-            registerHighResTexture(
-              scene,
-              `char-${sk.id}-run-1`,
-              sk.runCanvas,
-              charW,
-              charH - 6,
-              true
-            );
-            registerHighResTexture(
-              scene,
-              `char-${sk.id}-run-2`,
-              sk.runCanvas,
-              charW,
-              charH - 3,
-              true
-            );
-            registerHighResTexture(
-              scene,
-              `char-${sk.id}-run-3`,
-              sk.runCanvas,
-              charW,
-              charH - 8,
-              true
-            );
-            registerHighResTexture(
-              scene,
-              `char-${sk.id}-jump`,
-              sk.runCanvas,
-              charW,
-              charH,
-              true
-            );
-            registerHighResTexture(
-              scene,
-              `char-${sk.id}-dead`,
-              sk.runCanvas,
-              charW,
-              charH,
-              true
-            );
+
+            const cyberCatIdleCanvas = skinsPosesSheet
+              ? extractQuadrantCanvas(skinsPosesSheet, 0, 0, false)
+              : cyberCatRunCanvas;
+            const chronoMageIdleCanvas = skinsPosesSheet
+              ? extractQuadrantCanvas(skinsPosesSheet, 1, 0, false)
+              : chronoMageRunCanvas;
+            const voidKnightIdleCanvas = skinsPosesSheet
+              ? extractQuadrantCanvas(skinsPosesSheet, 0, 1, false)
+              : purpleIdle;
+            const voidKnightRunCanvas = skinsPosesSheet
+              ? extractQuadrantCanvas(skinsPosesSheet, 1, 1, false)
+              : ghostPurpleRun;
+
+            skinPreviewDataUrls['cyber-cat'] = cyberCatIdleCanvas.toDataURL();
+            skinPreviewDataUrls['chrono-mage'] =
+              chronoMageIdleCanvas.toDataURL();
+            skinPreviewDataUrls['void-knight'] =
+              voidKnightIdleCanvas.toDataURL();
+
+            const skinMap: Array<{
+              id: SkinId;
+              idleCanvas: HTMLCanvasElement;
+              runCanvas: HTMLCanvasElement;
+            }> = [
+              {
+                id: 'cyber-cat',
+                idleCanvas: cyberCatIdleCanvas,
+                runCanvas: cyberCatRunCanvas,
+              },
+              {
+                id: 'chrono-mage',
+                idleCanvas: chronoMageIdleCanvas,
+                runCanvas: chronoMageRunCanvas,
+              },
+              {
+                id: 'void-knight',
+                idleCanvas: voidKnightIdleCanvas,
+                runCanvas: voidKnightRunCanvas,
+              },
+            ];
+
+            for (const sk of skinMap) {
+              registerHighResTexture(
+                scene,
+                `char-${sk.id}-idle-0`,
+                sk.idleCanvas,
+                charW,
+                charH,
+                true
+              );
+              registerHighResTexture(
+                scene,
+                `char-${sk.id}-idle-1`,
+                sk.idleCanvas,
+                charW,
+                charH - 6,
+                true
+              );
+              registerHighResTexture(
+                scene,
+                `char-${sk.id}-run-0`,
+                sk.runCanvas,
+                charW,
+                charH,
+                true
+              );
+              registerHighResTexture(
+                scene,
+                `char-${sk.id}-run-1`,
+                sk.runCanvas,
+                charW,
+                charH - 6,
+                true
+              );
+              registerHighResTexture(
+                scene,
+                `char-${sk.id}-run-2`,
+                sk.runCanvas,
+                charW,
+                charH - 3,
+                true
+              );
+              registerHighResTexture(
+                scene,
+                `char-${sk.id}-run-3`,
+                sk.runCanvas,
+                charW,
+                charH - 8,
+                true
+              );
+              registerHighResTexture(
+                scene,
+                `char-${sk.id}-jump`,
+                sk.runCanvas,
+                charW,
+                charH,
+                true
+              );
+              registerHighResTexture(
+                scene,
+                `char-${sk.id}-dead`,
+                sk.runCanvas,
+                charW,
+                charH,
+                true
+              );
+            }
           }
         }
-      }
       },
     },
     {
       label: 'Stone & portals',
       run: () => {
-      // 2. Extract High-Res Stone Blocks & Archway Exit Doors
-      if (platDoorsSheet) {
-        cachedStoneBlockCanvas = extractQuadrantCanvas(platDoorsSheet, 0, 0, true);
-        const doorLockedCanvas = extractQuadrantCanvas(platDoorsSheet, 0, 1, true);
-        const doorUnlockedCanvas = extractQuadrantCanvas(
-          platDoorsSheet,
-          1,
-          1,
-          true
-        );
+        // 2. Extract High-Res Stone Blocks & Archway Exit Doors
+        if (platDoorsSheet) {
+          cachedStoneBlockCanvas = extractQuadrantCanvas(
+            platDoorsSheet,
+            0,
+            0,
+            true
+          );
+          const doorLockedCanvas = extractQuadrantCanvas(
+            platDoorsSheet,
+            0,
+            1,
+            true
+          );
+          const doorUnlockedCanvas = extractQuadrantCanvas(
+            platDoorsSheet,
+            1,
+            1,
+            true
+          );
 
-        registerHighResTexture(
-          scene,
-          'prop-door-locked',
-          doorLockedCanvas,
-          320,
-          350,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'prop-door-unlocked',
-          doorUnlockedCanvas,
-          320,
-          350,
-          true
-        );
-      }
+          registerHighResTexture(
+            scene,
+            'prop-door-locked',
+            doorLockedCanvas,
+            320,
+            350,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'prop-door-unlocked',
+            doorUnlockedCanvas,
+            320,
+            350,
+            true
+          );
+        }
       },
     },
     {
       label: 'Switches & lasers',
       run: () => {
-      // 3. Extract Orthogonal 2D Side-View Switch, Crate, Laser Turret, and Walkway Slab
-      if (sidePropsSheet) {
-        const flatSwitchCanvas = extractQuadrantCanvas(sidePropsSheet, 0, 0, true);
-        const flatCrateCanvas = extractQuadrantCanvas(sidePropsSheet, 1, 0, true);
-        const laserTurretCanvas = extractQuadrantCanvas(sidePropsSheet, 0, 1, true);
-        cachedWalkwaySlabCanvas = extractQuadrantCanvas(sidePropsSheet, 1, 1, true);
+        // 3. Extract Orthogonal 2D Side-View Switch, Crate, Laser Turret, and Walkway Slab
+        if (sidePropsSheet) {
+          const flatSwitchCanvas = extractQuadrantCanvas(
+            sidePropsSheet,
+            0,
+            0,
+            true
+          );
+          const flatCrateCanvas = extractQuadrantCanvas(
+            sidePropsSheet,
+            1,
+            0,
+            true
+          );
+          const laserTurretCanvas = extractQuadrantCanvas(
+            sidePropsSheet,
+            0,
+            1,
+            true
+          );
+          cachedWalkwaySlabCanvas = extractQuadrantCanvas(
+            sidePropsSheet,
+            1,
+            1,
+            true
+          );
 
-        registerHighResTexture(
-          scene,
-          'prop-switch',
-          flatSwitchCanvas,
-          240,
-          96,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'prop-crate',
-          flatCrateCanvas,
-          200,
-          200,
-          true
-        );
-        registerHighResTexture(
-          scene,
-          'prop-laser-turret',
-          laserTurretCanvas,
-          180,
-          200,
-          false
-        );
-      }
+          registerHighResTexture(
+            scene,
+            'prop-switch',
+            flatSwitchCanvas,
+            240,
+            96,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'prop-crate',
+            flatCrateCanvas,
+            200,
+            200,
+            true
+          );
+          registerHighResTexture(
+            scene,
+            'prop-laser-turret',
+            laserTurretCanvas,
+            180,
+            200,
+            false
+          );
+        }
       },
     },
     {
       label: 'Sentinels & spikes',
       run: () => {
-      // 4. Extract High-Res Spiky Sentinel & Crystal Spikes
-      if (propsSheet) {
-        const sentinelCanvas = extractQuadrantCanvas(propsSheet, 0, 0, true);
-        const spikesCanvas = extractQuadrantCanvas(propsSheet, 1, 1, true);
+        // 4. Extract High-Res Spiky Sentinel & Crystal Spikes
+        if (propsSheet) {
+          const sentinelCanvas = extractQuadrantCanvas(propsSheet, 0, 0, true);
+          const spikesCanvas = extractQuadrantCanvas(propsSheet, 1, 1, true);
 
-        registerHighResTexture(
-          scene,
-          'prop-sentinel',
-          sentinelCanvas,
-          240,
-          240,
-          false
-        );
-        registerHighResTexture(
-          scene,
-          'prop-spikes',
-          spikesCanvas,
-          280,
-          120,
-          true
-        );
-      }
+          registerHighResTexture(
+            scene,
+            'prop-sentinel',
+            sentinelCanvas,
+            240,
+            240,
+            false
+          );
+          registerHighResTexture(
+            scene,
+            'prop-spikes',
+            spikesCanvas,
+            280,
+            120,
+            true
+          );
+        }
       },
     },
     {
       label: 'Laser beams',
       run: () => {
-      // 5. Generate High-Res Smooth Vertical Plasma Laser Beam Texture (no round lollipop caps!)
-      if (!scene.textures.exists('laser-beam-tex')) {
-        const bw = 96;
-        const bh = 256;
-        const lTex = scene.textures.createCanvas('laser-beam-tex', bw, bh);
-        if (lTex) {
-          const ctx = lTex.getContext();
-          const grad = ctx.createLinearGradient(0, 0, bw, 0);
-          grad.addColorStop(0, 'rgba(255, 16, 80, 0)');
-          grad.addColorStop(0.18, 'rgba(255, 16, 80, 0.16)');
-          grad.addColorStop(0.34, 'rgba(255, 38, 102, 0.65)');
-          grad.addColorStop(0.44, 'rgba(255, 120, 168, 0.95)');
-          grad.addColorStop(0.48, 'rgba(255, 250, 252, 1)');
-          grad.addColorStop(0.52, 'rgba(255, 250, 252, 1)');
-          grad.addColorStop(0.56, 'rgba(255, 120, 168, 0.95)');
-          grad.addColorStop(0.66, 'rgba(255, 38, 102, 0.65)');
-          grad.addColorStop(0.82, 'rgba(255, 16, 80, 0.16)');
-          grad.addColorStop(1, 'rgba(255, 16, 80, 0)');
-          ctx.fillStyle = grad;
-          ctx.fillRect(0, 0, bw, bh);
-          lTex.refresh();
+        // 5. Generate High-Res Smooth Vertical Plasma Laser Beam Texture (no round lollipop caps!)
+        if (!scene.textures.exists('laser-beam-tex')) {
+          const bw = 96;
+          const bh = 256;
+          const lTex = scene.textures.createCanvas('laser-beam-tex', bw, bh);
+          if (lTex) {
+            const ctx = lTex.getContext();
+            const grad = ctx.createLinearGradient(0, 0, bw, 0);
+            grad.addColorStop(0, 'rgba(255, 16, 80, 0)');
+            grad.addColorStop(0.18, 'rgba(255, 16, 80, 0.16)');
+            grad.addColorStop(0.34, 'rgba(255, 38, 102, 0.65)');
+            grad.addColorStop(0.44, 'rgba(255, 120, 168, 0.95)');
+            grad.addColorStop(0.48, 'rgba(255, 250, 252, 1)');
+            grad.addColorStop(0.52, 'rgba(255, 250, 252, 1)');
+            grad.addColorStop(0.56, 'rgba(255, 120, 168, 0.95)');
+            grad.addColorStop(0.66, 'rgba(255, 38, 102, 0.65)');
+            grad.addColorStop(0.82, 'rgba(255, 16, 80, 0.16)');
+            grad.addColorStop(1, 'rgba(255, 16, 80, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, bw, bh);
+            lTex.refresh();
+          }
         }
-      }
 
-      // 6. Generate High-Res Laser Floor Receiver Socket Texture
-      if (!scene.textures.exists('laser-receiver-tex')) {
-        const rw = 128;
-        const rh = 36;
-        const rTex = scene.textures.createCanvas('laser-receiver-tex', rw, rh);
-        if (rTex) {
-          const ctx = rTex.getContext();
-          // Stepped dark metal pedestal
-          ctx.fillStyle = '#24153d';
-          ctx.strokeStyle = '#6c5ce7';
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.roundRect(14, 14, rw - 28, 18, 5);
-          ctx.fill();
-          ctx.stroke();
+        // 6. Generate High-Res Laser Floor Receiver Socket Texture
+        if (!scene.textures.exists('laser-receiver-tex')) {
+          const rw = 128;
+          const rh = 36;
+          const rTex = scene.textures.createCanvas(
+            'laser-receiver-tex',
+            rw,
+            rh
+          );
+          if (rTex) {
+            const ctx = rTex.getContext();
+            // Stepped dark metal pedestal
+            ctx.fillStyle = '#24153d';
+            ctx.strokeStyle = '#6c5ce7';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.roundRect(14, 14, rw - 28, 18, 5);
+            ctx.fill();
+            ctx.stroke();
 
-          // Glowing plasma receptor lens strip
-          const lensGrad = ctx.createLinearGradient(28, 0, rw - 28, 0);
-          lensGrad.addColorStop(0, '#ff1e56');
-          lensGrad.addColorStop(0.5, '#fff0f5');
-          lensGrad.addColorStop(1, '#ff1e56');
-          ctx.shadowColor = '#ff1e56';
-          ctx.shadowBlur = 12;
-          ctx.fillStyle = lensGrad;
-          ctx.beginPath();
-          ctx.roundRect(30, 8, rw - 60, 8, 4);
-          ctx.fill();
-          rTex.refresh();
+            // Glowing plasma receptor lens strip
+            const lensGrad = ctx.createLinearGradient(28, 0, rw - 28, 0);
+            lensGrad.addColorStop(0, '#ff1e56');
+            lensGrad.addColorStop(0.5, '#fff0f5');
+            lensGrad.addColorStop(1, '#ff1e56');
+            ctx.shadowColor = '#ff1e56';
+            ctx.shadowBlur = 12;
+            ctx.fillStyle = lensGrad;
+            ctx.beginPath();
+            ctx.roundRect(30, 8, rw - 60, 8, 4);
+            ctx.fill();
+            rTex.refresh();
+          }
         }
-      }
       },
     },
     {
       label: 'Golden key',
       run: () => {
-      // 7. Generate High-Res Golden Key Texture
-      if (!scene.textures.exists('prop-key')) {
-        const kTex = scene.textures.createCanvas('prop-key', 128, 128);
-        if (kTex) {
-          const ctx = kTex.getContext();
-          ctx.save();
-          ctx.translate(64, 64);
-          ctx.rotate(-Math.PI / 4);
-          ctx.shadowColor = '#ffbe0b';
-          ctx.shadowBlur = 18;
-          ctx.strokeStyle = '#ffbe0b';
-          ctx.fillStyle = '#ffd166';
-          ctx.lineWidth = 9;
-          ctx.beginPath();
-          ctx.arc(-22, 0, 20, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(-2, 0);
-          ctx.lineTo(36, 0);
-          ctx.lineTo(36, 16);
-          ctx.moveTo(22, 0);
-          ctx.lineTo(22, 14);
-          ctx.stroke();
-          ctx.restore();
-          kTex.refresh();
+        // 7. Generate High-Res Golden Key Texture
+        if (!scene.textures.exists('prop-key')) {
+          const kTex = scene.textures.createCanvas('prop-key', 128, 128);
+          if (kTex) {
+            const ctx = kTex.getContext();
+            ctx.save();
+            ctx.translate(64, 64);
+            ctx.rotate(-Math.PI / 4);
+            ctx.shadowColor = '#ffbe0b';
+            ctx.shadowBlur = 18;
+            ctx.strokeStyle = '#ffbe0b';
+            ctx.fillStyle = '#ffd166';
+            ctx.lineWidth = 9;
+            ctx.beginPath();
+            ctx.arc(-22, 0, 20, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(-2, 0);
+            ctx.lineTo(36, 0);
+            ctx.lineTo(36, 16);
+            ctx.moveTo(22, 0);
+            ctx.lineTo(22, 14);
+            ctx.stroke();
+            ctx.restore();
+            kTex.refresh();
+          }
         }
-      }
       },
     },
     {
       label: 'Relics',
       run: () => {
-      // 8. Generate Distinct High-Res Relic Preview Icons for Victory & Collection Modals
-      if (!relicPreviewDataUrls['echo-hourglass']) {
-        relicPreviewDataUrls['echo-hourglass'] = 'assets/ui/relic-hourglass.png';
-      }
-
-      if (!relicPreviewDataUrls['time-shard']) {
-        const c = document.createElement('canvas');
-        c.width = 128;
-        c.height = 128;
-        const ctx = c.getContext('2d');
-        if (ctx) {
-          const bg = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
-          bg.addColorStop(0, 'rgba(0, 245, 255, 0.35)');
-          bg.addColorStop(0.6, 'rgba(123, 44, 191, 0.25)');
-          bg.addColorStop(1, 'rgba(16, 8, 36, 0)');
-          ctx.fillStyle = bg;
-          ctx.fillRect(0, 0, 128, 128);
-
-          // Faceted Prism Crystal
-          ctx.save();
-          ctx.translate(64, 64);
-          ctx.shadowColor = '#00f5ff';
-          ctx.shadowBlur = 16;
-
-          ctx.beginPath();
-          ctx.moveTo(0, -48);
-          ctx.lineTo(30, -10);
-          ctx.lineTo(18, 42);
-          ctx.lineTo(-18, 42);
-          ctx.lineTo(-30, -10);
-          ctx.closePath();
-          const grad = ctx.createLinearGradient(-28, -44, 28, 44);
-          grad.addColorStop(0, '#00f5ff');
-          grad.addColorStop(0.5, '#9d4edd');
-          grad.addColorStop(1, '#ff2a85');
-          ctx.fillStyle = grad;
-          ctx.fill();
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = '#e0fbfc';
-          ctx.stroke();
-
-          // Inner crystal facets
-          ctx.beginPath();
-          ctx.moveTo(0, -48);
-          ctx.lineTo(0, 42);
-          ctx.moveTo(-30, -10);
-          ctx.lineTo(30, -10);
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-          ctx.stroke();
-          ctx.restore();
-          relicPreviewDataUrls['time-shard'] = c.toDataURL();
+        // 8. Generate Distinct High-Res Relic Preview Icons for Victory & Collection Modals
+        if (!relicPreviewDataUrls['echo-hourglass']) {
+          relicPreviewDataUrls['echo-hourglass'] =
+            'assets/ui/relic-hourglass.png';
         }
-      }
 
-      if (!relicPreviewDataUrls['astral-compass']) {
-        const c = document.createElement('canvas');
-        c.width = 128;
-        c.height = 128;
-        const ctx = c.getContext('2d');
-        if (ctx) {
-          const bg = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
-          bg.addColorStop(0, 'rgba(255, 190, 11, 0.3)');
-          bg.addColorStop(0.65, 'rgba(0, 245, 212, 0.2)');
-          bg.addColorStop(1, 'rgba(16, 8, 36, 0)');
-          ctx.fillStyle = bg;
-          ctx.fillRect(0, 0, 128, 128);
+        if (!relicPreviewDataUrls['time-shard']) {
+          const c = document.createElement('canvas');
+          c.width = 128;
+          c.height = 128;
+          const ctx = c.getContext('2d');
+          if (ctx) {
+            const bg = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
+            bg.addColorStop(0, 'rgba(0, 245, 255, 0.35)');
+            bg.addColorStop(0.6, 'rgba(123, 44, 191, 0.25)');
+            bg.addColorStop(1, 'rgba(16, 8, 36, 0)');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, 128, 128);
 
-          ctx.save();
-          ctx.translate(64, 64);
-          ctx.shadowColor = '#ffbe0b';
-          ctx.shadowBlur = 14;
-          ctx.strokeStyle = '#ffd166';
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.arc(0, 0, 40, 0, Math.PI * 2);
-          ctx.stroke();
+            // Faceted Prism Crystal
+            ctx.save();
+            ctx.translate(64, 64);
+            ctx.shadowColor = '#00f5ff';
+            ctx.shadowBlur = 16;
 
-          ctx.strokeStyle = '#00f5d4';
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.arc(0, 0, 28, 0, Math.PI * 2);
-          ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(0, -48);
+            ctx.lineTo(30, -10);
+            ctx.lineTo(18, 42);
+            ctx.lineTo(-18, 42);
+            ctx.lineTo(-30, -10);
+            ctx.closePath();
+            const grad = ctx.createLinearGradient(-28, -44, 28, 44);
+            grad.addColorStop(0, '#00f5ff');
+            grad.addColorStop(0.5, '#9d4edd');
+            grad.addColorStop(1, '#ff2a85');
+            ctx.fillStyle = grad;
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#e0fbfc';
+            ctx.stroke();
 
-          // 4-point Compass Star
-          ctx.fillStyle = '#ffd166';
-          ctx.beginPath();
-          ctx.moveTo(0, -44);
-          ctx.lineTo(9, -9);
-          ctx.lineTo(44, 0);
-          ctx.lineTo(9, 9);
-          ctx.lineTo(0, 44);
-          ctx.lineTo(-9, 9);
-          ctx.lineTo(-44, 0);
-          ctx.lineTo(-9, -9);
-          ctx.closePath();
-          ctx.fill();
-
-          ctx.fillStyle = '#00f5ff';
-          ctx.beginPath();
-          ctx.arc(0, 0, 8, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-          relicPreviewDataUrls['astral-compass'] = c.toDataURL();
+            // Inner crystal facets
+            ctx.beginPath();
+            ctx.moveTo(0, -48);
+            ctx.lineTo(0, 42);
+            ctx.moveTo(-30, -10);
+            ctx.lineTo(30, -10);
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+            ctx.stroke();
+            ctx.restore();
+            relicPreviewDataUrls['time-shard'] = c.toDataURL();
+          }
         }
-      }
 
-      if (!relicPreviewDataUrls['clockwork-key']) {
-        const c = document.createElement('canvas');
-        c.width = 128;
-        c.height = 128;
-        const ctx = c.getContext('2d');
-        if (ctx) {
-          const bg = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
-          bg.addColorStop(0, 'rgba(255, 209, 102, 0.35)');
-          bg.addColorStop(0.65, 'rgba(199, 125, 255, 0.22)');
-          bg.addColorStop(1, 'rgba(16, 8, 36, 0)');
-          ctx.fillStyle = bg;
-          ctx.fillRect(0, 0, 128, 128);
+        if (!relicPreviewDataUrls['astral-compass']) {
+          const c = document.createElement('canvas');
+          c.width = 128;
+          c.height = 128;
+          const ctx = c.getContext('2d');
+          if (ctx) {
+            const bg = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
+            bg.addColorStop(0, 'rgba(255, 190, 11, 0.3)');
+            bg.addColorStop(0.65, 'rgba(0, 245, 212, 0.2)');
+            bg.addColorStop(1, 'rgba(16, 8, 36, 0)');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, 128, 128);
 
-          ctx.save();
-          ctx.translate(64, 64);
-          ctx.rotate(-Math.PI / 4);
-          ctx.shadowColor = '#ffbe0b';
-          ctx.shadowBlur = 16;
+            ctx.save();
+            ctx.translate(64, 64);
+            ctx.shadowColor = '#ffbe0b';
+            ctx.shadowBlur = 14;
+            ctx.strokeStyle = '#ffd166';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(0, 0, 40, 0, Math.PI * 2);
+            ctx.stroke();
 
-          // Gear-shaped Key Bow
-          ctx.strokeStyle = '#ffd166';
-          ctx.lineWidth = 8;
-          ctx.beginPath();
-          ctx.arc(-20, 0, 19, 0, Math.PI * 2);
-          ctx.stroke();
+            ctx.strokeStyle = '#00f5d4';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, 28, 0, Math.PI * 2);
+            ctx.stroke();
 
-          ctx.fillStyle = '#c77dff';
-          ctx.beginPath();
-          ctx.arc(-20, 0, 8, 0, Math.PI * 2);
-          ctx.fill();
+            // 4-point Compass Star
+            ctx.fillStyle = '#ffd166';
+            ctx.beginPath();
+            ctx.moveTo(0, -44);
+            ctx.lineTo(9, -9);
+            ctx.lineTo(44, 0);
+            ctx.lineTo(9, 9);
+            ctx.lineTo(0, 44);
+            ctx.lineTo(-9, 9);
+            ctx.lineTo(-44, 0);
+            ctx.lineTo(-9, -9);
+            ctx.closePath();
+            ctx.fill();
 
-          // Key Blade & Sovereign Teeth
-          ctx.beginPath();
-          ctx.moveTo(-1, 0);
-          ctx.lineTo(38, 0);
-          ctx.lineTo(38, 16);
-          ctx.moveTo(24, 0);
-          ctx.lineTo(24, 14);
-          ctx.moveTo(12, 0);
-          ctx.lineTo(12, 10);
-          ctx.lineWidth = 8;
-          ctx.strokeStyle = '#ffd166';
-          ctx.stroke();
-          ctx.restore();
-          relicPreviewDataUrls['clockwork-key'] = c.toDataURL();
+            ctx.fillStyle = '#00f5ff';
+            ctx.beginPath();
+            ctx.arc(0, 0, 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            relicPreviewDataUrls['astral-compass'] = c.toDataURL();
+          }
         }
-      }
+
+        if (!relicPreviewDataUrls['clockwork-key']) {
+          const c = document.createElement('canvas');
+          c.width = 128;
+          c.height = 128;
+          const ctx = c.getContext('2d');
+          if (ctx) {
+            const bg = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
+            bg.addColorStop(0, 'rgba(255, 209, 102, 0.35)');
+            bg.addColorStop(0.65, 'rgba(199, 125, 255, 0.22)');
+            bg.addColorStop(1, 'rgba(16, 8, 36, 0)');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, 128, 128);
+
+            ctx.save();
+            ctx.translate(64, 64);
+            ctx.rotate(-Math.PI / 4);
+            ctx.shadowColor = '#ffbe0b';
+            ctx.shadowBlur = 16;
+
+            // Gear-shaped Key Bow
+            ctx.strokeStyle = '#ffd166';
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            ctx.arc(-20, 0, 19, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = '#c77dff';
+            ctx.beginPath();
+            ctx.arc(-20, 0, 8, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Key Blade & Sovereign Teeth
+            ctx.beginPath();
+            ctx.moveTo(-1, 0);
+            ctx.lineTo(38, 0);
+            ctx.lineTo(38, 16);
+            ctx.moveTo(24, 0);
+            ctx.lineTo(24, 14);
+            ctx.moveTo(12, 0);
+            ctx.lineTo(12, 10);
+            ctx.lineWidth = 8;
+            ctx.strokeStyle = '#ffd166';
+            ctx.stroke();
+            ctx.restore();
+            relicPreviewDataUrls['clockwork-key'] = c.toDataURL();
+          }
+        }
       },
     },
   ];
@@ -1327,17 +1554,7 @@ export const getOrCreatePlatformTexture = (
       const midSrcW = sw - cornerSrcW * 2;
       const cornerDstW = Math.min(Math.floor(w * 0.25), 76);
 
-      ctx.drawImage(
-        src,
-        0,
-        0,
-        cornerSrcW,
-        capSrcH,
-        0,
-        0,
-        cornerDstW,
-        capDstH
-      );
+      ctx.drawImage(src, 0, 0, cornerSrcW, capSrcH, 0, 0, cornerDstW, capDstH);
       ctx.drawImage(
         src,
         sw - cornerSrcW,

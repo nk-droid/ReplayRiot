@@ -76,9 +76,10 @@ Replay Riot is a deterministic 2D time-clone puzzle-platformer built for Reddit 
 
 - **Lv 10 is a boss fight against the Lagwarden.** He holds your clones for 1.5s at the start, then stops time every 5s, freezing them for 1s. A frozen clone keeps its exact position and keeps holding any switch it stands on; its recording just pauses, so it replays the same run, later. Your run has to be timed around the stops.
 - Boss powers live in `src/shared/bosses.ts` as pure rules over the tick count (clones have their own replay clock, `ghostClock`), so runs stay deterministic and the server still verifies every escape by replaying it.
-- The boss is on stage behind the chamber (`src/client/scenes/BossStage.ts`): he idles on a rotating time sigil with a rim-light aura, winds up (stopwatch charge, accelerating ticks), lands each time-stop with a shockwave, chains held clones and encases frozen ones, flinches when a seal breaks and dissolves when you escape.
-- A title card introduces the boss, and the HUD boss bar shows his status and the exit **seals** as a health bar: each switch a clone holds breaks one.
-- Boss art lives in `public/assets/bosses/` as five-pose turnaround sheets on #00FF00 (front, three-quarter, side, back, power). Sheets for bosses in use are full 2752×1536 so they stay sharp; only bosses that appear in a chamber are downloaded.
+- The boss is on stage behind the chamber (`src/client/scenes/BossStage.ts`), animated from a 16-frame sheet: it emerges from its time sigil, roars and taunts on your first visit, idles with a rim-light aura in a darkened, red-lit arena, winds up and casts each time-stop, and chains held clones and encases frozen ones.
+- Each exit **seal** is a chain from its switch to the boss. A clone (or you) on the switch snaps it and the boss recoils; with every seal gone it rages. It laughs when you fall and crumbles to sand when you escape.
+- A title card in the lower third names the boss as it roars, and the HUD boss bar shows its status and the seals as a health bar.
+- Boss art lives in `public/assets/bosses/` as 2048×2048 sheets on #00FF00: a 4×4 grid in the order idle ×4, emerge, rise, roar, taunt, wind-up, charged, cast, recover, hit, enraged, collapse, disintegrate. At load the frames are cut, keyed and aligned on a shared feet baseline (`src/client/assets/AssetGenerator.ts`); only bosses that appear in a chamber are downloaded.
 
 ### Server-verified runs
 
