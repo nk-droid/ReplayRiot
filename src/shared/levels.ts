@@ -15,6 +15,8 @@ export type PlatformDef = {
   style: 'stone' | 'ledge' | 'bridge';
   controlledBySwitchId?: string;
   behavior?: 'extend' | 'retract';
+  /** Gives way shortly after anyone stands on it, then grows back. */
+  crumble?: boolean;
 };
 
 export type SwitchDef = {
@@ -25,6 +27,8 @@ export type SwitchDef = {
   color: 'amber' | 'cyan' | 'magenta';
   label: string;
   wirePoints: Point[];
+  /** Bodies needed on the plate at once (you, clones, crates). Default 1. */
+  weight?: number;
 };
 
 export type LaserDef = {
@@ -34,6 +38,8 @@ export type LaserDef = {
   x2: number;
   y2: number;
   controlledBySwitchIds: string[];
+  /** The beam cycles on and off by itself (world ticks). */
+  pulse?: { onTicks: number; offTicks: number; offsetTicks?: number };
 };
 
 export type SpikeStripDef = {

@@ -7,10 +7,14 @@ import {
   buildGhostRunFromState,
   calculateStars,
   createInitialSimulation,
+  CRUMBLE_DELAY_TICKS,
+  CRUMBLE_RESPAWN_TICKS,
   DT,
   isActorOnSwitch,
   isPlatformSolid,
+  laserPulseOn,
   stepSimulation,
+  switchWeight,
   ticksToMs,
   type ActorState,
   type SimulationState,
@@ -123,6 +127,7 @@ const levelGuardTop = (level: LevelDef): number => {
 };
 
 const RELAY_TINT = 0xffd166;
+const CRUMBLE_COLOR = 0xffa45c;
 
 const switchColorHex = (color: string | undefined): number =>
   color === 'cyan' ? 0x00f5d4 : color === 'magenta' ? 0xff2a85 : 0xffbe0b;
@@ -152,6 +157,8 @@ export class Game extends Scene {
 
   private platformSprites: Phaser.GameObjects.Image[] = [];
   private bridgeSprites: Map<string, Phaser.GameObjects.Image> = new Map();
+  /** Crumbling ledges (also in platformSprites), by platform id. */
+  private crumbleSprites: Map<string, Phaser.GameObjects.Image> = new Map();
   private switchSprites: Phaser.GameObjects.Image[] = [];
   private spikeSprites: Phaser.GameObjects.Image[] = [];
   private crateSprites: Phaser.GameObjects.Image[] = [];
@@ -362,6 +369,7 @@ export class Game extends Scene {
       bs.destroy();
     }
     this.bridgeSprites.clear();
+    this.crumbleSprites.clear();
 
     for (const sw of this.switchSprites) {
       sw.destroy();
@@ -488,6 +496,7 @@ export class Game extends Scene {
         .setDisplaySize(plat.width, displayH)
         .setDepth(10);
       this.platformSprites.push(pSprite);
+      if (plat.crumble) this.crumbleSprites.set(plat.id, pSprite);
     }
 
     // 2. Create Painted Ornate Gothic Archway Exit Door (depth 12)
@@ -763,6 +772,7 @@ export class Game extends Scene {
         const assistedSwitches = this.detectGhostAssists();
 
         for (const ev of this.sim.events) {
+          this.showWorldEvent(ev);
           // Boss chambers: every exit seal a clone (or you) takes hurts it.
           if (
             this.bossStage &&
@@ -1203,6 +1213,9 @@ export class Game extends Scene {
       }
     }
 
+    // 4b. Crumbling ledges: cracked, shaking once stood on, gone for a while
+    this.drawCrumblingLedges(fx);
+
     // 5. Update Flat Orthogonal Pressure Switches & Soft Glow
     for (let i = 0; i < level.switches.length; i += 1) {
       const sw = level.switches[i]!;
@@ -1226,6 +1239,25 @@ export class Game extends Scene {
             : 0xffbe0b;
       fx.fillStyle(swGlowCol, isPressed ? 0.26 : 0.1);
       fx.fillEllipse(sw.x + sw.width / 2, sw.y - 4, sw.width + 12, 16);
+
+      // Heavy plates: one pip per body they need, lit as bodies arrive.
+      const weight = switchWeight(sw);
+      if (weight > 1) {
+        const load = this.sim.switchLoad[sw.id] ?? 0;
+        const cx = sw.x + sw.width / 2;
+        for (let k = 0; k < weight; k += 1) {
+          const px = cx + (k - (weight - 1) / 2) * 14;
+          const py = sw.y + 14;
+          fx.fillStyle(0x12092b, 0.9);
+          fx.fillCircle(px, py, 5.5);
+          fx.lineStyle(1.5, swGlowCol, 0.9);
+          fx.strokeCircle(px, py, 5.5);
+          if (k < load) {
+            fx.fillStyle(swGlowCol, 1);
+            fx.fillCircle(px, py, 3.6);
+          }
+        }
+      }
     }
 
     // 6. Update Painted Wooden Crates
@@ -1265,6 +1297,24 @@ export class Game extends Scene {
         fx.fillCircle(ls.x1, ls.y1 + 14, 5.5);
         fx.fillStyle(switchColorHex(ctrl.color), 1);
         fx.fillCircle(ls.x1, ls.y1 + 14, 3.6);
+      }
+
+      if (ls.pulse && !isOn) {
+        // Pulsing beam between pulses: its path, then a warning flicker.
+        const beamTop = ls.y1 + 32;
+        const period = ls.pulse.onTicks + ls.pulse.offTicks;
+        const phase = (this.sim.tick + (ls.pulse.offsetTicks ?? 0)) % period;
+        const toOn = period - phase;
+        if (laserPulseOn(ls, this.sim.tick + 24) && toOn <= 24) {
+          const flicker = Math.floor(this.sim.tick / 2) % 2 === 0;
+          fx.lineStyle(flicker ? 3 : 1.5, 0xff1e56, flicker ? 0.75 : 0.4);
+          fx.lineBetween(ls.x1, beamTop, ls.x2, ls.y2);
+        } else {
+          for (let y = beamTop; y < ls.y2; y += 14) {
+            fx.fillStyle(0xff1e56, 0.22);
+            fx.fillRect(ls.x1 - 1, y, 2, 7);
+          }
+        }
       }
 
       if (isOn) {
@@ -1381,6 +1431,101 @@ export class Game extends Scene {
         fx.fillStyle(pt.color, pt.alpha);
         fx.fillCircle(pt.x, pt.y, pt.radius);
       }
+    }
+  }
+
+  /** Cracks on crumbling ledges; they shake, fall, and fade back in. */
+  private drawCrumblingLedges(fx: Phaser.GameObjects.Graphics): void {
+    for (const plat of this.sim.level.platforms) {
+      if (!plat.crumble) continue;
+      const state = this.sim.crumbles[plat.id];
+      const sprite = this.crumbleSprites.get(plat.id);
+      if (!state || !sprite) continue;
+      const shaking = state.phase === 'shaking';
+      const gone = state.phase === 'gone';
+      const jitter = shaking ? Math.sin(this.sim.tick * 2.3) * 1.6 : 0;
+      sprite.setPosition(plat.x + jitter, plat.y - 2);
+      sprite.setAlpha(gone ? 0.14 : 1);
+      if (gone) sprite.setTint(CRUMBLE_COLOR);
+      else sprite.clearTint();
+
+      if (gone) {
+        // Ghost outline and a bar filling up until it grows back.
+        fx.lineStyle(1.5, CRUMBLE_COLOR, 0.45);
+        fx.strokeRoundedRect(plat.x, plat.y, plat.width, plat.height, 4);
+        const regrow = 1 - state.ticks / CRUMBLE_RESPAWN_TICKS;
+        fx.fillStyle(0x12092b, 0.7);
+        fx.fillRect(plat.x + 6, plat.y + plat.height - 6, plat.width - 12, 3);
+        fx.fillStyle(CRUMBLE_COLOR, 0.8);
+        fx.fillRect(
+          plat.x + 6,
+          plat.y + plat.height - 6,
+          (plat.width - 12) * Phaser.Math.Clamp(regrow, 0, 1),
+          3
+        );
+        continue;
+      }
+
+      // Cracks: deeper and wider while it's giving way.
+      const depth = shaking
+        ? 0.5 + 0.5 * (1 - state.ticks / CRUMBLE_DELAY_TICKS)
+        : 0.35;
+      fx.lineStyle(shaking ? 2.2 : 1.6, 0x1a0b06, 0.85);
+      for (const f of [0.22, 0.5, 0.79]) {
+        const cx = plat.x + jitter + plat.width * f;
+        const top = plat.y + 1;
+        const len = (plat.height + 6) * depth;
+        fx.beginPath();
+        fx.moveTo(cx, top);
+        fx.lineTo(cx - 4, top + len * 0.35);
+        fx.lineTo(cx + 3, top + len * 0.65);
+        fx.lineTo(cx - 2, top + len);
+        fx.strokePath();
+      }
+      fx.lineStyle(1.4, CRUMBLE_COLOR, shaking ? 0.95 : 0.55);
+      fx.lineBetween(
+        plat.x + jitter + 4,
+        plat.y + 1,
+        plat.x + jitter + plat.width - 4,
+        plat.y + 1
+      );
+      if (shaking && this.sim.tick % 4 === 0) {
+        this.particles.push({
+          x: plat.x + Math.random() * plat.width,
+          y: plat.y + plat.height,
+          vx: (Math.random() - 0.5) * 20,
+          vy: 30 + Math.random() * 40,
+          radius: 1.5 + Math.random() * 1.5,
+          alpha: 0.9,
+          color: 0xc79a6b,
+        });
+      }
+    }
+  }
+
+  /** Crumbling ledges giving way, falling and growing back. */
+  private showWorldEvent(ev: string): void {
+    const [kind, a] = ev.split(':');
+    if (kind === 'crumble-shake') {
+      soundManager.playCrumbleShake();
+    } else if (kind === 'crumble-fall') {
+      const plat = this.sim.level.platforms.find((p) => p.id === a);
+      soundManager.playCrumbleFall();
+      if (plat) {
+        for (let i = 0; i < 16; i += 1) {
+          this.particles.push({
+            x: plat.x + Math.random() * plat.width,
+            y: plat.y + Math.random() * plat.height,
+            vx: (Math.random() - 0.5) * 60,
+            vy: 40 + Math.random() * 120,
+            radius: 2 + Math.random() * 3,
+            alpha: 1,
+            color: i % 2 === 0 ? 0x8a6a4c : CRUMBLE_COLOR,
+          });
+        }
+      }
+    } else if (kind === 'crumble-restore') {
+      soundManager.playCrumbleRestore();
     }
   }
 

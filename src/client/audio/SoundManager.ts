@@ -154,6 +154,22 @@ export class SoundManager {
     });
   }
 
+  /** A crumbling ledge starts to give way. */
+  public playCrumbleShake(): void {
+    this.playNoise(500, 200, 0.25, 0.07, 0);
+  }
+
+  /** A crumbling ledge falls apart. */
+  public playCrumbleFall(): void {
+    this.playNoise(1200, 90, 0.45, 0.13, 0);
+    this.playTone(120, 50, 0.3, 'triangle', 0.06, 0.02);
+  }
+
+  /** A crumbling ledge grows back. */
+  public playCrumbleRestore(): void {
+    this.playTone(392, 587.33, 0.16, 'triangle', 0.05, 0);
+  }
+
   /** The boss shatters: falling crash into a bright rising chord. */
   public playBossDefeat(): void {
     this.playTone(300, 40, 0.6, 'sawtooth', 0.1, 0);

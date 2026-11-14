@@ -15,7 +15,11 @@ import {
 } from '../../shared/editor';
 import { bossPhaseAt, type BossDef } from '../../shared/bosses';
 import { LEVELS, type LevelDef } from '../../shared/levels';
-import { ticksToMs, type SimulationState } from '../../shared/simulation';
+import {
+  switchWeight,
+  ticksToMs,
+  type SimulationState,
+} from '../../shared/simulation';
 import {
   playerSwitchId,
   TUTORIAL_COPY,
@@ -239,7 +243,15 @@ const CHAMBER_MECHANICS: Array<{
     icon: mechIcon(
       '<path d="M1.5 13h13"/><rect x="4" y="8.5" width="8" height="3" rx="1.2" fill="currentColor"/>'
     ),
-    count: (l) => l.switches.length,
+    count: (l) => l.switches.filter((sw) => switchWeight(sw) === 1).length,
+  },
+  {
+    id: 'heavy',
+    label: 'Heavy plates (two bodies)',
+    icon: mechIcon(
+      '<path d="M1.5 13.5h13"/><rect x="2.5" y="9.5" width="11" height="2.5" rx="1" fill="currentColor"/><circle cx="5.5" cy="5.5" r="1.7" fill="currentColor"/><circle cx="10.5" cy="5.5" r="1.7" fill="currentColor"/>'
+    ),
+    count: (l) => l.switches.filter((sw) => switchWeight(sw) > 1).length,
   },
   {
     id: 'laser',
@@ -254,6 +266,20 @@ const CHAMBER_MECHANICS: Array<{
       '<path d="M1.5 6.5h13M1.5 10h13"/><path d="M4.5 6.5V10M8 6.5V10M11.5 6.5V10"/>'
     ),
     count: (l) => l.platforms.filter((p) => p.style === 'bridge').length,
+  },
+  {
+    id: 'pulse',
+    label: 'Pulsing lasers',
+    icon: mechIcon('<path d="M1 8h2.5l1.5-4 3 8 2-6 1.5 2H15"/>'),
+    count: (l) => l.lasers.filter((ls) => ls.pulse).length,
+  },
+  {
+    id: 'crumble',
+    label: 'Crumbling ledges',
+    icon: mechIcon(
+      '<path d="M1.5 6.5h5l1 1.5 1-1.5h5.5"/><path d="M3 9.5l1 3M7.5 10l-.5 3.5M12 9.5l1.5 3"/>'
+    ),
+    count: (l) => l.platforms.filter((p) => p.crumble).length,
   },
   {
     id: 'crate',

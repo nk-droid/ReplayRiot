@@ -1,12 +1,21 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { INPUT_LEFT, INPUT_NONE, INPUT_RIGHT } from '../shared/api';
+import {
+  INPUT_LEFT,
+  INPUT_NONE,
+  INPUT_RIGHT,
+  type GhostRun,
+  type InputBitmask,
+} from '../shared/api';
 import { clonesFrozenAt } from '../shared/bosses';
 import { getLevelById, LEVELS, type LevelDef } from '../shared/levels';
 import {
   buildGhostRunFromState,
+  CRUMBLE_DELAY_TICKS,
+  CRUMBLE_RESPAWN_TICKS,
   createInitialSimulation,
   stepSimulation,
+  type SimulationState,
 } from '../shared/simulation';
 import {
   buildSeedCommunityGhosts,
@@ -61,7 +70,10 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
     const recording = createInitialSimulation(plain, []);
     const length = 480;
     for (let i = 0; i < length; i += 1) {
-      stepSimulation(recording, Math.floor(i / 25) % 2 === 0 ? INPUT_RIGHT : INPUT_LEFT);
+      stepSimulation(
+        recording,
+        Math.floor(i / 25) % 2 === 0 ? INPUT_RIGHT : INPUT_LEFT
+      );
     }
     const ghost = buildGhostRunFromState(recording, '[BOT] Tester', 1);
 
@@ -71,15 +83,30 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
     for (let i = 0; i < p.openingHoldTicks; i += 1) {
       stepSimulation(held, INPUT_NONE);
     }
-    assert.equal(held.ghosts[0]!.x, level.spawn.x, 'Clone waits at spawn while held');
+    assert.equal(
+      held.ghosts[0]!.x,
+      level.spawn.x,
+      'Clone waits at spawn while held'
+    );
     let frozenTicks = 0;
     while (held.ghostClock < length) {
       if (clonesFrozenAt(boss, held.tick)) frozenTicks += 1;
       stepSimulation(held, INPUT_NONE);
     }
-    assert.ok(frozenTicks >= p.pulseHoldTicks, 'At least one time-stop landed mid-run');
-    assert.equal(held.ghosts[0]!.x, recording.player.x, 'Same final x as the recording');
-    assert.equal(held.ghosts[0]!.y, recording.player.y, 'Same final y as the recording');
+    assert.ok(
+      frozenTicks >= p.pulseHoldTicks,
+      'At least one time-stop landed mid-run'
+    );
+    assert.equal(
+      held.ghosts[0]!.x,
+      recording.player.x,
+      'Same final x as the recording'
+    );
+    assert.equal(
+      held.ghosts[0]!.y,
+      recording.player.y,
+      'Same final y as the recording'
+    );
   });
 
   void it('unlocks exit portal and disables security laser when a ghost holds a switch', () => {
@@ -144,7 +171,11 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
   });
 
   void it('provides 19 distinct, geometrically sound chambers all genuinely solvable under real physics', () => {
-    assert.equal(LEVELS.length, 19, 'Should define 19 curated campaign chambers');
+    assert.equal(
+      LEVELS.length,
+      19,
+      'Should define 19 curated campaign chambers'
+    );
 
     const ids = new Set<string>();
     const titles = new Set<string>();
@@ -231,5 +262,147 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
         `${level.id} independent physics replay must reach escaped state`
       );
     }
+  });
+});
+
+/** A bare test chamber: one long floor at y 500, spawn on the left. */
+const lab = (patch: Partial<LevelDef> = {}): LevelDef => ({
+  id: 'lab',
+  dayLabel: 'Lab',
+  title: 'Lab',
+  subtitle: '',
+  bgKey: '',
+  bgAssetUrl: '',
+  maxClones: 3,
+  parAttempts: 1,
+  parTimeMs: 1,
+  parMoves: 1,
+  rewardRelicId: 'echo-hourglass',
+  spawn: { x: 100, y: 462 },
+  platforms: [
+    { id: 'floor', x: 0, y: 500, width: 960, height: 40, style: 'stone' },
+  ],
+  switches: [],
+  lasers: [],
+  spikes: [],
+  crates: [],
+  sentinels: [],
+  key: null,
+  exit: {
+    x: -500,
+    y: -500,
+    width: 68,
+    height: 86,
+    requiredSwitchIds: [],
+    requiresKey: false,
+  },
+  hints: [],
+  ...patch,
+});
+
+const play = (
+  level: LevelDef,
+  ghosts: GhostRun[],
+  steps: Array<[InputBitmask, number]>,
+  onTick: (sim: SimulationState) => void = () => {}
+): SimulationState => {
+  const sim = createInitialSimulation(level, ghosts);
+  for (const [input, ticks] of steps) {
+    for (let i = 0; i < ticks && sim.status === 'running'; i += 1) {
+      stepSimulation(sim, input);
+      onTick(sim);
+    }
+  }
+  return sim;
+};
+
+void describe('Hazards', () => {
+  void it('needs two bodies on a heavy plate', () => {
+    const heavy = {
+      id: 'heavy',
+      x: 200,
+      y: 500,
+      width: 76,
+      color: 'magenta' as const,
+      label: 'Heavy',
+      wirePoints: [],
+      weight: 2,
+    };
+    const alone = play(
+      lab({ spawn: { x: 224, y: 462 }, switches: [heavy] }),
+      [],
+      [[INPUT_NONE, 10]]
+    );
+    assert.equal(alone.switchLoad.heavy, 1);
+    assert.equal(alone.activeSwitches.heavy, false, 'One body is not enough');
+    const withCrate = play(
+      lab({
+        spawn: { x: 210, y: 462 },
+        switches: [heavy],
+        crates: [{ id: 'c', x: 236, y: 462, size: 38 }],
+      }),
+      [],
+      [[INPUT_NONE, 10]]
+    );
+    assert.equal(withCrate.switchLoad.heavy, 2);
+    assert.equal(
+      withCrate.activeSwitches.heavy,
+      true,
+      'You and a crate are enough'
+    );
+  });
+
+  void it('drops crumbling ledges after a delay and grows them back', () => {
+    const level = lab({
+      spawn: { x: 400, y: 362 },
+      platforms: [
+        { id: 'floor', x: 0, y: 500, width: 960, height: 40, style: 'stone' },
+        {
+          id: 'brittle',
+          x: 360,
+          y: 400,
+          width: 120,
+          height: 24,
+          style: 'ledge',
+          crumble: true,
+        },
+      ],
+    });
+    const phases: string[] = [];
+    play(
+      level,
+      [],
+      [[INPUT_NONE, CRUMBLE_DELAY_TICKS + CRUMBLE_RESPAWN_TICKS + 20]],
+      (s) => {
+        const phase = s.crumbles.brittle!.phase;
+        if (phases[phases.length - 1] !== phase) phases.push(phase);
+      }
+    );
+    assert.deepEqual(
+      phases,
+      ['shaking', 'gone', 'solid'],
+      'Shakes, falls, grows back'
+    );
+  });
+
+  void it('cycles pulsing lasers on their own', () => {
+    const level = lab({
+      lasers: [
+        {
+          id: 'pulse',
+          x1: 700,
+          y1: 200,
+          x2: 700,
+          y2: 500,
+          controlledBySwitchIds: ['nope'],
+          pulse: { onTicks: 30, offTicks: 20 },
+        },
+      ],
+    });
+    const states: boolean[] = [];
+    play(level, [], [[INPUT_NONE, 100]], (s) =>
+      states.push(Boolean(s.activeLasers.pulse))
+    );
+    assert.equal(states.filter(Boolean).length, 60, '30 on, 20 off, twice');
   });
 });

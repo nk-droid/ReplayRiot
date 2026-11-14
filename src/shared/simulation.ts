@@ -12,6 +12,7 @@ import { clonesFrozenAt } from './bosses';
 import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
+  type LaserDef,
   type LevelDef,
   type PlatformDef,
   type SwitchDef,
@@ -27,6 +28,11 @@ export const MOVE_SPEED = 235;
 export const GRAVITY = 1150;
 export const JUMP_VELOCITY = -495;
 export const MAX_FALL_SPEED = 640;
+
+/** A crumbling ledge gives way this long after someone stands on it… */
+export const CRUMBLE_DELAY_TICKS = 30;
+/** …and grows back this long after it fell. */
+export const CRUMBLE_RESPAWN_TICKS = 300;
 
 export type ActorState = {
   id: string;
@@ -47,6 +53,8 @@ export type ActorState = {
   prevJumpPressed: boolean;
   moveCount: number;
   lastMoveDir: number;
+  /** Id of the platform this actor is standing on, or ''. */
+  groundId: string;
 };
 
 export type CrateState = {
@@ -70,6 +78,12 @@ export type SentinelState = {
   distractedByGhost: boolean;
 };
 
+export type CrumbleState = {
+  phase: 'solid' | 'shaking' | 'gone';
+  /** Ticks until it falls (shaking) or may grow back (gone). */
+  ticks: number;
+};
+
 export type SimulationStatus = 'running' | 'escaped' | 'failed';
 
 export type SimulationState = {
@@ -85,7 +99,10 @@ export type SimulationState = {
   recordedInputs: InputBitmask[];
   recordedKeyframes: GhostKeyframe[];
   activeSwitches: Record<string, boolean>;
+  /** Bodies on each plate this tick (heavy plates need more than one). */
+  switchLoad: Record<string, number>;
   activeLasers: Record<string, boolean>;
+  crumbles: Record<string, CrumbleState>;
   crates: CrateState[];
   sentinels: SentinelState[];
   keyCollected: boolean;
@@ -118,6 +135,7 @@ export const createInitialSimulation = (
     prevJumpPressed: false,
     moveCount: 0,
     lastMoveDir: 0,
+    groundId: '',
   };
 
   const ghosts: ActorState[] = ghostRuns.map((run, idx) => ({
@@ -139,6 +157,7 @@ export const createInitialSimulation = (
     prevJumpPressed: false,
     moveCount: 0,
     lastMoveDir: 0,
+    groundId: '',
   }));
 
   const crates: CrateState[] = level.crates.map((c) => ({
@@ -163,13 +182,20 @@ export const createInitialSimulation = (
   }));
 
   const activeSwitches: Record<string, boolean> = {};
+  const switchLoad: Record<string, number> = {};
   for (const sw of level.switches) {
     activeSwitches[sw.id] = false;
+    switchLoad[sw.id] = 0;
   }
 
   const activeLasers: Record<string, boolean> = {};
   for (const ls of level.lasers) {
     activeLasers[ls.id] = true;
+  }
+
+  const crumbles: Record<string, CrumbleState> = {};
+  for (const plat of level.platforms) {
+    if (plat.crumble) crumbles[plat.id] = { phase: 'solid', ticks: 0 };
   }
 
   return {
@@ -184,7 +210,9 @@ export const createInitialSimulation = (
     recordedInputs: [],
     recordedKeyframes: [{ tick: 0, x: level.spawn.x, y: level.spawn.y }],
     activeSwitches,
+    switchLoad,
     activeLasers,
+    crumbles,
     crates,
     sentinels,
     keyCollected: false,
@@ -214,10 +242,28 @@ export const isActorOnSwitch = (actor: ActorState, sw: SwitchDef): boolean => {
   );
 };
 
+const crateOnSwitch = (crate: CrateState, sw: SwitchDef): boolean => {
+  const crateCenterX = crate.x + crate.size / 2;
+  const crateBottom = crate.y + crate.size;
+  return (
+    crateCenterX >= sw.x - 8 &&
+    crateCenterX <= sw.x + sw.width + 8 &&
+    Math.abs(crateBottom - sw.y) <= 16
+  );
+};
+
+/** Bodies a plate needs at once to switch on. */
+export const switchWeight = (sw: SwitchDef): number =>
+  Math.max(1, Math.floor(sw.weight ?? 1));
+
 export const isPlatformSolid = (
   platform: PlatformDef,
-  activeSwitches: Record<string, boolean>
+  activeSwitches: Record<string, boolean>,
+  crumbles?: Record<string, CrumbleState>
 ): boolean => {
+  if (platform.crumble && crumbles?.[platform.id]?.phase === 'gone') {
+    return false;
+  }
   if (!platform.controlledBySwitchId) {
     return true;
   }
@@ -226,6 +272,31 @@ export const isPlatformSolid = (
     return !swActive;
   }
   return swActive;
+};
+
+/** Whether a pulsing laser is in the "on" part of its cycle (always true otherwise). */
+export const laserPulseOn = (ls: LaserDef, tick: number): boolean => {
+  if (!ls.pulse) return true;
+  const period = Math.max(1, ls.pulse.onTicks + ls.pulse.offTicks);
+  const phase = (tick + (ls.pulse.offsetTicks ?? 0)) % period;
+  return phase < ls.pulse.onTicks;
+};
+
+/** A pushed crate can't slide into a wall. */
+const stopCrateAtWalls = (
+  crate: CrateState,
+  solidPlatforms: PlatformDef[],
+  dir: 1 | -1
+): void => {
+  for (const plat of solidPlatforms) {
+    if (plat.style === 'ledge') continue;
+    const overlapsY =
+      crate.y + crate.size - 4 > plat.y && crate.y + 4 < plat.y + plat.height;
+    const overlapsX =
+      crate.x + crate.size > plat.x && crate.x < plat.x + plat.width;
+    if (!overlapsY || !overlapsX) continue;
+    crate.x = dir > 0 ? plat.x - crate.size : plat.x + plat.width;
+  }
 };
 
 const stepActorPhysics = (
@@ -316,7 +387,8 @@ const stepActorPhysics = (
     }
   }
 
-  // Push crates horizontally
+  // Push crates horizontally. A crate stops at walls, and so does whoever
+  // is pushing it.
   for (const crate of crates) {
     if (
       actor.x + ACTOR_WIDTH > crate.x &&
@@ -325,9 +397,16 @@ const stepActorPhysics = (
       actor.y < crate.y + crate.size
     ) {
       if (actor.vx > 0) {
-        crate.x = Math.min(WORLD_WIDTH - 60 - crate.size, actor.x + ACTOR_WIDTH);
+        crate.x = Math.min(
+          WORLD_WIDTH - 60 - crate.size,
+          actor.x + ACTOR_WIDTH
+        );
+        stopCrateAtWalls(crate, solidPlatforms, 1);
+        if (actor.x + ACTOR_WIDTH > crate.x) actor.x = crate.x - ACTOR_WIDTH;
       } else if (actor.vx < 0) {
         crate.x = Math.max(40, actor.x - crate.size);
+        stopCrateAtWalls(crate, solidPlatforms, -1);
+        if (actor.x < crate.x + crate.size) actor.x = crate.x + crate.size;
       }
     }
   }
@@ -336,6 +415,7 @@ const stepActorPhysics = (
   const prevBottom = actor.y + ACTOR_HEIGHT;
   actor.y += actor.vy * DT;
   actor.onGround = false;
+  actor.groundId = '';
 
   for (const plat of solidPlatforms) {
     const overlapsX =
@@ -353,6 +433,7 @@ const stepActorPhysics = (
       actor.y = plat.y - ACTOR_HEIGHT;
       actor.vy = 0;
       actor.onGround = true;
+      actor.groundId = plat.id;
     } else if (
       plat.style !== 'ledge' &&
       actor.vy < 0 &&
@@ -378,6 +459,57 @@ const stepActorPhysics = (
       actor.y = crate.y - ACTOR_HEIGHT;
       actor.vy = 0;
       actor.onGround = true;
+      actor.groundId = '';
+    }
+  }
+};
+
+/** Bodies standing on a platform this tick (they make crumbling ledges give way). */
+const anyoneStandsOn = (state: SimulationState, platId: string): boolean =>
+  [state.player, ...state.ghosts].some((a) => a.alive && a.groundId === platId);
+
+const anythingInside = (state: SimulationState, plat: PlatformDef): boolean => {
+  const overlaps = (x: number, y: number, w: number, h: number): boolean =>
+    x + w > plat.x &&
+    x < plat.x + plat.width &&
+    y + h > plat.y &&
+    y < plat.y + plat.height;
+  if (
+    [state.player, ...state.ghosts].some(
+      (a) => a.alive && overlaps(a.x, a.y, ACTOR_WIDTH, ACTOR_HEIGHT)
+    )
+  ) {
+    return true;
+  }
+  return state.crates.some((c) => overlaps(c.x, c.y, c.size, c.size));
+};
+
+/** Crumbling ledges: shake once stood on, fall, then grow back when clear. */
+const stepCrumbles = (state: SimulationState): void => {
+  for (const plat of state.level.platforms) {
+    if (!plat.crumble) continue;
+    const c = state.crumbles[plat.id];
+    if (!c) continue;
+    if (c.phase === 'solid') {
+      if (anyoneStandsOn(state, plat.id)) {
+        c.phase = 'shaking';
+        c.ticks = CRUMBLE_DELAY_TICKS;
+        state.events.push(`crumble-shake:${plat.id}`);
+      }
+    } else if (c.phase === 'shaking') {
+      c.ticks -= 1;
+      if (c.ticks <= 0) {
+        c.phase = 'gone';
+        c.ticks = CRUMBLE_RESPAWN_TICKS;
+        state.events.push(`crumble-fall:${plat.id}`);
+      }
+    } else {
+      if (c.ticks > 0) c.ticks -= 1;
+      if (c.ticks <= 0 && !anythingInside(state, plat)) {
+        c.phase = 'solid';
+        c.ticks = 0;
+        state.events.push(`crumble-restore:${plat.id}`);
+      }
     }
   }
 };
@@ -398,7 +530,7 @@ export const stepSimulation = (
 
   // Determine currently solid platforms
   const solidPlatforms = level.platforms.filter((p) =>
-    isPlatformSolid(p, state.activeSwitches)
+    isPlatformSolid(p, state.activeSwitches, state.crumbles)
   );
 
   // Step all ghosts along their recorded input timeline. A boss can freeze
@@ -438,34 +570,21 @@ export const stepSimulation = (
     }
   }
 
-  // Evaluate switches
+  stepCrumbles(state);
+
+  // Evaluate switches: a plate switches on once enough bodies weigh it down.
   const allActors = [state.player, ...state.ghosts];
   for (const sw of level.switches) {
     const wasActive = Boolean(state.activeSwitches[sw.id]);
-    let nowActive = false;
-
+    let load = 0;
     for (const actor of allActors) {
-      if (isActorOnSwitch(actor, sw)) {
-        nowActive = true;
-        break;
-      }
+      if (isActorOnSwitch(actor, sw)) load += 1;
     }
-
-    if (!nowActive) {
-      for (const crate of state.crates) {
-        const crateCenterX = crate.x + crate.size / 2;
-        const crateBottom = crate.y + crate.size;
-        if (
-          crateCenterX >= sw.x - 8 &&
-          crateCenterX <= sw.x + sw.width + 8 &&
-          Math.abs(crateBottom - sw.y) <= 16
-        ) {
-          nowActive = true;
-          break;
-        }
-      }
+    for (const crate of state.crates) {
+      if (crateOnSwitch(crate, sw)) load += 1;
     }
-
+    const nowActive = load >= switchWeight(sw);
+    state.switchLoad[sw.id] = load;
     state.activeSwitches[sw.id] = nowActive;
     if (!wasActive && nowActive) {
       state.events.push(`switch-on:${sw.id}`);
@@ -474,12 +593,12 @@ export const stepSimulation = (
     }
   }
 
-  // Evaluate lasers
+  // Evaluate lasers: cut while all their plates are held, off between pulses.
   for (const ls of level.lasers) {
     const allPressed = ls.controlledBySwitchIds.every((id) =>
       Boolean(state.activeSwitches[id])
     );
-    state.activeLasers[ls.id] = !allPressed;
+    state.activeLasers[ls.id] = !allPressed && laserPulseOn(ls, state.tick);
   }
 
   // Check laser collisions

@@ -3217,6 +3217,18 @@ button {
   --mech: #ffd166;
 }
 
+.rr-car-mech.m-heavy {
+  --mech: #ff2a85;
+}
+
+.rr-car-mech.m-pulse {
+  --mech: #ff9a6b;
+}
+
+.rr-car-mech.m-crumble {
+  --mech: #ffa45c;
+}
+
 .rr-car-foot {
   display: flex;
   align-items: center;
