@@ -429,9 +429,10 @@ export const LEVEL_SOLUTIONS: Record<string, LevelSolutionScript> = {
       {
         roleLabel: 'Extends Causeway & Exit',
         actions: [
+          // The Lagwarden holds clone 1, so wait for the laser to drop first.
           { kind: 'runTo', x: 195 },
+          { kind: 'waitForSwitch', switchId: 'sw-t4-1', maxTicks: 420 },
           { kind: 'jumpTo', x: 350 },
-          { kind: 'waitForSwitch', switchId: 'sw-t4-1' },
           { kind: 'runTo', x: 492, stopOnSwitch: 'sw-t4-2' },
           { kind: 'wait', ticks: 20 },
         ],
@@ -439,8 +440,8 @@ export const LEVEL_SOLUTIONS: Record<string, LevelSolutionScript> = {
     ],
     finalPlayer: [
       { kind: 'runTo', x: 195 },
+      { kind: 'waitForSwitch', switchId: 'sw-t4-1', maxTicks: 420 },
       { kind: 'jumpTo', x: 350 },
-      { kind: 'waitForSwitch', switchId: 'sw-t4-1' },
       { kind: 'runTo', x: 435 },
       { kind: 'jumpTo', x: 505 },
       { kind: 'waitForSwitch', switchId: 'sw-t4-2' },

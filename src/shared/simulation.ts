@@ -8,6 +8,7 @@ import {
   type InputBitmask,
   type SkinId,
 } from './api';
+import { ghostDelayTicks } from './bosses';
 import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
@@ -397,13 +398,15 @@ export const stepSimulation = (
     isPlatformSolid(p, state.activeSwitches)
   );
 
-  // Step all ghosts using their recorded input timeline
+  // Step all ghosts using their recorded input timeline (boss chambers can
+  // hold them at spawn for a while before their recording starts).
+  const ghostTick = state.tick - ghostDelayTicks(level.boss);
   for (let i = 0; i < state.ghosts.length; i += 1) {
     const ghost = state.ghosts[i]!;
     const run = state.ghostRuns[i];
     const ghostInput =
-      run && state.tick < run.inputs.length
-        ? (run.inputs[state.tick] ?? INPUT_NONE)
+      run && ghostTick >= 0 && ghostTick < run.inputs.length
+        ? (run.inputs[ghostTick] ?? INPUT_NONE)
         : INPUT_NONE;
     stepActorPhysics(ghost, ghostInput, solidPlatforms, state.crates);
   }
@@ -745,7 +748,10 @@ export const ghostDoesUsefulWork = (
   const sim = createInitialSimulation(level, [ghost]);
   // Spectator mode: the live player stays inert at spawn so only the ghost acts.
   sim.player.alive = false;
-  const settleTicks = Math.min(ghost.inputs.length + 90, MAX_RUN_TICKS);
+  const settleTicks = Math.min(
+    ghost.inputs.length + ghostDelayTicks(level.boss) + 90,
+    MAX_RUN_TICKS
+  );
   for (let i = 0; i < settleTicks && sim.status === 'running'; i += 1) {
     stepSimulation(sim, INPUT_NONE);
   }

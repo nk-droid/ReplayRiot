@@ -73,6 +73,13 @@ export class SoundManager {
     this.playTone(2637, 3951, 0.3, 'sine', 0.035, 0.23);
   }
 
+  /** A boss lets your held clones go: chain clank, then a rising release. */
+  public playCloneRelease(): void {
+    this.playTone(190, 120, 0.07, 'square', 0.06, 0);
+    this.playTone(250, 160, 0.07, 'square', 0.05, 0.06);
+    this.playTone(392, 784, 0.24, 'triangle', 0.12, 0.12);
+  }
+
   public playKeyPickup(): void {
     this.playTone(783.99, 987.77, 0.1, 'sine', 0.15, 0);
     this.playTone(987.77, 1318.5, 0.12, 'sine', 0.15, 0.07);

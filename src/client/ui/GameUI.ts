@@ -13,6 +13,7 @@ import {
   EDITOR_TITLE_MAX,
   type EditorColor,
 } from '../../shared/editor';
+import { ghostDelayTicks } from '../../shared/bosses';
 import { LEVELS, type LevelDef } from '../../shared/levels';
 import { ticksToMs, type SimulationState } from '../../shared/simulation';
 import {
@@ -22,6 +23,7 @@ import {
 } from '../../shared/tutorial';
 import { getStageLayout, onStageLayout, requestStageLayout } from '../layout';
 import {
+  bossPreviewDataUrls,
   relicPreviewDataUrls,
   skinPreviewDataUrls,
 } from '../assets/AssetGenerator';
@@ -309,6 +311,7 @@ export class GameUI {
   // Live HUD elements
   private clonePillsEl: HTMLElement;
   private timerEl: HTMLElement;
+  private bossChipEl: HTMLElement;
   private muteBtnEl: HTMLButtonElement;
   private recordCloneBtnEl: HTMLButtonElement;
   private switchHintBannerEl: HTMLElement;
@@ -393,6 +396,11 @@ export class GameUI {
     // Right Actions & Timer
     const rightGroup = document.createElement('div');
     rightGroup.className = 'rr-top-actions';
+
+    // Boss chambers: who is bending your clones (pulses while they are held)
+    this.bossChipEl = document.createElement('div');
+    this.bossChipEl.className = 'rr-boss-chip hidden';
+    rightGroup.appendChild(this.bossChipEl);
 
     this.timerEl = document.createElement('div');
     this.timerEl.className = 'rr-timer-pill';
@@ -641,6 +649,12 @@ export class GameUI {
       this.refreshEditorChrome();
     }
     this.refreshCoach();
+    const boss = lvl.boss?.boss;
+    this.bossChipEl.classList.toggle('hidden', !boss || editing);
+    if (boss) {
+      this.bossChipEl.innerHTML = `${SVG_ICONS.skull}<span>${escapeHtml(boss.name)}</span>`;
+      this.bossChipEl.title = `${boss.name}: ${boss.powerText}`;
+    }
     // Bars may have changed size (editor ↔ play): refit the canvas.
     requestStageLayout();
 
@@ -685,6 +699,10 @@ export class GameUI {
 
   public updateLiveFrame(sim: SimulationState, elapsedMs: number): void {
     this.timerEl.textContent = formatTimeMs(elapsedMs);
+    this.bossChipEl.classList.toggle(
+      'holding',
+      sim.ghosts.length > 0 && sim.tick < ghostDelayTicks(sim.level.boss)
+    );
 
     // Highlight Record Clone button when player is holding a switch
     const playerOnSwitch = playerSwitchId(sim) !== null;
@@ -852,7 +870,7 @@ export class GameUI {
       <div class="rr-modal-badge">${escapeHtml(lvl.dayLabel)}</div>
       <h2 class="rr-modal-title">${escapeHtml(lvl.title)}</h2>
       <p class="rr-modal-subtitle">${escapeHtml(lvl.subtitle)}</p>
-      ${this.renderPostContextHtml(lvl.id)}
+      ${this.renderBossHtml(lvl)}${this.renderPostContextHtml(lvl.id)}
 
       <div class="rr-how-steps">
         <div class="rr-how-step">
@@ -1057,6 +1075,9 @@ export class GameUI {
       }
       return `<div class="rr-result-chip muted">Today’s board only counts runs that keep the relay ghost</div>`;
     })();
+    const bossLine = victory.level.boss
+      ? `<div class="rr-result-chip boss">${SVG_ICONS.skull}Boss defeated: <strong>${escapeHtml(victory.level.boss.boss.name)}</strong></div>`
+      : '';
     const flairLine = victory.flair
       ? `<div class="rr-result-chip flair">${SVG_ICONS.tag}New flair on r/${escapeHtml(subredditName())}: <strong>${escapeHtml(victory.flair)}</strong></div>`
       : '';
@@ -1065,7 +1086,7 @@ export class GameUI {
       <div class="rr-modal-badge">Run Complete • ${escapeHtml(victory.level.title)}</div>
       <h2 class="rr-victory-title">ESCAPED!</h2>
       <div class="rr-stars-row">${starsHtml}</div>
-      ${dailyLine}${flairLine}
+      ${bossLine}${dailyLine}${flairLine}
 
       <div class="rr-victory-metrics">
         <div class="rr-metric-box">
@@ -1233,11 +1254,23 @@ export class GameUI {
     const region = level.dayLabel.split('•').pop()?.trim() ?? '';
     const tier = difficultyTier(level);
 
+    const boss = level.boss?.boss ?? null;
     const status = item.badge
       ? `<span class="rr-car-badge ${item.tone}">${escapeHtml(item.badge)}</span>`
-      : cleared
-        ? '<span class="rr-car-badge cleared">✓ Cleared</span>'
-        : '<span class="rr-car-badge new">New</span>';
+      : boss
+        ? cleared
+          ? '<span class="rr-car-badge cleared">✓ Defeated</span>'
+          : `<span class="rr-car-badge boss">${SVG_ICONS.skull}Boss</span>`
+        : cleared
+          ? '<span class="rr-car-badge cleared">✓ Cleared</span>'
+          : '<span class="rr-car-badge new">New</span>';
+    const bossPortrait = boss ? bossPreviewDataUrls[boss.id] : undefined;
+    const bossArt = bossPortrait
+      ? `<img class="rr-car-boss" src="${bossPortrait}" alt="" />`
+      : '';
+    const bossChip = boss
+      ? `<span class="rr-car-mech m-boss" title="${escapeHtml(`${boss.name}: ${boss.powerText}`)}">${SVG_ICONS.skull}</span>`
+      : '';
 
     const clones = level.maxClones;
     const mechanics = CHAMBER_MECHANICS.map((m) => ({
@@ -1267,7 +1300,7 @@ export class GameUI {
         : `3★ in ${level.parAttempts} runs · ${Math.round(level.parTimeMs / 1000)}s`;
 
     const card = document.createElement('div');
-    card.className = `rr-car-card${cleared ? ' cleared' : ''}`;
+    card.className = `rr-car-card${cleared ? ' cleared' : ''}${boss ? ' boss' : ''}`;
     card.setAttribute('role', 'button');
     card.setAttribute('aria-label', `${level.dayLabel}: ${level.title}`);
     card.innerHTML = `
@@ -1277,6 +1310,7 @@ export class GameUI {
             ? `<small>LV</small><b>${levelNumber}</b>`
             : SVG_ICONS.create
         }</span></span>
+        ${bossArt}
         ${status}
         <span class="rr-car-region">${escapeHtml(region)}</span>
         <span class="rr-car-clones" title="${clones} clone slot${clones === 1 ? '' : 's'}">${SVG_ICONS.ghost.repeat(clones)}</span>
@@ -1286,7 +1320,7 @@ export class GameUI {
         <p class="rr-car-sub">${escapeHtml(level.subtitle)}</p>
         <div class="rr-car-mechs">
           <span class="rr-car-tier t${tier}" title="Difficulty"><span class="rr-car-bars">${tierBars}</span>${DIFFICULTY_TIERS[tier] ?? ''}</span>
-          ${mechanics}
+          ${bossChip}${mechanics}
         </div>
         <div class="rr-car-foot">
           <div class="rr-car-score">
@@ -2092,6 +2126,22 @@ export class GameUI {
   }
 
   /** Daily relay info or player-made chamber credits, shown in the briefing. */
+  /** Boss chambers: who you face and how they bend your clones. */
+  private renderBossHtml(level: LevelDef): string {
+    const boss = level.boss?.boss;
+    if (!boss) return '';
+    const portrait = bossPreviewDataUrls[boss.id];
+    return `
+      <div class="rr-context-box boss">
+        ${portrait ? `<img class="rr-boss-portrait" src="${portrait}" alt="" />` : ''}
+        <div>
+          <div class="rr-context-head">${SVG_ICONS.skull}<strong>Boss · ${escapeHtml(boss.name)}</strong></div>
+          <p class="rr-boss-epithet">${escapeHtml(boss.epithet)}</p>
+          <p>${escapeHtml(boss.powerText)} Escape to beat the boss.</p>
+        </div>
+      </div>`;
+  }
+
   private renderPostContextHtml(levelId: string): string {
     const daily = gameController.daily;
     if (daily && daily.levelId === levelId) {

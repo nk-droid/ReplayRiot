@@ -3730,3 +3730,125 @@ button {
   border-color: #ff6fa6;
   background: rgba(70, 10, 36, 0.94);
 }
+
+/* ───────────────────────── Boss chambers ─────────────────────────
+   A boss bends how clones replay; it is called out on the chamber card,
+   in the briefing, in the HUD (pulsing while it holds your clones) and on
+   the victory screen. */
+.rr-car-badge.boss {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: linear-gradient(180deg, #ff6f8c, #c2183f);
+  color: #ffffff;
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.45),
+    0 0 10px rgba(255, 60, 100, 0.55);
+}
+
+.rr-car-badge.boss .rr-svg-icon {
+  width: 11px;
+  height: 11px;
+}
+
+.rr-car-boss {
+  position: absolute;
+  right: 12px;
+  bottom: 28px;
+  z-index: 2;
+  height: 64%;
+  width: auto;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.7))
+    drop-shadow(0 0 10px rgba(255, 60, 100, 0.55));
+  animation: rrItemIdle 2.6s ease-in-out infinite;
+}
+
+.rr-car-card.boss .rr-car-thumb {
+  box-shadow: inset 0 -50px 60px -30px rgba(255, 40, 90, 0.45);
+}
+
+.rr-car-mech.m-boss {
+  --mech: #ff6f8c;
+}
+
+.rr-context-box.boss {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(255, 60, 100, 0.08);
+  border: 1px solid rgba(255, 111, 140, 0.55);
+}
+
+.rr-boss-portrait {
+  flex-shrink: 0;
+  height: 86px;
+  width: auto;
+  filter: drop-shadow(0 0 10px rgba(255, 60, 100, 0.45));
+}
+
+.rr-boss-epithet {
+  margin-bottom: 3px;
+  color: #ff9eb1;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.rr-boss-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(46, 8, 24, 0.9);
+  border: 1px solid rgba(255, 111, 140, 0.6);
+  color: #ffb3c1;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.rr-boss-chip .rr-svg-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.rr-boss-chip.holding {
+  animation: rrBossHolding 0.8s ease-in-out infinite;
+}
+
+@keyframes rrBossHolding {
+  0%,
+  100% {
+    box-shadow: 0 0 0 rgba(255, 60, 100, 0);
+  }
+  50% {
+    box-shadow: 0 0 16px rgba(255, 60, 100, 0.75);
+  }
+}
+
+.rr-compact .rr-boss-chip {
+  height: 30px;
+  padding: 0 9px;
+}
+
+.rr-compact .rr-boss-chip span {
+  display: none;
+}
+
+.rr-result-chip.boss {
+  background: rgba(255, 60, 100, 0.16);
+  border: 1px solid #ff6f8c;
+  color: #ffd1da;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rr-car-boss,
+  .rr-boss-chip.holding {
+    animation: none;
+  }
+}

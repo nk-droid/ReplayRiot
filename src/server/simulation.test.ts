@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { INPUT_NONE, INPUT_RIGHT } from '../shared/api';
-import { getLevelById, LEVELS } from '../shared/levels';
+import { ghostDelayTicks } from '../shared/bosses';
+import { getLevelById, LEVELS, type LevelDef } from '../shared/levels';
 import {
   buildGhostRunFromState,
   createInitialSimulation,
@@ -35,6 +36,32 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
     assert.equal(sim2.ghosts.length, 1);
     assert.equal(sim2.ghosts[0]!.x, finalXAttempt1);
     assert.equal(sim2.ghosts[0]!.y, finalYAttempt1);
+  });
+
+  void it('lets a boss hold clones at spawn before their recording replays', () => {
+    const level = getLevelById('archive-relay');
+    const delay = ghostDelayTicks(level.boss);
+    assert.equal(level.boss?.boss.id, 'lagwarden');
+    assert.ok(delay > 0);
+    const plain: LevelDef = { ...level };
+    delete plain.boss;
+
+    const recording = createInitialSimulation(plain, []);
+    for (let i = 0; i < 30; i += 1) {
+      stepSimulation(recording, INPUT_RIGHT);
+    }
+    const ghost = buildGhostRunFromState(recording, '[BOT] Tester', 1);
+
+    const held = createInitialSimulation(level, [ghost]);
+    for (let i = 0; i < delay; i += 1) {
+      stepSimulation(held, INPUT_NONE);
+    }
+    assert.equal(held.ghosts[0]!.x, level.spawn.x, 'Clone waits at spawn while held');
+
+    for (let i = 0; i < 30; i += 1) {
+      stepSimulation(held, INPUT_NONE);
+    }
+    assert.equal(held.ghosts[0]!.x, recording.player.x, 'Then replays the exact same run');
   });
 
   void it('unlocks exit portal and disables security laser when a ghost holds a switch', () => {

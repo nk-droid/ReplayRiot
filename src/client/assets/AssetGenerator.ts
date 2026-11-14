@@ -1,5 +1,6 @@
 import type * as Phaser from 'phaser';
 import type { RelicId, SkinId } from '../../shared/api';
+import { campaignBosses } from '../../shared/levels';
 
 export type CharacterVariant =
   | SkinId
@@ -355,6 +356,60 @@ let cachedStoneBlockCanvas: HTMLCanvasElement | null = null;
 let cachedWalkwaySlabCanvas: HTMLCanvasElement | null = null;
 
 export const skinPreviewDataUrls: Partial<Record<SkinId, string>> = {};
+/** Boss portraits (front pose) for cards and the briefing, by boss id. */
+export const bossPreviewDataUrls: Record<string, string> = {};
+
+/**
+ * Cuts one pose out of a turnaround sheet (poses side by side in equal
+ * columns on #00FF00), keys out the green and trims to the figure.
+ */
+const extractTurnaroundPose = (
+  src: HTMLImageElement | HTMLCanvasElement,
+  index: number,
+  count: number
+): HTMLCanvasElement => {
+  const colW = Math.floor(src.width / count);
+  const margin = 6;
+  const workW = colW - margin * 2;
+  const workH = src.height - margin * 2;
+
+  const work = document.createElement('canvas');
+  work.width = workW;
+  work.height = workH;
+  const ctx = work.getContext('2d');
+  if (!ctx) return work;
+  ctx.drawImage(src, index * colW + margin, margin, workW, workH, 0, 0, workW, workH);
+  if (index === count - 1) {
+    // Generated sheets carry a small sparkle mark in the bottom-right
+    // corner: paint it green so it is keyed out with the backdrop.
+    ctx.fillStyle = '#00ff00';
+    ctx.fillRect(
+      workW - Math.round(src.width * 0.06),
+      workH - Math.round(src.height * 0.1),
+      workW,
+      workH
+    );
+  }
+
+  const bounds = chromaKeyGreenCanvas(ctx, workW, workH, false);
+  const out = document.createElement('canvas');
+  out.width = bounds.width;
+  out.height = bounds.height;
+  out
+    .getContext('2d')
+    ?.drawImage(
+      work,
+      bounds.minX,
+      bounds.minY,
+      bounds.width,
+      bounds.height,
+      0,
+      0,
+      bounds.width,
+      bounds.height
+    );
+  return out;
+};
 export const relicPreviewDataUrls: Partial<Record<RelicId, string>> = {};
 
 export type TextureStep = {
@@ -379,6 +434,26 @@ export const createTextureSteps = (scene: Phaser.Scene): TextureStep[] => {
   const masterSheet = getSourceImageElement(scene, 'raw-master-asset-sheet');
 
   return [
+    {
+      label: 'Bosses',
+      run: () => {
+        // Front pose for idling and portraits, the last pose while the boss
+        // uses its power.
+        for (const boss of campaignBosses()) {
+          const sheet = getSourceImageElement(scene, `raw-boss-${boss.id}`);
+          if (!sheet) continue;
+          const idle = extractTurnaroundPose(sheet, 0, 5);
+          const power = extractTurnaroundPose(sheet, 4, 5);
+          if (!scene.textures.exists(`boss-${boss.id}-idle`)) {
+            scene.textures.addCanvas(`boss-${boss.id}-idle`, idle);
+          }
+          if (!scene.textures.exists(`boss-${boss.id}-power`)) {
+            scene.textures.addCanvas(`boss-${boss.id}-power`, power);
+          }
+          bossPreviewDataUrls[boss.id] = idle.toDataURL();
+        }
+      },
+    },
     {
       label: 'Relic icons',
       run: () => {

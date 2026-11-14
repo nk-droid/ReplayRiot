@@ -1,4 +1,5 @@
 import type { SkinId, RelicId } from './api';
+import { LAGWARDEN, type BossDef, type BossPlacement } from './bosses';
 
 export type Point = {
   x: number;
@@ -98,6 +99,8 @@ export type LevelDef = {
   key: KeyDef | null;
   exit: ExitDoorDef;
   hints: string[];
+  /** Boss chambers: who looms over the level and bends how clones replay. */
+  boss?: BossPlacement;
 };
 
 export const WORLD_WIDTH = 960;
@@ -2275,7 +2278,19 @@ const themeAt = (idx: number): BiomeTheme =>
 const ARCHETYPE_LEVELS: LevelDef[] = [
   { ...buildTier2Level(11, 0, themeAt(0), 'Moonlit Terrace'), id: 'moonlit-terrace' },
   { ...buildTier3Level(12, 0, themeAt(1), 'Bell Chasm Causeway'), id: 'bell-chasm' },
-  { ...buildTier4Level(13, 0, themeAt(2), 'Archive Relay'), id: 'archive-relay' },
+  {
+    ...buildTier4Level(13, 0, themeAt(2), "The Lagwarden's Archive"),
+    id: 'archive-relay',
+    subtitle:
+      'Boss: the Lagwarden holds every clone for 1.5s. Time your run around the delay.',
+    parTimeMs: 24000,
+    hints: [
+      'Your clones still do their jobs, just 1.5s later than you recorded them.',
+      'Clone 1 holds the cyan plate to cut the laser; clone 2 holds the amber plate for the bridge.',
+      'On the final run, wait at the laser until it drops, then cross once the bridge is solid.',
+    ],
+    boss: { boss: LAGWARDEN, x: 648, y: 332, height: 176 },
+  },
   { ...buildTier5Level(14, 0, themeAt(3), 'Foundry Crate Lift'), id: 'foundry-crate-lift' },
   { ...buildTier6Level(15, 0, themeAt(4), 'Crystal Key Vault'), id: 'crystal-key-vault' },
   { ...buildTier7Level(16, 0, themeAt(5), 'Sentinel Observatory'), id: 'sentinel-observatory' },
@@ -2339,4 +2354,13 @@ export const getLevelById = (levelId: string): LevelDef => {
     return found;
   }
   return LEVELS.find((lvl) => lvl.id === DEFAULT_LEVEL_ID) ?? LEVELS[0]!;
+};
+
+/** Every distinct boss that appears somewhere in the campaign. */
+export const campaignBosses = (): BossDef[] => {
+  const seen = new Map<string, BossDef>();
+  for (const lvl of LEVELS) {
+    if (lvl.boss) seen.set(lvl.boss.boss.id, lvl.boss.boss);
+  }
+  return [...seen.values()];
 };

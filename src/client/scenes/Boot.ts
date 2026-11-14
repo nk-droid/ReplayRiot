@@ -1,4 +1,5 @@
 import { Scene } from 'phaser';
+import { campaignBosses } from '../../shared/levels';
 import { reportDownloadProgress } from '../ui/LoadingScreen';
 
 export class Boot extends Scene {
@@ -8,6 +9,10 @@ export class Boot extends Scene {
 
   preload(): void {
     this.load.on('progress', (value: number) => reportDownloadProgress(value));
+    // Only bosses that actually appear in a chamber are downloaded.
+    for (const boss of campaignBosses()) {
+      this.load.image(`raw-boss-${boss.id}`, boss.sheetUrl);
+    }
     this.load.image(
       'clocktower-bg',
       'assets/backgrounds/moonlit-courtyard.png'

@@ -72,6 +72,13 @@ Replay Riot is a deterministic 2D time-clone puzzle-platformer built for Reddit 
 - **Clone assist:** when a clone lands on a switch you get a distinct chime, a ring burst, a CLONE!/RELAY! tag, a pop on the clone and a glow on its HUD slot. If that opens the exit, the escape modal waits a beat so the moment is seen.
 - UI icons are inline SVGs (no emoji), so they render the same on every platform.
 
+### Boss chambers
+
+- **Lv 10 is a boss fight against the Lagwarden**, who holds every clone at the start for 1.5s before it replays. Your clones still do their jobs, just later than you recorded them, so the run has to be timed around the delay.
+- Boss powers live in `src/shared/bosses.ts` and are pure rules over the tick count and recorded inputs, so runs stay deterministic and the server still verifies every escape by replaying it.
+- The boss looms behind the chamber. While it holds your clones it switches to its power pose, chains them and counts down their release. The chamber card, briefing, HUD and victory screen call it out.
+- Boss art lives in `public/assets/bosses/` as five-pose turnaround sheets on #00FF00 (front, three-quarter, side, back, power). Only bosses that appear in a chamber are downloaded.
+
 ### Server-verified runs
 
 - Leaderboard boards are re-verified once per engine version (`LEADERBOARD_ENGINE_VERSION` in `src/shared/leaderboard.ts`). Stored runs that no longer reach the exit are dropped, and attempts, time and stars are recomputed from the replay. Bump the version whenever physics or chamber layouts change.
@@ -83,7 +90,7 @@ Replay Riot is a deterministic 2D time-clone puzzle-platformer built for Reddit 
 
 ## Project Structure
 
-- `src/shared/` — Shared deterministic 60 Hz simulation (`simulation.ts`), 19 campaign levels (`levels.ts`), seeded dev bot presets & physics solver (`presets.ts`), API contracts (`api.ts`), chamber editor model + compiler (`editor.ts`), daily rotation / relay pick / scoreboard text (`daily.ts`), flair rules (`flair.ts`), tutorial steps (`tutorial.ts`), and input guards (`guards.ts`).
+- `src/shared/` — Shared deterministic 60 Hz simulation (`simulation.ts`), 19 campaign levels (`levels.ts`), seeded dev bot presets & physics solver (`presets.ts`), API contracts (`api.ts`), chamber editor model + compiler (`editor.ts`), boss powers (`bosses.ts`), daily rotation / relay pick / scoreboard text (`daily.ts`), flair rules (`flair.ts`), tutorial steps (`tutorial.ts`), and input guards (`guards.ts`).
 - `src/client/` — Entrypoints (`splash.html`, `game.html`), Phaser scenes (`Boot.ts`, `Preloader.ts`, `Game.ts`), procedural + sheet asset loaders (`AssetGenerator.ts`), Web Audio synthesizer (`SoundManager.ts`), and HUD/modals/editor chrome (`GameUI.ts`, `GameController.ts`).
 - `src/server/` — Hono backend API (`routes/api.ts`), scheduler task (`routes/scheduler.ts`), Redis/Reddit helpers (`core/store.ts`, `core/daily.ts`, `core/customLevels.ts`, `core/flair.ts`), Devvit lifecycle endpoints (`index.ts`), and tests (`simulation.test.ts`, `community.test.ts`).
 
