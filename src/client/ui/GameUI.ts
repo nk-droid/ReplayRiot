@@ -1612,7 +1612,10 @@ export class GameUI {
       if (!victory.daily) return '';
       if (victory.daily.qualified) {
         const rank = victory.daily.rank;
-        return `<div class="rr-result-chip relay">${SVG_ICONS.link}${rank ? `#${rank} of ${victory.daily.runners}` : 'On the board'} · Today’s Relay Board</div>`;
+        const board = gameController.daily?.relay
+          ? 'Today’s Relay Board'
+          : 'Today’s Daily Board';
+        return `<div class="rr-result-chip relay">${SVG_ICONS.link}${rank ? `#${rank} of ${victory.daily.runners}` : 'On the board'} · ${board}</div>`;
       }
       return `<div class="rr-result-chip muted">Today’s board only counts runs that keep the relay ghost</div>`;
     })();
@@ -2225,13 +2228,15 @@ export class GameUI {
       if (daily) {
         const head = document.createElement('div');
         head.className = 'rr-board-heading';
-        head.innerHTML = `${SVG_ICONS.link}<span>Today’s Relay Board · ${escapeHtml(formatDailyDate(daily.date))}</span><small>${daily.runners} runner${daily.runners === 1 ? '' : 's'}</small>`;
+        const relayDay = Boolean(daily.relay);
+        head.innerHTML = `${SVG_ICONS.link}<span>${relayDay ? 'Today’s Relay Board' : 'Today’s Daily Board'} · ${escapeHtml(formatDailyDate(daily.date))}</span><small>${daily.runners} runner${daily.runners === 1 ? '' : 's'}</small>`;
         listContainer.appendChild(head);
         if (daily.board.length === 0) {
           const empty = document.createElement('div');
           empty.className = 'rr-lb-row empty';
-          empty.textContent =
-            'No escapes yet. Finish with the relay ghost to take #1.';
+          empty.textContent = relayDay
+            ? 'No escapes yet. Finish with the relay ghost to take #1.'
+            : 'No escapes yet. Be the first to clear it.';
           listContainer.appendChild(empty);
         }
         daily.board.forEach((entry, idx) => {
@@ -2241,7 +2246,7 @@ export class GameUI {
             <div class="rr-lb-rank">${rankBadge(idx + 1)}</div>
             <div class="rr-lb-user">
               <strong>${escapeHtml(entry.username)}</strong>
-              <small>${entry.clones} clone${entry.clones === 1 ? '' : 's'} incl. relay</small>
+              <small>${entry.clones} clone${entry.clones === 1 ? '' : 's'}${relayDay ? ' incl. relay' : ''}</small>
             </div>
             <div class="rr-lb-time">${(entry.timeMs / 1000).toFixed(2)}s</div>
           `;
@@ -2742,11 +2747,11 @@ export class GameUI {
         .join('');
       return `
         <div class="rr-context-box relay">
-          <div class="rr-context-head">${SVG_ICONS.link}<strong>Relay Chain · ${escapeHtml(formatDailyDate(daily.date))}</strong></div>
+          <div class="rr-context-head">${SVG_ICONS.link}<strong>${daily.relay ? 'Relay Chain' : 'Daily Challenge'} · ${escapeHtml(formatDailyDate(daily.date))}</strong></div>
           <p>${
             relay
               ? `Clone slot 1 is <strong>${escapeHtml(relay.username)}</strong>’s ghost <em>(${escapeHtml(relay.roleLabel)})</em>, the community’s top pick for this chamber. Finish with it to get on today’s board.`
-              : 'Finish with a community ghost to get on today’s board.'
+              : 'Today’s challenge. Every clear counts for today’s board: fewer clones first, then faster.'
           }</p>
           ${top ? `<ol class="rr-mini-board">${top}</ol>` : '<p class="rr-muted">No escapes yet. Be the first on the board.</p>'}
         </div>`;

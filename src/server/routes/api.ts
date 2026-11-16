@@ -307,8 +307,9 @@ api.post('/submit-run', async (c) => {
       ...(segments ? { segments } : {}),
     };
 
-    // Daily Relay Chain: only runs on the daily post, on its chamber, that
-    // include a community ghost (matched by recorded inputs, not by id).
+    // The daily board: runs on the daily post, on its chamber. On a relay day
+    // a run counts only if it includes a community ghost (matched by recorded
+    // inputs, not by id); on other days every clear counts.
     let daily: SubmitRunResponse['daily'] = null;
     const record = context.postId
       ? await getDailyRecordForPost(context.postId)
@@ -322,7 +323,8 @@ api.post('/submit-run', async (c) => {
       const usedRelay = ghostRuns.some((run) =>
         relayPool.some((cg) => sameInputs(cg.ghostRun.inputs, run.inputs))
       );
-      if (usedRelay && runner.raw) {
+      const qualifies = record.relay ? usedRelay : true;
+      if (qualifies && runner.raw) {
         const result = await recordDailyResult(record, {
           username: runner.name,
           clones: ghostRuns.length,

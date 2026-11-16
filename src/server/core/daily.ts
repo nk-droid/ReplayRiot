@@ -10,6 +10,7 @@ import {
   dailyBoardScore,
   formatDailyDate,
   getDailyLevelIdForDate,
+  dailyUsesRelay,
   pickRelayGhost,
   renderDailyResultsComment,
   renderDailyScoreboard,
@@ -144,8 +145,10 @@ export const ensureDailyPost = async (
   }
 
   try {
-    const relay = pickRelayGhost(level, await getCommunityGhosts());
-    const relayAuthor = relay?.username ?? 'the community';
+    const relay = dailyUsesRelay(level)
+      ? pickRelayGhost(level, await getCommunityGhosts())
+      : null;
+    const relayAuthor = relay?.username ?? '';
     const postData: ReplayRiotPostData = {
       kind: 'daily',
       date,
@@ -154,7 +157,9 @@ export const ensureDailyPost = async (
       relayAuthor,
     };
     const post = await reddit.submitCustomPost({
-      title: `Replay Riot Daily • ${formatDailyDate(date)}: ${level.title} — relay with ${relayAuthor}'s ghost`,
+      title: relay
+        ? `Replay Riot Daily • ${formatDailyDate(date)}: ${level.title} — relay with ${relayAuthor}'s ghost`
+        : `Replay Riot Daily • ${formatDailyDate(date)}: ${level.title}`,
       postData,
     });
 

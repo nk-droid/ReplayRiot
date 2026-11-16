@@ -317,9 +317,7 @@ export class GameController {
 
   /** False for player-made chambers from other posts (their layout isn't loaded here). */
   public isKnownLevel(levelId: string): boolean {
-    return (
-      this.knownLevels.has(levelId) || LEVELS.some((lvl) => lvl.id === levelId)
-    );
+    return this.knownLevels.has(levelId) || getLevelById(levelId) !== null;
   }
 
   public levelTitle(levelId: string): string {
