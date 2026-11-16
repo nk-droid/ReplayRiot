@@ -10,6 +10,16 @@ import { STAGE_007, STAGE_007_SOLUTION } from './stage007';
 import { STAGE_008, STAGE_008_SOLUTION } from './stage008';
 import { STAGE_009, STAGE_009_SOLUTION } from './stage009';
 import { STAGE_010, STAGE_010_SOLUTION } from './stage010';
+import { STAGE_011, STAGE_011_SOLUTION } from './stage011';
+import { STAGE_012, STAGE_012_SOLUTION } from './stage012';
+import { STAGE_013, STAGE_013_SOLUTION } from './stage013';
+import { STAGE_014, STAGE_014_SOLUTION } from './stage014';
+import { STAGE_015, STAGE_015_SOLUTION } from './stage015';
+import { STAGE_016, STAGE_016_SOLUTION } from './stage016';
+import { STAGE_017, STAGE_017_SOLUTION } from './stage017';
+import { STAGE_018, STAGE_018_SOLUTION } from './stage018';
+import { STAGE_019, STAGE_019_SOLUTION } from './stage019';
+import { STAGE_020, STAGE_020_SOLUTION } from './stage020';
 import { DAILY_001, DAILY_001_SOLUTION } from './daily001';
 import { DAILY_002, DAILY_002_SOLUTION } from './daily002';
 import { DAILY_003, DAILY_003_SOLUTION } from './daily003';
@@ -20,6 +30,16 @@ import { DAILY_007, DAILY_007_SOLUTION } from './daily007';
 import { DAILY_008, DAILY_008_SOLUTION } from './daily008';
 import { DAILY_009, DAILY_009_SOLUTION } from './daily009';
 import { DAILY_010, DAILY_010_SOLUTION } from './daily010';
+import { DAILY_011, DAILY_011_SOLUTION } from './daily011';
+import { DAILY_012, DAILY_012_SOLUTION } from './daily012';
+import { DAILY_013, DAILY_013_SOLUTION } from './daily013';
+import { DAILY_014, DAILY_014_SOLUTION } from './daily014';
+import { DAILY_015, DAILY_015_SOLUTION } from './daily015';
+import { DAILY_016, DAILY_016_SOLUTION } from './daily016';
+import { DAILY_017, DAILY_017_SOLUTION } from './daily017';
+import { DAILY_018, DAILY_018_SOLUTION } from './daily018';
+import { DAILY_019, DAILY_019_SOLUTION } from './daily019';
+import { DAILY_020, DAILY_020_SOLUTION } from './daily020';
 
 /**
  * Chambers built from `plans/` one file each (`stageNNN.ts`, `dailyNNN.ts`):
@@ -38,6 +58,16 @@ export const EARLY_CAMPAIGN: LevelDef[] = [
   STAGE_008,
   STAGE_009,
   STAGE_010,
+  STAGE_011,
+  STAGE_012,
+  STAGE_013,
+  STAGE_014,
+  STAGE_015,
+  STAGE_016,
+  STAGE_017,
+  STAGE_018,
+  STAGE_019,
+  STAGE_020,
 ];
 
 /** Daily challenges in schedule order (daily 1 first). */
@@ -52,6 +82,16 @@ export const DAILY_CHAMBERS: LevelDef[] = [
   DAILY_008,
   DAILY_009,
   DAILY_010,
+  DAILY_011,
+  DAILY_012,
+  DAILY_013,
+  DAILY_014,
+  DAILY_015,
+  DAILY_016,
+  DAILY_017,
+  DAILY_018,
+  DAILY_019,
+  DAILY_020,
 ];
 
 const ALL: Array<[LevelDef, LevelSolutionScript]> = [
@@ -65,6 +105,16 @@ const ALL: Array<[LevelDef, LevelSolutionScript]> = [
   [STAGE_008, STAGE_008_SOLUTION],
   [STAGE_009, STAGE_009_SOLUTION],
   [STAGE_010, STAGE_010_SOLUTION],
+  [STAGE_011, STAGE_011_SOLUTION],
+  [STAGE_012, STAGE_012_SOLUTION],
+  [STAGE_013, STAGE_013_SOLUTION],
+  [STAGE_014, STAGE_014_SOLUTION],
+  [STAGE_015, STAGE_015_SOLUTION],
+  [STAGE_016, STAGE_016_SOLUTION],
+  [STAGE_017, STAGE_017_SOLUTION],
+  [STAGE_018, STAGE_018_SOLUTION],
+  [STAGE_019, STAGE_019_SOLUTION],
+  [STAGE_020, STAGE_020_SOLUTION],
   [DAILY_001, DAILY_001_SOLUTION],
   [DAILY_002, DAILY_002_SOLUTION],
   [DAILY_003, DAILY_003_SOLUTION],
@@ -75,6 +125,16 @@ const ALL: Array<[LevelDef, LevelSolutionScript]> = [
   [DAILY_008, DAILY_008_SOLUTION],
   [DAILY_009, DAILY_009_SOLUTION],
   [DAILY_010, DAILY_010_SOLUTION],
+  [DAILY_011, DAILY_011_SOLUTION],
+  [DAILY_012, DAILY_012_SOLUTION],
+  [DAILY_013, DAILY_013_SOLUTION],
+  [DAILY_014, DAILY_014_SOLUTION],
+  [DAILY_015, DAILY_015_SOLUTION],
+  [DAILY_016, DAILY_016_SOLUTION],
+  [DAILY_017, DAILY_017_SOLUTION],
+  [DAILY_018, DAILY_018_SOLUTION],
+  [DAILY_019, DAILY_019_SOLUTION],
+  [DAILY_020, DAILY_020_SOLUTION],
 ];
 
 /** Scripted solutions for every chamber above, by chamber id. */
