@@ -1212,7 +1212,11 @@ export class Game extends Scene {
           } else if (ev === 'key-collected') {
             soundManager.playKeyPickup();
           } else if (ev === 'exit-unlocked') {
-            soundManager.playPortalUnlock();
+            // A door with nothing to unlock is open from the first tick: no chime.
+            const exit = this.sim.level.exit;
+            if (exit.requiredSwitchIds.length > 0 || exit.requiresKey) {
+              soundManager.playPortalUnlock();
+            }
           } else if (ev.startsWith('player-died:')) {
             soundManager.playLaserDeath();
             this.spawnDeathBurst(
