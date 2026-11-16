@@ -1,5 +1,6 @@
 import type { SkinId, RelicId } from './api';
 import type { BossDef, BossPlacement } from './bosses';
+import type { LagwardenPhaseDef } from './lagwarden';
 import type { ConveyorDef, CrusherDef } from './machines';
 import type {
   ArcNodeDef,
@@ -459,6 +460,8 @@ export type LevelDef = {
   lastEcho?: boolean;
   /** Stage 8: the Copycat Automaton runs this chamber (`copycat.ts`). */
   copycat?: boolean;
+  /** Stage 16: the Lagwarden's phases, one per segment (`lagwarden.ts`). */
+  lagwarden?: LagwardenPhaseDef[];
   /**
    * Echo Vault (jumping off an echo at the top of its own jump). Campaign
    * stages 1–58 and the dailies set it false: a rider can jump off a mount

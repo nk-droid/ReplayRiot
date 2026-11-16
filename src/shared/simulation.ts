@@ -30,6 +30,13 @@ import {
   type CopycatState,
 } from './copycat';
 import {
+  createLagwardenState,
+  lagwardenExitOpen,
+  lagwardenPhaseLevel,
+  stepLagwarden,
+  type LagwardenState,
+} from './lagwarden';
+import {
   MITE_HEIGHT,
   MITE_HURT_HEIGHT,
   MITE_WIDTH,
@@ -411,6 +418,8 @@ export type SimulationState = {
   lastEcho: LastEchoState | null;
   /** Stage 8: the Copycat Automaton (`copycat.ts`). */
   copycat: CopycatState | null;
+  /** Stage 16: the Lagwarden's seals and phase (`lagwarden.ts`). */
+  lagwarden: LagwardenState | null;
   /** Drifting rift wakes, by id. */
   rifts: Record<string, RiftState>;
   /** Each lift's deck height, by id. */
@@ -517,6 +526,8 @@ export const createInitialSimulation = (
   options: SimulationOptions = {}
 ): SimulationState => {
   const segment = options.segment ?? 0;
+  // Stage 16: each of the Lagwarden's phases has its own floor layer.
+  level = lagwardenPhaseLevel(level, segment);
   const spawn = segmentSpawn(level, segment);
   const player = makeActor(
     {
@@ -686,6 +697,7 @@ export const createInitialSimulation = (
     segment,
     lastEcho,
     copycat,
+    lagwarden: createLagwardenState(level, segment),
     rifts: createRiftStates(level),
     lifts: createLiftStates(level),
     levers,
@@ -2899,6 +2911,16 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 16: the Lagwarden's Lever Reset, seals and Phase Breaks.
+  if (state.lagwarden) {
+    stepLagwarden(state);
+    const after: string = state.status;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // Check Key collection (player or ghost can grab it)
   if (level.key && !state.keyCollected && state.keyPosition) {
     for (const actor of bodies) {
@@ -2928,7 +2950,8 @@ export const stepSimulation = (
     !level.lastEcho &&
     switchesReady &&
     keyReady &&
-    (!state.copycat || copycatExitOpen(state.copycat));
+    (!state.copycat || copycatExitOpen(state.copycat)) &&
+    (!state.lagwarden || lagwardenExitOpen(state.lagwarden));
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');
   }

@@ -33,6 +33,10 @@ import {
   ticksToAfterimage,
   type CopycatState,
 } from '../../shared/copycat';
+import {
+  lagwardenSealCount,
+  lagwardenSealsIntact,
+} from '../../shared/lagwarden';
 import { LEVELS, type LevelDef, type MechanicId } from '../../shared/levels';
 import {
   switchWeight,
@@ -987,7 +991,10 @@ export class GameUI {
         ? LAST_ECHO_PHASE_SEALS * (lvl.segments?.length ?? 3)
         : lvl.copycat
           ? COPYCAT_TOTAL_SEALS
-          : lvl.exit.requiredSwitchIds.length + (lvl.exit.requiresKey ? 1 : 0);
+          : lvl.lagwarden
+            ? lagwardenSealCount(lvl)
+            : lvl.exit.requiredSwitchIds.length +
+              (lvl.exit.requiresKey ? 1 : 0);
       const portrait = bossPreviewDataUrls[boss.id];
       this.bossBarEl.title = `${boss.name}: ${boss.powerText}`;
       this.bossBarEl.innerHTML = `
@@ -1088,7 +1095,8 @@ export class GameUI {
     let status: string;
     if (sim.status === 'escaped') {
       state = 'defeated';
-      status = 'Defeated!';
+      status =
+        sim.lagwarden && !sim.lagwarden.defeated ? 'Phase broken' : 'Defeated!';
     } else if (sim.exitUnlocked) {
       state = 'vulnerable';
       status = 'Seals broken · escape!';
@@ -1109,10 +1117,19 @@ export class GameUI {
       status = `Time stop in ${secs(toStop)}s`;
     }
 
-    const intact = [
-      ...sim.level.exit.requiredSwitchIds.map((id) => !sim.activeSwitches[id]),
-      ...(sim.level.exit.requiresKey ? [!sim.keyCollected] : []),
-    ];
+    // Stage 16: the phase's name, and six seals over three phases.
+    const phaseName = sim.lagwarden
+      ? sim.level.segments?.[sim.segment]?.title
+      : undefined;
+    if (phaseName) status = `${phaseName} · ${status}`;
+    const intact = sim.lagwarden
+      ? lagwardenSealsIntact(sim)
+      : [
+          ...sim.level.exit.requiredSwitchIds.map(
+            (id) => !sim.activeSwitches[id]
+          ),
+          ...(sim.level.exit.requiresKey ? [!sim.keyCollected] : []),
+        ];
     const key = `${state}|${status}|${intact.map(Number).join('')}`;
     if (key === this.bossBarState) return;
     this.bossBarState = key;

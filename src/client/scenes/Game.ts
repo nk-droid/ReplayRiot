@@ -61,6 +61,7 @@ import { soundManager } from '../audio/SoundManager';
 import { BossStage } from './BossStage';
 import { LastEchoStage } from './LastEchoStage';
 import { CopycatStage } from './CopycatStage';
+import { LagwardenStage } from './LagwardenStage';
 import { WorldExtras } from './WorldExtras';
 import { ChainRenderer } from './ChainRenderer';
 import { levelUsesChain } from '../../shared/chain';
@@ -299,6 +300,8 @@ export class Game extends Scene {
   private lastEchoStage: LastEchoStage | null = null;
   /** Stage 8: the Copycat Automaton, its fence, hatches and Afterimage. */
   private copycatStage: CopycatStage | null = null;
+  /** Stage 16: the Lagwarden's seal chains, Lever Reset and transitions. */
+  private lagwardenStage: LagwardenStage | null = null;
   /** Glass, haste fields, rift wakes, bullseyes, ropes, lifts, beacons. */
   private worldExtras: WorldExtras | null = null;
   /** The Gaol Chain and its machines (`ChainRenderer`). */
@@ -614,6 +617,8 @@ export class Game extends Scene {
     }
     this.copycatStage?.destroy();
     this.copycatStage = null;
+    this.lagwardenStage?.destroy();
+    this.lagwardenStage = null;
     if (this.worldExtras) {
       this.worldExtras.destroy();
       this.worldExtras = null;
@@ -940,6 +945,17 @@ export class Game extends Scene {
       }
     }
 
+    // Stage 16: the Lagwarden's phase rules, on top of his BossStage.
+    if (level.lagwarden) {
+      this.lagwardenStage = new LagwardenStage(
+        this,
+        gameController.currentLevel,
+        this.sim.segment,
+        this.bossStage,
+        () => this.worldTextScale()
+      );
+    }
+
     // 12. Wooden panels, gargoyles and drawbridges (arrows come and go)
     this.createArrowWorks(level);
 
@@ -1248,6 +1264,7 @@ export class Game extends Scene {
           this.showWorldEvent(ev);
           this.lastEchoStage?.onEvent(ev, this.sim);
           this.copycatStage?.onEvent(ev, this.sim);
+          this.lagwardenStage?.onEvent(ev, this.sim);
           this.worldExtras?.onEvent(ev, this.sim);
           this.chainRenderer?.onEvent(ev, this.sim);
           this.focusLastEchoAction(ev);
@@ -2096,6 +2113,7 @@ export class Game extends Scene {
       this.viewRect
     );
     this.copycatStage?.update(this.sim, dtSec, this.viewRect);
+    this.lagwardenStage?.update(this.sim, dtSec, this.viewRect);
     this.drawEditorOverlay();
 
     // 10b. Clone-assist rings
@@ -3478,6 +3496,19 @@ export class Game extends Scene {
       });
       return;
     }
+    const lagwarden = this.sim.level.lagwarden;
+    if (lagwarden) {
+      // Stage 16: each phase has its own card (its name and rule).
+      const seg = this.sim.segment;
+      const name = this.sim.level.segments?.[seg]?.title ?? '';
+      sharedGameUiInstance?.showBossIntro(boss.boss, {
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${lagwarden.length}`,
+        title: seg === 0 ? boss.boss.name : name,
+        epithet: seg === 0 ? name : boss.boss.name,
+        power: lagwarden[seg]?.rule ?? boss.boss.powerText,
+      });
+      return;
+    }
     sharedGameUiInstance?.showBossIntro(boss.boss);
   }
 
@@ -3576,8 +3607,11 @@ export class Game extends Scene {
     this.bossStage?.sealBroken('', sim.level);
     this.lastEchoStage?.phaseBroken();
     this.copycatStage?.phaseBroken();
+    this.lagwardenStage?.phaseBroken();
     this.floatWorldLabel(
-      sim.level.lastEcho || sim.level.copycat ? 'Phase broken' : 'Beacon lit',
+      sim.level.lastEcho || sim.level.copycat || sim.level.lagwarden
+        ? 'Phase broken'
+        : 'Beacon lit',
       sim.player.x + ACTOR_WIDTH / 2,
       sim.player.y - 20,
       0xffd166

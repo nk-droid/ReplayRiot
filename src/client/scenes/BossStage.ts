@@ -92,6 +92,8 @@ export class BossStage {
   private awaitingEntrance = false;
   private roared = false;
   private defeatT = -1;
+  /** Raging for the whole phase (the Lagwarden's last phase). */
+  private raging = false;
   private hitT = 0;
   private tauntT = 0;
   private flashT = 0;
@@ -213,6 +215,11 @@ export class BossStage {
     soundManager.playBossLaugh();
   }
 
+  /** The boss rages (enraged idle and crimson glow) until it is defeated. */
+  public enrage(): void {
+    this.raging = true;
+  }
+
   /** You escaped: the boss collapses and crumbles to sand. */
   public defeat(): void {
     if (this.defeatT >= 0) return;
@@ -247,7 +254,7 @@ export class BossStage {
       sim.status === 'running' && this.defeatT < 0
         ? this.phaseFor(sim)
         : { kind: 'calm', ticksToWindup: 0 };
-    const enraged = sim.exitUnlocked && this.defeatT < 0;
+    const enraged = (sim.exitUnlocked || this.raging) && this.defeatT < 0;
 
     this.showFrame(this.pickFrame(phase, enraged));
     this.placeSprite(phase, enraged);
