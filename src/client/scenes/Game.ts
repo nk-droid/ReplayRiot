@@ -36,6 +36,7 @@ import {
   laserFloorRow,
 } from '../../shared/editor';
 import {
+  levelHeight,
   levelWidth,
   segmentSpawn,
   WORLD_HEIGHT,
@@ -170,7 +171,7 @@ const levelFrame = (level: LevelDef, segment = 0): LevelFrame => {
         Math.max(band.top + 480, ...plats.map((p) => p.y + p.height))
       )
     : Math.min(
-        WORLD_HEIGHT,
+        levelHeight(level),
         Math.max(480, ...plats.map((p) => p.y + p.height))
       );
   return {
@@ -193,6 +194,12 @@ const levelGuardTop = (level: LevelDef, segment = 0): number => {
   ];
   return Phaser.Math.Clamp(Math.min(...tops) - 16, 0, WORLD_HEIGHT - 120);
 };
+
+/**
+ * Smallest CSS px per world px at which a boss arena is framed whole (below
+ * it the actors would be too small to read, so the arena scrolls instead).
+ */
+const ARENA_MIN_CSS_PER_WORLD = 0.55;
 
 const RELAY_TINT = 0xffd166;
 /** A gear hound stands this tall (world px; about its sheet's native size). */
@@ -333,6 +340,8 @@ export class Game extends Scene {
   } | null = null;
   private camCenterX = WORLD_WIDTH / 2;
   private camCenterY = WORLD_HEIGHT / 2;
+  /** Tall chambers (taller than a screen) follow the runner up and down. */
+  private vScroll: { minY: number; maxY: number } | null = null;
   private lookAhead = 0;
   /**
    * Stretches of the chamber where a tripwire's gargoyles are acting (the
@@ -1637,6 +1646,7 @@ export class Game extends Scene {
 
     this.keepLastEchoCoreInView();
     this.updateCamera(dtSec);
+    this.updateVerticalCamera(dtSec);
     this.fitBackground(this.backdropOffset());
 
     // 1. Ambient Starlight Motes (across the whole visible view; they wrap
@@ -2585,6 +2595,22 @@ export class Game extends Scene {
   }
 
   /** Centres the camera on (camCenterX, camCenterY) and records the view. */
+  /**
+   * Tall chambers: the camera eases after the runner vertically, keeping a
+   * little more room above than below, inside the chamber's height.
+   */
+  private updateVerticalCamera(dtSec: number): void {
+    const v = this.vScroll;
+    if (!v) return;
+    const cam = this.cameras.main;
+    const viewHeight = cam.height / cam.zoom;
+    const py = this.sim.player.y + ACTOR_HEIGHT / 2;
+    const target = Phaser.Math.Clamp(py - viewHeight * 0.08, v.minY, v.maxY);
+    this.camCenterY += (target - this.camCenterY) * (1 - Math.exp(-dtSec * 6));
+    this.camCenterY = Phaser.Math.Clamp(this.camCenterY, v.minY, v.maxY);
+    this.placeCamera();
+  }
+
   private placeCamera(): void {
     const cam = this.cameras.main;
     const viewWidth = cam.width / cam.zoom;
@@ -2671,7 +2697,7 @@ export class Game extends Scene {
     cam.setZoom(this.baseZoom / this.camZoomOut);
     const viewWidth = cam.width / cam.zoom;
     const viewHeight = cam.height / cam.zoom;
-    this.camCenterY = this.frame.bottom - viewHeight / 2;
+    if (!this.vScroll) this.camCenterY = this.frame.bottom - viewHeight / 2;
 
     const rate = acting ? 9 : 7;
     this.camCenterX +=
@@ -3299,10 +3325,18 @@ export class Game extends Scene {
     this.frame = frame;
     const frameWidth = frame.right - frame.left;
     // Wide chambers are framed one screen at a time and scroll. A boss
-    // arena (the Copycat's mirror courtyard) is framed whole, so you always
-    // see what you're steering.
+    // arena (the Copycat's mirror courtyard, the Lagwarden's hall) is framed
+    // whole so you always see what you're steering, unless that would shrink
+    // the actors too far (small phones): then it scrolls like any chamber.
+    const tall =
+      !editing &&
+      levelHeight(level) > WORLD_HEIGHT &&
+      !levelBand(level, this.sim?.segment ?? 0);
+    const wholeArena =
+      (Boolean(level.copycat) || Boolean(level.lagwarden)) &&
+      layout.stageWidth / frameWidth >= ARENA_MIN_CSS_PER_WORLD;
     const screenWidth =
-      editing || level.copycat ? frameWidth : Math.min(frameWidth, WORLD_WIDTH);
+      editing || wholeArena ? frameWidth : Math.min(frameWidth, WORLD_WIDTH);
     const cssPerWorld = editing
       ? Math.min(
           layout.stageWidth / frameWidth,
@@ -3313,7 +3347,10 @@ export class Game extends Scene {
           layout.stageHeight /
             Math.max(
               1,
-              frame.bottom - levelGuardTop(level, this.sim?.segment ?? 0)
+              Math.min(
+                frame.bottom - levelGuardTop(level, this.sim?.segment ?? 0),
+                tall ? WORLD_HEIGHT : Infinity
+              )
             )
         );
     const zoom = cssPerWorld * scale;
@@ -3324,6 +3361,13 @@ export class Game extends Scene {
     const viewWidth = width / zoom;
     const viewHeight = height / zoom;
     this.camCenterY = frame.bottom - viewHeight / 2;
+    if (tall && viewHeight < frame.bottom - 1) {
+      this.vScroll = { minY: viewHeight / 2, maxY: frame.bottom - viewHeight / 2 };
+      const py = this.sim ? this.sim.player.y + ACTOR_HEIGHT / 2 : frame.bottom;
+      this.camCenterY = Phaser.Math.Clamp(py, this.vScroll.minY, this.vScroll.maxY);
+    } else {
+      this.vScroll = null;
+    }
     if (!editing && viewWidth < frameWidth - 1) {
       const minCenter = frame.left + viewWidth / 2;
       const maxCenter = frame.right - viewWidth / 2;
