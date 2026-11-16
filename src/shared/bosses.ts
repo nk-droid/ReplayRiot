@@ -6,7 +6,9 @@
 export type BossPower =
   | CloneFreezePower
   /** Stage 150: the Last Echo's rules live in `lastEcho.ts`, not here. */
-  | { kind: 'last-echo' };
+  | { kind: 'last-echo' }
+  /** Stage 8: the Copycat Automaton's rules live in `copycat.ts`. */
+  | { kind: 'mirror-puppet' };
 
 export type CloneFreezePower = {
   /**
@@ -72,6 +74,22 @@ export type BossPlacement = {
   height: number;
   /** Mirror the art so the boss faces left (the sheets face right). */
   faceLeft?: boolean;
+};
+
+/**
+ * The Copycat Automaton (stage 8): a brass mannequin with a mirror for a
+ * face that walks to the reflection of its leader across the Mirror Fence.
+ * Standard 16-frame sheet.
+ */
+export const COPYCAT_AUTOMATON: BossDef = {
+  id: 'copycat-automaton',
+  name: 'The Copycat Automaton',
+  epithet: 'Drillmaster of the Gatehold',
+  powerText:
+    'Copies whoever leads it, mirrored across the fence. Walk it into its own gear hatches.',
+  power: { kind: 'mirror-puppet' },
+  sheetUrl: 'assets/bosses/copycat-automaton.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
 };
 
 export const LAGWARDEN: BossDef & { power: CloneFreezePower } = {

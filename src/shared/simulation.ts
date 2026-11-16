@@ -23,6 +23,13 @@ import {
   type LastEchoState,
 } from './lastEcho';
 import {
+  copycatExitOpen,
+  copycatSolid,
+  createCopycatState,
+  stepCopycat,
+  type CopycatState,
+} from './copycat';
+import {
   BAT_HIT_RADIUS,
   batHittable,
   batSteps,
@@ -367,6 +374,8 @@ export type SimulationState = {
   /** Which phase of a multi-phase chamber this run plays (0 otherwise). */
   segment: number;
   lastEcho: LastEchoState | null;
+  /** Stage 8: the Copycat Automaton (`copycat.ts`). */
+  copycat: CopycatState | null;
   /** Drifting rift wakes, by id. */
   rifts: Record<string, RiftState>;
   /** Each lift's deck height, by id. */
@@ -606,6 +615,18 @@ export const createInitialSimulation = (
     drawbridges[db.id] = { phase: 'up', ticks: 0 };
   }
 
+  // Stage 8: the Copycat Automaton sets its phase's gates and crates.
+  const copycat = level.copycat
+    ? createCopycatState(
+        segment,
+        spawn,
+        ACTOR_WIDTH,
+        ACTOR_HEIGHT,
+        ghostRuns.length + 1,
+        crates
+      )
+    : null;
+
   return {
     level,
     tick: 0,
@@ -622,6 +643,7 @@ export const createInitialSimulation = (
     targetsLit,
     segment,
     lastEcho,
+    copycat,
     rifts: createRiftStates(level),
     lifts: createLiftStates(level),
     levers,
@@ -2213,9 +2235,11 @@ export const stepSimulation = (
   // drawbridges and lifts). Glass holds only some bodies: echo glass only
   // clones, now glass only you; crates fall through both.
   const solidPlatforms = [
-    ...level.platforms.filter((p) =>
-      isPlatformSolid(p, state.activeSwitches, state.crumbles)
-    ),
+    ...level.platforms.filter((p) => {
+      const solid = isPlatformSolid(p, state.activeSwitches, state.crumbles);
+      // Stage 8: the Copycat holds dead hatches shut and sinks its fence.
+      return state.copycat ? copycatSolid(state.copycat, p, solid) : solid;
+    }),
     ...dynamicPlatforms(state),
   ];
   const echoPlatforms = solidPlatforms.filter((p) => p.solidFor !== 'runner');
@@ -2616,6 +2640,26 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 8: the Copycat Automaton copies its leader once every body moved.
+  if (state.copycat) {
+    stepCopycat(state, {
+      actorWidth: ACTOR_WIDTH,
+      actorHeight: ACTOR_HEIGHT,
+      gravity: GRAVITY,
+      maxFallSpeed: MAX_FALL_SPEED,
+      solidPlatforms,
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+    });
+    // It can kill you, or a takedown can clear the phase.
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // Check Key collection (player or ghost can grab it)
   if (level.key && !state.keyCollected && state.keyPosition) {
     for (const actor of bodies) {
@@ -2641,7 +2685,11 @@ export const stepSimulation = (
   );
   const keyReady = !level.exit.requiresKey || state.keyCollected;
   const wasUnlocked = state.exitUnlocked;
-  state.exitUnlocked = !level.lastEcho && switchesReady && keyReady;
+  state.exitUnlocked =
+    !level.lastEcho &&
+    switchesReady &&
+    keyReady &&
+    (!state.copycat || copycatExitOpen(state.copycat));
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');
   }

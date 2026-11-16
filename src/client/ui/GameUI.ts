@@ -26,6 +26,13 @@ import {
   UNDERTOW,
   type LastEchoState,
 } from '../../shared/lastEcho';
+import {
+  COPYCAT_PHASE_NAMES,
+  COPYCAT_TOTAL_SEALS,
+  copycatSealsBefore,
+  ticksToAfterimage,
+  type CopycatState,
+} from '../../shared/copycat';
 import { LEVELS, type LevelDef, type MechanicId } from '../../shared/levels';
 import {
   switchWeight,
@@ -923,7 +930,9 @@ export class GameUI {
       this.bossBarState = '';
       const seals = lvl.lastEcho
         ? LAST_ECHO_PHASE_SEALS * (lvl.segments?.length ?? 3)
-        : lvl.exit.requiredSwitchIds.length + (lvl.exit.requiresKey ? 1 : 0);
+        : lvl.copycat
+          ? COPYCAT_TOTAL_SEALS
+          : lvl.exit.requiredSwitchIds.length + (lvl.exit.requiresKey ? 1 : 0);
       const portrait = bossPreviewDataUrls[boss.id];
       this.bossBarEl.title = `${boss.name}: ${boss.powerText}`;
       this.bossBarEl.innerHTML = `
@@ -1011,6 +1020,10 @@ export class GameUI {
       this.updateLastEchoBar(sim, sim.lastEcho);
       return;
     }
+    if (sim.copycat) {
+      this.updateCopycatBar(sim, sim.copycat);
+      return;
+    }
     const p = placement.boss.power;
     if (p.kind !== 'clone-freeze') return;
     const phase = bossPhaseAt(placement, sim.tick);
@@ -1050,6 +1063,48 @@ export class GameUI {
     this.bossBarEl.className = `rr-boss-bar state-${state}`;
     const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
     if (statusEl) statusEl.textContent = status;
+    this.bossBarEl
+      .querySelectorAll('.rr-boss-bar-seals i')
+      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
+  }
+
+  /** Stage 8: 8 seals over three phases, and what the Automaton is doing. */
+  private updateCopycatBar(sim: SimulationState, cc: CopycatState): void {
+    const secs = (ticks: number): string => (ticks / 60).toFixed(1);
+    const phaseName = COPYCAT_PHASE_NAMES[cc.phase] ?? '';
+    const ai = cc.afterimage;
+    let state = 'calm';
+    let status: string;
+    if (cc.mode === 'defeated') {
+      state = 'defeated';
+      status = sim.status === 'escaped' ? 'Out of step' : 'Down for good · walk out';
+    } else if (sim.status === 'escaped') {
+      state = 'defeated';
+      status = 'Phase broken';
+    } else if (cc.mode === 'falling' || cc.mode === 'down') {
+      state = 'vulnerable';
+      status = 'Down the hatch';
+    } else if (cc.mode === 'emerging') {
+      status = 'Climbing out of its cog';
+    } else if (ai && sim.tick < ai.strikeAt) {
+      state = 'windup';
+      status = 'AFTERIMAGE!';
+    } else if (cc.phase >= 2) {
+      status = 'One second behind · its touch kills';
+    } else {
+      status = `Afterimage in ${secs(ticksToAfterimage(cc.phase, sim.tick))}s`;
+    }
+    const broken = copycatSealsBefore(cc.phase) + cc.sealsBroken;
+    const intact = Array.from(
+      { length: COPYCAT_TOTAL_SEALS },
+      (_, i) => i >= broken
+    );
+    const key = `${state}|${phaseName}|${status}|${broken}`;
+    if (key === this.bossBarState) return;
+    this.bossBarState = key;
+    this.bossBarEl.className = `rr-boss-bar state-${state}`;
+    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
+    if (statusEl) statusEl.textContent = `${phaseName} · ${status}`;
     this.bossBarEl
       .querySelectorAll('.rr-boss-bar-seals i')
       .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));

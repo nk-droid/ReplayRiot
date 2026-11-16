@@ -60,6 +60,7 @@ import {
 import { soundManager } from '../audio/SoundManager';
 import { BossStage } from './BossStage';
 import { LastEchoStage } from './LastEchoStage';
+import { CopycatStage } from './CopycatStage';
 import { WorldExtras } from './WorldExtras';
 import { bossFrameMeta } from '../assets/AssetGenerator';
 import {
@@ -67,6 +68,11 @@ import {
   LAST_ECHO_PHASE_NAMES,
   LAST_ECHO_PHASE_RULES,
 } from '../../shared/lastEcho';
+import {
+  COPYCAT_PHASE_NAMES,
+  COPYCAT_PHASE_RULES,
+  COPYCAT_PROP_IDS,
+} from '../../shared/copycat';
 import { gameController } from '../state/GameController';
 import type { GameUI } from '../ui/GameUI';
 
@@ -288,6 +294,8 @@ export class Game extends Scene {
   private bossStage: BossStage | null = null;
   /** Stage 150: hourglass, hands, core, counterfeits, shade, arrows… */
   private lastEchoStage: LastEchoStage | null = null;
+  /** Stage 8: the Copycat Automaton, its fence, hatches and Afterimage. */
+  private copycatStage: CopycatStage | null = null;
   /** Glass, haste fields, rift wakes, bullseyes, ropes, lifts, beacons. */
   private worldExtras: WorldExtras | null = null;
   /** The boss title card plays once per visit to a boss chamber (and once per phase). */
@@ -594,6 +602,8 @@ export class Game extends Scene {
       this.lastEchoStage.destroy();
       this.lastEchoStage = null;
     }
+    this.copycatStage?.destroy();
+    this.copycatStage = null;
     if (this.worldExtras) {
       this.worldExtras.destroy();
       this.worldExtras = null;
@@ -679,6 +689,8 @@ export class Game extends Scene {
       }
       // Echo glass and now glass are drawn by WorldExtras.
       if (plat.solidFor) continue;
+      // The Copycat's fence and gear hatches are drawn by CopycatStage.
+      if (level.copycat && COPYCAT_PROP_IDS.has(plat.id)) continue;
       if (plat.style === 'bridge') {
         const isHorizontal = plat.width >= plat.height;
         const texKey = getOrCreatePlatformTexture(
@@ -716,8 +728,9 @@ export class Game extends Scene {
     }
 
     // 2. Create Painted Ornate Gothic Archway Exit Door (depth 12). The
-    // Last Echo has no door: breaking its seals ends each phase.
-    if (!level.lastEcho) {
+    // Last Echo has no door: breaking its seals ends each phase. The
+    // Copycat's exit is its cog-hatch (drawn by CopycatStage).
+    if (!level.lastEcho && !level.copycat) {
       this.exitDoorSprite = this.add
         .image(level.exit.x, level.exit.y + 3, 'prop-door-locked')
         .setOrigin(0.5, 1)
@@ -857,7 +870,13 @@ export class Game extends Scene {
     // only its kneeling core is left (drawn by LastEchoStage).
     const boss = this.sim.level.boss;
     const choirGone = Boolean(level.lastEcho) && this.sim.segment >= 2;
-    if (boss && !choirGone && this.textures.exists(`boss-${boss.boss.id}-f0`)) {
+    // The Copycat walks the arena itself (CopycatStage), not on a sigil.
+    if (
+      boss &&
+      !choirGone &&
+      !level.copycat &&
+      this.textures.exists(`boss-${boss.boss.id}-f0`)
+    ) {
       this.bossStage = new BossStage(this, boss, () => this.worldTextScale());
       // First visit: the boss stays off stage until its entrance plays.
       if (
@@ -889,6 +908,19 @@ export class Game extends Scene {
         this.sim.segment,
         () => this.worldTextScale()
       );
+    }
+
+    if (level.copycat) {
+      this.copycatStage = new CopycatStage(this, level, () =>
+        this.worldTextScale()
+      );
+      if (
+        this.bossIntroShownFor !== this.introKey() &&
+        gameController.mode === 'play' &&
+        !gameController.isWatchingReplay
+      ) {
+        this.copycatStage.awaitEntrance();
+      }
     }
 
     // 12. Wooden panels, gargoyles and drawbridges (arrows come and go)
@@ -1197,6 +1229,7 @@ export class Game extends Scene {
         for (const ev of this.sim.events) {
           this.showWorldEvent(ev);
           this.lastEchoStage?.onEvent(ev, this.sim);
+          this.copycatStage?.onEvent(ev, this.sim);
           this.worldExtras?.onEvent(ev, this.sim);
           this.focusLastEchoAction(ev);
           if (ev.startsWith('seal-broken:')) {
@@ -1244,8 +1277,9 @@ export class Game extends Scene {
             this.handleSimulationEscaped();
           }
         }
-        // Clones taken by the Last Echo (grasped, lashed, absorbed, drowned).
-        if (this.sim.level.lastEcho) {
+        // Clones taken by the Last Echo (grasped, lashed, absorbed, drowned)
+        // or shot by the Copycat.
+        if (this.sim.level.lastEcho || this.sim.level.copycat) {
           this.sim.ghosts.forEach((g, i) => {
             if (g.fate !== 'active') this.markCloneFate(i, g.fate);
           });
@@ -1292,6 +1326,7 @@ export class Game extends Scene {
     }
 
     this.bossStage?.taunt();
+    this.copycatStage?.taunt();
     const attemptNumber = gameController.ghostRuns.length + 1;
     const recordedGhost = buildGhostRunFromState(
       this.sim,
@@ -1624,6 +1659,7 @@ export class Game extends Scene {
     // 4. Switch-Controlled Disappearing Walls & Holographic Stone Bridges
     for (const plat of level.platforms) {
       if (plat.style !== 'bridge') continue;
+      if (level.copycat && COPYCAT_PROP_IDS.has(plat.id)) continue;
       const solid = isPlatformSolid(plat, this.sim.activeSwitches);
       const isHorizontal = plat.width >= plat.height;
       const ctrlSw = level.switches.find(
@@ -2039,6 +2075,7 @@ export class Game extends Scene {
         this.updateActorSprite(sprite, actor, variant),
       this.viewRect
     );
+    this.copycatStage?.update(this.sim, dtSec, this.viewRect);
     this.drawEditorOverlay();
 
     // 10b. Clone-assist rings
@@ -3223,10 +3260,11 @@ export class Game extends Scene {
       : levelFrame(level, this.sim?.segment ?? 0);
     this.frame = frame;
     const frameWidth = frame.right - frame.left;
-    // Wide chambers are framed one screen at a time and scroll.
-    const screenWidth = editing
-      ? frameWidth
-      : Math.min(frameWidth, WORLD_WIDTH);
+    // Wide chambers are framed one screen at a time and scroll. A boss
+    // arena (the Copycat's mirror courtyard) is framed whole, so you always
+    // see what you're steering.
+    const screenWidth =
+      editing || level.copycat ? frameWidth : Math.min(frameWidth, WORLD_WIDTH);
     const cssPerWorld = editing
       ? Math.min(
           layout.stageWidth / frameWidth,
@@ -3370,7 +3408,7 @@ export class Game extends Scene {
   private escapeHoldMs(): number {
     // The Last Echo's core shatters before the ending plates.
     if (this.lastEchoStage) return 2000;
-    if (this.bossStage) return 1700;
+    if (this.bossStage || this.copycatStage) return 1700;
     return performance.now() - this.lastAssistAtMs < 1200 ? 1100 : 450;
   }
 
@@ -3383,6 +3421,7 @@ export class Game extends Scene {
     }
     if (gameController.isWatchingReplay || gameController.mode !== 'play') {
       this.bossStage?.cancelEntrance();
+      this.copycatStage?.cancelEntrance();
       return;
     }
     if (
@@ -3404,6 +3443,18 @@ export class Game extends Scene {
         title: seg === 0 ? boss.boss.name : (LAST_ECHO_PHASE_NAMES[seg] ?? ''),
         epithet: seg === 0 ? (LAST_ECHO_PHASE_NAMES[0] ?? '') : boss.boss.name,
         power: LAST_ECHO_PHASE_RULES[seg] ?? boss.boss.powerText,
+      });
+      return;
+    }
+    if (this.sim.level.copycat) {
+      // Stage 8: it climbs out of its cog; each phase has its own card.
+      this.copycatStage?.playEntrance();
+      const seg = this.sim.segment;
+      sharedGameUiInstance?.showBossIntro(boss.boss, {
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of 3`,
+        title: seg === 0 ? boss.boss.name : (COPYCAT_PHASE_NAMES[seg] ?? ''),
+        epithet: seg === 0 ? (COPYCAT_PHASE_NAMES[0] ?? '') : boss.boss.name,
+        power: COPYCAT_PHASE_RULES[seg] ?? boss.boss.powerText,
       });
       return;
     }
@@ -3504,8 +3555,9 @@ export class Game extends Scene {
     soundManager.playPortalUnlock();
     this.bossStage?.sealBroken('', sim.level);
     this.lastEchoStage?.phaseBroken();
+    this.copycatStage?.phaseBroken();
     this.floatWorldLabel(
-      sim.level.lastEcho ? 'Phase broken' : 'Beacon lit',
+      sim.level.lastEcho || sim.level.copycat ? 'Phase broken' : 'Beacon lit',
       sim.player.x + ACTOR_WIDTH / 2,
       sim.player.y - 20,
       0xffd166
