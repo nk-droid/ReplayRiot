@@ -181,6 +181,48 @@ export class SoundManager {
     this.playTone(523.25, 261.63, 0.5, 'sine', 0.06, 0.25);
   }
 
+  /** Someone walks through a tripwire: a taut twang. */
+  public playTripwire(): void {
+    this.playTone(620, 410, 0.18, 'triangle', 0.08, 0);
+    this.playTone(1240, 820, 0.12, 'sine', 0.04, 0.01);
+  }
+
+  /** A gargoyle fires: a short airy whoosh. */
+  public playArrowFire(): void {
+    this.playNoise(5200, 1800, 0.16, 0.08, 0);
+    this.playTone(900, 420, 0.1, 'triangle', 0.04, 0);
+  }
+
+  /** An arrow sinks into wood: a dull thunk. */
+  public playArrowStick(): void {
+    this.playTone(240, 120, 0.09, 'square', 0.08, 0);
+    this.playNoise(900, 300, 0.08, 0.06, 0);
+  }
+
+  /** An arrow breaks on stone. */
+  public playArrowSnap(): void {
+    this.playNoise(3800, 900, 0.07, 0.06, 0);
+    this.playTone(1400, 700, 0.05, 'square', 0.03, 0);
+  }
+
+  /** A clone takes an arrow for you. */
+  public playCloneShot(): void {
+    this.playNoise(5000, 1100, 0.25, 0.1, 0);
+    this.playTone(660, 220, 0.22, 'sawtooth', 0.06, 0.02);
+  }
+
+  /** A rope is cut. */
+  public playRopeSnap(): void {
+    this.playNoise(2600, 600, 0.12, 0.09, 0);
+    this.playTone(320, 180, 0.08, 'triangle', 0.05, 0);
+  }
+
+  /** A drawbridge slams down. */
+  public playDrawbridgeSlam(): void {
+    this.playNoise(900, 80, 0.45, 0.16, 0);
+    this.playTone(110, 45, 0.4, 'square', 0.08, 0);
+  }
+
   /** A crumbling ledge starts to give way. */
   public playCrumbleShake(): void {
     this.playNoise(500, 200, 0.25, 0.07, 0);

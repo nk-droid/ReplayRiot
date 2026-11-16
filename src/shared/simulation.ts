@@ -1,23 +1,42 @@
 import {
+  INPUT_FIRE,
   INPUT_JUMP,
   INPUT_LEFT,
   INPUT_NONE,
   INPUT_RIGHT,
+  INPUT_SWAP,
   type GhostKeyframe,
   type GhostRun,
   type InputBitmask,
+  type SegmentRun,
   type SkinId,
 } from './api';
 import { clonesFrozenAt } from './bosses';
 import {
-  WORLD_HEIGHT,
-  WORLD_WIDTH,
+  createLastEchoState,
+  FIRST_ECHO_INPUTS,
+  isGhostGripped,
+  lastEchoBellRing,
+  lastEchoOnPurify,
+  lastEchoShotHit,
+  stepLastEcho,
+  type LastEchoState,
+} from './lastEcho';
+import {
+  levelHeight,
+  levelWidth,
+  segmentMaxClones,
+  segmentSpawn,
+  type BellDef,
+  type DrawbridgeDef,
+  type LampDef,
   type LaserDef,
   type LevelDef,
   type PlatformDef,
   type Point,
   type SpikeStripDef,
   type SwitchDef,
+  type WaterDef,
 } from './levels';
 
 export const TICK_RATE = 60;
@@ -39,6 +58,38 @@ export const SENTINEL_STUN_TICKS = 180;
 export const CRUMBLE_DELAY_TICKS = 30;
 /** …and grows back this long after it fell. */
 export const CRUMBLE_RESPAWN_TICKS = 300;
+/** Arrow speed when a trap doesn't set its own (px/s). */
+export const ARROW_SPEED = 420;
+/** A stuck arrow is a one-way step this wide… */
+export const ARROW_STEP_WIDTH = 40;
+/** …that stays this long unless its panel says otherwise. */
+export const ARROW_STUCK_TICKS = 300;
+/** A cut drawbridge takes this long to fall flat (1.2 s). */
+export const DRAWBRIDGE_FALL_TICKS = 72;
+/** Thickness of a drawbridge deck. */
+export const DRAWBRIDGE_THICKNESS = 22;
+/** The Meridian Bow: arrows fly straight at this speed (px/s)… */
+export const SHOT_SPEED = 600;
+/** …for this far, then fall away. */
+export const SHOT_RANGE = 720;
+/** Hold Fire at least this long, then release, for a 45° upward shot. */
+export const SHOT_HOLD_TICKS = 15;
+/** Ticks between shots. */
+export const SHOT_COOLDOWN_TICKS = 30;
+/** A feral clone hunts at this speed (px/s). */
+export const FERAL_SPEED = 180;
+/** A Stun Arrow holds a feral clone this long. */
+export const FERAL_STUN_TICKS = 120;
+/** A Loop-struck clone repeats the inputs it made over this many ticks. */
+export const LOOP_WINDOW_TICKS = 120;
+/** Ticks a corrupted clone must spend in a lit clarity lamp's cone. */
+export const LAMP_PURIFY_TICKS = 30;
+
+/**
+ * For the first quarter of its fall a bridge is still close to upright, so
+ * it still stops arrows.
+ */
+const DRAWBRIDGE_UPRIGHT_TICKS = Math.round(DRAWBRIDGE_FALL_TICKS / 4);
 
 /**
  * What became of a clone. Clones are solid and mortal: a laser shatters one
@@ -46,9 +97,61 @@ export const CRUMBLE_RESPAWN_TICKS = 300;
  * a sentinel eats one (then dozes off) and the abyss swallows one.
  */
 export type CloneFate =
-  'active' | 'shattered' | 'petrified' | 'devoured' | 'lost';
+  | 'active'
+  | 'shattered'
+  | 'petrified'
+  | 'devoured'
+  | 'lost'
+  | 'shot'
+  | 'absorbed';
 
-export type FailCause = '' | 'laser' | 'spikes' | 'sentinel' | 'fall';
+export type FailCause =
+  | ''
+  | 'laser'
+  | 'spikes'
+  | 'sentinel'
+  | 'fall'
+  | 'arrow'
+  | 'counterfeit'
+  | 'grasp'
+  | 'scarf'
+  | 'feral'
+  | 'shade'
+  | 'timesand';
+
+/**
+ * Corruption (`plans/mechanics/corrupted_clones.md`). Stall freezes a clone
+ * in place as world geometry; Loop repeats its last 2 s of inputs; Mirror
+ * swaps left and right; Feral hunts the nearest clean actor. Stall, Loop
+ * and Feral pause the clone's recording; purification resumes it, late.
+ */
+export type Strain = 'none' | 'stall' | 'loop' | 'mirror' | 'feral';
+
+export type ArrowKind = 'stun' | 'resonance';
+
+/** What an actor carries for the Meridian Bow. */
+export type BowState = {
+  stun: number;
+  resonance: number;
+  nocked: ArrowKind;
+  heldTicks: number;
+  cooldown: number;
+  prevFire: boolean;
+  prevSwap: boolean;
+};
+
+/** An arrow fired by you or a clone; (x, y) is its tip. */
+export type ShotState = {
+  id: number;
+  /** -1 for you, else the clone's index. */
+  owner: number;
+  kind: ArrowKind;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  travelled: number;
+};
 
 export type ActorState = {
   id: string;
@@ -78,6 +181,21 @@ export type ActorState = {
   rideIdx: number;
   /** Id of the platform this actor is standing on, or ''. */
   groundId: string;
+  strain: Strain;
+  /** The clone's recording clock when it fractured (resume point). */
+  strainClock: number;
+  /** Ticks spent corrupted (the Loop's position in its window). */
+  strainTicks: number;
+  /** Vertical speed at the fracture: a purified Stall resumes with it. */
+  savedVy: number;
+  /** Ticks left stunned (feral clones). */
+  stunTicks: number;
+  /** Consecutive ticks inside a lit clarity lamp cone. */
+  lampTicks: number;
+  /** Ticks left thrown by a shove (inputs ignored) and the throw's speed. */
+  knockTicks: number;
+  knockVx: number;
+  bow: BowState | null;
 };
 
 export type CrateState = {
@@ -109,6 +227,32 @@ export type CrumbleState = {
   ticks: number;
 };
 
+/** An arrow in flight; (x, y) is its tip. */
+export type ArrowState = {
+  id: number;
+  trapId: string;
+  x: number;
+  y: number;
+  /** px/s, signed. */
+  vx: number;
+};
+
+/** An arrow stuck in a wooden panel: a one-way step from x to x + 40. */
+export type StuckArrowState = {
+  id: number;
+  panelId: string;
+  x: number;
+  y: number;
+  dir: 1 | -1;
+  ticksLeft: number;
+};
+
+export type DrawbridgeState = {
+  phase: 'up' | 'falling' | 'down';
+  /** Ticks left in the fall. */
+  ticks: number;
+};
+
 export type SimulationStatus = 'running' | 'escaped' | 'failed';
 
 export type SimulationState = {
@@ -122,6 +266,16 @@ export type SimulationState = {
   ghostRuns: GhostRun[];
   /** How far clones are through their recordings (a boss can pause them). */
   ghostClock: number;
+  /** Each clone's own recording clock (corruption pauses one clone at a time). */
+  ghostClocks: number[];
+  /** Arrows fired by you and your clones. */
+  shots: ShotState[];
+  nextShotId: number;
+  /** Ticks each timer bullseye stays lit. */
+  targetsLit: Record<string, number>;
+  /** Which phase of a multi-phase chamber this run plays (0 otherwise). */
+  segment: number;
+  lastEcho: LastEchoState | null;
   recordedInputs: InputBitmask[];
   recordedKeyframes: GhostKeyframe[];
   activeSwitches: Record<string, boolean>;
@@ -131,6 +285,16 @@ export type SimulationState = {
   /** Ticks left on each laser's short circuit. */
   laserShorts: Record<string, number>;
   crumbles: Record<string, CrumbleState>;
+  arrows: ArrowState[];
+  stuckArrows: StuckArrowState[];
+  nextArrowId: number;
+  /** Whether something is on each tripwire (it fires on the rising edge). */
+  tripwiresHeld: Record<string, boolean>;
+  /** Tick each arrow trap last fired (-1 if never). */
+  trapFiredTick: Record<string, number>;
+  /** Wires the live runner walked through this run. */
+  playerTrips: number;
+  drawbridges: Record<string, DrawbridgeState>;
   crates: CrateState[];
   sentinels: SentinelState[];
   keyCollected: boolean;
@@ -164,13 +328,45 @@ const makeActor = (
   prevX: spawn.x,
   rideIdx: -1,
   groundId: '',
+  strain: 'none',
+  strainClock: 0,
+  strainTicks: 0,
+  savedVy: 0,
+  stunTicks: 0,
+  lampTicks: 0,
+  knockTicks: 0,
+  knockVx: 0,
+  bow: null,
 });
+
+const freshBow = (level: LevelDef): BowState | null =>
+  level.quiver
+    ? {
+        stun: level.quiver.stun,
+        resonance: level.quiver.resonance,
+        nocked: 'stun',
+        heldTicks: 0,
+        cooldown: 0,
+        prevFire: false,
+        prevSwap: false,
+      }
+    : null;
+
+export type SimulationOptions = {
+  /** The phase of a multi-phase chamber to play (stage 150). */
+  segment?: number;
+  /** Stage 150, phase 3: your last discarded recording returns as the shade. */
+  shadeInputs?: number[];
+};
 
 export const createInitialSimulation = (
   level: LevelDef,
   ghostRuns: GhostRun[],
-  playerSkin: SkinId = 'hooded-runner'
+  playerSkin: SkinId = 'hooded-runner',
+  options: SimulationOptions = {}
 ): SimulationState => {
+  const segment = options.segment ?? 0;
+  const spawn = segmentSpawn(level, segment);
   const player = makeActor(
     {
       id: 'player',
@@ -180,11 +376,12 @@ export const createInitialSimulation = (
       ghostIndex: -1,
       skinId: playerSkin,
     },
-    level.spawn
+    spawn
   );
+  player.bow = freshBow(level);
 
-  const ghosts: ActorState[] = ghostRuns.map((run, idx) =>
-    makeActor(
+  const ghosts: ActorState[] = ghostRuns.map((run, idx) => {
+    const ghost = makeActor(
       {
         id: run.id,
         label: `Clone ${idx + 1}`,
@@ -193,9 +390,54 @@ export const createInitialSimulation = (
         ghostIndex: idx,
         skinId: playerSkin,
       },
-      level.spawn
-    )
-  );
+      spawn
+    );
+    ghost.bow = freshBow(level);
+    return ghost;
+  });
+
+  // Stage 150: counterfeits (phase 1) and the shade (phase 3) are the
+  // boss's bodies, never clones: no slot, no plate, nothing stands on them.
+  let lastEcho: LastEchoState | null = null;
+  if (level.lastEcho) {
+    const counterfeits =
+      segment === 0
+        ? ghostRuns.map((_, idx) =>
+            makeActor(
+              {
+                id: `counterfeit-${idx}`,
+                label: 'Counterfeit',
+                roleLabel: '',
+                isGhost: false,
+                ghostIndex: idx,
+                skinId: playerSkin,
+              },
+              spawn
+            )
+          )
+        : [];
+    const shade =
+      segment === 2
+        ? makeActor(
+            {
+              id: 'shade',
+              label: 'Shade',
+              roleLabel: '',
+              isGhost: false,
+              ghostIndex: -1,
+              skinId: playerSkin,
+            },
+            spawn
+          )
+        : null;
+    const shadeInputs =
+      options.shadeInputs && options.shadeInputs.length > 0
+        ? options.shadeInputs
+        : FIRST_ECHO_INPUTS;
+    lastEcho = createLastEchoState(segment, counterfeits, shade, shadeInputs);
+  }
+  const targetsLit: Record<string, number> = {};
+  for (const t of level.targets ?? []) targetsLit[t.id] = 0;
 
   const crates: CrateState[] = level.crates.map((c) => ({
     id: c.id,
@@ -238,6 +480,15 @@ export const createInitialSimulation = (
     if (plat.crumble) crumbles[plat.id] = { phase: 'solid', ticks: 0 };
   }
 
+  const tripwiresHeld: Record<string, boolean> = {};
+  for (const tw of level.tripwires ?? []) tripwiresHeld[tw.id] = false;
+  const trapFiredTick: Record<string, number> = {};
+  for (const trap of level.arrowTraps ?? []) trapFiredTick[trap.id] = -1;
+  const drawbridges: Record<string, DrawbridgeState> = {};
+  for (const db of level.drawbridges ?? []) {
+    drawbridges[db.id] = { phase: 'up', ticks: 0 };
+  }
+
   return {
     level,
     tick: 0,
@@ -248,13 +499,26 @@ export const createInitialSimulation = (
     ghosts,
     ghostRuns,
     ghostClock: 0,
+    ghostClocks: ghostRuns.map(() => 0),
+    shots: [],
+    nextShotId: 1,
+    targetsLit,
+    segment,
+    lastEcho,
     recordedInputs: [],
-    recordedKeyframes: [{ tick: 0, x: level.spawn.x, y: level.spawn.y }],
+    recordedKeyframes: [{ tick: 0, x: spawn.x, y: spawn.y }],
     activeSwitches,
     switchLoad,
     activeLasers,
     laserShorts,
     crumbles,
+    arrows: [],
+    stuckArrows: [],
+    nextArrowId: 1,
+    tripwiresHeld,
+    trapFiredTick,
+    playerTrips: 0,
+    drawbridges,
     crates,
     sentinels,
     keyCollected: false,
@@ -346,9 +610,14 @@ const bodiesUnder = (
   if (state.level.classicClones) return [];
   const limit = actor.isGhost ? actor.ghostIndex : state.ghosts.length;
   const bodies: ActorState[] = [];
-  for (let i = 0; i < limit; i += 1) {
+  for (let i = 0; i < state.ghosts.length; i += 1) {
     const ghost = state.ghosts[i]!;
-    if (isSolidBody(ghost)) bodies.push(ghost);
+    if (ghost === actor || !isSolidBody(ghost)) continue;
+    // A stalled clone is world geometry: anyone may stand on it, even a
+    // clone recorded before it (the deliberate paradox exception).
+    if (i < limit || (ghost.alive && ghost.strain === 'stall')) {
+      bodies.push(ghost);
+    }
   }
   return bodies;
 };
@@ -375,15 +644,19 @@ const stepActorPhysics = (
   input: InputBitmask,
   solidPlatforms: PlatformDef[],
   crates: CrateState[],
-  bodies: readonly ActorState[]
+  bodies: readonly ActorState[],
+  worldWidth: number,
+  moveSpeed = MOVE_SPEED
 ): void => {
   if (!actor.alive) {
     return;
   }
 
-  const left = (input & INPUT_LEFT) !== 0;
-  const right = (input & INPUT_RIGHT) !== 0;
-  const jump = (input & INPUT_JUMP) !== 0;
+  // A thrown body (the Last Echo's shove) has no control until it lands.
+  const knocked = actor.knockTicks > 0;
+  const left = !knocked && (input & INPUT_LEFT) !== 0;
+  const right = !knocked && (input & INPUT_RIGHT) !== 0;
+  const jump = !knocked && (input & INPUT_JUMP) !== 0;
 
   let moveDir = 0;
   if (left && !right) {
@@ -401,7 +674,11 @@ const stepActorPhysics = (
     actor.lastMoveDir = 0;
   }
 
-  actor.vx = moveDir * MOVE_SPEED;
+  actor.vx = moveDir * moveSpeed;
+  if (knocked) {
+    actor.vx = actor.knockVx;
+    actor.knockTicks -= 1;
+  }
 
   // Coyote time & jump buffer
   if (actor.onGround) {
@@ -447,7 +724,7 @@ const stepActorPhysics = (
   // Horizontal movement & collisions
   const dx = actor.vx * DT + carry;
   const nextX = actor.x + dx;
-  actor.x = Math.max(32, Math.min(WORLD_WIDTH - 32 - ACTOR_WIDTH, nextX));
+  actor.x = Math.max(32, Math.min(worldWidth - 32 - ACTOR_WIDTH, nextX));
 
   for (const plat of solidPlatforms) {
     if (plat.style === 'ledge') {
@@ -477,10 +754,7 @@ const stepActorPhysics = (
       actor.y < crate.y + crate.size
     ) {
       if (actor.vx > 0) {
-        crate.x = Math.min(
-          WORLD_WIDTH - 60 - crate.size,
-          actor.x + ACTOR_WIDTH
-        );
+        crate.x = Math.min(worldWidth - 60 - crate.size, actor.x + ACTOR_WIDTH);
         stopCrateAtWalls(crate, solidPlatforms, 1);
         if (actor.x + ACTOR_WIDTH > crate.x) actor.x = crate.x - ACTOR_WIDTH;
       } else if (actor.vx < 0) {
@@ -566,9 +840,10 @@ const stepActorPhysics = (
 /** A statue has no will of its own: it just drops onto whatever is below. */
 const settleStatue = (
   statue: ActorState,
-  solidPlatforms: PlatformDef[]
+  solidPlatforms: PlatformDef[],
+  worldHeight: number
 ): void => {
-  if (statue.y > WORLD_HEIGHT + 80) return;
+  if (statue.y > worldHeight + 80) return;
   const prevBottom = statue.y + ACTOR_HEIGHT;
   statue.vy = Math.min(statue.vy + GRAVITY * DT, MAX_FALL_SPEED);
   statue.y += statue.vy * DT;
@@ -589,6 +864,389 @@ const settleStatue = (
     }
   }
 };
+
+const mirrorInput = (input: InputBitmask): InputBitmask => {
+  const left = (input & INPUT_LEFT) !== 0;
+  const right = (input & INPUT_RIGHT) !== 0;
+  let out = input & ~(INPUT_LEFT | INPUT_RIGHT);
+  if (left) out |= INPUT_RIGHT;
+  if (right) out |= INPUT_LEFT;
+  return out;
+};
+
+const boxHitsSolid = (
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  solidPlatforms: PlatformDef[]
+): boolean =>
+  solidPlatforms.some(
+    (p) =>
+      p.style !== 'ledge' &&
+      x + w > p.x &&
+      x < p.x + p.width &&
+      y + h > p.y &&
+      y < p.y + p.height
+  );
+
+/**
+ * A feral clone hunts the nearest clean actor (you win ties): it runs at
+ * them, hopping walls, gaps and anything it needs to climb.
+ */
+const feralInput = (
+  state: SimulationState,
+  feral: ActorState,
+  solidPlatforms: PlatformDef[]
+): InputBitmask => {
+  const cx = feral.x + ACTOR_WIDTH / 2;
+  const cy = feral.y + ACTOR_HEIGHT / 2;
+  let target: ActorState | null = null;
+  let bestD = Infinity;
+  const candidates = [
+    state.player,
+    ...state.ghosts.filter((g) => g.strain === 'none'),
+  ];
+  for (const c of candidates) {
+    if (!c.alive || c === feral) continue;
+    const dx = c.x + ACTOR_WIDTH / 2 - cx;
+    const dy = c.y + ACTOR_HEIGHT / 2 - cy;
+    const d = dx * dx + dy * dy;
+    if (d < bestD) {
+      bestD = d;
+      target = c;
+    }
+  }
+  if (!target) return INPUT_NONE;
+  const dx = target.x + ACTOR_WIDTH / 2 - cx;
+  let input = INPUT_NONE;
+  let dir = 0;
+  if (dx > 6) {
+    input |= INPUT_RIGHT;
+    dir = 1;
+  } else if (dx < -6) {
+    input |= INPUT_LEFT;
+    dir = -1;
+  }
+  if (feral.onGround && dir !== 0) {
+    const wallAhead = boxHitsSolid(
+      feral.x + dir * 10,
+      feral.y + 4,
+      ACTOR_WIDTH,
+      ACTOR_HEIGHT - 8,
+      solidPlatforms
+    );
+    const feet = feral.y + ACTOR_HEIGHT;
+    const groundAhead = boxHitsSolid(
+      cx + dir * 24 - 2,
+      feet + 2,
+      4,
+      40,
+      solidPlatforms
+    );
+    const targetAbove = target.y < feral.y - 40 && Math.abs(dx) < 100;
+    if (wallAhead || !groundAhead || targetAbove) input |= INPUT_JUMP;
+  }
+  return input;
+};
+
+/** What a clone does this tick, given its recording and its strain. */
+const ghostInputFor = (
+  state: SimulationState,
+  idx: number,
+  solidPlatforms: PlatformDef[]
+): InputBitmask => {
+  const ghost = state.ghosts[idx]!;
+  const run = state.ghostRuns[idx];
+  const at = (k: number): InputBitmask =>
+    run && k >= 0 && k < run.inputs.length
+      ? (run.inputs[k] ?? INPUT_NONE)
+      : INPUT_NONE;
+  const clock = state.ghostClocks[idx] ?? state.ghostClock;
+  if (ghost.strain === 'mirror') return mirrorInput(at(clock));
+  if (ghost.strain === 'loop') {
+    const start = Math.max(0, ghost.strainClock - LOOP_WINDOW_TICKS);
+    const len = ghost.strainClock - start;
+    return len > 0 ? at(start + (ghost.strainTicks % len)) : INPUT_NONE;
+  }
+  if (ghost.strain === 'feral') {
+    return ghost.stunTicks > 0
+      ? INPUT_NONE
+      : feralInput(state, ghost, solidPlatforms);
+  }
+  return at(clock);
+};
+
+/** The Meridian Bow: tap Fire for a level shot, hold then release for 45°. */
+const stepBow = (
+  state: SimulationState,
+  actor: ActorState,
+  input: InputBitmask
+): void => {
+  const bow = actor.bow;
+  if (!bow || !actor.alive) return;
+  const fire = (input & INPUT_FIRE) !== 0;
+  const swap = (input & INPUT_SWAP) !== 0;
+  if (swap && !bow.prevSwap) {
+    const other: ArrowKind = bow.nocked === 'stun' ? 'resonance' : 'stun';
+    if (bow[other] > 0) bow.nocked = other;
+  }
+  if (bow.cooldown > 0) bow.cooldown -= 1;
+  if (fire) {
+    bow.heldTicks += 1;
+  } else if (bow.prevFire) {
+    const kind =
+      bow[bow.nocked] > 0 ? bow.nocked : bow.stun > 0 ? 'stun' : null;
+    if (bow.cooldown === 0 && kind) {
+      const up = bow.heldTicks >= SHOT_HOLD_TICKS;
+      const diag = SHOT_SPEED * Math.SQRT1_2;
+      bow[kind] -= 1;
+      if (bow[bow.nocked] <= 0) bow.nocked = 'stun';
+      bow.cooldown = SHOT_COOLDOWN_TICKS;
+      state.shots.push({
+        id: state.nextShotId,
+        owner: actor.isGhost ? actor.ghostIndex : -1,
+        kind,
+        x: actor.x + ACTOR_WIDTH / 2,
+        y: actor.y + ACTOR_HEIGHT / 2,
+        vx: actor.facing * (up ? diag : SHOT_SPEED),
+        vy: up ? -diag : 0,
+        travelled: 0,
+      });
+      state.nextShotId += 1;
+      state.events.push(
+        `shot-fired:${actor.isGhost ? actor.ghostIndex : -1}:${kind}:${up ? 45 : 0}`
+      );
+    } else {
+      state.events.push(`shot-dry:${actor.isGhost ? actor.ghostIndex : -1}`);
+    }
+    bow.heldTicks = 0;
+  }
+  bow.prevFire = fire;
+  bow.prevSwap = swap;
+};
+
+/** Corrupts a clean clone with a strain; its recording pauses (not Mirror). */
+const fractureClone = (
+  state: SimulationState,
+  idx: number,
+  strain: Strain
+): void => {
+  const ghost = state.ghosts[idx];
+  if (!ghost?.alive || ghost.strain !== 'none' || strain === 'none') return;
+  ghost.strain = strain;
+  ghost.strainClock = state.ghostClocks[idx] ?? state.ghostClock;
+  ghost.strainTicks = 0;
+  ghost.savedVy = ghost.vy;
+  ghost.lampTicks = 0;
+  ghost.stunTicks = 0;
+  if (strain === 'stall') ghost.vx = 0;
+  state.events.push(`clone-fractured:${idx}:${strain}`);
+};
+
+/**
+ * Purifies a corrupted clone: it resumes its recording from where it
+ * stands, as late as it was corrupted. A purified Stall keeps the speed it
+ * had at the fracture (`corrupted_clones.md` §4).
+ */
+const purifyClone = (state: SimulationState, idx: number): void => {
+  const ghost = state.ghosts[idx];
+  if (!ghost?.alive || ghost.strain === 'none') return;
+  if (ghost.strain === 'stall') ghost.vy = ghost.savedVy;
+  ghost.strain = 'none';
+  ghost.strainTicks = 0;
+  ghost.stunTicks = 0;
+  ghost.lampTicks = 0;
+  state.events.push(`clone-purified:${idx}`);
+  lastEchoOnPurify(state, idx);
+};
+
+const ringBell = (state: SimulationState, bell: BellDef): void => {
+  state.events.push(`bell-ring:${bell.id}`);
+  state.ghosts.forEach((g, i) => {
+    if (!g.alive || g.strain === 'none') return;
+    const dx = g.x + ACTOR_WIDTH / 2 - bell.x;
+    const dy = g.y + ACTOR_HEIGHT / 2 - bell.y;
+    if (dx * dx + dy * dy <= bell.radius * bell.radius) purifyClone(state, i);
+  });
+  lastEchoBellRing(state, bell, ACTOR_BOX);
+};
+
+const ACTOR_BOX = { actorWidth: ACTOR_WIDTH, actorHeight: ACTOR_HEIGHT };
+
+/** Bell bodies and bullseyes are this big (radius / half size) for arrows. */
+const BELL_HIT_RADIUS = 20;
+const TARGET_HALF = 20;
+const SHOT_SUBSTEPS = 5;
+
+/**
+ * Moves arrows fired by you and your clones in straight lines (level or
+ * 45° up). They pass through clean clones and you; they stop at the first
+ * boss hit, bell, bullseye, corrupted clone or solid wall.
+ */
+const stepShots = (
+  state: SimulationState,
+  solidPlatforms: PlatformDef[]
+): void => {
+  const { level } = state;
+  const worldW = levelWidth(level);
+  const worldH = levelHeight(level);
+  const kept: ShotState[] = [];
+  for (const shot of state.shots) {
+    let done = false;
+    for (let step = 0; step < SHOT_SUBSTEPS && !done; step += 1) {
+      shot.x += (shot.vx * DT) / SHOT_SUBSTEPS;
+      shot.y += (shot.vy * DT) / SHOT_SUBSTEPS;
+      shot.travelled += (SHOT_SPEED * DT) / SHOT_SUBSTEPS;
+      const { x, y } = shot;
+      if (lastEchoShotHit(state, shot, x, y, ACTOR_BOX)) {
+        done = true;
+        break;
+      }
+      const bell = (level.bells ?? []).find((b) => {
+        const dx = x - b.x;
+        const dy = y - b.y;
+        return dx * dx + dy * dy <= BELL_HIT_RADIUS * BELL_HIT_RADIUS;
+      });
+      if (bell) {
+        ringBell(state, bell);
+        done = true;
+        break;
+      }
+      const target = (level.targets ?? []).find(
+        (t) =>
+          Math.abs(x - t.x) <= TARGET_HALF && Math.abs(y - t.y) <= TARGET_HALF
+      );
+      if (target) {
+        state.targetsLit[target.id] = target.ticks;
+        state.events.push(`target-lit:${target.id}`);
+        done = true;
+        break;
+      }
+      for (let i = 0; i < state.ghosts.length; i += 1) {
+        const g = state.ghosts[i]!;
+        if (i === shot.owner || !g.alive || g.strain === 'none') continue;
+        if (
+          x > g.x &&
+          x < g.x + ACTOR_WIDTH &&
+          y > g.y &&
+          y < g.y + ACTOR_HEIGHT
+        ) {
+          if (shot.kind === 'resonance') {
+            purifyClone(state, i);
+          } else if (g.strain === 'feral') {
+            g.stunTicks = FERAL_STUN_TICKS;
+            state.events.push(`clone-stunned:${i}`);
+          }
+          state.events.push(`shot-hit-clone:${i}:${shot.kind}`);
+          done = true;
+          break;
+        }
+      }
+      if (done) break;
+      if (
+        solidPlatforms.some(
+          (p) =>
+            p.style !== 'ledge' &&
+            x > p.x &&
+            x < p.x + p.width &&
+            y > p.y &&
+            y < p.y + p.height
+        )
+      ) {
+        state.events.push(`arrow-snap:${Math.round(x)}:${Math.round(y)}`);
+        done = true;
+        break;
+      }
+      if (
+        shot.travelled >= SHOT_RANGE ||
+        x < -40 ||
+        x > worldW + 40 ||
+        y < -80 ||
+        y > worldH + 40
+      ) {
+        done = true;
+        break;
+      }
+    }
+    if (!done) kept.push(shot);
+  }
+  state.shots = kept;
+};
+
+/** Where a lamp's sweeping cone points this tick (a ping-pong along aimY). */
+export const lampAimX = (lamp: LampDef, tick: number): number => {
+  const period = Math.max(2, lamp.sweep.periodTicks);
+  const t = tick % period;
+  const half = period / 2;
+  const frac = t < half ? t / half : (period - t) / half;
+  return lamp.sweep.fromX + (lamp.sweep.toX - lamp.sweep.fromX) * frac;
+};
+
+export const lampLit = (state: SimulationState, lamp: LampDef): boolean =>
+  !lamp.targetId || (state.targetsLit[lamp.targetId] ?? 0) > 0;
+
+const insideLampCone = (
+  lamp: LampDef,
+  aimX: number,
+  x: number,
+  y: number
+): boolean => {
+  const ux = aimX - lamp.x;
+  const uy = lamp.aimY - lamp.y;
+  const px = x - lamp.x;
+  const py = y - lamp.y;
+  const dot = px * ux + py * uy;
+  if (dot <= 0 || px * px + py * py > lamp.length * lamp.length) return false;
+  const cross = Math.abs(px * uy - py * ux);
+  return cross <= lamp.halfWidthRatio * dot;
+};
+
+/** Lamps purify corrupted clones that linger in their lit cone; timers run down. */
+const stepLampsAndTargets = (state: SimulationState): void => {
+  for (const lamp of state.level.lamps ?? []) {
+    const lit = lampLit(state, lamp);
+    const aimX = lampAimX(lamp, state.tick);
+    state.ghosts.forEach((g, i) => {
+      if (!g.alive || g.strain === 'none') {
+        g.lampTicks = 0;
+        return;
+      }
+      const inside =
+        lit &&
+        insideLampCone(
+          lamp,
+          aimX,
+          g.x + ACTOR_WIDTH / 2,
+          g.y + ACTOR_HEIGHT / 2
+        );
+      g.lampTicks = inside ? g.lampTicks + 1 : 0;
+      if (g.lampTicks >= LAMP_PURIFY_TICKS) purifyClone(state, i);
+    });
+  }
+  for (const id of Object.keys(state.targetsLit)) {
+    const left = state.targetsLit[id] ?? 0;
+    if (left > 0) {
+      state.targetsLit[id] = left - 1;
+      if (left === 1) state.events.push(`target-out:${id}`);
+    }
+  }
+};
+
+const inWater = (a: ActorState, w: WaterDef): boolean =>
+  a.x + ACTOR_WIDTH > w.x &&
+  a.x < w.x + w.width &&
+  a.y + ACTOR_HEIGHT > w.y + 4 &&
+  a.y < w.y + w.height;
+
+const ferals = (state: SimulationState): ActorState[] =>
+  state.ghosts.filter((g) => g.alive && g.strain === 'feral');
+
+const overlapsActor = (a: ActorState, b: ActorState): boolean =>
+  a.x + ACTOR_WIDTH - 4 > b.x + 4 &&
+  a.x + 4 < b.x + ACTOR_WIDTH - 4 &&
+  a.y + ACTOR_HEIGHT - 4 > b.y + 4 &&
+  a.y + 4 < b.y + ACTOR_HEIGHT - 4;
 
 const endClone = (
   state: SimulationState,
@@ -687,6 +1345,265 @@ const stepCrumbles = (state: SimulationState): void => {
   }
 };
 
+/** Where a drawbridge's deck lies once it's down. */
+export const drawbridgeDeck = (db: DrawbridgeDef): PlatformDef => ({
+  id: `drawbridge-${db.id}`,
+  x: db.side < 0 ? db.hingeX - db.length : db.hingeX,
+  y: db.y,
+  width: db.length,
+  height: DRAWBRIDGE_THICKNESS,
+  style: 'stone',
+});
+
+/** The top end of a standing drawbridge, where its rope is tied. */
+export const drawbridgeTop = (db: DrawbridgeDef): Point => ({
+  x: db.hingeX,
+  y: db.y + DRAWBRIDGE_THICKNESS / 2 - db.length,
+});
+
+/** Platforms that come and go: stuck-arrow steps and fallen drawbridges. */
+const dynamicPlatforms = (state: SimulationState): PlatformDef[] => {
+  const out: PlatformDef[] = [];
+  for (const a of state.stuckArrows) {
+    out.push({
+      id: `arrow-step-${a.id}`,
+      x: a.x,
+      y: a.y,
+      width: ARROW_STEP_WIDTH,
+      height: 8,
+      style: 'ledge',
+    });
+  }
+  for (const db of state.level.drawbridges ?? []) {
+    if (state.drawbridges[db.id]?.phase === 'down') {
+      out.push(drawbridgeDeck(db));
+    }
+  }
+  return out;
+};
+
+const fireTrap = (state: SimulationState, trapId: string): void => {
+  const trap = (state.level.arrowTraps ?? []).find((t) => t.id === trapId);
+  if (!trap) return;
+  state.arrows.push({
+    id: state.nextArrowId,
+    trapId,
+    x: trap.x,
+    y: trap.y,
+    vx: trap.dir * (trap.speed ?? ARROW_SPEED),
+  });
+  state.nextArrowId += 1;
+  state.trapFiredTick[trapId] = state.tick;
+  state.events.push(`trap-fired:${trapId}`);
+};
+
+/**
+ * Tripwires fire their traps on the rising edge of anything walking through
+ * them (you, clones, statues, crates). Jumping over a wire misses it.
+ */
+const stepTripwires = (state: SimulationState): void => {
+  for (const tw of state.level.tripwires ?? []) {
+    const across = (x: number, y: number, w: number, h: number): boolean =>
+      x + w > tw.x1 && x < tw.x2 && y < tw.y && y + h > tw.y;
+    const byPlayer =
+      state.player.alive &&
+      across(state.player.x, state.player.y, ACTOR_WIDTH, ACTOR_HEIGHT);
+    const occupied =
+      byPlayer ||
+      state.ghosts.some(
+        (g) =>
+          (g.alive || g.fate === 'petrified') &&
+          across(g.x, g.y, ACTOR_WIDTH, ACTOR_HEIGHT)
+      ) ||
+      state.crates.some((c) => across(c.x, c.y, c.size, c.size));
+    const was = state.tripwiresHeld[tw.id] ?? false;
+    state.tripwiresHeld[tw.id] = occupied;
+    if (occupied && !was) {
+      state.events.push(`tripwire:${tw.id}`);
+      if (byPlayer) state.playerTrips += 1;
+      for (const trapId of tw.trapIds) fireTrap(state, trapId);
+    }
+  }
+};
+
+type ArrowHit =
+  | { kind: 'player' }
+  | { kind: 'clone'; ghost: ActorState }
+  | { kind: 'panel'; panelId: string; faceX: number; stuckTicks: number }
+  | { kind: 'snap' };
+
+/**
+ * Moves arrows in a straight line. Each one cuts any drawbridge rope it
+ * crosses, then stops at the first thing in its path: you (the run fails),
+ * a clone (shot, gone), a statue, crate, standing drawbridge or stone wall
+ * (it snaps), or a wooden panel (it sticks out as a step).
+ */
+const stepArrows = (
+  state: SimulationState,
+  solidPlatforms: PlatformDef[]
+): void => {
+  const { level } = state;
+  const worldWidth = levelWidth(level);
+
+  // Stuck arrows drop out when their time is up.
+  for (let i = state.stuckArrows.length - 1; i >= 0; i -= 1) {
+    const stuck = state.stuckArrows[i]!;
+    stuck.ticksLeft -= 1;
+    if (stuck.ticksLeft <= 0) {
+      state.stuckArrows.splice(i, 1);
+      state.events.push(`arrow-drop:${stuck.id}`);
+    }
+  }
+
+  // Falling drawbridges land (a bridge cut this tick starts falling next).
+  for (const db of level.drawbridges ?? []) {
+    const bridge = state.drawbridges[db.id];
+    if (bridge?.phase !== 'falling') continue;
+    bridge.ticks -= 1;
+    if (bridge.ticks <= 0) {
+      bridge.phase = 'down';
+      bridge.ticks = 0;
+      state.events.push(`drawbridge-down:${db.id}`);
+    }
+  }
+
+  const kept: ArrowState[] = [];
+  for (const arrow of state.arrows) {
+    const x0 = arrow.x;
+    const x1 = arrow.x + arrow.vx * DT;
+    const dir = arrow.vx >= 0 ? 1 : -1;
+    const travel = Math.abs(x1 - x0);
+    const hits: Array<{ d: number; hit: ArrowHit }> = [];
+
+    // Distance along the flight to a box (entering face, or 0 if inside).
+    const boxDistance = (
+      left: number,
+      top: number,
+      right: number,
+      bottom: number
+    ): number => {
+      if (arrow.y <= top || arrow.y >= bottom) return Infinity;
+      if (x0 > left && x0 < right) return 0;
+      const face = dir > 0 ? left : right;
+      const d = (face - x0) * dir;
+      return d >= 0 && d <= travel ? d : Infinity;
+    };
+    const consider = (d: number, h: ArrowHit): void => {
+      if (d !== Infinity) hits.push({ d, hit: h });
+    };
+
+    if (state.player.alive) {
+      const p = state.player;
+      consider(boxDistance(p.x, p.y, p.x + ACTOR_WIDTH, p.y + ACTOR_HEIGHT), {
+        kind: 'player',
+      });
+    }
+    for (const g of state.ghosts) {
+      if (!g.alive && g.fate !== 'petrified') continue;
+      const d = boxDistance(g.x, g.y, g.x + ACTOR_WIDTH, g.y + ACTOR_HEIGHT);
+      consider(d, g.alive ? { kind: 'clone', ghost: g } : { kind: 'snap' });
+    }
+    for (const c of state.crates) {
+      consider(boxDistance(c.x, c.y, c.x + c.size, c.y + c.size), {
+        kind: 'snap',
+      });
+    }
+    for (const panel of level.panels ?? []) {
+      const d = boxDistance(
+        panel.x,
+        panel.y,
+        panel.x + panel.width,
+        panel.y + panel.height
+      );
+      consider(d, {
+        kind: 'panel',
+        panelId: panel.id,
+        faceX: dir > 0 ? panel.x : panel.x + panel.width,
+        stuckTicks: panel.stuckTicks ?? ARROW_STUCK_TICKS,
+      });
+    }
+    for (const db of level.drawbridges ?? []) {
+      // Standing, or only just tipping over (still close to upright).
+      const bridge = state.drawbridges[db.id];
+      const standing =
+        bridge?.phase === 'up' ||
+        (bridge?.phase === 'falling' &&
+          bridge.ticks > DRAWBRIDGE_FALL_TICKS - DRAWBRIDGE_UPRIGHT_TICKS);
+      if (!standing) continue;
+      const top = drawbridgeTop(db);
+      const half = DRAWBRIDGE_THICKNESS / 2;
+      consider(
+        boxDistance(db.hingeX - half, top.y, db.hingeX + half, db.y + half),
+        { kind: 'snap' }
+      );
+    }
+    for (const plat of solidPlatforms) {
+      if (plat.style === 'ledge') continue;
+      consider(
+        boxDistance(plat.x, plat.y, plat.x + plat.width, plat.y + plat.height),
+        { kind: 'snap' }
+      );
+    }
+
+    // The nearest thing wins (earlier candidates win ties).
+    let nearest: { d: number; hit: ArrowHit } | null = null;
+    for (const h of hits) {
+      if (!nearest || h.d < nearest.d) nearest = h;
+    }
+    const best = nearest ? nearest.d : Infinity;
+
+    // Ropes it passes before it stops are cut.
+    for (const db of level.drawbridges ?? []) {
+      const bridge = state.drawbridges[db.id];
+      if (bridge?.phase !== 'up') continue;
+      const top = drawbridgeTop(db);
+      const lowY = Math.min(top.y, db.anchor.y);
+      const highY = Math.max(top.y, db.anchor.y);
+      if (arrow.y < lowY || arrow.y > highY || highY === lowY) continue;
+      const ropeX =
+        top.x +
+        ((arrow.y - top.y) * (db.anchor.x - top.x)) / (db.anchor.y - top.y);
+      const d = (ropeX - x0) * dir;
+      if (d >= 0 && d <= Math.min(travel, best)) {
+        bridge.phase = 'falling';
+        bridge.ticks = DRAWBRIDGE_FALL_TICKS;
+        state.events.push(`rope-cut:${db.id}`);
+      }
+    }
+
+    const found = nearest?.hit ?? null;
+    if (!found) {
+      arrow.x = x1;
+      if (arrow.x > -40 && arrow.x < worldWidth + 40) kept.push(arrow);
+      continue;
+    }
+    const hitX = x0 + best * dir;
+    if (found.kind === 'player') {
+      failRun(state, 'arrow', 'Shot by a gargoyle arrow!');
+      return;
+    }
+    if (found.kind === 'clone') {
+      endClone(state, found.ghost, 'shot');
+      state.events.push(`clone-shot:${found.ghost.ghostIndex}:${arrow.trapId}`);
+    } else if (found.kind === 'panel') {
+      state.stuckArrows.push({
+        id: arrow.id,
+        panelId: found.panelId,
+        x: dir < 0 ? found.faceX : found.faceX - ARROW_STEP_WIDTH,
+        y: arrow.y,
+        dir,
+        ticksLeft: found.stuckTicks,
+      });
+      state.events.push(`arrow-stuck:${found.panelId}:${arrow.id}`);
+    } else {
+      state.events.push(
+        `arrow-snap:${Math.round(hitX)}:${Math.round(arrow.y)}`
+      );
+    }
+  }
+  state.arrows = kept;
+};
+
 export const stepSimulation = (
   state: SimulationState,
   playerInput: InputBitmask
@@ -702,10 +1619,16 @@ export const stepSimulation = (
   // Record player input
   state.recordedInputs.push(playerInput);
 
-  // Determine currently solid platforms
-  const solidPlatforms = level.platforms.filter((p) =>
-    isPlatformSolid(p, state.activeSwitches, state.crumbles)
-  );
+  const worldWidth = levelWidth(level);
+
+  // Determine currently solid platforms (plus stuck-arrow steps and fallen
+  // drawbridges)
+  const solidPlatforms = [
+    ...level.platforms.filter((p) =>
+      isPlatformSolid(p, state.activeSwitches, state.crumbles)
+    ),
+    ...dynamicPlatforms(state),
+  ];
 
   state.player.prevX = state.player.x;
   for (const ghost of state.ghosts) ghost.prevX = ghost.x;
@@ -713,28 +1636,45 @@ export const stepSimulation = (
   // Step all ghosts along their recorded input timeline. A boss can freeze
   // them: frozen clones hold their exact state and their recording pauses,
   // so they replay the same run, only later.
+  // Each clone keeps its own clock: corruption pauses one clone at a time.
   if (!clonesFrozenAt(level.boss, state.tick)) {
     for (let i = 0; i < state.ghosts.length; i += 1) {
       const ghost = state.ghosts[i]!;
-      const run = state.ghostRuns[i];
-      const ghostInput =
-        run && state.ghostClock < run.inputs.length
-          ? (run.inputs[state.ghostClock] ?? INPUT_NONE)
-          : INPUT_NONE;
+      // A stalled clone, or one in the Last Echo's grip, holds still.
+      if (
+        ghost.alive &&
+        (ghost.strain === 'stall' || isGhostGripped(state, i))
+      ) {
+        ghost.vx = 0;
+        if (ghost.strain !== 'none') ghost.strainTicks += 1;
+        continue;
+      }
+      const ghostInput = ghostInputFor(state, i, solidPlatforms);
       stepActorPhysics(
         ghost,
         ghostInput,
         solidPlatforms,
         state.crates,
-        bodiesUnder(state, ghost)
+        bodiesUnder(state, ghost),
+        worldWidth,
+        ghost.strain === 'feral' ? FERAL_SPEED : MOVE_SPEED
       );
+      if (ghost.strain !== 'feral') stepBow(state, ghost, ghostInput);
+      if (ghost.strain === 'none' || ghost.strain === 'mirror') {
+        state.ghostClocks[i] = (state.ghostClocks[i] ?? 0) + 1;
+      } else {
+        ghost.strainTicks += 1;
+        if (ghost.stunTicks > 0) ghost.stunTicks -= 1;
+      }
     }
     state.ghostClock += 1;
   }
 
   // Statues drop onto whatever is below them.
   for (const ghost of state.ghosts) {
-    if (ghost.fate === 'petrified') settleStatue(ghost, solidPlatforms);
+    if (ghost.fate === 'petrified') {
+      settleStatue(ghost, solidPlatforms, levelHeight(level));
+    }
   }
 
   // Step live player
@@ -743,8 +1683,10 @@ export const stepSimulation = (
     playerInput,
     solidPlatforms,
     state.crates,
-    bodiesUnder(state, state.player)
+    bodiesUnder(state, state.player),
+    worldWidth
   );
+  stepBow(state, state.player, playerInput);
 
   // Step crates gravity
   for (const crate of state.crates) {
@@ -857,6 +1799,12 @@ export const stepSimulation = (
       return;
     }
   }
+
+  // Tripwires fire their traps; arrows fly, stick, snap or shoot.
+  stepTripwires(state);
+  stepArrows(state, solidPlatforms);
+  if (state.status !== 'running') return;
+  stepShots(state, solidPlatforms);
 
   // Spikes turn clones to stone and kill you.
   for (const sp of level.spikes) {
@@ -981,6 +1929,74 @@ export const stepSimulation = (
     }
   }
 
+  // Feral clones kill you on touch and spread to clean clones they reach.
+  for (const feral of ferals(state)) {
+    if (feral.stunTicks > 0) continue;
+    if (state.player.alive && overlapsActor(feral, state.player)) {
+      failRun(state, 'feral', 'Caught by a feral echo!');
+      return;
+    }
+    for (const g of state.ghosts) {
+      if (
+        g !== feral &&
+        g.alive &&
+        g.strain === 'none' &&
+        overlapsActor(feral, g)
+      ) {
+        fractureClone(state, g.ghostIndex, 'feral');
+      }
+    }
+  }
+
+  // Lethal water (time-sand): you die, clones shatter, the shade drowns.
+  for (const w of level.water ?? []) {
+    if (!w.lethal) continue;
+    for (const g of state.ghosts) {
+      if (g.alive && inWater(g, w)) {
+        endClone(state, g, 'lost');
+        state.events.push(`clone-drowned:${g.ghostIndex}`);
+      }
+    }
+    const shade = state.lastEcho?.shade;
+    if (shade?.alive && inWater(shade, w)) {
+      shade.alive = false;
+      state.events.push('shade-drowned');
+    }
+    if (state.player.alive && inWater(state.player, w)) {
+      failRun(state, 'timesand', 'Swallowed by the undertime sea!');
+      return;
+    }
+  }
+
+  stepLampsAndTargets(state);
+
+  // Stage 150: the Last Echo takes its turn once every body has moved.
+  if (state.lastEcho) {
+    stepLastEcho(state, {
+      actorWidth: ACTOR_WIDTH,
+      actorHeight: ACTOR_HEIGHT,
+      stepActor: (actor, input) =>
+        stepActorPhysics(
+          actor,
+          input,
+          solidPlatforms,
+          state.crates,
+          [],
+          worldWidth
+        ),
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+      fracture: (idx, strain) => fractureClone(state, idx, strain),
+    });
+    // The boss can end the run (kill you) or clear the phase.
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // Check Key collection (player or ghost can grab it)
   if (level.key && !state.keyCollected && state.keyPosition) {
     for (const actor of bodies) {
@@ -999,13 +2015,14 @@ export const stepSimulation = (
     }
   }
 
-  // Check if Exit Door is unlocked
+  // Check if Exit Door is unlocked (the Last Echo's chamber has no door:
+  // its phases end when their seals break).
   const switchesReady = level.exit.requiredSwitchIds.every((id) =>
     Boolean(state.activeSwitches[id])
   );
   const keyReady = !level.exit.requiresKey || state.keyCollected;
   const wasUnlocked = state.exitUnlocked;
-  state.exitUnlocked = switchesReady && keyReady;
+  state.exitUnlocked = !level.lastEcho && switchesReady && keyReady;
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');
   }
@@ -1026,7 +2043,7 @@ export const stepSimulation = (
   // Clones that fall out of the world are gone.
   if (!classic) {
     for (const ghost of state.ghosts) {
-      if (ghost.alive && ghost.y > WORLD_HEIGHT + 40) {
+      if (ghost.alive && ghost.y > levelHeight(level) + 40) {
         endClone(state, ghost, 'lost');
         state.events.push(`clone-lost:${ghost.ghostIndex}`);
       }
@@ -1034,7 +2051,7 @@ export const stepSimulation = (
   }
 
   // Check if player fell out of world
-  if (state.player.y > WORLD_HEIGHT + 40) {
+  if (state.player.y > levelHeight(level) + 40) {
     failRun(state, 'fall', 'Fell into the Clocktower Abyss!');
     return;
   }
@@ -1065,6 +2082,9 @@ export const inferGhostRoleLabel = (state: SimulationState): string => {
   }
   if (state.player.rideIdx >= 0) {
     return `Stands on Clone ${state.player.rideIdx + 1}`;
+  }
+  if (state.playerTrips > 0) {
+    return 'Trips the arrow traps';
   }
   for (const sen of state.sentinels) {
     if (sen.alerted) {
@@ -1121,9 +2141,15 @@ export type RunVerification = {
 export const verifyRun = (
   level: LevelDef,
   ghostRuns: GhostRun[],
-  winningInputs: InputBitmask[]
+  winningInputs: InputBitmask[],
+  options: SimulationOptions = {}
 ): RunVerification => {
-  const sim = createInitialSimulation(level, ghostRuns);
+  const sim = createInitialSimulation(
+    level,
+    ghostRuns,
+    'hooded-runner',
+    options
+  );
   for (const input of winningInputs) {
     if (sim.status !== 'running') break;
     stepSimulation(sim, input);
@@ -1136,6 +2162,53 @@ export const verifyRun = (
         ? ''
         : sim.failReason || 'Run ended before reaching the exit',
   };
+};
+
+/**
+ * Verifies a multi-phase clear (stage 150): every phase replayed from its own
+ * spawn with its own clones (and shade), each one cleared, in order.
+ */
+export const verifySegmentedRun = (
+  level: LevelDef,
+  segments: readonly SegmentRun[]
+): RunVerification & { attempts: number } => {
+  const expected = level.segments?.length ?? 1;
+  if (segments.length !== expected) {
+    return {
+      escaped: false,
+      ticks: 0,
+      attempts: 0,
+      failReason: `Expected ${expected} phases, got ${segments.length}`,
+    };
+  }
+  let ticks = 0;
+  let attempts = 0;
+  for (let segment = 0; segment < segments.length; segment += 1) {
+    const part = segments[segment]!;
+    if (part.ghostRuns.length > segmentMaxClones(level, segment)) {
+      return {
+        escaped: false,
+        ticks,
+        attempts,
+        failReason: `Phase ${segment + 1} uses too many clones`,
+      };
+    }
+    const result = verifyRun(level, part.ghostRuns, part.winningInputs, {
+      segment,
+      ...(part.shadeInputs ? { shadeInputs: part.shadeInputs } : {}),
+    });
+    ticks += result.ticks;
+    attempts += part.ghostRuns.length + 1;
+    if (!result.escaped) {
+      return {
+        escaped: false,
+        ticks,
+        attempts,
+        failReason: `Phase ${segment + 1}: ${result.failReason}`,
+      };
+    }
+  }
+  return { escaped: true, ticks, attempts, failReason: '' };
 };
 
 /**
@@ -1167,7 +2240,9 @@ export const ghostDoesUsefulWork = (
         (ev) =>
           ev.startsWith('clone-shorted:') ||
           ev.startsWith('clone-petrified:') ||
-          ev.startsWith('clone-devoured:')
+          ev.startsWith('clone-devoured:') ||
+          ev.startsWith('tripwire:') ||
+          ev.startsWith('rope-cut:')
       )
     ) {
       sacrificed = true;

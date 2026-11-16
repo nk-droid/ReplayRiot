@@ -14,6 +14,18 @@ import {
   type EditorColor,
 } from '../../shared/editor';
 import { bossPhaseAt, type BossDef } from '../../shared/bosses';
+import {
+  coreBreathing,
+  GRASP,
+  hourglassOpen,
+  LAST_ECHO_PHASE_NAMES,
+  LAST_ECHO_PHASE_SEALS,
+  nextUndertowStrain,
+  ticksToCoreBreath,
+  ticksToScarfLash,
+  UNDERTOW,
+  type LastEchoState,
+} from '../../shared/lastEcho';
 import { LEVELS, type LevelDef, type MechanicId } from '../../shared/levels';
 import {
   switchWeight,
@@ -57,6 +69,8 @@ const SVG_ICONS = {
   left: `<svg class="rr-touch-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.5 5.5L8 12l7.5 6.5V5.5z"/></svg>`,
   right: `<svg class="rr-touch-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.5 5.5L16 12l-7.5 6.5V5.5z"/></svg>`,
   up: `<svg class="rr-touch-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.5 15.5L12 8l6.5 7.5H5.5z"/></svg>`,
+  bow: `<svg class="rr-touch-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3c6 2 9 6 9 9s-3 7-9 9"/><line x1="6" y1="3" x2="6" y2="21"/><line x1="3" y1="12" x2="21" y2="12"/><polyline points="18 9 21 12 18 15"/></svg>`,
+  swap: `<svg class="rr-touch-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 20 7 16 11"/><line x1="4" y1="7" x2="20" y2="7"/><polyline points="8 21 4 17 8 13"/><line x1="20" y1="17" x2="4" y2="17"/></svg>`,
   share: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v4.5h8V9"/><polyline points="5.5 5 8 2.5 10.5 5"/><line x1="8" y1="2.5" x2="8" y2="10.5"/></svg>`,
   create: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M8 1.5v5M5.5 4h5"/></svg>`,
   link: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 9.5l3-3"/><path d="M7.2 4.6l1.2-1.2a2.8 2.8 0 0 1 4 4l-1.2 1.2"/><path d="M8.8 11.4l-1.2 1.2a2.8 2.8 0 0 1-4-4l1.2-1.2"/></svg>`,
@@ -177,6 +191,8 @@ const SKIN_META: Array<{
   name: string;
   desc: string;
   accent: string;
+  /** Reward skins: earned by clearing a chamber, locked until then. */
+  unlockHint?: string;
 }> = [
   {
     id: 'hooded-runner',
@@ -201,6 +217,13 @@ const SKIN_META: Array<{
     name: 'Void Rift Knight',
     desc: 'Crystalline shadow helm & starlight cloak.',
     accent: '#4cc9f0',
+  },
+  {
+    id: 'crowned-sovereign',
+    name: 'Crowned Sovereign',
+    desc: 'The crown of the last hour, worn openly.',
+    accent: '#ffd166',
+    unlockHint: 'Beat Lv 150 to unlock',
   },
 ];
 
@@ -305,6 +328,20 @@ const CHAMBER_MECHANICS: Array<{
     count: (l) => l.sentinels.length,
   },
   {
+    id: 'tripwire',
+    label: 'Tripwires & arrow traps',
+    icon: mechIcon(
+      '<path d="M1.5 12h13M3 9v5M13 9v5"/><path d="M10 4.5H2.5M10 4.5l-2-2M10 4.5l-2 2"/>'
+    ),
+    count: (l) => (l.tripwires ?? []).length,
+  },
+  {
+    id: 'drawbridge',
+    label: 'Drawbridges',
+    icon: mechIcon('<path d="M2 13h12"/><path d="M12 13V4l-6 2"/>'),
+    count: (l) => (l.drawbridges ?? []).length,
+  },
+  {
     id: 'key',
     label: 'Chrono-Key',
     icon: mechIcon(
@@ -348,6 +385,26 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Pulsing lasers',
     body: 'These beams switch on and off by themselves. A flicker warns you just before they fire.',
   },
+  tripwire: {
+    title: 'Tripwires and arrows',
+    body: 'Walking through a wire fires its gargoyles; jumping over it doesn’t. Arrows kill you, but stop at clones and crates.',
+  },
+  'arrow-steps': {
+    title: 'Arrow steps',
+    body: 'Arrows that hit wood stick out as steps for a few seconds.',
+  },
+  counterfeit: {
+    title: 'Counterfeits',
+    body: 'Every echo is followed 2 s later by a counterfeit walking its path. Its touch kills you; the Grasp crushes it.',
+  },
+  undertow: {
+    title: 'The Undertow',
+    body: 'It corrupts your newest clean echo with the strain on its wheel. Purify one inside a palm’s grip to burn the hand.',
+  },
+  'purifying-echo': {
+    title: 'The purifying echo',
+    body: 'One echo, clean, at the core during a breath. A stall is a pause button: purify it to resume late.',
+  },
 };
 
 /** How a clone died, for its HUD slot. */
@@ -372,6 +429,18 @@ const FATE_SLOTS: Record<
   lost: {
     title: 'Fell into the abyss',
     icon: mechIcon('<path d="M4 4l8 8M12 4l-8 8"/>'),
+  },
+  absorbed: {
+    title: 'Taken by the Last Echo',
+    icon: mechIcon(
+      '<path d="M8 2v5M5 4.5L8 7.5 11 4.5M3 9.5c1.5 3 8.5 3 10 0" />'
+    ),
+  },
+  shot: {
+    title: 'Shot by an arrow (it took the hit for you)',
+    icon: mechIcon(
+      '<path d="M2 14L13 3M13 3H8.5M13 3v4.5M2 14l2.5-.5L2.5 12z"/>'
+    ),
   },
 };
 
@@ -409,6 +478,9 @@ export class GameUI {
   private replayTextEl: HTMLElement;
   private topBarEl: HTMLElement;
   private bottomBarEl: HTMLElement;
+  /** The Meridian Bow (chambers with a quiver): fire and swap arrows. */
+  private fireBtnEl!: HTMLButtonElement;
+  private swapBtnEl!: HTMLButtonElement;
   private verifyBannerEl: HTMLElement;
   private hintEl: HTMLElement;
   private hintTimer: number | null = null;
@@ -641,6 +713,26 @@ export class GameUI {
     this.bindHoldButton(jumpBtn, (held) => {
       gameController.virtualJump = held;
     });
+    // The Meridian Bow: tap to shoot level, hold to shoot at 45°; swap
+    // switches between Stun and Resonance arrows.
+    const swapBtn = document.createElement('button');
+    swapBtn.type = 'button';
+    swapBtn.className = 'rr-touch-btn bow swap hidden';
+    swapBtn.setAttribute('aria-label', 'Swap arrows (Q)');
+    this.bindHoldButton(swapBtn, (held) => {
+      gameController.virtualSwap = held;
+    });
+    const fireBtn = document.createElement('button');
+    fireBtn.type = 'button';
+    fireBtn.className = 'rr-touch-btn bow fire hidden';
+    fireBtn.setAttribute('aria-label', 'Fire (F): tap level, hold for 45°');
+    this.bindHoldButton(fireBtn, (held) => {
+      gameController.virtualFire = held;
+    });
+    this.swapBtnEl = swapBtn;
+    this.fireBtnEl = fireBtn;
+    jumpGroup.appendChild(swapBtn);
+    jumpGroup.appendChild(fireBtn);
     jumpGroup.appendChild(jumpBtn);
     bottomBar.appendChild(jumpGroup);
 
@@ -718,6 +810,31 @@ export class GameUI {
     btn.addEventListener('pointercancel', end);
   }
 
+  /** Quiver readout on the bow buttons: nocked arrow and what's left. */
+  private updateBowButtons(sim: SimulationState): void {
+    const bow = sim.player.bow;
+    const show =
+      Boolean(sim.level.quiver) &&
+      bow !== null &&
+      gameController.mode !== 'edit';
+    this.fireBtnEl.classList.toggle('hidden', !show);
+    this.swapBtnEl.classList.toggle('hidden', !show);
+    if (!show || !bow) return;
+    const other = bow.nocked === 'stun' ? 'resonance' : 'stun';
+    const fireHtml = `${SVG_ICONS.bow}<span class="rr-bow-count">${bow[bow.nocked]}</span>`;
+    const swapHtml = `${SVG_ICONS.swap}<span class="rr-bow-count">${other === 'stun' ? 'S' : 'R'}${bow[other]}</span>`;
+    if (this.fireBtnEl.dataset.html !== fireHtml) {
+      this.fireBtnEl.innerHTML = fireHtml;
+      this.fireBtnEl.dataset.html = fireHtml;
+    }
+    if (this.swapBtnEl.dataset.html !== swapHtml) {
+      this.swapBtnEl.innerHTML = swapHtml;
+      this.swapBtnEl.dataset.html = swapHtml;
+    }
+    this.fireBtnEl.classList.toggle('resonance', bow.nocked === 'resonance');
+    this.fireBtnEl.classList.toggle('drawn', bow.heldTicks >= 15);
+  }
+
   public refreshStaticHud(): void {
     const lvl = gameController.currentLevel;
     const mode = gameController.mode;
@@ -745,8 +862,9 @@ export class GameUI {
     if (boss && this.bossBarFor !== lvl.id) {
       this.bossBarFor = lvl.id;
       this.bossBarState = '';
-      const seals =
-        lvl.exit.requiredSwitchIds.length + (lvl.exit.requiresKey ? 1 : 0);
+      const seals = lvl.lastEcho
+        ? LAST_ECHO_PHASE_SEALS * (lvl.segments?.length ?? 3)
+        : lvl.exit.requiredSwitchIds.length + (lvl.exit.requiresKey ? 1 : 0);
       const portrait = bossPreviewDataUrls[boss.id];
       this.bossBarEl.title = `${boss.name}: ${boss.powerText}`;
       this.bossBarEl.innerHTML = `
@@ -806,6 +924,7 @@ export class GameUI {
   public updateLiveFrame(sim: SimulationState, elapsedMs: number): void {
     this.timerEl.textContent = formatTimeMs(elapsedMs);
     this.updateBossBar(sim);
+    this.updateBowButtons(sim);
 
     // Highlight Record Clone button when player is holding a switch
     const playerOnSwitch = playerSwitchId(sim) !== null;
@@ -829,7 +948,12 @@ export class GameUI {
   private updateBossBar(sim: SimulationState): void {
     const placement = sim.level.boss;
     if (!placement) return;
+    if (sim.lastEcho) {
+      this.updateLastEchoBar(sim, sim.lastEcho);
+      return;
+    }
     const p = placement.boss.power;
+    if (p.kind !== 'clone-freeze') return;
     const phase = bossPhaseAt(placement, sim.tick);
     const secs = (ticks: number): string => (ticks / 60).toFixed(1);
     let state = 'calm';
@@ -872,20 +996,128 @@ export class GameUI {
       .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
   }
 
+  /** Stage 150: 12 seals over three phases, and what's coming next. */
+  private updateLastEchoBar(sim: SimulationState, le: LastEchoState): void {
+    const secs = (ticks: number): string => (ticks / 60).toFixed(1);
+    const nextBeat = (first: number, every: number): number =>
+      sim.tick <= first
+        ? first - sim.tick
+        : (every - ((sim.tick - first) % every)) % every;
+    const phaseName = LAST_ECHO_PHASE_NAMES[le.phase] ?? '';
+    let state = 'calm';
+    let status: string;
+    if (sim.status === 'escaped') {
+      state = 'defeated';
+      status = le.phase >= 2 ? 'Purified' : `${phaseName} · broken`;
+    } else if (hourglassOpen(le, sim.tick)) {
+      state = 'vulnerable';
+      status = `Hourglass open · ${secs(le.hourglassOpenUntil - sim.tick)}s`;
+    } else if (le.phase === 0) {
+      if (le.grasp) {
+        state = 'windup';
+        status = 'GRASP!';
+      } else {
+        const lash = ticksToScarfLash(0, sim.tick);
+        status =
+          lash <= 60
+            ? `Scarf lash in ${secs(lash)}s`
+            : `Grasp in ${secs(nextBeat(GRASP.firstTelegraph, GRASP.every))}s`;
+      }
+    } else if (le.phase === 1) {
+      const strain = nextUndertowStrain(le) ?? 'loop';
+      const lash = ticksToScarfLash(1, sim.tick);
+      const cfg = UNDERTOW[1];
+      status =
+        lash <= 60
+          ? `Scarf lash in ${secs(lash)}s`
+          : `Undertow (${strain}) in ${secs(cfg ? nextBeat(cfg.firstAt, cfg.every) : 0)}s`;
+      if (le.undertow) state = 'windup';
+    } else {
+      const breathing = coreBreathing(sim.tick);
+      state = breathing ? 'vulnerable' : 'calm';
+      status = breathing
+        ? 'The core breathes'
+        : `Breath in ${secs(ticksToCoreBreath(sim.tick))}s`;
+    }
+    const broken = sim.segment * LAST_ECHO_PHASE_SEALS + le.sealsBroken;
+    const total = LAST_ECHO_PHASE_SEALS * (sim.level.segments?.length ?? 3);
+    const intact = Array.from({ length: total }, (_, i) => i >= broken);
+    const key = `${state}|${phaseName}|${status}|${broken}`;
+    if (key === this.bossBarState) return;
+    this.bossBarState = key;
+    this.bossBarEl.className = `rr-boss-bar state-${state}`;
+    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
+    if (statusEl) statusEl.textContent = `${phaseName} · ${status}`;
+    this.bossBarEl
+      .querySelectorAll('.rr-boss-bar-seals i')
+      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
+  }
+
   /** Boss title card when you enter a boss chamber. */
-  public showBossIntro(boss: BossDef): void {
+  /**
+   * Stage 150's ending, before the victory card: the sea clears, the dawn
+   * gate (walk through) and the end. Each plate waits for a tap.
+   */
+  public playEnding(): Promise<void> {
+    return new Promise((resolve) => {
+      this.root.querySelector('.rr-ending')?.remove();
+      const el = document.createElement('div');
+      el.className = 'rr-ending';
+      const plates = ['sea-clears', 'dawn-gate', 'the-end'].map((name) => {
+        const img = document.createElement('img');
+        img.src = `assets/endings/ending-${name}.jpg`;
+        img.alt = '';
+        el.appendChild(img);
+        return img;
+      });
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'rr-btn-gold rr-ending-btn';
+      el.appendChild(btn);
+      this.root.appendChild(el);
+      const labels = ['Continue', 'Walk through', 'Claim your crown'];
+      let step = -1;
+      let readyAt = 0;
+      const next = (): void => {
+        if (performance.now() < readyAt) return;
+        step += 1;
+        if (step >= plates.length) {
+          el.remove();
+          resolve();
+          return;
+        }
+        plates.forEach((p, i) => p.classList.toggle('shown', i === step));
+        btn.textContent = labels[step] ?? 'Continue';
+        btn.classList.remove('shown');
+        readyAt = performance.now() + 1200;
+        window.setTimeout(() => btn.classList.add('shown'), 1200);
+      };
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        soundManager.playUiClick();
+        next();
+      });
+      next();
+    });
+  }
+
+  public showBossIntro(
+    boss: BossDef,
+    card?: { kicker: string; title: string; epithet: string; power: string }
+  ): void {
     // The boss performs its own entrance on stage, so the card sits in the
-    // lower third and slams in on its roar.
+    // lower third and slams in on its roar. Multi-phase bosses reuse the
+    // card to announce each phase.
     this.root.querySelector('.rr-boss-intro')?.remove();
     const intro = document.createElement('div');
     intro.className = 'rr-boss-intro';
     intro.innerHTML = `
       <div class="rr-boss-intro-band">
         <div class="rr-boss-intro-text">
-          <span class="rr-boss-intro-kicker">${SVG_ICONS.skull}Boss</span>
-          <h2>${escapeHtml(boss.name)}</h2>
-          <p class="rr-boss-intro-epithet">${escapeHtml(boss.epithet)}</p>
-          <p class="rr-boss-intro-power">${escapeHtml(boss.powerText)}</p>
+          <span class="rr-boss-intro-kicker">${SVG_ICONS.skull}${escapeHtml(card?.kicker ?? 'Boss')}</span>
+          <h2>${escapeHtml(card?.title ?? boss.name)}</h2>
+          <p class="rr-boss-intro-epithet">${escapeHtml(card?.epithet ?? boss.epithet)}</p>
+          <p class="rr-boss-intro-power">${escapeHtml(card?.power ?? boss.powerText)}</p>
         </div>
       </div>`;
     this.root.appendChild(intro);
@@ -979,11 +1211,12 @@ export class GameUI {
     levelId: string,
     ghostRuns: GhostRun[],
     inputs: number[],
-    back: (() => void) | null
+    back: (() => void) | null,
+    shadeInputs?: number[]
   ): void {
     this.closeModal();
     this.replayBack = back;
-    gameController.startWatchingReplay(levelId, ghostRuns, inputs);
+    gameController.startWatchingReplay(levelId, ghostRuns, inputs, shadeInputs);
   }
 
   /**
@@ -1163,6 +1396,7 @@ export class GameUI {
 
     this.attachModalCloseButton(card, () => {
       this.closeModal();
+      gameController.noteDiscardedRun(summary.recordedGhost);
       gameController.restartCurrentAttemptOnly();
     });
 
@@ -1189,6 +1423,7 @@ export class GameUI {
     redoSameBtn.innerHTML = `${SVG_ICONS.reset}<span>Retry Without Saving</span>`;
     redoSameBtn.addEventListener('click', () => {
       this.closeModal();
+      gameController.noteDiscardedRun(summary.recordedGhost);
       gameController.restartCurrentAttemptOnly();
     });
     secondaryRow.appendChild(redoSameBtn);
@@ -1236,6 +1471,10 @@ export class GameUI {
       .join('');
 
     const relicInfo = RELIC_META[victory.level.rewardRelicId];
+    // Reward skins (stage 150's Crowned Sovereign) are announced here too.
+    const newSkin = victory.newlyUnlockedSkin
+      ? SKIN_META.find((sk) => sk.id === victory.newlyUnlockedSkin)
+      : undefined;
 
     const dailyLine = (() => {
       if (!victory.daily) return '';
@@ -1289,6 +1528,7 @@ export class GameUI {
           <strong>${relicInfo.name}</strong>
           <small>${victory.newlyUnlockedRelic ? 'New Relic!' : 'Relic Synced'}</small>
         </div>
+        ${newSkin ? `<div class="rr-reward-item highlight">${skinPreviewDataUrls[newSkin.id] ? `<img src="${skinPreviewDataUrls[newSkin.id]}" alt="${newSkin.name}" class="rr-relic-thumb" />` : ''}<strong>${newSkin.name}</strong><small>New Skin!</small></div>` : ''}
       </div>
     `;
 
@@ -1307,7 +1547,8 @@ export class GameUI {
         victory.level.id,
         victory.ghostRuns,
         victory.winningInputs,
-        () => this.openVictoryModal(victory)
+        () => this.openVictoryModal(victory),
+        victory.shadeInputs
       );
     });
     actions.appendChild(watchBtn);
@@ -1908,7 +2149,8 @@ export class GameUI {
             entry.ghostRuns,
             entry.winningInputs,
             () =>
-              this.openFromMain(() => this.openLeaderboardModal('leaderboard'))
+              this.openFromMain(() => this.openLeaderboardModal('leaderboard')),
+            entry.segments?.at(-1)?.shadeInputs
           );
         });
         row.appendChild(watchBtn);
@@ -2049,18 +2291,26 @@ export class GameUI {
 
     SKIN_META.forEach((sk, index) => {
       const isSelected = profile.selectedSkin === sk.id;
+      const locked =
+        Boolean(sk.unlockHint) && !profile.unlockedSkins.includes(sk.id);
       const previewUrl = skinPreviewDataUrls[sk.id];
       const box = itemCard({
         index,
-        glow: sk.accent,
-        state: isSelected ? 'selected' : '',
+        glow: locked ? '#8a7bb0' : sk.accent,
+        state: locked ? 'locked' : isSelected ? 'selected' : '',
         art: previewUrl
           ? `<img src="${previewUrl}" alt="${sk.name}" class="rr-item-img" />`
           : `<div class="rr-skin-dot" style="background:${sk.accent}"></div>`,
         name: sk.name,
         desc: sk.desc,
-        foot: `<button type="button" class="rr-btn-small-gold">${isSelected ? '<span>✓ Equipped</span>' : '<span>Equip</span>'}</button>`,
+        foot: locked
+          ? `<span class="rr-relic-status">${SVG_ICONS.lock}${sk.unlockHint ?? ''}</span>`
+          : `<button type="button" class="rr-btn-small-gold">${isSelected ? '<span>✓ Equipped</span>' : '<span>Equip</span>'}</button>`,
       });
+      if (locked) {
+        skinGrid.appendChild(box);
+        return;
+      }
       box.addEventListener('click', () => {
         void gameController.selectSkin(sk.id);
         this.openCollectionModal('skins');
@@ -2313,16 +2563,18 @@ export class GameUI {
     this.modalContainer.appendChild(card);
   }
 
-  /** Daily relay info or player-made chamber credits, shown in the briefing. */
-  /** The clone power or hazard this chamber introduces. */
+  /** The clone powers or hazards this chamber introduces. */
   private renderTeachHtml(level: LevelDef): string {
-    if (!level.teaches) return '';
-    const lesson = MECHANIC_LESSONS[level.teaches];
-    return `
+    return (level.teaches ?? [])
+      .map((id) => {
+        const lesson = MECHANIC_LESSONS[id];
+        return `
       <div class="rr-context-box teach">
         <div class="rr-context-head">${SVG_ICONS.bulb}<strong>New · ${escapeHtml(lesson.title)}</strong></div>
         <p>${escapeHtml(lesson.body)}</p>
       </div>`;
+      })
+      .join('');
   }
 
   /** Boss chambers: who you face and how they bend your clones. */

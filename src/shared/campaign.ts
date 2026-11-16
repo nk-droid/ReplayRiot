@@ -1,0 +1,256 @@
+import { THE_LAST_ECHO } from './bosses';
+import type { LevelDef, PlatformDef, Point } from './levels';
+
+/**
+ * Campaign chambers. Each one is a plain LevelDef; geometry is in world
+ * px (a screen is 960 × 540, wider chambers scroll).
+ */
+
+const BOTTOM = 540;
+
+/** A stone block from y down to the bottom of the world (or a set height). */
+const block = (
+  id: string,
+  x: number,
+  y: number,
+  width: number,
+  height = BOTTOM - y
+): PlatformDef => ({ id, x, y, width, height, style: 'stone' });
+
+const ledge = (
+  id: string,
+  x: number,
+  y: number,
+  width: number
+): PlatformDef => ({ id, x, y, width, height: 24, style: 'ledge' });
+
+const spawnOn = (x: number, floorY: number): Point => ({ x, y: floorY - 38 });
+
+/**
+ * Stage 9 · The Celestial Observatory. Tripwires fire gargoyles; the
+ * ladder volley sticks in wood for 4 s, so a clone has to trip it while you
+ * wait below; an arrow drops the drawbridge; the sentinel has to eat a
+ * clone right before you cross.
+ */
+export const CELESTIAL_OBSERVATORY: LevelDef = {
+  id: 'starlight-observatory',
+  dayLabel: 'Lv 9 • Observatory',
+  title: 'The Celestial Observatory',
+  subtitle:
+    'Tripwires fire the gargoyles. Their arrows build a ladder, but only for a moment.',
+  bgKey: 'bg-starlight-observatory',
+  bgAssetUrl: 'assets/backgrounds/starlight-observatory.jpg',
+  width: 2880,
+  maxClones: 2,
+  parAttempts: 3,
+  parTimeMs: 27000,
+  parMoves: 20,
+  rewardRelicId: 'astral-compass',
+  teaches: ['tripwire', 'arrow-steps', 'sentinel-feed'],
+  spawn: spawnOn(60, 420),
+  platforms: [
+    // Screen 1: the corridor, with the ladder wire at the bottom of a pit
+    // too deep to climb out of (whoever trips it stays there).
+    block('ob-floor1', 25, 420, 235),
+    block('ob-wire-pit', 260, 530, 80, 10),
+    block('ob-floor1b', 340, 420, 620),
+    // Screen 2: the ladder gallery and the chasm's near side.
+    block('ob-floor2', 960, 340, 540),
+    block('ob-column-left', 1000, 60, 40, 220),
+    block('ob-column-right', 1300, 60, 40, 230),
+    block('ob-bridge-mount', 1420, 20, 40, 60),
+    ledge('ob-key-ledge', 1104, 110, 100),
+    // Screen 3: far side, sentinel walkway, exit.
+    block('ob-floor3', 1800, 340, 300),
+    block('ob-walkway', 2100, 340, 500, 40),
+    block('ob-ceiling', 2100, 240, 500, 40),
+    block('ob-exit', 2600, 340, 255),
+  ],
+  switches: [],
+  lasers: [],
+  spikes: [],
+  crates: [],
+  sentinels: [
+    {
+      id: 'ob-sentinel',
+      x: 2350,
+      y: 314,
+      minX: 2150,
+      maxX: 2550,
+      speed: 110,
+      radius: 22,
+    },
+  ],
+  key: { id: 'ob-key', x: 1154, y: 86 },
+  tripwires: [
+    {
+      id: 'ob-wire-ladder',
+      x1: 266,
+      x2: 334,
+      y: 520,
+      trapIds: ['ob-gargoyle-low', 'ob-gargoyle-mid', 'ob-gargoyle-high'],
+    },
+    {
+      id: 'ob-wire-corridor',
+      x1: 560,
+      x2: 600,
+      y: 410,
+      trapIds: ['ob-gargoyle-corridor'],
+    },
+    {
+      id: 'ob-wire-bridge',
+      x1: 1400,
+      x2: 1440,
+      y: 330,
+      trapIds: ['ob-gargoyle-bridge'],
+    },
+  ],
+  arrowTraps: [
+    { id: 'ob-gargoyle-corridor', x: 940, y: 395, dir: -1 },
+    { id: 'ob-gargoyle-low', x: 1290, y: 260, dir: -1 },
+    { id: 'ob-gargoyle-mid', x: 1290, y: 210, dir: -1 },
+    { id: 'ob-gargoyle-high', x: 1290, y: 160, dir: -1 },
+    { id: 'ob-gargoyle-bridge', x: 1460, y: 60, dir: 1 },
+  ],
+  panels: [
+    { id: 'ob-panel-corridor', x: 25, y: 330, width: 20, height: 90 },
+    {
+      id: 'ob-panel-ladder',
+      x: 1040,
+      y: 140,
+      width: 24,
+      height: 140,
+      stuckTicks: 240,
+    },
+  ],
+  drawbridges: [
+    {
+      id: 'ob-drawbridge',
+      hingeX: 1800,
+      y: 340,
+      length: 300,
+      side: -1,
+      anchor: { x: 1720, y: 78 },
+    },
+  ],
+  exit: {
+    x: 2760,
+    y: 340,
+    width: 68,
+    height: 86,
+    requiredSwitchIds: [],
+    requiresKey: true,
+  },
+  hints: [
+    'Jump over tripwires, unless you want the trap to fire.',
+    'The arrow ladder only lasts a few seconds. Have a clone trip it while you wait below.',
+  ],
+};
+
+/**
+ * Stage 150 · The Last Echo (plans/campaign/stages/stage_150.md). Two
+ * screens wide and two tall: the Hall of the Overwritten above (phases 1
+ * and 2) and the Undertime Sea below (phase 3). Each phase is committed on
+ * its own; the boss's rules live in `lastEcho.ts`.
+ */
+export const THE_LAST_ECHO_CHAMBER: LevelDef = {
+  id: 'the-last-echo',
+  dayLabel: 'Lv 150 • The Undertime',
+  title: 'The Last Echo',
+  subtitle: 'Everything you overwrote is still here.',
+  bgKey: 'bg-last-echo-hall',
+  bgAssetUrl: 'assets/backgrounds/the-last-echo-hall.jpg',
+  width: 1920,
+  height: 1080,
+  maxClones: 2,
+  parAttempts: 20,
+  parTimeMs: 50000,
+  parMoves: 95,
+  rewardRelicId: 'sovereign-crown',
+  rewardSkinId: 'crowned-sovereign',
+  teaches: ['counterfeit', 'undertow', 'purifying-echo'],
+  // Drawn near the sheet's native size so the art stays crisp: it floats
+  // behind the hall with the hourglass in its chest.
+  boss: { boss: THE_LAST_ECHO, x: 960, y: 420, height: 220 },
+  lastEcho: true,
+  spawn: spawnOn(80, 480),
+  segments: [
+    { id: 'what-you-kept', spawn: spawnOn(80, 480), maxClones: 2 },
+    { id: 'what-you-threw-away', spawn: spawnOn(80, 480), maxClones: 2 },
+    {
+      id: 'the-last-echo',
+      spawn: spawnOn(80, 880),
+      maxClones: 1,
+      backdrop: {
+        key: 'bg-last-echo-sea',
+        url: 'assets/backgrounds/the-last-echo-sea.jpg',
+      },
+    },
+  ],
+  quiver: { stun: 5, resonance: 2 },
+  platforms: [
+    // Upper half: the glass floor of the Hall of the Overwritten, a stair
+    // of floating ledges up each side to the hourglass's height, and the
+    // two plinths beside the colossus that its hands rest on.
+    block('le-floor', 20, 480, 1880, 60),
+    ledge('lg-l1', 220, 410, 120),
+    ledge('lg-l2', 400, 330, 140),
+    ledge('lg-r2', 1380, 330, 140),
+    ledge('lg-r1', 1580, 410, 120),
+    block('pl-l', 660, 420, 120, 60),
+    block('pl-r', 1140, 420, 120, 60),
+    // Lower half: the west shore, three stones, the isle and the far shore.
+    block('sh-l', 20, 880, 220, 200),
+    block('s1', 360, 880, 80, 60),
+    block('s2', 560, 880, 80, 60),
+    block('s3', 760, 880, 40, 60),
+    block('isle', 880, 880, 160, 200),
+    block('sh-r', 1600, 880, 300, 200),
+  ],
+  switches: [],
+  lasers: [],
+  spikes: [],
+  crates: [],
+  sentinels: [],
+  key: null,
+  bells: [
+    { id: 'bell-a', x: 400, y: 760, radius: 160 },
+    { id: 'bell-b', x: 780, y: 760, radius: 160 },
+  ],
+  targets: [{ id: 'tg-lamp', x: 100, y: 760, ticks: 240 }],
+  lamps: [
+    {
+      id: 'lamp-sea',
+      x: 600,
+      y: 600,
+      length: 340,
+      halfWidthRatio: 0.21,
+      aimY: 900,
+      sweep: { fromX: 380, toX: 820, periodTicks: 360 },
+      targetId: 'tg-lamp',
+    },
+  ],
+  water: [
+    { id: 'sea', x: 240, y: 940, width: 1680, height: 140, lethal: 'timesand' },
+  ],
+  // No door: each phase ends when its four seals break.
+  exit: {
+    x: 960,
+    y: 880,
+    width: 68,
+    height: 86,
+    requiredSwitchIds: [],
+    requiresKey: false,
+  },
+  hints: [
+    'Phase 1: the Grasp locks onto your echo nearest the hourglass. Step away before it lands and it crushes the copy walking 2 s behind.',
+    'Phase 2: when a hand seizes your corrupted echo, hit it with Resonance (Q to swap, F to fire) and the hand burns.',
+    'Phase 3: the Undertow stalls your echo on the stones. Free it fast so it reaches the core while it breathes.',
+  ],
+};
+
+/** The campaign, in play order. */
+export const CAMPAIGN_CHAMBERS: LevelDef[] = [
+  CELESTIAL_OBSERVATORY,
+  THE_LAST_ECHO_CHAMBER,
+];

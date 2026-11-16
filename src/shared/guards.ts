@@ -1,4 +1,4 @@
-import type { GhostKeyframe, GhostRun } from './api';
+import type { GhostKeyframe, GhostRun, SegmentRun } from './api';
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -102,6 +102,34 @@ export const parseGhostRuns = (
     const run = parseGhostRun(item, maxTicks);
     if (!run) return null;
     out.push(run);
+  }
+  return out;
+};
+
+/** Multi-phase runs (stage 150): every phase's clones, inputs and shade. */
+export const parseSegmentRuns = (
+  raw: unknown,
+  maxClonesFor: (segment: number) => number,
+  maxPhases: number,
+  maxTicks: number
+): SegmentRun[] | null => {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > maxPhases) {
+    return null;
+  }
+  const out: SegmentRun[] = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    const item: unknown = raw[i];
+    if (!isRecord(item)) return null;
+    const ghostRuns = parseGhostRuns(item.ghostRuns, maxClonesFor(i), maxTicks);
+    const winningInputs = parseInputs(item.winningInputs, maxTicks);
+    if (!ghostRuns || !winningInputs) return null;
+    const part: SegmentRun = { ghostRuns, winningInputs };
+    if (item.shadeInputs !== undefined) {
+      const shade = parseInputs(item.shadeInputs, maxTicks);
+      if (!shade) return null;
+      part.shadeInputs = shade;
+    }
+    out.push(part);
   }
   return out;
 };

@@ -1,4 +1,5 @@
 import { Scene } from 'phaser';
+import { LAST_ECHO_SHEETS } from '../../shared/bosses';
 import { campaignBosses } from '../../shared/levels';
 import { reportDownloadProgress } from '../ui/LoadingScreen';
 
@@ -12,7 +13,17 @@ export class Boot extends Scene {
     // Only bosses that actually appear in a chamber are downloaded.
     for (const boss of campaignBosses()) {
       this.load.image(`raw-boss-${boss.id}`, boss.sheetUrl);
+      // The Last Echo also brings its hands, its core and its effects.
+      if (boss.power.kind === 'last-echo') {
+        for (const sheet of LAST_ECHO_SHEETS) {
+          this.load.image(`raw-boss-${sheet.id}`, sheet.url);
+        }
+      }
     }
+    this.load.image(
+      'raw-skin-crowned-sovereign',
+      'assets/sprites/skin-crowned-sovereign-sheet.jpg'
+    );
     this.load.image(
       'clocktower-bg',
       'assets/backgrounds/moonlit-courtyard.png'
@@ -44,6 +55,15 @@ export class Boot extends Scene {
       'bg-sovereign-throne',
       'assets/backgrounds/sovereign-throne.jpg'
     );
+    // Stage 150: the Hall of the Overwritten and the Undertime Sea.
+    this.load.image(
+      'bg-last-echo-hall',
+      'assets/backgrounds/the-last-echo-hall.jpg'
+    );
+    this.load.image(
+      'bg-last-echo-sea',
+      'assets/backgrounds/the-last-echo-sea.jpg'
+    );
     this.load.image('relic-hourglass', 'assets/ui/relic-hourglass.png');
     this.load.image('raw-hero-sheet', 'assets/sprites/hero-sheet.jpg');
     this.load.image(
@@ -69,6 +89,11 @@ export class Boot extends Scene {
     this.load.image(
       'raw-master-asset-sheet',
       'assets/sprites/master-asset-sheet.jpg'
+    );
+    // Gargoyles, arrows and wooden panels (and the rest of the artifacts).
+    this.load.image(
+      'raw-artifacts-sheet',
+      'assets/sprites/artifacts-sheet.jpg'
     );
   }
 

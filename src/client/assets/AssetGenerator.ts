@@ -1,5 +1,6 @@
 import type * as Phaser from 'phaser';
 import type { RelicId, SkinId } from '../../shared/api';
+import { LAST_ECHO_SHEETS } from '../../shared/bosses';
 import { campaignBosses } from '../../shared/levels';
 
 export type CharacterVariant = SkinId | 'ghost-cyan' | 'ghost-purple';
@@ -630,6 +631,23 @@ const extractAnimationFrames = (
   };
 };
 
+/**
+ * The Last Echo's extra 4×4 sheets (hands, core, effects): cut like a boss
+ * sheet into `boss-<sheet id>-f<n>`, without the rim-light glows.
+ */
+const cutLastEchoSheets = (scene: Phaser.Scene): void => {
+  for (const sheet of LAST_ECHO_SHEETS) {
+    const src = getSourceImageElement(scene, `raw-boss-${sheet.id}`);
+    if (!src) continue;
+    const { frames, meta } = extractAnimationFrames(src, 4, 4);
+    bossFrameMeta[sheet.id] = meta;
+    frames.forEach((frame, i) => {
+      const key = `boss-${sheet.id}-f${i}`;
+      if (!scene.textures.exists(key)) scene.textures.addCanvas(key, frame);
+    });
+  }
+};
+
 export type TextureStep = {
   label: string;
   run: () => void;
@@ -639,6 +657,103 @@ export type TextureStep = {
  * Sprite processing (chroma-keying sheets into high-res frames) split into
  * steps so the loading screen can repaint between them instead of freezing.
  */
+/** Layout of `assets/sprites/artifacts-sheet.jpg`: 15 rows × 6 frames. */
+const ARTIFACT_COLS = 6;
+const ARTIFACT_ROWS = 15;
+
+/** Artifact frames used in chambers: texture key → [row, col] (0-based). */
+const ARTIFACT_FRAMES: Record<string, [number, number]> = {
+  'art-gargoyle-idle': [14, 0],
+  'art-gargoyle-fire': [14, 1],
+  'art-arrow': [14, 2],
+  'art-arrow-stuck': [14, 3],
+  'art-panel': [14, 4],
+  'art-arrow-snapped': [14, 5],
+};
+
+/**
+ * Generated sheets don't keep rows exactly on the grid: art can start a
+ * little above its row line. Moves a row line (`lineY`) to the nearest
+ * all-green band within reach, so each cell gets all of its own art and
+ * none of its neighbour's. Returns null when no clean band is near.
+ */
+const snapRowLine = (
+  src: HTMLImageElement | HTMLCanvasElement,
+  sx: number,
+  w: number,
+  lineY: number,
+  reach: number
+): number | null => {
+  const top = Math.max(0, Math.round(lineY - reach));
+  const bottom = Math.min(src.height, Math.round(lineY + reach));
+  const h = bottom - top;
+  if (h <= 0 || w <= 0) return null;
+  const probe = document.createElement('canvas');
+  probe.width = w;
+  probe.height = h;
+  const ctx = probe.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(src, sx, top, w, h, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h).data;
+  const rowIsGreen = (y: number): boolean => {
+    for (let x = 0; x < w; x += 1) {
+      const i = (y * w + x) * 4;
+      const r = data[i] ?? 0;
+      const g = data[i + 1] ?? 0;
+      const b = data[i + 2] ?? 0;
+      if (!(g > 150 && r < 120 && b < 120)) return false;
+    }
+    return true;
+  };
+  const at = Math.round(lineY) - top;
+  for (let d = 0; d <= reach; d += 1) {
+    if (at - d >= 0 && at - d < h && rowIsGreen(at - d)) return top + at - d;
+    if (at + d >= 0 && at + d < h && rowIsGreen(at + d)) return top + at + d;
+  }
+  return null;
+};
+
+/**
+ * Cuts one cell of a sprite sheet on #00FF00: a small inset skips any grid
+ * line, the row edges snap to the green gap between rows, the green is
+ * keyed out (edges despilled) and the art is trimmed.
+ */
+const cutSheetCell = (
+  src: HTMLImageElement | HTMLCanvasElement,
+  cols: number,
+  rows: number,
+  row: number,
+  col: number
+): HTMLCanvasElement => {
+  const cellW = src.width / cols;
+  const cellH = src.height / rows;
+  const inset = Math.round(Math.min(cellW, cellH) * 0.02);
+  const sx = Math.round(col * cellW) + inset;
+  const w = Math.round(cellW) - inset * 2;
+  const reach = Math.round(cellH * 0.25);
+  const topLine = row * cellH;
+  const bottomLine = (row + 1) * cellH;
+  const sy =
+    row === 0
+      ? inset
+      : (snapRowLine(src, sx, w, topLine, reach) ??
+        Math.round(topLine) + inset);
+  const ey =
+    row === rows - 1
+      ? src.height - inset
+      : (snapRowLine(src, sx, w, bottomLine, reach) ??
+        Math.round(bottomLine) - inset);
+  const h = Math.max(1, ey - sy);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return canvas;
+  ctx.drawImage(src, sx, sy, w, h, 0, 0, w, h);
+  chromaKeyGreenCanvas(ctx, w, h, true);
+  return trimCanvas(canvas);
+};
+
 export const createTextureSteps = (scene: Phaser.Scene): TextureStep[] => {
   const heroSheet = getSourceImageElement(scene, 'raw-hero-sheet');
   const skinsSheet = getSourceImageElement(scene, 'raw-skins-ghosts-sheet');
@@ -651,7 +766,22 @@ export const createTextureSteps = (scene: Phaser.Scene): TextureStep[] => {
   const sidePropsSheet = getSourceImageElement(scene, 'raw-side-props-sheet');
   const masterSheet = getSourceImageElement(scene, 'raw-master-asset-sheet');
 
+  const artifactsSheet = getSourceImageElement(scene, 'raw-artifacts-sheet');
+
   return [
+    {
+      label: 'Artifacts',
+      run: () => {
+        if (!artifactsSheet) return;
+        for (const [key, [row, col]] of Object.entries(ARTIFACT_FRAMES)) {
+          if (scene.textures.exists(key)) continue;
+          scene.textures.addCanvas(
+            key,
+            cutSheetCell(artifactsSheet, ARTIFACT_COLS, ARTIFACT_ROWS, row, col)
+          );
+        }
+      },
+    },
     {
       label: 'Bosses',
       run: () => {
@@ -687,6 +817,7 @@ export const createTextureSteps = (scene: Phaser.Scene): TextureStep[] => {
           });
           const idle = frames[0];
           if (idle) bossPreviewDataUrls[boss.id] = trimCanvas(idle).toDataURL();
+          if (boss.power.kind === 'last-echo') cutLastEchoSheets(scene);
         }
       },
     },
@@ -999,6 +1130,21 @@ export const createTextureSteps = (scene: Phaser.Scene): TextureStep[] => {
                 runCanvas: voidKnightRunCanvas,
               },
             ];
+            // Reward skin (stage 150): idle, run, run, jump like the hero sheet.
+            const sovereignSheet = getSourceImageElement(
+              scene,
+              'raw-skin-crowned-sovereign'
+            );
+            if (sovereignSheet) {
+              const idle = extractQuadrantCanvas(sovereignSheet, 0, 0, false);
+              const run = extractQuadrantCanvas(sovereignSheet, 1, 0, false);
+              skinPreviewDataUrls['crowned-sovereign'] = idle.toDataURL();
+              skinMap.push({
+                id: 'crowned-sovereign',
+                idleCanvas: idle,
+                runCanvas: run,
+              });
+            }
 
             for (const sk of skinMap) {
               registerHighResTexture(

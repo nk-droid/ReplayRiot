@@ -6,6 +6,12 @@ export const INPUT_NONE = 0;
 export const INPUT_LEFT = 1;
 export const INPUT_RIGHT = 2;
 export const INPUT_JUMP = 4;
+/** Bow: tap to loose a level shot, hold 15+ ticks and release for 45° up. */
+export const INPUT_FIRE = 8;
+/** Bow: cycle the nocked arrow type (Stun ↔ Resonance). */
+export const INPUT_SWAP = 16;
+/** Movement bits only (counterfeits and shades copy movement, never tools). */
+export const INPUT_MOVE_MASK = INPUT_LEFT | INPUT_RIGHT | INPUT_JUMP;
 
 export type GhostKeyframe = {
   tick: number;
@@ -27,7 +33,21 @@ export type GhostRun = {
 };
 
 export type SkinId =
-  'hooded-runner' | 'cyber-cat' | 'chrono-mage' | 'void-knight';
+  | 'hooded-runner'
+  | 'cyber-cat'
+  | 'chrono-mage'
+  | 'void-knight'
+  | 'crowned-sovereign';
+
+/**
+ * One committed phase of a multi-phase chamber (stage 150): the clones and
+ * runner inputs that cleared it, plus the shade that hunted the runner.
+ */
+export type SegmentRun = {
+  ghostRuns: GhostRun[];
+  winningInputs: number[];
+  shadeInputs?: number[];
+};
 
 export type RelicId =
   | 'echo-hourglass'
@@ -74,6 +94,8 @@ export type LeaderboardEntry = {
   skinId: SkinId;
   ghostRuns: GhostRun[];
   winningInputs: number[];
+  /** Multi-phase chambers: every committed phase (the last one is also ghostRuns/winningInputs). */
+  segments?: SegmentRun[];
 };
 
 export type CommunityGhost = {

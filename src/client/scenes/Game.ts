@@ -4,11 +4,16 @@ import { INPUT_NONE } from '../../shared/api';
 import {
   ACTOR_HEIGHT,
   ACTOR_WIDTH,
+  ARROW_SPEED,
+  ARROW_STEP_WIDTH,
   buildGhostRunFromState,
   calculateStars,
   createInitialSimulation,
   CRUMBLE_DELAY_TICKS,
   CRUMBLE_RESPAWN_TICKS,
+  DRAWBRIDGE_FALL_TICKS,
+  DRAWBRIDGE_THICKNESS,
+  drawbridgeDeck,
   DT,
   isActorOnSwitch,
   isPlatformSolid,
@@ -17,6 +22,7 @@ import {
   SENTINEL_STUN_TICKS,
   stepSimulation,
   switchWeight,
+  TICK_RATE,
   ticksToMs,
   type ActorState,
   type CloneFate,
@@ -29,7 +35,16 @@ import {
   EDITOR_ROWS,
   laserFloorRow,
 } from '../../shared/editor';
-import { WORLD_HEIGHT, WORLD_WIDTH, type LevelDef } from '../../shared/levels';
+import {
+  levelWidth,
+  segmentSpawn,
+  WORLD_HEIGHT,
+  WORLD_WIDTH,
+  type ArrowTrapDef,
+  type DrawbridgeDef,
+  type LevelDef,
+  type TripwireDef,
+} from '../../shared/levels';
 import { canRecordInTutorial } from '../../shared/tutorial';
 import {
   clientToGame,
@@ -44,6 +59,12 @@ import {
 } from '../assets/AssetGenerator';
 import { soundManager } from '../audio/SoundManager';
 import { BossStage } from './BossStage';
+import { LastEchoStage } from './LastEchoStage';
+import {
+  CORE,
+  LAST_ECHO_PHASE_NAMES,
+  LAST_ECHO_PHASE_RULES,
+} from '../../shared/lastEcho';
 import { gameController } from '../state/GameController';
 import type { GameUI } from '../ui/GameUI';
 
@@ -65,6 +86,9 @@ type AmbientMote = {
   color: number;
   phase: number;
 };
+
+/** Part of the chamber the camera keeps in view until `untilTick`. */
+type ActionFocus = { minX: number; maxX: number; untilTick: number };
 
 /** Expanding ring where a clone just pressed a switch. */
 type AssistRing = {
@@ -93,7 +117,7 @@ let sharedGameUiInstance: GameUI | null = null;
  */
 /** Runner x limits enforced by the engine (it can never go past these). */
 const RUNNER_MIN_X = 32;
-const RUNNER_MAX_X = WORLD_WIDTH - 32;
+const RUNNER_EDGE = 32;
 
 type LevelFrame = { left: number; right: number; bottom: number };
 
@@ -103,22 +127,51 @@ type LevelFrame = { left: number; right: number; bottom: number };
  * the full 960x540 world puts the walls on the screen's left/right edges
  * and the floor on the bottom edge, without hiding anything reachable.
  */
-const levelFrame = (level: LevelDef): LevelFrame => {
-  const plats = level.platforms;
+/**
+ * Multi-phase chambers (stage 150) stack their phases in 540px bands, one
+ * above the other; a phase is framed on its own band (null otherwise).
+ */
+const levelBand = (
+  level: LevelDef,
+  segment: number
+): { top: number; bottom: number } | null => {
+  if (!level.segments) return null;
+  const top =
+    Math.floor(segmentSpawn(level, segment).y / WORLD_HEIGHT) * WORLD_HEIGHT;
+  return { top, bottom: top + WORLD_HEIGHT };
+};
+
+const levelFrame = (level: LevelDef, segment = 0): LevelFrame => {
+  const band = levelBand(level, segment);
+  const plats = band
+    ? level.platforms.filter((p) => p.y >= band.top && p.y < band.bottom)
+    : level.platforms;
+  const width = levelWidth(level);
   const left = Math.min(RUNNER_MIN_X, ...plats.map((p) => p.x));
-  const right = Math.max(RUNNER_MAX_X, ...plats.map((p) => p.x + p.width));
-  const bottom = Math.min(
-    WORLD_HEIGHT,
-    Math.max(480, ...plats.map((p) => p.y + p.height))
+  const right = Math.max(
+    width - RUNNER_EDGE,
+    ...plats.map((p) => p.x + p.width)
   );
+  const bottom = band
+    ? Math.min(
+        band.bottom,
+        Math.max(band.top + 480, ...plats.map((p) => p.y + p.height))
+      )
+    : Math.min(
+        WORLD_HEIGHT,
+        Math.max(480, ...plats.map((p) => p.y + p.height))
+      );
   return {
     left: Math.max(0, left),
-    right: Math.min(WORLD_WIDTH, right),
+    right: Math.min(width, right),
     bottom,
   };
 };
 
-const levelGuardTop = (level: LevelDef): number => {
+const levelGuardTop = (level: LevelDef, segment = 0): number => {
+  // A phase band is shown whole (the boss towers over the hall).
+  const band = levelBand(level, segment);
+  if (band) return band.top;
   const tops = [
     level.spawn.y - 20,
     level.exit.y - 125,
@@ -135,13 +188,48 @@ const STONE_TINT = 0x8f8a9e;
 const CRUMBLE_COLOR = 0xffa45c;
 /**
  * The character art stands taller than the 38px hitbox, so whoever rides a
- * clone is drawn this much higher to sit on its hood instead of inside it.
+ * clone is drawn higher to stand on its hood instead of inside it. The lift
+ * is measured from the art (see `rideStep`); this is the fallback.
  */
 const RIDE_LIFT = 13;
+/** Characters are drawn this size (world px), feet at the bottom edge. */
+const CHARACTER_SIZE = 64;
+/** The sprite's bottom edge sits this far below the hitbox's feet. */
+const CHARACTER_FOOT_DROP = 3;
 
 /** Where a run of a clone of this colour is drawn (cyan / purple / relay gold). */
 const cloneColor = (idx: number, relaySlot: number): number =>
   idx === relaySlot ? RELAY_TINT : idx % 2 === 0 ? 0x00f5ff : 0xc77dff;
+
+/** Each tripwire and the gargoyles it fires share a colour pip. */
+const WIRE_COLORS = [0xffbe0b, 0xff2a85, 0x00f5d4, 0xc77dff];
+
+/**
+ * Gargoyle art (artifacts sheet): the mouth sits this far (source px) from
+ * the frame's top-left in both the idle and firing frames, so swapping
+ * frames keeps the arrow leaving the same spot.
+ */
+const GARGOYLE_MOUTH = { x: 154, y: 118 };
+const GARGOYLE_HEIGHT = 44;
+/** How long the firing frame shows after a gargoyle shoots. */
+const GARGOYLE_FIRE_TICKS = 16;
+/** Where the arrowhead enters the wood in the stuck-arrow art (0–1). */
+const STUCK_ARROW_TIP = 0.82;
+const STUCK_ARROW_WIDTH = 54;
+const ARROW_SPRITE_WIDTH = 50;
+/** The collected key at the runner's hip (offsets from the sprite's feet). */
+const CARRIED_KEY_SIZE = 20;
+const CARRIED_KEY_OFFSET = { x: 7, y: 17 };
+const CARRIED_KEY_ANGLE = 100;
+/** Wide chambers: how far ahead of the runner the camera looks. */
+const CAMERA_LOOK_AHEAD = 140;
+/** Showing a tripwire's action: room around it, and around the runner. */
+const ACTION_MARGIN = 70;
+const RUNNER_MARGIN = 60;
+/** The camera zooms out at most this far (screens wide) to show an action. */
+const MAX_ACTION_ZOOM_OUT = 2;
+/** The action stays framed this long after it's over. */
+const ACTION_HOLD_TICKS = 50;
 
 const switchColorHex = (color: string | undefined): number =>
   color === 'cyan' ? 0x00f5d4 : color === 'magenta' ? 0xff2a85 : 0xffbe0b;
@@ -175,6 +263,8 @@ export class Game extends Scene {
   private crumbleSprites: Map<string, Phaser.GameObjects.Image> = new Map();
   /** Clone fates already shown, so each death plays its effect once. */
   private shownFates: CloneFate[] = [];
+  /** Art extent per character texture (see `characterArtBounds`). */
+  private artBounds = new Map<string, { top: number; bottom: number } | null>();
   /** Current (smoothed) rider lift per sprite. */
   private spriteLift = new Map<Phaser.GameObjects.Image, number>();
   private frameDtSec = 0;
@@ -190,7 +280,9 @@ export class Game extends Scene {
   private keySprite: Phaser.GameObjects.Image | null = null;
   /** Boss chambers: the boss on stage behind the level. */
   private bossStage: BossStage | null = null;
-  /** The boss title card plays once per visit to a boss chamber. */
+  /** Stage 150: hourglass, hands, core, counterfeits, shade, arrows… */
+  private lastEchoStage: LastEchoStage | null = null;
+  /** The boss title card plays once per visit to a boss chamber (and once per phase). */
   private bossIntroShownFor: string | null = null;
   private bossIntroUntil = 0;
 
@@ -206,6 +298,42 @@ export class Game extends Scene {
   private assistLabels: Phaser.GameObjects.Text[] = [];
   private ambientMotes: AmbientMote[] = [];
 
+  /**
+   * Wide chambers frame one screen and the camera follows the runner
+   * (null when the whole chamber fits on screen).
+   */
+  private scroll: {
+    viewWidth: number;
+    minCenter: number;
+    maxCenter: number;
+  } | null = null;
+  private camCenterX = WORLD_WIDTH / 2;
+  private camCenterY = WORLD_HEIGHT / 2;
+  private lookAhead = 0;
+  /**
+   * Stretches of the chamber where a tripwire's gargoyles are acting (the
+   * gargoyles, the arrows' flight and what they hit, a falling bridge). The
+   * camera widens to keep these and the runner in view until they're done.
+   */
+  private actionFocus: ActionFocus[] = [];
+  /** How far the camera is zoomed out to show an action (1 = one screen). */
+  private camZoomOut = 1;
+  /** Zoom that frames one screen of the chamber. */
+  private baseZoom = 1;
+
+  // Tripwires, gargoyles, arrows, panels and drawbridges
+  private panelSprites: Phaser.GameObjects.Image[] = [];
+  private gargoyleSprites = new Map<string, Phaser.GameObjects.Image>();
+  private arrowSprites = new Map<number, Phaser.GameObjects.Image>();
+  private stuckArrowSprites = new Map<number, Phaser.GameObjects.Image>();
+  private drawbridgeSprites = new Map<string, Phaser.GameObjects.Image>();
+  /** Short-lived props (snapped and falling arrows), cleared on reset. */
+  private debrisSprites: Phaser.GameObjects.Image[] = [];
+  /** When each tripwire was last tripped (performance.now()), for the twang. */
+  private wireTwangAt = new Map<string, number>();
+  /** Volleys fire, stick and snap together: one sound per tick each. */
+  private arrowSoundTick = { fire: -1, stick: -1, snap: -1 };
+
   // Keyboard keys
   private keyLeft: Phaser.Input.Keyboard.Key | null = null;
   private keyRight: Phaser.Input.Keyboard.Key | null = null;
@@ -214,6 +342,9 @@ export class Game extends Scene {
   private keyD: Phaser.Input.Keyboard.Key | null = null;
   private keyW: Phaser.Input.Keyboard.Key | null = null;
   private keySpace: Phaser.Input.Keyboard.Key | null = null;
+  /** The Meridian Bow (chambers with a quiver): F fires, Q swaps arrows. */
+  private keyFire: Phaser.Input.Keyboard.Key | null = null;
+  private keySwap: Phaser.Input.Keyboard.Key | null = null;
 
   constructor() {
     super('Game');
@@ -338,6 +469,12 @@ export class Game extends Scene {
       this.keySpace = this.input.keyboard.addKey(
         Phaser.Input.Keyboard.KeyCodes.SPACE
       );
+      this.keyFire = this.input.keyboard.addKey(
+        Phaser.Input.Keyboard.KeyCodes.F
+      );
+      this.keySwap = this.input.keyboard.addKey(
+        Phaser.Input.Keyboard.KeyCodes.Q
+      );
 
       this.input.keyboard.on('keydown-R', () => {
         if (
@@ -441,6 +578,30 @@ export class Game extends Scene {
       this.bossStage.destroy();
       this.bossStage = null;
     }
+    if (this.lastEchoStage) {
+      this.lastEchoStage.destroy();
+      this.lastEchoStage = null;
+    }
+
+    for (const img of this.panelSprites) img.destroy();
+    this.panelSprites = [];
+    const spriteMaps: Array<Map<unknown, Phaser.GameObjects.Image>> = [
+      this.gargoyleSprites,
+      this.arrowSprites,
+      this.stuckArrowSprites,
+      this.drawbridgeSprites,
+    ];
+    for (const map of spriteMaps) {
+      for (const img of map.values()) img.destroy();
+      map.clear();
+    }
+    for (const img of this.debrisSprites) {
+      this.tweens.killTweensOf(img);
+      img.destroy();
+    }
+    this.debrisSprites = [];
+    this.wireTwangAt.clear();
+    this.arrowSoundTick = { fire: -1, stick: -1, snap: -1 };
   }
 
   public resetLevelSimulation(): void {
@@ -462,21 +623,42 @@ export class Game extends Scene {
       ? gameController.replayGhostRuns
       : gameController.ghostRuns;
 
+    // Multi-phase chambers: the phase being played (replays show the last).
+    const phaseCount = gameController.currentLevel.segments?.length ?? 1;
+    const segment = gameController.isWatchingReplay
+      ? phaseCount - 1
+      : gameController.currentSegment;
+    const shadeInputs = gameController.isWatchingReplay
+      ? gameController.replayShadeInputs
+      : gameController.shadeInputs();
     this.sim = createInitialSimulation(
       gameController.currentLevel,
       activeGhosts,
-      gameController.profile.selectedSkin
+      gameController.profile.selectedSkin,
+      {
+        segment,
+        ...(shadeInputs ? { shadeInputs } : {}),
+      }
     );
 
     const { level } = this.sim;
+    this.actionFocus = [];
+    this.camZoomOut = 1;
     this.applyViewport(getStageLayout());
+    this.snapCamera();
 
     // 0. Switch parallax backdrop to match the current level's biome
     // (newer backdrops load on first visit instead of at boot).
     this.showBackdrop(level);
 
     // 1. Create High-DPI Painted Stone Platform & Walkway Slab Sprites (depth 10)
+    // (a multi-phase chamber shows only its phase's band: the hall's floor
+    // doesn't hang over the sea when the camera widens).
+    const band = levelBand(level, this.sim.segment);
     for (const plat of level.platforms) {
+      if (band && (plat.y >= band.bottom || plat.y + plat.height <= band.top)) {
+        continue;
+      }
       if (plat.style === 'bridge') {
         const isHorizontal = plat.width >= plat.height;
         const texKey = getOrCreatePlatformTexture(
@@ -513,12 +695,15 @@ export class Game extends Scene {
       if (plat.crumble) this.crumbleSprites.set(plat.id, pSprite);
     }
 
-    // 2. Create Painted Ornate Gothic Archway Exit Door (depth 12)
-    this.exitDoorSprite = this.add
-      .image(level.exit.x, level.exit.y + 3, 'prop-door-locked')
-      .setOrigin(0.5, 1)
-      .setDisplaySize(108, 118)
-      .setDepth(12);
+    // 2. Create Painted Ornate Gothic Archway Exit Door (depth 12). The
+    // Last Echo has no door: breaking its seals ends each phase.
+    if (!level.lastEcho) {
+      this.exitDoorSprite = this.add
+        .image(level.exit.x, level.exit.y + 3, 'prop-door-locked')
+        .setOrigin(0.5, 1)
+        .setDisplaySize(108, 118)
+        .setDepth(12);
+    }
 
     // 3. Create Flat Orthogonal 2D Pressure Switch Sprites (depth 13)
     this.switchSprites = level.switches.map((sw) => {
@@ -601,7 +786,7 @@ export class Game extends Scene {
       const sprite = this.add
         .image(0, 0, `char-${this.ghostVariant(idx, relaySlot)}-idle-0`)
         .setOrigin(0.5, 1)
-        .setDisplaySize(64, 64)
+        .setDisplaySize(CHARACTER_SIZE, CHARACTER_SIZE)
         .setDepth(16);
       if (idx === relaySlot) sprite.setTint(RELAY_TINT).setAlpha(0.82);
       return sprite;
@@ -614,7 +799,7 @@ export class Game extends Scene {
     this.playerSprite = this.add
       .image(0, 0, `char-${this.sim.player.skinId}-idle-0`)
       .setOrigin(0.5, 1)
-      .setDisplaySize(64, 64)
+      .setDisplaySize(CHARACTER_SIZE, CHARACTER_SIZE)
       .setDepth(20);
 
     // 9. Create Painted Spiky Sentinel Sprites (depth 18)
@@ -634,12 +819,15 @@ export class Game extends Scene {
     }
 
     // 11. Boss (depth 8–9): on stage behind the platforms, never in the way
+    // The Last Echo's choir towers over the hall in phases 1–2; in phase 3
+    // only its kneeling core is left (drawn by LastEchoStage).
     const boss = this.sim.level.boss;
-    if (boss && this.textures.exists(`boss-${boss.boss.id}-f0`)) {
+    const choirGone = Boolean(level.lastEcho) && this.sim.segment >= 2;
+    if (boss && !choirGone && this.textures.exists(`boss-${boss.boss.id}-f0`)) {
       this.bossStage = new BossStage(this, boss, () => this.worldTextScale());
       // First visit: the boss stays off stage until its entrance plays.
       if (
-        this.bossIntroShownFor !== this.sim.level.id &&
+        this.bossIntroShownFor !== this.introKey() &&
         gameController.mode === 'play' &&
         !gameController.isWatchingReplay
       ) {
@@ -647,12 +835,175 @@ export class Game extends Scene {
       }
     }
 
+    if (level.lastEcho) {
+      this.lastEchoStage = new LastEchoStage(
+        this,
+        level,
+        this.sim.segment,
+        () => this.worldTextScale()
+      );
+    }
+
+    // 12. Wooden panels, gargoyles and drawbridges (arrows come and go)
+    this.createArrowWorks(level);
+
     if (sharedGameUiInstance) {
       sharedGameUiInstance.refreshStaticHud();
       sharedGameUiInstance.updateLiveFrame(this.sim, 0);
     }
 
     this.renderWorldAndActors(0);
+  }
+
+  /** An artifact sprite at a set width or height, keeping its aspect. */
+  private addArt(
+    key: string,
+    x: number,
+    y: number,
+    size: { width: number } | { height: number },
+    depth: number
+  ): Phaser.GameObjects.Image | null {
+    if (!this.textures.exists(key)) return null;
+    const img = this.add.image(x, y, key).setDepth(depth);
+    const aspect = img.frame.width / Math.max(1, img.frame.height);
+    if ('width' in size) img.setDisplaySize(size.width, size.width / aspect);
+    else img.setDisplaySize(size.height * aspect, size.height);
+    return img;
+  }
+
+  private createArrowWorks(level: LevelDef): void {
+    // Wooden panels: the board art tiled down the panel.
+    for (const panel of level.panels ?? []) {
+      if (!this.textures.exists('art-panel')) break;
+      const frame = this.textures.getFrame('art-panel');
+      const aspect = frame.width / Math.max(1, frame.height);
+      const drawW = panel.width + 6;
+      const count = Math.max(1, Math.round(panel.height / (drawW / aspect)));
+      const tileH = panel.height / count;
+      for (let i = 0; i < count; i += 1) {
+        this.panelSprites.push(
+          this.add
+            .image(panel.x + panel.width / 2, panel.y + i * tileH, 'art-panel')
+            .setOrigin(0.5, 0)
+            .setDisplaySize(drawW, tileH + 1)
+            .setDepth(11)
+        );
+      }
+    }
+
+    for (const trap of level.arrowTraps ?? []) {
+      const img = this.addArt(
+        'art-gargoyle-idle',
+        trap.x,
+        trap.y,
+        { height: GARGOYLE_HEIGHT },
+        12
+      );
+      if (!img) break;
+      this.gargoyleSprites.set(trap.id, img);
+      this.setGargoyleFrame(img, trap, false);
+    }
+
+    for (const db of level.drawbridges ?? []) {
+      const img = this.add
+        .image(
+          db.hingeX,
+          db.y + DRAWBRIDGE_THICKNESS / 2,
+          this.drawbridgeTexture(db.length)
+        )
+        .setOrigin(db.side < 0 ? 1 : 0, 0.5)
+        .setDisplaySize(db.length, DRAWBRIDGE_THICKNESS + 4)
+        .setDepth(10);
+      this.drawbridgeSprites.set(db.id, img);
+    }
+  }
+
+  /**
+   * Idle or firing gargoyle. Both frames keep the mouth on the trap point;
+   * the art faces right, so left-facing traps are mirrored.
+   */
+  private setGargoyleFrame(
+    img: Phaser.GameObjects.Image,
+    trap: ArrowTrapDef,
+    firing: boolean
+  ): void {
+    const key =
+      firing && this.textures.exists('art-gargoyle-fire')
+        ? 'art-gargoyle-fire'
+        : 'art-gargoyle-idle';
+    if (img.texture.key !== key) img.setTexture(key);
+    const idle = this.textures.getFrame('art-gargoyle-idle');
+    img.setScale(GARGOYLE_HEIGHT / Math.max(1, idle.height));
+    const mouthX = Phaser.Math.Clamp(
+      GARGOYLE_MOUTH.x / Math.max(1, img.frame.width),
+      0,
+      1
+    );
+    const mouthY = Phaser.Math.Clamp(
+      GARGOYLE_MOUTH.y / Math.max(1, img.frame.height),
+      0,
+      1
+    );
+    img.setFlipX(trap.dir < 0);
+    img.setOrigin(trap.dir < 0 ? 1 - mouthX : mouthX, mouthY);
+  }
+
+  /** Plank deck for a drawbridge (drawn at 2x for sharpness). */
+  private drawbridgeTexture(length: number): string {
+    const len = Math.max(40, Math.round(length));
+    const key = `drawbridge-deck-${len}`;
+    if (this.textures.exists(key)) return key;
+    const k = 2;
+    const w = len * k;
+    const h = (DRAWBRIDGE_THICKNESS + 4) * k;
+    const tex = this.textures.createCanvas(key, w, h);
+    if (!tex) return key;
+    const ctx = tex.getContext();
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, '#a36a37');
+    grad.addColorStop(0.45, '#7d4b25');
+    grad.addColorStop(1, '#4a2912');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+    // Plank seams and grain
+    ctx.strokeStyle = 'rgba(32, 15, 5, 0.85)';
+    ctx.lineWidth = 2 * k;
+    for (let x = 24 * k; x < w - 6 * k; x += 24 * k) {
+      ctx.beginPath();
+      ctx.moveTo(x, 3 * k);
+      ctx.lineTo(x, h - 3 * k);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(255, 210, 150, 0.16)';
+    ctx.lineWidth = k;
+    for (let x = 8 * k; x < w; x += 24 * k) {
+      ctx.beginPath();
+      ctx.moveTo(x, 7 * k);
+      ctx.lineTo(x + 9 * k, 7 * k);
+      ctx.moveTo(x + 4 * k, h - 9 * k);
+      ctx.lineTo(x + 12 * k, h - 9 * k);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255, 220, 160, 0.35)';
+    ctx.fillRect(2 * k, 2 * k, w - 4 * k, 2 * k);
+    // Iron straps with rivets at both ends and the middle
+    for (const sx of [12 * k, w / 2, w - 12 * k]) {
+      ctx.fillStyle = '#3b3846';
+      ctx.fillRect(sx - 5 * k, 0, 10 * k, h);
+      ctx.fillStyle = '#5c5868';
+      ctx.fillRect(sx - 5 * k, 0, 10 * k, 2 * k);
+      ctx.fillStyle = '#c9c4d8';
+      for (const ry of [6 * k, h - 6 * k]) {
+        ctx.beginPath();
+        ctx.arc(sx, ry, 1.8 * k, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.strokeStyle = '#1e0f05';
+    ctx.lineWidth = 2 * k;
+    ctx.strokeRect(k, k, w - 2 * k, h - 2 * k);
+    tex.refresh();
+    return key;
   }
 
   private recordCurrentAttemptAndOpenModal(): void {
@@ -764,7 +1115,13 @@ export class Game extends Scene {
             (this.keyW && this.keyW.isDown) ||
             (this.keySpace && this.keySpace.isDown)
           );
-          inputMask = gameController.getCombinedInput(kbLeft, kbRight, kbJump);
+          inputMask = gameController.getCombinedInput(
+            kbLeft,
+            kbRight,
+            kbJump,
+            Boolean(this.keyFire?.isDown),
+            Boolean(this.keySwap?.isDown)
+          );
         }
 
         const wasOnGround = this.sim.player.onGround;
@@ -792,8 +1149,17 @@ export class Game extends Scene {
         // the plain switch click for that switch on this tick).
         const assistedSwitches = this.detectGhostAssists();
 
+        const phaseOver =
+          Boolean(this.sim.level.segments) &&
+          !gameController.isWatchingReplay &&
+          !gameController.isFinalSegment();
         for (const ev of this.sim.events) {
           this.showWorldEvent(ev);
+          this.lastEchoStage?.onEvent(ev, this.sim);
+          this.focusLastEchoAction(ev);
+          if (ev.startsWith('seal-broken:')) {
+            this.bossStage?.sealBroken('', this.sim.level);
+          }
           // Boss chambers: every exit seal a clone (or you) takes hurts it.
           if (
             this.bossStage &&
@@ -823,12 +1189,20 @@ export class Game extends Scene {
               this.sim.player.y + ACTOR_HEIGHT / 2
             );
             this.handleSimulationFailed();
+          } else if (ev === 'level-escaped' && phaseOver) {
+            this.handlePhaseCleared();
           } else if (ev === 'level-escaped') {
             soundManager.playVictory();
             this.bossStage?.defeat();
-            this.playEscapeAnimation();
+            if (!this.sim.level.lastEcho) this.playEscapeAnimation();
             this.handleSimulationEscaped();
           }
+        }
+        // Clones taken by the Last Echo (grasped, lashed, absorbed, drowned).
+        if (this.sim.level.lastEcho) {
+          this.sim.ghosts.forEach((g, i) => {
+            if (g.fate !== 'active') this.markCloneFate(i, g.fate);
+          });
         }
 
         // A replay that runs out of inputs without escaping can't be
@@ -923,8 +1297,9 @@ export class Game extends Scene {
       return;
     }
 
-    const attempts = gameController.ghostRuns.length + 1;
-    const stars = calculateStars(sim.level, attempts, ticksToMs(sim.tick));
+    // Multi-phase chambers count every phase's clones and time.
+    const totals = gameController.runTotals(sim);
+    const stars = calculateStars(sim.level, totals.attempts, totals.timeMs);
     const wasTutorial = gameController.mode === 'tutorial';
 
     void (async () => {
@@ -937,6 +1312,8 @@ export class Game extends Scene {
         ),
       ]);
       if (!sharedGameUiInstance) return;
+      // The Last Echo falls: its ending plays before the victory card.
+      if (sim.level.lastEcho) await sharedGameUiInstance.playEnding();
       if (wasTutorial) {
         sharedGameUiInstance.openTutorialCompleteModal();
       } else {
@@ -1004,12 +1381,12 @@ export class Game extends Scene {
     }
 
     const centerX = actor.x + ACTOR_WIDTH / 2;
-    const target = this.visualLift(actor);
+    const target = this.visualLift(actor, variant);
     const current = this.spriteLift.get(sprite) ?? target;
     const lift =
       current + (target - current) * (1 - Math.exp(-this.frameDtSec * 28));
     this.spriteLift.set(sprite, lift);
-    const bottomY = actor.y + ACTOR_HEIGHT + 3 - lift;
+    const bottomY = actor.y + ACTOR_HEIGHT + CHARACTER_FOOT_DROP - lift;
     sprite.setPosition(centerX, bottomY);
     sprite.setFlipX(actor.facing < 0);
 
@@ -1032,11 +1409,103 @@ export class Game extends Scene {
     }
   }
 
+  /**
+   * Once collected, the key rides small at the runner's hip, hanging from
+   * the belt on the side they're running away from, and jiggles as they run.
+   */
+  private placeCarriedKey(): void {
+    const key = this.keySprite;
+    if (!key || !this.sim.keyCollected) return;
+    const runner = this.playerSprite;
+    const p = this.sim.player;
+    const running = p.onGround && Math.abs(p.vx) > 5;
+    const jiggle = running ? Math.sin(this.sim.tick * 0.55) * 1.5 : 0;
+    key
+      .setVisible(true)
+      .setDepth(21)
+      .setDisplaySize(CARRIED_KEY_SIZE, CARRIED_KEY_SIZE)
+      .setAngle(CARRIED_KEY_ANGLE * p.facing + jiggle * 4)
+      .setFlipX(p.facing < 0)
+      .setAlpha(runner.alpha)
+      .setPosition(
+        runner.x - p.facing * CARRIED_KEY_OFFSET.x,
+        runner.y - CARRIED_KEY_OFFSET.y + jiggle
+      );
+  }
+
   /** How far up to draw an actor standing on clones (stacks add up). */
-  private visualLift(actor: ActorState, depth = 0): number {
+  private visualLift(
+    actor: ActorState,
+    variant: CharacterVariant,
+    depth = 0
+  ): number {
     if (actor.rideIdx < 0 || depth > 4) return 0;
     const mount = this.sim.ghosts[actor.rideIdx];
-    return mount ? RIDE_LIFT + this.visualLift(mount, depth + 1) : 0;
+    if (!mount) return 0;
+    const relaySlot = gameController.isRelayRun() ? 0 : -1;
+    const mountVariant: CharacterVariant =
+      mount.fate === 'petrified'
+        ? 'hooded-runner'
+        : this.ghostVariant(actor.rideIdx, relaySlot);
+    return (
+      this.rideStep(mountVariant, variant) +
+      this.visualLift(mount, mountVariant, depth + 1)
+    );
+  }
+
+  /**
+   * How much higher than its hitbox a rider is drawn so the feet in its
+   * art land exactly on the top of the head in its mount's art.
+   */
+  private rideStep(mount: CharacterVariant, rider: CharacterVariant): number {
+    const head = this.characterArtBounds(`char-${mount}-idle-0`);
+    const feet = this.characterArtBounds(`char-${rider}-idle-0`);
+    if (!head || !feet) return RIDE_LIFT;
+    // Both sprites hang the same foot drop below their hitboxes, so it
+    // cancels: head height over the mount's hitbox, less the rider's
+    // padding below its feet.
+    const riderPadding = (1 - feet.bottom) * CHARACTER_SIZE;
+    return this.headAboveSpriteBottom(head) - ACTOR_HEIGHT - riderPadding;
+  }
+
+  /** Height of the art's head top above the sprite's bottom edge. */
+  private headAboveSpriteBottom(bounds: { top: number }): number {
+    return (1 - bounds.top) * CHARACTER_SIZE;
+  }
+
+  /**
+   * Where a character texture's art starts and ends (0–1 of its height),
+   * read once from its pixels. Faint hologram edges count as art.
+   */
+  private characterArtBounds(
+    key: string
+  ): { top: number; bottom: number } | null {
+    const cached = this.artBounds.get(key);
+    if (cached !== undefined) return cached;
+    let bounds: { top: number; bottom: number } | null = null;
+    const src = this.textures.exists(key)
+      ? this.textures.get(key).getSourceImage()
+      : null;
+    if (src instanceof HTMLCanvasElement && src.width > 0 && src.height > 0) {
+      const ctx = src.getContext('2d', { willReadFrequently: true });
+      if (ctx) {
+        const { width: w, height: h } = src;
+        const data = ctx.getImageData(0, 0, w, h).data;
+        const rowHasArt = (y: number): boolean => {
+          for (let x = 0; x < w; x += 1) {
+            if ((data[(y * w + x) * 4 + 3] ?? 0) > 40) return true;
+          }
+          return false;
+        };
+        let top = 0;
+        while (top < h && !rowHasArt(top)) top += 1;
+        let bottom = h - 1;
+        while (bottom > top && !rowHasArt(bottom)) bottom -= 1;
+        if (top < h) bounds = { top: top / h, bottom: (bottom + 1) / h };
+      }
+    }
+    this.artBounds.set(key, bounds);
+    return bounds;
   }
 
   private renderWorldAndActors(dtSec: number): void {
@@ -1049,11 +1518,12 @@ export class Game extends Scene {
     const { level } = this.sim;
     const pulse = 0.5 + 0.5 * Math.sin(this.sim.tick * 0.12);
 
-    this.fitBackground(
-      ((this.sim.player.x - WORLD_WIDTH / 2) / WORLD_WIDTH) * -24
-    );
+    this.keepLastEchoCoreInView();
+    this.updateCamera(dtSec);
+    this.fitBackground(this.backdropOffset());
 
-    // 1. Ambient Starlight Motes (across the whole visible view)
+    // 1. Ambient Starlight Motes (across the whole visible view; they wrap
+    // around as the camera scrolls)
     const view = this.viewRect;
     for (const mote of this.ambientMotes) {
       mote.y += mote.vy * dtSec;
@@ -1061,25 +1531,14 @@ export class Game extends Scene {
         mote.y = view.y + view.height - 20;
         mote.x = view.x + Math.random() * view.width;
       }
+      if (mote.x < view.x) mote.x += view.width;
+      else if (mote.x > view.x + view.width) mote.x -= view.width;
       const mAlpha = 0.35 + 0.3 * Math.sin(this.sim.tick * 0.05 + mote.phase);
       fx.fillStyle(mote.color, mAlpha);
       fx.fillCircle(mote.x, mote.y, mote.size);
     }
 
-    // 2. Ghost Dotted Trajectory Arcs (dots a clone has already replayed are
-    // brighter; a boss can pause clones, so use their own clock)
     const relaySlot = gameController.isRelayRun() ? 0 : -1;
-    for (let i = 0; i < this.sim.ghostRuns.length; i += 1) {
-      const run = this.sim.ghostRuns[i]!;
-      const arcColor =
-        i === relaySlot ? RELAY_TINT : i % 2 === 0 ? 0x00f5ff : 0xc77dff;
-      for (let k = 0; k < run.keyframes.length; k += 1) {
-        const kf = run.keyframes[k]!;
-        const isPast = kf.tick <= this.sim.ghostClock;
-        g.fillStyle(arcColor, isPast ? 0.62 : 0.28);
-        g.fillCircle(kf.x + ACTOR_WIDTH / 2, kf.y + ACTOR_HEIGHT / 2, 2.5);
-      }
-    }
 
     // 3. Embedded Neon Circuit Wires Inside Stone Platforms
     for (const sw of level.switches) {
@@ -1249,6 +1708,9 @@ export class Game extends Scene {
 
     // 4b. Crumbling ledges: cracked, shaking once stood on, gone for a while
     this.drawCrumblingLedges(fx);
+
+    // 4c. Tripwires, gargoyles, arrows, stuck-arrow steps and drawbridges
+    this.drawArrowWorks(g, fx);
 
     // 5. Update Flat Orthogonal Pressure Switches & Soft Glow
     for (let i = 0; i < level.switches.length; i += 1) {
@@ -1461,18 +1923,11 @@ export class Game extends Scene {
           this.sim.keyPosition.x,
           this.sim.keyPosition.y + bobY
         );
-      } else {
-        this.keySprite.setVisible(true);
-        this.keySprite.setDisplaySize(28, 28);
-        this.keySprite.setPosition(
-          this.sim.player.x + ACTOR_WIDTH / 2 + 22,
-          this.sim.player.y - 8
-        );
       }
     }
 
-    // 10. Update Ghost & Player Sprites. Living clones are solid: a cap of
-    // light on their heads shows where you can stand. Statues stay as stone;
+    // 10. Update Ghost & Player Sprites. Living clones are solid (you and
+    // later clones can stand on their heads). Statues stay as stone;
     // shattered, eaten and lost clones are gone.
     for (let i = 0; i < this.sim.ghosts.length; i += 1) {
       const ghost = this.sim.ghosts[i]!;
@@ -1481,18 +1936,6 @@ export class Game extends Scene {
       const variant = this.ghostVariant(i, relaySlot);
       if (ghost.fate === 'active') {
         this.updateActorSprite(gs, ghost, variant);
-        if (!this.sim.level.classicClones) {
-          const color = cloneColor(i, relaySlot);
-          const ridden =
-            this.sim.player.rideIdx === i ||
-            this.sim.ghosts.some((g) => g.alive && g.rideIdx === i);
-          const capY = ghost.y + 3 - RIDE_LIFT - this.visualLift(ghost);
-          const cx = ghost.x + ACTOR_WIDTH / 2;
-          fx.fillStyle(color, ridden ? 0.35 : 0.18);
-          fx.fillEllipse(cx, capY, ACTOR_WIDTH + 6, 7);
-          fx.lineStyle(ridden ? 3 : 2.2, color, ridden ? 1 : 0.8);
-          fx.lineBetween(cx - 10, capY, cx + 10, capY);
-        }
       } else if (ghost.fate === 'petrified') {
         // A solid stone silhouette (the ghost art is see-through), cracked.
         const tex = 'char-hooded-runner-idle-0';
@@ -1501,7 +1944,13 @@ export class Game extends Scene {
         gs.setPosition(ghost.x + ACTOR_WIDTH / 2, ghost.y + ACTOR_HEIGHT + 3);
         gs.setVisible(true);
         const sx = ghost.x + ACTOR_WIDTH / 2;
-        const top = ghost.y + 3 - RIDE_LIFT;
+        const stoneArt = this.characterArtBounds(tex);
+        const top = stoneArt
+          ? ghost.y +
+            ACTOR_HEIGHT +
+            CHARACTER_FOOT_DROP -
+            this.headAboveSpriteBottom(stoneArt)
+          : ghost.y + 3 - RIDE_LIFT;
         fx.lineStyle(1.6, 0x4a4558, 0.9);
         fx.beginPath();
         fx.moveTo(sx - 5, top + 8);
@@ -1514,8 +1963,6 @@ export class Game extends Scene {
         fx.lineTo(sx + 2, top + 32);
         fx.lineTo(sx + 7, top + 44);
         fx.strokePath();
-        fx.lineStyle(2, 0xe6e1f2, 0.7);
-        fx.lineBetween(sx - 10, top, sx + 10, top);
       } else {
         gs.setVisible(false);
       }
@@ -1529,8 +1976,10 @@ export class Game extends Scene {
         this.sim.player.skinId
       );
     }
+    this.placeCarriedKey();
 
     this.drawTutorialMarker(fx, pulse);
+    this.drawEdgeMarkers(fx, relaySlot);
     this.bossStage?.update(
       this.sim,
       dtSec,
@@ -1542,6 +1991,14 @@ export class Game extends Scene {
           : idx === relaySlot
             ? { alpha: 0.82, tint: RELAY_TINT }
             : { alpha: 1, tint: null },
+      this.viewRect
+    );
+    this.lastEchoStage?.update(
+      this.sim,
+      dtSec,
+      this.ghostSprites,
+      (sprite, actor, variant) =>
+        this.updateActorSprite(sprite, actor, variant),
       this.viewRect
     );
     this.drawEditorOverlay();
@@ -1581,19 +2038,23 @@ export class Game extends Scene {
 
   /** Shows the chamber's backdrop, loading it first if boot didn't. */
   private showBackdrop(level: LevelDef): void {
-    const apply = (key: string): void => {
-      if (!this.bgImage || !this.textures.exists(key)) return;
-      this.bgImage.setTexture(key);
+    // A multi-phase chamber's phase may bring its own backdrop.
+    const phase = level.segments?.[this.sim?.segment ?? 0]?.backdrop;
+    const key = phase?.key ?? level.bgKey;
+    const url = phase?.url ?? level.bgAssetUrl;
+    const apply = (k: string): void => {
+      if (!this.bgImage || !this.textures.exists(k)) return;
+      this.bgImage.setTexture(k);
       this.fitBackground(0);
     };
-    if (this.textures.exists(level.bgKey)) {
-      apply(level.bgKey);
+    if (this.textures.exists(key)) {
+      apply(key);
       return;
     }
     apply('clocktower-bg');
-    this.load.image(level.bgKey, level.bgAssetUrl);
-    this.load.once(`filecomplete-image-${level.bgKey}`, () => {
-      if (this.sim?.level.bgKey === level.bgKey) apply(level.bgKey);
+    this.load.image(key, url);
+    this.load.once(`filecomplete-image-${key}`, () => {
+      if (this.sim?.level === level) apply(key);
     });
     this.load.start();
   }
@@ -1665,6 +2126,558 @@ export class Game extends Scene {
         });
       }
     }
+  }
+
+  /**
+   * Tripwires (brass posts, a wire that sags under a body and twangs when
+   * tripped), gargoyles, arrows in flight, stuck-arrow steps and
+   * drawbridges with their ropes.
+   */
+  private drawArrowWorks(
+    g: Phaser.GameObjects.Graphics,
+    fx: Phaser.GameObjects.Graphics
+  ): void {
+    const { level } = this.sim;
+    const now = performance.now();
+
+    const wireColorOf = new Map<string, number>();
+    (level.tripwires ?? []).forEach((tw, i) => {
+      const color = WIRE_COLORS[i % WIRE_COLORS.length] ?? 0xffbe0b;
+      for (const id of tw.trapIds) wireColorOf.set(id, color);
+      const floorY = tw.y + 10;
+      for (const px of [tw.x1, tw.x2]) {
+        g.fillStyle(0x24160a, 1);
+        g.fillRect(px - 3, tw.y - 10, 6, floorY - tw.y + 10);
+        g.fillStyle(0xc9a227, 1);
+        g.fillRect(px - 1.5, tw.y - 9, 3, floorY - tw.y + 8);
+        g.fillStyle(color, 1);
+        g.fillCircle(px, tw.y - 11, 3.4);
+        g.lineStyle(1.2, 0x24160a, 1);
+        g.strokeCircle(px, tw.y - 11, 3.4);
+      }
+      const since = (now - (this.wireTwangAt.get(tw.id) ?? -1e9)) / 1000;
+      const twang =
+        since < 0.55 ? Math.sin(since * 55) * 6 * (1 - since / 0.55) : 0;
+      const sag = (this.sim.tripwiresHeld[tw.id] ? 4 : 0) + twang;
+      const wire = (): void => {
+        g.beginPath();
+        for (let k = 0; k <= 8; k += 1) {
+          const x = tw.x1 + ((tw.x2 - tw.x1) * k) / 8;
+          const y = tw.y + sag * Math.sin((Math.PI * k) / 8);
+          if (k === 0) g.moveTo(x, y);
+          else g.lineTo(x, y);
+        }
+        g.strokePath();
+      };
+      g.lineStyle(4, color, 0.22);
+      wire();
+      g.lineStyle(1.6, 0xf6e7bd, 0.95);
+      wire();
+    });
+
+    // Gargoyles: the firing frame shows briefly after each shot; a pip in
+    // their tripwire's colour says which wire sets them off.
+    for (const trap of level.arrowTraps ?? []) {
+      const img = this.gargoyleSprites.get(trap.id);
+      const fired = this.sim.trapFiredTick[trap.id] ?? -1;
+      const firing = fired >= 0 && this.sim.tick - fired < GARGOYLE_FIRE_TICKS;
+      if (img) this.setGargoyleFrame(img, trap, firing);
+      const color = wireColorOf.get(trap.id);
+      if (color !== undefined) {
+        const px = trap.x - trap.dir * 25;
+        const py = trap.y - 20;
+        fx.fillStyle(0x12092b, 0.9);
+        fx.fillCircle(px, py, 4.6);
+        fx.fillStyle(color, 1);
+        fx.fillCircle(px, py, 3);
+      }
+    }
+
+    // Arrows in flight ((x, y) is the tip).
+    const liveArrows = new Set<number>();
+    for (const a of this.sim.arrows) {
+      liveArrows.add(a.id);
+      let img = this.arrowSprites.get(a.id) ?? null;
+      if (!img) {
+        img = this.addArt(
+          'art-arrow',
+          a.x,
+          a.y,
+          { width: ARROW_SPRITE_WIDTH },
+          17
+        );
+        if (img) {
+          img.setFlipX(a.vx < 0).setOrigin(a.vx < 0 ? 0 : 1, 0.5);
+          this.arrowSprites.set(a.id, img);
+        }
+      }
+      if (img) {
+        img.setPosition(a.x, a.y);
+      } else {
+        const back = a.vx < 0 ? 1 : -1;
+        fx.lineStyle(2, 0xd8c6a0, 1);
+        fx.lineBetween(a.x, a.y, a.x + back * 34, a.y);
+        fx.fillStyle(0xdedce6, 1);
+        fx.fillTriangle(
+          a.x,
+          a.y,
+          a.x + back * 8,
+          a.y - 4,
+          a.x + back * 8,
+          a.y + 4
+        );
+      }
+    }
+    for (const [id, img] of this.arrowSprites) {
+      if (liveArrows.has(id)) continue;
+      img.destroy();
+      this.arrowSprites.delete(id);
+    }
+
+    // Stuck arrows: one-way steps out of the panel face, blinking before
+    // they drop out.
+    const liveStuck = new Set<number>();
+    for (const st of this.sim.stuckArrows) {
+      liveStuck.add(st.id);
+      const faceX = st.dir < 0 ? st.x : st.x + ARROW_STEP_WIDTH;
+      let img = this.stuckArrowSprites.get(st.id) ?? null;
+      if (!img) {
+        img = this.addArt(
+          'art-arrow-stuck',
+          faceX,
+          st.y + 3,
+          { width: STUCK_ARROW_WIDTH },
+          13
+        );
+        if (img) {
+          img
+            .setFlipX(st.dir < 0)
+            .setOrigin(st.dir < 0 ? 1 - STUCK_ARROW_TIP : STUCK_ARROW_TIP, 0.5);
+          this.stuckArrowSprites.set(st.id, img);
+        }
+      }
+      const blink = st.ticksLeft < 60 && Math.floor(st.ticksLeft / 5) % 2 === 0;
+      if (img) {
+        img.setAlpha(blink ? 0.35 : 1);
+      } else {
+        fx.lineStyle(3, 0xb08a4a, blink ? 0.35 : 1);
+        fx.lineBetween(st.x, st.y + 3, st.x + ARROW_STEP_WIDTH, st.y + 3);
+      }
+      fx.lineStyle(1.6, 0xffe9b0, blink ? 0.15 : 0.5);
+      fx.lineBetween(st.x + 3, st.y + 1, st.x + ARROW_STEP_WIDTH - 3, st.y + 1);
+    }
+    for (const [id, img] of this.stuckArrowSprites) {
+      if (liveStuck.has(id)) continue;
+      this.stuckArrowSprites.delete(id);
+      this.dropDebris(img, img.flipX ? -1 : 1);
+    }
+
+    for (const db of level.drawbridges ?? []) {
+      this.drawDrawbridge(g, fx, db);
+    }
+  }
+
+  /** A drawbridge, its hinge, its rope (or the cut ends) and the anchor. */
+  private drawDrawbridge(
+    g: Phaser.GameObjects.Graphics,
+    fx: Phaser.GameObjects.Graphics,
+    db: DrawbridgeDef
+  ): void {
+    const state = this.sim.drawbridges[db.id];
+    if (!state) return;
+    // Raised angle: 90° standing, falling with gravity, 0° once down.
+    let raised = 90;
+    if (state.phase === 'falling') {
+      const p = 1 - state.ticks / DRAWBRIDGE_FALL_TICKS;
+      raised = 90 * (1 - p * p);
+    } else if (state.phase === 'down') {
+      raised = 0;
+    }
+    this.drawbridgeSprites.get(db.id)?.setAngle(db.side < 0 ? raised : -raised);
+
+    const hx = db.hingeX;
+    const hy = db.y + DRAWBRIDGE_THICKNESS / 2;
+    const rad = (raised * Math.PI) / 180;
+    const topX = hx + db.side * db.length * Math.cos(rad);
+    const topY = hy - db.length * Math.sin(rad);
+    const { x: ax, y: ay } = db.anchor;
+
+    // Chain from the anchor ring up out of view
+    let link = 0;
+    for (let y = ay - 10; y > this.viewRect.y - 12; y -= 9) {
+      g.lineStyle(2, 0x6f6b7d, 1);
+      if (link % 2 === 0) g.strokeEllipse(ax, y, 6, 11);
+      else g.lineBetween(ax, y - 5, ax, y + 5);
+      link += 1;
+    }
+
+    if (state.phase === 'up') {
+      this.drawRope(g, topX, topY, ax, ay, false);
+    } else {
+      // Cut: one frayed end hangs from the ring, one trails the deck.
+      const sway = Math.sin(this.sim.tick * 0.09) * 4;
+      this.drawRope(g, ax, ay + 5, ax + sway, ay + 34, true);
+      this.drawRope(g, topX, topY, topX - db.side * 3, topY + 18, true);
+    }
+
+    g.lineStyle(3, 0x24202c, 1);
+    g.strokeCircle(ax, ay, 6.5);
+    g.lineStyle(2, 0xa9a4b8, 1);
+    g.strokeCircle(ax, ay, 6.5);
+
+    fx.fillStyle(0x24202c, 1);
+    fx.fillCircle(hx, hy, 6);
+    fx.lineStyle(2, 0xa9a4b8, 1);
+    fx.strokeCircle(hx, hy, 6);
+  }
+
+  private drawRope(
+    g: Phaser.GameObjects.Graphics,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    frayed: boolean
+  ): void {
+    g.lineStyle(4.5, 0x3a2410, 1);
+    g.lineBetween(x1, y1, x2, y2);
+    g.lineStyle(2.6, 0xc9a063, 1);
+    g.lineBetween(x1, y1, x2, y2);
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 1) return;
+    const ux = dx / len;
+    const uy = dy / len;
+    // Twist marks
+    g.lineStyle(1.2, 0x7a5a2c, 0.95);
+    for (let t = 4; t < len - 2; t += 7) {
+      const cx = x1 + ux * t;
+      const cy = y1 + uy * t;
+      g.lineBetween(
+        cx - uy * 1.6 - ux * 1.6,
+        cy + ux * 1.6 - uy * 1.6,
+        cx + uy * 1.6 + ux * 1.6,
+        cy - ux * 1.6 + uy * 1.6
+      );
+    }
+    if (frayed) {
+      g.lineStyle(1.2, 0xc9a063, 1);
+      for (const side of [-1, 0, 1]) {
+        g.lineBetween(
+          x2,
+          y2,
+          x2 + ux * 6 - uy * side * 3,
+          y2 + uy * 6 + ux * side * 3
+        );
+      }
+    }
+  }
+
+  /** A prop that drops away, spins and fades (then is destroyed). */
+  private dropDebris(img: Phaser.GameObjects.Image, spin: number): void {
+    this.debrisSprites.push(img);
+    this.tweens.add({
+      targets: img,
+      y: img.y + 70,
+      angle: img.angle + spin * 55,
+      alpha: 0,
+      duration: 520,
+      ease: 'Quad.In',
+      onComplete: () => {
+        this.debrisSprites = this.debrisSprites.filter((d) => d !== img);
+        img.destroy();
+      },
+    });
+  }
+
+  /** An arrow that broke on something: the broken arrow drops away. */
+  private spawnSnappedArrow(x: number, y: number): void {
+    const img = this.addArt('art-arrow-snapped', x, y, { width: 30 }, 17);
+    const spin = Math.random() < 0.5 ? -1 : 1;
+    if (img) {
+      img.setFlipX(spin < 0);
+      this.dropDebris(img, spin);
+    }
+    for (let i = 0; i < 6; i += 1) {
+      this.particles.push({
+        x,
+        y,
+        vx: (Math.random() - 0.5) * 120,
+        vy: -30 - Math.random() * 60,
+        radius: 1.2 + Math.random() * 1.4,
+        alpha: 1,
+        color: i % 2 === 0 ? 0xffe9b0 : 0xb08a4a,
+      });
+    }
+  }
+
+  /** Off-screen clones in wide chambers: a chevron at the screen edge. */
+  private drawEdgeMarkers(
+    fx: Phaser.GameObjects.Graphics,
+    relaySlot: number
+  ): void {
+    if (!this.scroll) return;
+    const v = this.viewRect;
+    const k = this.worldTextScale();
+    this.sim.ghosts.forEach((ghost, i) => {
+      if (ghost.fate !== 'active' && ghost.fate !== 'petrified') return;
+      const cx = ghost.x + ACTOR_WIDTH / 2;
+      const left = cx < v.x;
+      const right = cx > v.x + v.width;
+      if (!left && !right) return;
+      const color =
+        ghost.fate === 'petrified' ? 0xd9d4e8 : cloneColor(i, relaySlot);
+      const s = 8 * k;
+      const d = left ? -1 : 1;
+      const x = left ? v.x + 6 * k : v.x + v.width - 6 * k;
+      const y = Phaser.Math.Clamp(
+        ghost.y + ACTOR_HEIGHT / 2,
+        v.y + 80,
+        v.y + v.height - 30
+      );
+      fx.fillStyle(0x0b0719, 0.72);
+      fx.fillCircle(x - d * s * 1.1, y, s * 1.35);
+      fx.fillStyle(color, 0.95);
+      fx.fillTriangle(x, y, x - d * s * 1.5, y - s, x - d * s * 1.5, y + s);
+    });
+  }
+
+  /** Centres the camera on (camCenterX, camCenterY) and records the view. */
+  private placeCamera(): void {
+    const cam = this.cameras.main;
+    const viewWidth = cam.width / cam.zoom;
+    const viewHeight = cam.height / cam.zoom;
+    cam.centerOn(this.camCenterX, this.camCenterY);
+    this.viewRect = {
+      x: this.camCenterX - viewWidth / 2,
+      y: this.camCenterY - viewHeight / 2,
+      width: viewWidth,
+      height: viewHeight,
+    };
+  }
+
+  private lookAheadDistance(): number {
+    return this.scroll
+      ? Math.min(CAMERA_LOOK_AHEAD, this.scroll.viewWidth * 0.15)
+      : 0;
+  }
+
+  /** Where the camera wants to be: the runner, a little ahead, with slack. */
+  private followTarget(): number {
+    const s = this.scroll;
+    if (!s) return this.camCenterX;
+    const focus = this.sim.player.x + ACTOR_WIDTH / 2 + this.lookAhead;
+    const slack = s.viewWidth * 0.08;
+    let target = this.camCenterX;
+    if (focus > target + slack) target = focus - slack;
+    else if (focus < target - slack) target = focus + slack;
+    return Phaser.Math.Clamp(target, s.minCenter, s.maxCenter);
+  }
+
+  /**
+   * Wide chambers: follow the runner smoothly across screens. While a
+   * tripwire's gargoyles are acting, widen and shift the view so the action
+   * and the runner are both on screen, then settle back.
+   */
+  private updateCamera(dtSec: number): void {
+    const s = this.scroll;
+    if (!s) return;
+    const cam = this.cameras.main;
+    const ahead = this.lookAheadDistance() * this.sim.player.facing;
+    this.lookAhead += (ahead - this.lookAhead) * (1 - Math.exp(-dtSec * 2.5));
+
+    // (The Last Echo keeps its finale framed after the run ends.)
+    if (this.sim.status !== 'running' && !this.sim.level.lastEcho) {
+      this.actionFocus = [];
+    }
+    this.actionFocus = this.actionFocus.filter(
+      (f) => f.untilTick >= this.sim.tick
+    );
+
+    let target = this.followTarget();
+    let zoomOut = 1;
+    if (this.actionFocus.length > 0) {
+      const half = s.viewWidth / 2;
+      let lo = target - half;
+      let hi = target + half;
+      for (const f of this.actionFocus) {
+        lo = Math.min(lo, f.minX - ACTION_MARGIN);
+        hi = Math.max(hi, f.maxX + ACTION_MARGIN);
+      }
+      const frameWidth = this.frame.right - this.frame.left;
+      zoomOut = Phaser.Math.Clamp(
+        (hi - lo) / s.viewWidth,
+        1,
+        Math.max(1, Math.min(MAX_ACTION_ZOOM_OUT, frameWidth / s.viewWidth))
+      );
+      // If it can't all fit, show as much of the action as possible
+      // without losing the runner.
+      const width = s.viewWidth * zoomOut;
+      const px = this.sim.player.x + ACTOR_WIDTH / 2;
+      target = Phaser.Math.Clamp(
+        (lo + hi) / 2,
+        px + RUNNER_MARGIN - width / 2,
+        px - RUNNER_MARGIN + width / 2
+      );
+    }
+
+    // Out fast so the gargoyles are on screen as they fire; back gently.
+    const acting = this.actionFocus.length > 0;
+    const ease = 1 - Math.exp(-dtSec * (acting ? 9 : 4));
+    this.camZoomOut += (zoomOut - this.camZoomOut) * ease;
+    if (Math.abs(zoomOut - this.camZoomOut) < 0.002) this.camZoomOut = zoomOut;
+    cam.setZoom(this.baseZoom / this.camZoomOut);
+    const viewWidth = cam.width / cam.zoom;
+    const viewHeight = cam.height / cam.zoom;
+    this.camCenterY = this.frame.bottom - viewHeight / 2;
+
+    const rate = acting ? 9 : 7;
+    this.camCenterX +=
+      (target - this.camCenterX) * (1 - Math.exp(-dtSec * rate));
+    const minCenter = this.frame.left + viewWidth / 2;
+    const maxCenter = this.frame.right - viewWidth / 2;
+    this.camCenterX =
+      minCenter <= maxCenter
+        ? Phaser.Math.Clamp(this.camCenterX, minCenter, maxCenter)
+        : (this.frame.left + this.frame.right) / 2;
+    this.placeCamera();
+  }
+
+  /**
+   * A tripwire just fired: keep its gargoyles, their arrows' flight and
+   * what they hit (and any bridge whose rope they cut) on camera until the
+   * action is over.
+   */
+  private focusTripwireAction(tw: TripwireDef): void {
+    if (!this.scroll) return;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let ticks = 0;
+    for (const trapId of tw.trapIds) {
+      const trap = (this.sim.level.arrowTraps ?? []).find(
+        (t) => t.id === trapId
+      );
+      if (!trap) continue;
+      const flight = this.predictArrowFlight(trap);
+      if (!flight) continue;
+      const speed = trap.speed ?? ARROW_SPEED;
+      const toTicks = (x: number): number =>
+        Math.ceil((Math.abs(x - trap.x) / speed) * TICK_RATE);
+      const gargoyleX = trap.x - trap.dir * GARGOYLE_HEIGHT;
+      minX = Math.min(minX, gargoyleX, flight.endX);
+      maxX = Math.max(maxX, gargoyleX, flight.endX);
+      let t = toTicks(flight.endX);
+      const db = flight.cutsRopeOf;
+      if (db) {
+        const farEnd = db.hingeX + db.side * db.length;
+        minX = Math.min(minX, db.hingeX, farEnd, db.anchor.x);
+        maxX = Math.max(maxX, db.hingeX, farEnd, db.anchor.x);
+        t = Math.max(t, toTicks(flight.ropeX) + DRAWBRIDGE_FALL_TICKS);
+      }
+      ticks = Math.max(ticks, t);
+    }
+    if (minX === Infinity) return;
+    this.actionFocus.push({
+      minX,
+      maxX,
+      untilTick: this.sim.tick + ticks + ACTION_HOLD_TICKS,
+    });
+  }
+
+  /**
+   * Where a gargoyle's arrow will end up, judged from what stands still
+   * (panels, walls, bridges, crates, statues), and whether it cuts a
+   * drawbridge rope on the way. Null when it just flies off.
+   */
+  private predictArrowFlight(trap: ArrowTrapDef): {
+    endX: number;
+    ropeX: number;
+    cutsRopeOf: DrawbridgeDef | null;
+  } | null {
+    const { level } = this.sim;
+    const { y, dir } = trap;
+    let best = Infinity;
+    const box = (left: number, top: number, right: number, bottom: number) => {
+      if (y <= top || y >= bottom) return;
+      if (trap.x > left && trap.x < right) {
+        best = 0;
+        return;
+      }
+      const d = ((dir > 0 ? left : right) - trap.x) * dir;
+      if (d >= 0 && d < best) best = d;
+    };
+    for (const p of level.panels ?? []) {
+      box(p.x, p.y, p.x + p.width, p.y + p.height);
+    }
+    for (const p of level.platforms) {
+      if (p.style === 'ledge' || !isPlatformSolid(p, this.sim.activeSwitches)) {
+        continue;
+      }
+      box(p.x, p.y, p.x + p.width, p.y + p.height);
+    }
+    const half = DRAWBRIDGE_THICKNESS / 2;
+    for (const db of level.drawbridges ?? []) {
+      const phase = this.sim.drawbridges[db.id]?.phase;
+      if (phase === 'up') {
+        box(
+          db.hingeX - half,
+          db.y + half - db.length,
+          db.hingeX + half,
+          db.y + half
+        );
+      } else if (phase === 'down') {
+        const deck = drawbridgeDeck(db);
+        box(deck.x, deck.y, deck.x + deck.width, deck.y + deck.height);
+      }
+    }
+    for (const c of this.sim.crates) box(c.x, c.y, c.x + c.size, c.y + c.size);
+    for (const g of this.sim.ghosts) {
+      if (g.fate === 'petrified') {
+        box(g.x, g.y, g.x + ACTOR_WIDTH, g.y + ACTOR_HEIGHT);
+      }
+    }
+
+    let cutsRopeOf: DrawbridgeDef | null = null;
+    let ropeX = 0;
+    for (const db of level.drawbridges ?? []) {
+      if (this.sim.drawbridges[db.id]?.phase !== 'up') continue;
+      const topY = db.y + half - db.length;
+      const lowY = Math.min(topY, db.anchor.y);
+      const highY = Math.max(topY, db.anchor.y);
+      if (y < lowY || y > highY || highY === lowY) continue;
+      const x =
+        db.hingeX +
+        ((y - topY) * (db.anchor.x - db.hingeX)) / (db.anchor.y - topY);
+      const d = (x - trap.x) * dir;
+      if (d >= 0 && d <= best) {
+        cutsRopeOf = db;
+        ropeX = x;
+      }
+    }
+    if (best === Infinity && !cutsRopeOf) return null;
+    const endX = best === Infinity ? ropeX : trap.x + dir * best;
+    return { endX, ropeX, cutsRopeOf };
+  }
+
+  /** Puts the camera straight on the runner (new attempt or chamber). */
+  private snapCamera(): void {
+    const s = this.scroll;
+    if (!s) return;
+    this.lookAhead = this.lookAheadDistance() * this.sim.player.facing;
+    const focus = this.sim.player.x + ACTOR_WIDTH / 2 + this.lookAhead;
+    this.camCenterX = Phaser.Math.Clamp(focus, s.minCenter, s.maxCenter);
+    this.placeCamera();
+  }
+
+  /** Backdrop drift: slow parallax as the camera (or runner) moves. */
+  private backdropOffset(): number {
+    const s = this.scroll;
+    if (s) {
+      const span = Math.max(1, s.maxCenter - s.minCenter);
+      return (0.5 - (this.camCenterX - s.minCenter) / span) * 48;
+    }
+    return ((this.sim.player.x - WORLD_WIDTH / 2) / WORLD_WIDTH) * -24;
   }
 
   /** You landed on a clone's head. */
@@ -1784,6 +2797,108 @@ export class Game extends Scene {
       soundManager.playLaserRestore();
     } else if (kind === 'sentinel-woke') {
       soundManager.playSentinelWake();
+    } else if (kind === 'tripwire' && a) {
+      this.wireTwangAt.set(a, performance.now());
+      soundManager.playTripwire();
+      const tw = (this.sim.level.tripwires ?? []).find((t) => t.id === a);
+      if (tw) this.focusTripwireAction(tw);
+    } else if (kind === 'trap-fired') {
+      const trap = (this.sim.level.arrowTraps ?? []).find((t) => t.id === a);
+      if (this.arrowSoundTick.fire !== this.sim.tick) {
+        this.arrowSoundTick.fire = this.sim.tick;
+        soundManager.playArrowFire();
+      }
+      if (trap) {
+        for (let i = 0; i < 6; i += 1) {
+          this.particles.push({
+            x: trap.x,
+            y: trap.y,
+            vx: trap.dir * (30 + Math.random() * 50),
+            vy: (Math.random() - 0.5) * 40,
+            radius: 2 + Math.random() * 2.5,
+            alpha: 0.7,
+            color: i % 2 === 0 ? 0xb9b4c8 : 0xff9d4d,
+          });
+        }
+      }
+    } else if (kind === 'arrow-stuck') {
+      const stuck = this.sim.stuckArrows.find((st) => st.id === Number(b));
+      if (this.arrowSoundTick.stick !== this.sim.tick) {
+        this.arrowSoundTick.stick = this.sim.tick;
+        soundManager.playArrowStick();
+      }
+      if (stuck) {
+        const faceX = stuck.dir < 0 ? stuck.x : stuck.x + ARROW_STEP_WIDTH;
+        for (let i = 0; i < 5; i += 1) {
+          this.particles.push({
+            x: faceX,
+            y: stuck.y,
+            vx: -stuck.dir * (20 + Math.random() * 60),
+            vy: -20 - Math.random() * 50,
+            radius: 1.4 + Math.random() * 1.4,
+            alpha: 1,
+            color: i % 2 === 0 ? 0xc79a6b : 0x8a5a32,
+          });
+        }
+      }
+    } else if (kind === 'arrow-snap') {
+      if (this.arrowSoundTick.snap !== this.sim.tick) {
+        this.arrowSoundTick.snap = this.sim.tick;
+        soundManager.playArrowSnap();
+      }
+      this.spawnSnappedArrow(Number(a), Number(b));
+    } else if (kind === 'clone-shot') {
+      const hit = cloneAt(a);
+      if (!hit) return;
+      const cx = hit.ghost.x + ACTOR_WIDTH / 2;
+      const cy = hit.ghost.y + ACTOR_HEIGHT / 2;
+      soundManager.playCloneShot();
+      burst(
+        cx,
+        cy,
+        22,
+        [cloneColor(hit.i, relaySlot), 0xffffff, 0xffe9b0],
+        170
+      );
+      this.spawnSnappedArrow(cx, cy);
+      this.floatWorldLabel('SHOT!', cx, hit.ghost.y - 8, 0xffd166);
+      this.markCloneFate(hit.i, 'shot');
+    } else if (kind === 'rope-cut') {
+      const db = (this.sim.level.drawbridges ?? []).find((d) => d.id === a);
+      soundManager.playRopeSnap();
+      if (db) {
+        const topY = db.y + DRAWBRIDGE_THICKNESS / 2 - db.length;
+        const lowY = Math.min(topY, db.anchor.y);
+        const highY = Math.max(topY, db.anchor.y);
+        const ropeX = (y: number): number =>
+          highY === lowY
+            ? db.hingeX
+            : db.hingeX +
+              ((y - topY) * (db.anchor.x - db.hingeX)) / (db.anchor.y - topY);
+        const arrow = this.sim.arrows.find(
+          (ar) => ar.y >= lowY && ar.y <= highY
+        );
+        const cutY = arrow ? arrow.y : (lowY + highY) / 2;
+        burst(ropeX(cutY), cutY, 12, [0xc9a063, 0x7a5a2c, 0xffe9b0], 110);
+      }
+    } else if (kind === 'drawbridge-down') {
+      const db = (this.sim.level.drawbridges ?? []).find((d) => d.id === a);
+      soundManager.playDrawbridgeSlam();
+      this.cameras.main.shake(160, 0.004);
+      if (db) {
+        const left = db.side < 0 ? db.hingeX - db.length : db.hingeX;
+        for (let i = 0; i < 26; i += 1) {
+          this.particles.push({
+            x: left + Math.random() * db.length,
+            y: db.y + DRAWBRIDGE_THICKNESS,
+            vx: (Math.random() - 0.5) * 90,
+            vy: -10 - Math.random() * 50,
+            radius: 2 + Math.random() * 3,
+            alpha: 0.9,
+            color: i % 3 === 0 ? 0x8a6a4c : 0xb9a58c,
+          });
+        }
+      }
     }
   }
 
@@ -1974,33 +3089,50 @@ export class Game extends Scene {
     const editing = gameController.mode === 'edit';
     const frame: LevelFrame = editing
       ? { left: 0, right: WORLD_WIDTH, bottom: EDITOR_ROWS * EDITOR_CELL }
-      : levelFrame(level);
+      : levelFrame(level, this.sim?.segment ?? 0);
     this.frame = frame;
     const frameWidth = frame.right - frame.left;
+    // Wide chambers are framed one screen at a time and scroll.
+    const screenWidth = editing
+      ? frameWidth
+      : Math.min(frameWidth, WORLD_WIDTH);
     const cssPerWorld = editing
       ? Math.min(
           layout.stageWidth / frameWidth,
           Math.max(1, layout.stageHeight - layout.safeTop) / frame.bottom
         )
       : Math.min(
-          layout.stageWidth / frameWidth,
-          layout.stageHeight / Math.max(1, frame.bottom - levelGuardTop(level))
+          layout.stageWidth / screenWidth,
+          layout.stageHeight /
+            Math.max(
+              1,
+              frame.bottom - levelGuardTop(level, this.sim?.segment ?? 0)
+            )
         );
     const zoom = cssPerWorld * scale;
+    this.baseZoom = zoom;
+    this.camZoomOut = 1;
     cam.setZoom(zoom);
 
     const viewWidth = width / zoom;
     const viewHeight = height / zoom;
-    const centerX = (frame.left + frame.right) / 2;
-    const centerY = frame.bottom - viewHeight / 2;
-    cam.centerOn(centerX, centerY);
+    this.camCenterY = frame.bottom - viewHeight / 2;
+    if (!editing && viewWidth < frameWidth - 1) {
+      const minCenter = frame.left + viewWidth / 2;
+      const maxCenter = frame.right - viewWidth / 2;
+      this.scroll = { viewWidth, minCenter, maxCenter };
+      this.camCenterX = Phaser.Math.Clamp(
+        this.camCenterX,
+        minCenter,
+        maxCenter
+      );
+    } else {
+      this.scroll = null;
+      this.actionFocus = [];
+      this.camCenterX = (frame.left + frame.right) / 2;
+    }
+    this.placeCamera();
 
-    this.viewRect = {
-      x: centerX - viewWidth / 2,
-      y: centerY - viewHeight / 2,
-      width: viewWidth,
-      height: viewHeight,
-    };
     for (const mote of this.ambientMotes) {
       if (
         mote.x < this.viewRect.x ||
@@ -2105,6 +3237,8 @@ export class Game extends Scene {
    * being defeated, so the moment is seen.
    */
   private escapeHoldMs(): number {
+    // The Last Echo's core shatters before the ending plates.
+    if (this.lastEchoStage) return 2000;
     if (this.bossStage) return 1700;
     return performance.now() - this.lastAssistAtMs < 1200 ? 1100 : 450;
   }
@@ -2121,17 +3255,101 @@ export class Game extends Scene {
       return;
     }
     if (
-      this.bossIntroShownFor === this.sim.level.id ||
+      this.bossIntroShownFor === this.introKey() ||
       gameController.pausedForModal
     ) {
       return;
     }
-    this.bossIntroShownFor = this.sim.level.id;
+    this.bossIntroShownFor = this.introKey();
     // The boss performs its entrance (emerge → rise → roar → taunt) while
     // the title card is up; the run starts once it has finished.
     this.bossIntroUntil = performance.now() + 2300;
     this.bossStage?.playEntrance();
+    if (this.sim.level.lastEcho) {
+      // Each phase opens with its own card.
+      const seg = this.sim.segment;
+      sharedGameUiInstance?.showBossIntro(boss.boss, {
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of 3`,
+        title: seg === 0 ? boss.boss.name : (LAST_ECHO_PHASE_NAMES[seg] ?? ''),
+        epithet: seg === 0 ? (LAST_ECHO_PHASE_NAMES[0] ?? '') : boss.boss.name,
+        power: LAST_ECHO_PHASE_RULES[seg] ?? boss.boss.powerText,
+      });
+      return;
+    }
     sharedGameUiInstance?.showBossIntro(boss.boss);
+  }
+
+  /**
+   * Stage 150: keep what the boss is about to do on camera (the Grasp's
+   * target, the clone the Undertow is coming for, the open hourglass).
+   */
+  private focusLastEchoAction(ev: string): void {
+    const le = this.sim.lastEcho;
+    if (!le) return;
+    const [kind, a, b] = ev.split(':');
+    const tick = this.sim.tick;
+    if (kind === 'grasp-telegraph') {
+      const x = Number(b);
+      this.actionFocus.push({
+        minX: x - 70,
+        maxX: x + 70,
+        untilTick: tick + 75,
+      });
+    } else if (kind === 'undertow-telegraph') {
+      const ghost = this.sim.ghosts[Number(a)];
+      if (ghost) {
+        this.actionFocus.push({
+          minX: ghost.x - 50,
+          maxX: ghost.x + ACTOR_WIDTH + 50,
+          untilTick: tick + 70,
+        });
+      }
+    } else if (kind === 'hourglass-open') {
+      this.actionFocus.push({
+        minX: 900,
+        maxX: 1020,
+        untilTick: Math.min(le.hourglassOpenUntil, tick + 150),
+      });
+    }
+  }
+
+  /** Stage 150, phase 3: the kneeling core stays on camera with the runner. */
+  private keepLastEchoCoreInView(): void {
+    if (!this.sim.level.lastEcho || this.sim.segment < 2) return;
+    this.actionFocus = this.actionFocus.filter((f) => f.minX !== CORE.x - 130);
+    this.actionFocus.push({
+      minX: CORE.x - 130,
+      maxX: CORE.x + 130,
+      untilTick: this.sim.tick + 1,
+    });
+  }
+
+  /** Which title card has been shown: per chamber, and per phase of stage 150. */
+  private introKey(): string {
+    const level = this.sim.level;
+    return level.segments ? `${level.id}#${this.sim.segment}` : level.id;
+  }
+
+  /**
+   * Stage 150: four seals broken ends a phase. Hold on the moment, then
+   * lock the phase in and start the next one (its own band, fresh slots).
+   */
+  private handlePhaseCleared(): void {
+    const sim = this.sim;
+    soundManager.playPortalUnlock();
+    this.bossStage?.sealBroken('', sim.level);
+    this.lastEchoStage?.phaseBroken();
+    this.floatWorldLabel(
+      'Phase broken',
+      sim.player.x + ACTOR_WIDTH / 2,
+      sim.player.y - 20,
+      0xffd166
+    );
+    this.time.delayedCall(1600, () => {
+      if (this.sim === sim && !gameController.isWatchingReplay) {
+        gameController.commitSegment(sim);
+      }
+    });
   }
 
   private ghostVariant(idx: number, relaySlot: number): CharacterVariant {

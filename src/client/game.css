@@ -1006,6 +1006,11 @@ button {
   margin-bottom: 16px;
 }
 
+/* A fourth reward (a skin earned with the relic) fits on the same row. */
+.rr-rewards-grid:has(> :nth-child(4)) {
+  grid-template-columns: repeat(4, 1fr);
+}
+
 .rr-reward-item {
   background: rgba(28, 16, 58, 0.85);
   border: 1.5px solid rgba(199, 125, 255, 0.4);
@@ -3318,6 +3323,20 @@ button {
   --mech: #ffa45c;
 }
 
+.rr-car-mech.m-tripwire {
+  --mech: #ff8a3d;
+}
+
+.rr-car-mech.m-drawbridge {
+  --mech: #d9a441;
+}
+
+.rr-runner-slot.fate-shot {
+  background: rgba(255, 138, 61, 0.16);
+  border: 1.5px dashed #ff8a3d;
+  color: #ffb27a;
+}
+
 .rr-car-foot {
   display: flex;
   align-items: center;
@@ -4198,5 +4217,108 @@ button {
   .rr-boss-intro-band {
     animation: none;
     opacity: 1;
+  }
+}
+
+/* The Meridian Bow (stage 150): fire + swap beside Jump. */
+.rr-touch-btn.bow {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border-color: rgba(255, 209, 102, 0.75);
+}
+
+.rr-touch-btn.bow.hidden {
+  display: none;
+}
+
+.rr-touch-btn.bow.fire.resonance {
+  border-color: rgba(199, 125, 255, 0.95);
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.55),
+    0 0 16px rgba(199, 125, 255, 0.45);
+}
+
+.rr-touch-btn.bow.fire.drawn {
+  border-color: #ffd166;
+  transform: rotate(-45deg);
+}
+
+.rr-bow-count {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  min-width: 20px;
+  padding: 1px 5px;
+  border-radius: 10px;
+  background: #ffd166;
+  color: #0b0719;
+  font:
+    900 11px/16px Inter,
+    system-ui,
+    sans-serif;
+}
+
+.rr-touch-btn.bow.fire.resonance .rr-bow-count {
+  background: #c77dff;
+}
+
+.rr-touch-btn.bow.fire.drawn .rr-bow-count {
+  transform: rotate(45deg);
+}
+
+/* Stage 150 ending: three plates, then the victory card. */
+.rr-ending {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  /* The HUD root lets taps through to the game; the ending takes them. */
+  pointer-events: auto;
+  background: #05020a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.rr-ending img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+
+.rr-ending img.shown {
+  opacity: 1;
+}
+
+.rr-ending-btn {
+  /* Bottom-right: the plates carry their own captions at the centre. */
+  position: absolute;
+  right: 4%;
+  bottom: 5%;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.rr-ending-btn.shown {
+  opacity: 1;
+}
+
+/* Portrait: show each plate whole (its caption is baked in), button below. */
+@media (max-aspect-ratio: 1/1) {
+  .rr-ending img {
+    object-fit: contain;
+  }
+
+  .rr-ending-btn {
+    right: auto;
+    left: 50%;
+    bottom: 12%;
+    transform: translateX(-50%);
   }
 }

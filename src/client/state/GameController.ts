@@ -1,8 +1,10 @@
 import {
+  INPUT_FIRE,
   INPUT_JUMP,
   INPUT_LEFT,
   INPUT_NONE,
   INPUT_RIGHT,
+  INPUT_SWAP,
   type CommunityGhost,
   type CustomLevelInfo,
   type DailyInfo,
@@ -16,6 +18,7 @@ import {
   type PostVictoryCommentResponse,
   type PublishLevelResponse,
   type RelicId,
+  type SegmentRun,
   type SelectSkinResponse,
   type ShareGhostResponse,
   type SkinId,
@@ -42,7 +45,12 @@ import {
   type EditorTile,
 } from '../../shared/editor';
 import { isRecord } from '../../shared/guards';
-import { getLevelById, LEVELS, type LevelDef } from '../../shared/levels';
+import {
+  getLevelById,
+  LEVELS,
+  segmentMaxClones,
+  type LevelDef,
+} from '../../shared/levels';
 import {
   buildSeedCommunityGhosts,
   buildSeedLeaderboard,
@@ -67,6 +75,8 @@ export type VictorySummary = {
   newlyUnlockedSkin: SkinId | null;
   ghostRuns: GhostRun[];
   winningInputs: number[];
+  /** Stage 150: the shade the final phase was played against. */
+  shadeInputs?: number[];
   daily: SubmitRunResponse['daily'];
   flair: string | null;
   verified: boolean;
@@ -97,6 +107,7 @@ export type VerifiedSolution = {
 type Listener = () => void;
 
 const TUTORIAL_STORAGE_KEY = 'rr_tutorial_done';
+const DISCARD_STORAGE_KEY = 'rr_echoes_discarded';
 
 /**
  * What the scene shows behind the main screen while there is no campaign
@@ -249,6 +260,8 @@ export class GameController {
   public isWatchingReplay = false;
   public replayGhostRuns: GhostRun[] = [];
   public replayPlayerInputs: number[] = [];
+  /** Multi-phase chambers replay their final phase, with its shade. */
+  public replayShadeInputs: number[] | undefined = undefined;
   /** Where "Back" from a replay returns to. */
   private replayReturn: {
     level: LevelDef;
@@ -263,6 +276,8 @@ export class GameController {
   public virtualLeft = false;
   public virtualRight = false;
   public virtualJump = false;
+  public virtualFire = false;
+  public virtualSwap = false;
 
   private uiListeners: Listener[] = [];
   private sceneResetHandler: (() => void) | null = null;
@@ -350,8 +365,68 @@ export class GameController {
   public ownCloneSlots(): number {
     return Math.max(
       0,
-      this.currentLevel.maxClones - (this.isRelayRun() ? 1 : 0)
+      segmentMaxClones(this.currentLevel, this.currentSegment) -
+        (this.isRelayRun() ? 1 : 0)
     );
+  }
+
+  // ── Multi-phase chambers (stage 150) ─────────────────────────────────────
+
+  /** Which phase of a multi-phase chamber is being played. */
+  public currentSegment = 0;
+  /** Phases already cleared this visit, in order. */
+  public committedSegments: SegmentRun[] = [];
+  /** The most recent run discarded in this phase (it returns as the shade). */
+  public lastDiscardedInputs: number[] | null = null;
+
+  public isSegmented(): boolean {
+    return Boolean(this.currentLevel.segments);
+  }
+
+  public isFinalSegment(): boolean {
+    const n = this.currentLevel.segments?.length ?? 1;
+    return this.currentSegment >= n - 1;
+  }
+
+  /** Echoes overwritten, erased or thrown away, ever (presentation only). */
+  public echoesDiscarded(): number {
+    return Number(readStorage(DISCARD_STORAGE_KEY) ?? '0') || 0;
+  }
+
+  /** A run was thrown away: count it, and remember it for the shade. */
+  public noteDiscardedRun(ghost: GhostRun): void {
+    writeStorage(DISCARD_STORAGE_KEY, String(this.echoesDiscarded() + 1));
+    if (this.isSegmented()) this.lastDiscardedInputs = [...ghost.inputs];
+  }
+
+  /** The shade's recording for this phase (stage 150, phase 3). */
+  public shadeInputs(): number[] | undefined {
+    return this.currentLevel.lastEcho && this.isFinalSegment()
+      ? (this.lastDiscardedInputs ?? undefined)
+      : undefined;
+  }
+
+  /** A phase was cleared: lock it in and start the next one with empty slots. */
+  public commitSegment(sim: SimulationState): void {
+    const shade = this.shadeInputs();
+    this.committedSegments.push({
+      ghostRuns: [...this.ghostRuns],
+      winningInputs: [...sim.recordedInputs],
+      ...(shade ? { shadeInputs: shade } : {}),
+    });
+    this.currentSegment += 1;
+    this.ghostRuns = [];
+    this.lastDiscardedInputs = null;
+    this.isWatchingReplay = false;
+    this.pausedForModal = false;
+    this.resetScene();
+    this.notifyUi();
+  }
+
+  private resetSegments(): void {
+    this.currentSegment = 0;
+    this.committedSegments = [];
+    this.lastDiscardedInputs = null;
   }
 
   private baseGhostsFor(levelId: string): GhostRun[] {
@@ -437,6 +512,7 @@ export class GameController {
   /** Loads a chamber. Pausing is owned by pages: closing one unpauses. */
   private loadLevel(levelId: string): void {
     this.currentLevel = this.resolveLevel(levelId);
+    this.resetSegments();
     this.ghostRuns = this.baseGhostsFor(levelId);
     this.isWatchingReplay = false;
     this.resetScene();
@@ -543,6 +619,9 @@ export class GameController {
     const locked = this.isRelayRun() ? this.ghostRuns.slice(0, 1) : [];
     const own = this.ghostRuns.slice(locked.length);
     const cap = this.ownCloneSlots();
+    // The clone that slides out of a full set of slots is overwritten.
+    const overwritten = cap > 0 && own.length >= cap ? own[0] : undefined;
+    if (overwritten) this.noteDiscardedRun(overwritten);
     // Sliding window over the player's own clones; the relay ghost stays put.
     const nextOwn =
       cap <= 0
@@ -591,7 +670,8 @@ export class GameController {
   public startWatchingReplay(
     levelId: string,
     ghostRuns: GhostRun[],
-    playerInputs: number[]
+    playerInputs: number[],
+    shadeInputs?: number[]
   ): void {
     soundManager.playUiClick();
     if (!this.isWatchingReplay) {
@@ -605,6 +685,7 @@ export class GameController {
     this.isWatchingReplay = true;
     this.replayGhostRuns = ghostRuns;
     this.replayPlayerInputs = playerInputs;
+    this.replayShadeInputs = shadeInputs;
     this.pausedForModal = false;
     this.resetScene();
     this.notifyUi();
@@ -632,11 +713,11 @@ export class GameController {
     sim: SimulationState,
     stars: number
   ): Promise<VictorySummary> {
-    const attempts = this.ghostRuns.length + 1;
     const moves = Math.max(1, sim.player.moveCount);
     const winningInputs = [...sim.recordedInputs];
-    const timeMs = ticksToMs(sim.tick);
     this.lastWinningInputs = winningInputs;
+    const shade = this.shadeInputs();
+    const { attempts, timeMs, segments } = this.runTotals(sim);
 
     const result = await postJson<SubmitRunResponse>('/api/submit-run', {
       levelId: this.currentLevel.id,
@@ -647,6 +728,7 @@ export class GameController {
       skinId: this.profile.selectedSkin,
       ghostRuns: this.ghostRuns,
       winningInputs,
+      ...(segments ? { segments } : {}),
     });
     if (result.ok) {
       const data = result.data;
@@ -668,6 +750,7 @@ export class GameController {
         newlyUnlockedSkin: data.newlyUnlockedSkin,
         ghostRuns: [...this.ghostRuns],
         winningInputs,
+        ...(shade ? { shadeInputs: shade } : {}),
         daily: data.daily,
         flair: data.flair,
         verified: true,
@@ -682,6 +765,10 @@ export class GameController {
     );
     this.profile.spiritInk += 50;
     this.profile.mapFragments += 1;
+    const rewardSkin = this.currentLevel.rewardSkinId;
+    if (rewardSkin && !this.profile.unlockedSkins.includes(rewardSkin)) {
+      this.profile.unlockedSkins.push(rewardSkin);
+    }
     this.notifyUi();
 
     return {
@@ -696,9 +783,44 @@ export class GameController {
       newlyUnlockedSkin: this.currentLevel.rewardSkinId ?? null,
       ghostRuns: [...this.ghostRuns],
       winningInputs,
+      ...(shade ? { shadeInputs: shade } : {}),
       daily: null,
       flair: null,
       verified: false,
+    };
+  }
+
+  /**
+   * Clones used and time taken by this run. A multi-phase chamber counts
+   * every phase: the committed ones plus the one just cleared.
+   */
+  public runTotals(sim: SimulationState): {
+    attempts: number;
+    timeMs: number;
+    segments: SegmentRun[] | null;
+  } {
+    if (!this.isSegmented()) {
+      return {
+        attempts: this.ghostRuns.length + 1,
+        timeMs: ticksToMs(sim.tick),
+        segments: null,
+      };
+    }
+    const shade = this.shadeInputs();
+    const segments: SegmentRun[] = [
+      ...this.committedSegments,
+      {
+        ghostRuns: [...this.ghostRuns],
+        winningInputs: [...sim.recordedInputs],
+        ...(shade ? { shadeInputs: shade } : {}),
+      },
+    ];
+    return {
+      attempts: segments.reduce((n, part) => n + part.ghostRuns.length + 1, 0),
+      timeMs: ticksToMs(
+        segments.reduce((n, part) => n + part.winningInputs.length, 0)
+      ),
+      segments,
     };
   }
 
@@ -1008,12 +1130,19 @@ export class GameController {
   public getCombinedInput(
     kbLeft: boolean,
     kbRight: boolean,
-    kbJump: boolean
+    kbJump: boolean,
+    kbFire = false,
+    kbSwap = false
   ): InputBitmask {
     let mask = INPUT_NONE;
     if (kbLeft || this.virtualLeft) mask |= INPUT_LEFT;
     if (kbRight || this.virtualRight) mask |= INPUT_RIGHT;
     if (kbJump || this.virtualJump) mask |= INPUT_JUMP;
+    // The bow only exists in chambers that hand it out.
+    if (this.currentLevel.quiver) {
+      if (kbFire || this.virtualFire) mask |= INPUT_FIRE;
+      if (kbSwap || this.virtualSwap) mask |= INPUT_SWAP;
+    }
     return mask;
   }
 }

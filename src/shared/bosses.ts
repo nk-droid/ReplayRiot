@@ -3,7 +3,12 @@
  * over the tick count, so runs stay deterministic and the server can still
  * verify each escape by replaying it.
  */
-export type BossPower = {
+export type BossPower =
+  | CloneFreezePower
+  /** Stage 150: the Last Echo's rules live in `lastEcho.ts`, not here. */
+  | { kind: 'last-echo' };
+
+export type CloneFreezePower = {
   /**
    * Freezes every clone: once at the start, then in timed pulses. A frozen
    * clone holds its exact position and its recording pauses, so it replays
@@ -36,6 +41,29 @@ export type BossDef = {
   sheetGrid: { cols: number; rows: number };
 };
 
+/**
+ * The Last Echo (stage 150): a colossus made of every echo you overwrote.
+ * Its main sheet follows the standard 16-frame order; the supplementary,
+ * hands and core sheets are cut the same way (`LAST_ECHO_SHEETS`).
+ */
+export const THE_LAST_ECHO: BossDef = {
+  id: 'the-last-echo',
+  name: 'The Last Echo',
+  epithet: 'Everything You Left Behind',
+  powerText:
+    'Copies the echoes you keep, takes the ones you throw it and corrupts the ones you guard.',
+  power: { kind: 'last-echo' },
+  sheetUrl: 'assets/bosses/the-last-echo.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
+};
+
+/** Extra 4×4 sheets for the Last Echo, cut like boss sheets (texture keys `boss-<id>-f<n>`). */
+export const LAST_ECHO_SHEETS = [
+  { id: 'the-last-echo-supp', url: 'assets/bosses/the-last-echo-supp.jpg' },
+  { id: 'the-last-echo-hands', url: 'assets/bosses/the-last-echo-hands.jpg' },
+  { id: 'the-last-echo-core', url: 'assets/bosses/the-last-echo-core.jpg' },
+] as const;
+
 /** Where a boss stands in its chamber (world px, feet position) and how tall. */
 export type BossPlacement = {
   boss: BossDef;
@@ -46,7 +74,7 @@ export type BossPlacement = {
   faceLeft?: boolean;
 };
 
-export const LAGWARDEN: BossDef = {
+export const LAGWARDEN: BossDef & { power: CloneFreezePower } = {
   id: 'lagwarden',
   name: 'The Lagwarden',
   epithet: 'Jailer of the Archives',
@@ -75,6 +103,9 @@ export const bossPhaseAt = (
   tick: number
 ): BossPhase => {
   const p = placement.boss.power;
+  if (p.kind !== 'clone-freeze') {
+    return { kind: 'calm', ticksToWindup: Number.MAX_SAFE_INTEGER };
+  }
   if (tick < p.openingHoldTicks) {
     return {
       kind: 'opening',

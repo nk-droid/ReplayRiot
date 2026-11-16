@@ -1,12 +1,15 @@
 import {
+  INPUT_FIRE,
   INPUT_JUMP,
   INPUT_LEFT,
   INPUT_NONE,
   INPUT_RIGHT,
+  INPUT_SWAP,
   type CommunityGhost,
   type GhostRun,
   type InputBitmask,
   type LeaderboardEntry,
+  type SegmentRun,
 } from './api';
 import { LEVELS, type LevelDef } from './levels';
 import {
@@ -39,7 +42,22 @@ export type WaypointAction =
       platformId: string;
       phase: 'solid' | 'shaking' | 'gone';
       maxTicks?: number;
-    };
+    }
+  /** Idle until a drawbridge is down. */
+  | { kind: 'waitForDrawbridge'; id: string; maxTicks?: number }
+  /** Idle until a wooden panel has this many arrows stuck in it. */
+  | {
+      kind: 'waitForArrowSteps';
+      panelId: string;
+      count: number;
+      maxTicks?: number;
+    }
+  /** Jump straight up and land. */
+  | { kind: 'jump'; holdJumpTicks?: number }
+  /** Turn to face a direction (one tick of input). */
+  | { kind: 'face'; dir: -1 | 1 }
+  /** Loose an arrow: level, or 45° up (hold then release). */
+  | { kind: 'fire'; up?: boolean; arrow?: 'stun' | 'resonance' };
 
 export type LevelSolutionScript = {
   clones: Array<{
@@ -47,6 +65,17 @@ export type LevelSolutionScript = {
     actions: WaypointAction[];
   }>;
   finalPlayer: WaypointAction[];
+  /**
+   * A first try that's thrown away before any clone is recorded (stage 150,
+   * phase 3: it comes back as the shade for the rest of the phase).
+   */
+  discard?: WaypointAction[];
+  /** Multi-phase chambers: one script per phase (`clones`/`finalPlayer` unused). */
+  segments?: Array<{
+    clones: Array<{ roleLabel?: string; actions: WaypointAction[] }>;
+    finalPlayer: WaypointAction[];
+    discard?: WaypointAction[];
+  }>;
 };
 
 const MAX_SIM_TICKS = 2400;
@@ -151,6 +180,30 @@ const executeWaypointActions = (
       continue;
     }
 
+    if (action.kind === 'waitForDrawbridge') {
+      const ok = idleUntil(
+        sim,
+        () => sim.drawbridges[action.id]?.phase === 'down',
+        action.maxTicks ?? 900,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'waitForArrowSteps') {
+      const ok = idleUntil(
+        sim,
+        () =>
+          sim.stuckArrows.filter((a) => a.panelId === action.panelId).length >=
+          action.count,
+        action.maxTicks ?? 900,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
     if (action.kind === 'waitForCrumble') {
       const ok = idleUntil(
         sim,
@@ -159,6 +212,47 @@ const executeWaypointActions = (
         stopOnEscape
       );
       if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'jump') {
+      const hold = action.holdJumpTicks ?? 18;
+      let left = false;
+      for (let i = 0; i < 180; i += 1) {
+        if (sim.status !== 'running') return;
+        if (left && sim.player.onGround) break;
+        if (!sim.player.onGround) left = true;
+        const inp = i < hold ? INPUT_JUMP : INPUT_NONE;
+        if (!advanceSim(sim, inp, stopOnEscape)) return;
+      }
+      continue;
+    }
+
+    if (action.kind === 'face') {
+      if (
+        !advanceSim(
+          sim,
+          action.dir < 0 ? INPUT_LEFT : INPUT_RIGHT,
+          stopOnEscape
+        )
+      ) {
+        return;
+      }
+      continue;
+    }
+
+    if (action.kind === 'fire') {
+      const want = action.arrow ?? 'stun';
+      const bow = sim.player.bow;
+      if (bow && bow.nocked !== want && bow[want] > 0) {
+        if (!advanceSim(sim, INPUT_SWAP, stopOnEscape)) return;
+        if (!advanceSim(sim, INPUT_NONE, stopOnEscape)) return;
+      }
+      const hold = action.up ? 16 : 1;
+      for (let i = 0; i < hold; i += 1) {
+        if (!advanceSim(sim, INPUT_FIRE, stopOnEscape)) return;
+      }
+      if (!advanceSim(sim, INPUT_NONE, stopOnEscape)) return;
       continue;
     }
 
@@ -247,7 +341,191 @@ const executeWaypointActions = (
 };
 
 /** Scripted solutions for campaign chambers, by chamber id. */
-export const LEVEL_SOLUTIONS: Record<string, LevelSolutionScript> = {};
+export const LEVEL_SOLUTIONS: Record<string, LevelSolutionScript> = {
+  // Stage 150: three phases, each its own committed run.
+  // I: two echoes bait the Grasp and slip away, so it crushes their
+  //    counterfeits; you shoot from the left ledge, sprint under the colossus
+  //    (hop the scarf, bounce off echo B) and shoot again from the right.
+  // II: one echo is grabbed twice; purify it in each grip (the hand burns)
+  //    and shoot the open hourglass.
+  // III: a rushed first try falls in the sea and returns as the shade; the
+  //    echo is stalled on the last stone, you free it, it reaches the core
+  //    while it breathes.
+  'the-last-echo': {
+    clones: [],
+    finalPlayer: [],
+    segments: [
+      {
+        clones: [
+          {
+            roleLabel: 'Baits the first Grasp, then slips away',
+            actions: [
+              { kind: 'runTo', x: 600 },
+              { kind: 'jumpTo', x: 740 },
+              { kind: 'waitUntil', tick: 252 },
+              { kind: 'runTo', x: 400, maxTicks: 120 },
+              { kind: 'jumpTo', x: 290 },
+            ],
+          },
+          {
+            roleLabel: 'Baits the second Grasp from the far plinth',
+            actions: [
+              { kind: 'runTo', x: 180 },
+              { kind: 'jumpTo', x: 280 },
+              { kind: 'waitUntil', tick: 215 },
+              { kind: 'runTo', x: 600, maxTicks: 200 },
+              { kind: 'jumpTo', x: 830 },
+              { kind: 'runTo', x: 1080, maxTicks: 200 },
+              { kind: 'jumpTo', x: 1190 },
+              { kind: 'waitUntil', tick: 562 },
+              { kind: 'runTo', x: 1520, maxTicks: 200 },
+              { kind: 'jumpTo', x: 1640 },
+            ],
+          },
+        ],
+        finalPlayer: [
+          { kind: 'runTo', x: 180 },
+          { kind: 'jumpTo', x: 280 },
+          { kind: 'jumpTo', x: 470 },
+          { kind: 'face', dir: 1 },
+          { kind: 'waitUntil', tick: 296 },
+          { kind: 'fire' },
+          { kind: 'runTo', x: 600, maxTicks: 120 },
+          { kind: 'jumpTo', x: 720 },
+          { kind: 'runTo', x: 880, maxTicks: 120 },
+          { kind: 'waitUntil', tick: 436 },
+          { kind: 'jumpTo', x: 1060 },
+          { kind: 'jumpTo', x: 1170 },
+          { kind: 'runTo', x: 1245, maxTicks: 60 },
+          { kind: 'jumpTo', x: 1430 },
+          { kind: 'face', dir: -1 },
+          { kind: 'waitUntil', tick: 606 },
+          { kind: 'fire' },
+          { kind: 'waitUntil', tick: 760 },
+        ],
+      },
+      {
+        clones: [
+          {
+            roleLabel: 'Walks into both hands to be saved',
+            actions: [
+              { kind: 'runTo', x: 600 },
+              { kind: 'jumpTo', x: 720 },
+              { kind: 'waitUntil', tick: 225 },
+              { kind: 'runTo', x: 890, maxTicks: 100 },
+              { kind: 'jumpTo', x: 1050 },
+              { kind: 'jumpTo', x: 1200 },
+              { kind: 'waitUntil', tick: 480 },
+            ],
+          },
+        ],
+        finalPlayer: [
+          { kind: 'runTo', x: 200 },
+          { kind: 'jumpTo', x: 300 },
+          { kind: 'face', dir: 1 },
+          { kind: 'waitUntil', tick: 212 },
+          { kind: 'fire', arrow: 'resonance' },
+          { kind: 'jumpTo', x: 470 },
+          { kind: 'face', dir: 1 },
+          { kind: 'waitUntil', tick: 290 },
+          { kind: 'fire' },
+          { kind: 'runTo', x: 600, maxTicks: 80 },
+          { kind: 'jumpTo', x: 720 },
+          { kind: 'runTo', x: 760, maxTicks: 40 },
+          { kind: 'face', dir: 1 },
+          { kind: 'waitUntil', tick: 425 },
+          { kind: 'fire', arrow: 'resonance' },
+          { kind: 'runTo', x: 804, maxTicks: 40 },
+          { kind: 'face', dir: 1 },
+          { kind: 'fire', up: true },
+          { kind: 'waitUntil', tick: 700 },
+        ],
+      },
+      {
+        discard: [
+          { kind: 'runTo', x: 200 },
+          { kind: 'jumpTo', x: 400 },
+          { kind: 'jumpTo', x: 600, holdJumpTicks: 4, maxTicks: 90 },
+          { kind: 'waitUntil', tick: 240 },
+        ],
+        clones: [
+          {
+            roleLabel: 'Carries the last clean echo home',
+            actions: [
+              { kind: 'runTo', x: 200 },
+              { kind: 'jumpTo', x: 400 },
+              { kind: 'jumpTo', x: 600 },
+              { kind: 'jumpTo', x: 780 },
+              { kind: 'waitUntil', tick: 290 },
+              { kind: 'jumpTo', x: 930 },
+              { kind: 'runTo', x: 960, maxTicks: 30 },
+              { kind: 'wait', ticks: 10 },
+            ],
+          },
+        ],
+        finalPlayer: [
+          { kind: 'runTo', x: 200 },
+          { kind: 'jumpTo', x: 400 },
+          { kind: 'jumpTo', x: 610 },
+          { kind: 'face', dir: 1 },
+          { kind: 'waitUntil', tick: 181 },
+          { kind: 'fire', arrow: 'resonance' },
+          { kind: 'waitUntil', tick: 600 },
+        ],
+      },
+    ],
+  },
+  'starlight-observatory': {
+    clones: [
+      {
+        roleLabel: 'Trips the arrow ladder',
+        actions: [
+          // Drop onto the ladder wire just before you reach the panel.
+          { kind: 'runTo', x: 230 },
+          { kind: 'waitUntil', tick: 230 },
+          { kind: 'runTo', x: 300 },
+          { kind: 'wait', ticks: 20 },
+        ],
+      },
+      {
+        roleLabel: 'Feeds the sentinel',
+        actions: [
+          { kind: 'runTo', x: 240 },
+          { kind: 'jumpTo', x: 360 },
+          { kind: 'runTo', x: 520 },
+          { kind: 'jumpTo', x: 640 },
+          { kind: 'runTo', x: 930 },
+          { kind: 'jumpTo', x: 1000 },
+          { kind: 'runTo', x: 1460 },
+          { kind: 'waitForDrawbridge', id: 'ob-drawbridge' },
+          { kind: 'runTo', x: 2060 },
+          { kind: 'waitUntil', tick: 620 },
+          { kind: 'runTo', x: 2300 },
+        ],
+      },
+    ],
+    finalPlayer: [
+      { kind: 'runTo', x: 240 },
+      { kind: 'jumpTo', x: 360 },
+      { kind: 'runTo', x: 520 },
+      { kind: 'jumpTo', x: 640 },
+      { kind: 'runTo', x: 930 },
+      { kind: 'jumpTo', x: 1000 },
+      { kind: 'runTo', x: 1084 },
+      { kind: 'waitForArrowSteps', panelId: 'ob-panel-ladder', count: 3 },
+      { kind: 'jumpTo', x: 1084 },
+      { kind: 'jumpTo', x: 1084 },
+      { kind: 'jumpTo', x: 1084 },
+      { kind: 'jumpTo', x: 1150 },
+      { kind: 'runTo', x: 1220 },
+      { kind: 'runTo', x: 1480 },
+      { kind: 'waitForDrawbridge', id: 'ob-drawbridge' },
+      { kind: 'runTo', x: 2080 },
+      { kind: 'waitForSentinel', sentinelId: 'ob-sentinel', asleep: true },
+      { kind: 'runTo', x: 2760 },
+    ],
+  },
+};
 
 export type ScriptedSolution = {
   ghostRuns: GhostRun[];
@@ -255,6 +533,10 @@ export type ScriptedSolution = {
   ticks: number;
   escaped: boolean;
   failReason: string;
+  /** Multi-phase chambers: every phase (the last one is also ghostRuns/winningInputs). */
+  segments?: SegmentRun[];
+  /** The discarded first try, when the script has one (the shade's run). */
+  shadeInputs?: InputBitmask[];
 };
 
 export const solveCampaignLevel = (level: LevelDef): ScriptedSolution => {
@@ -271,15 +553,80 @@ export const solveCampaignLevel = (level: LevelDef): ScriptedSolution => {
   return solveLevelWithScript(level, script);
 };
 
+/** Plays every phase of a multi-phase chamber in order (stage 150). */
+const solveSegments = (
+  level: LevelDef,
+  segments: NonNullable<LevelSolutionScript['segments']>
+): ScriptedSolution => {
+  const runs: SegmentRun[] = [];
+  let ticks = 0;
+  for (let s = 0; s < segments.length; s += 1) {
+    const seg = segments[s]!;
+    const part = solveLevelWithScript(
+      level,
+      {
+        clones: seg.clones,
+        finalPlayer: seg.finalPlayer,
+        ...(seg.discard ? { discard: seg.discard } : {}),
+      },
+      s
+    );
+    runs.push({
+      ghostRuns: part.ghostRuns,
+      winningInputs: part.winningInputs,
+      ...(part.shadeInputs ? { shadeInputs: part.shadeInputs } : {}),
+    });
+    ticks += part.ticks;
+    if (!part.escaped) {
+      return {
+        ghostRuns: part.ghostRuns,
+        winningInputs: part.winningInputs,
+        ticks,
+        escaped: false,
+        failReason: `Phase ${s + 1}: ${part.failReason || 'not cleared'}`,
+        segments: runs,
+      };
+    }
+  }
+  const last = runs[runs.length - 1];
+  return {
+    ghostRuns: last?.ghostRuns ?? [],
+    winningInputs: last?.winningInputs ?? [],
+    ticks,
+    escaped: true,
+    failReason: '',
+    segments: runs,
+  };
+};
+
 /** Records each scripted clone from spawn, then plays the final run with all of them. */
 export const solveLevelWithScript = (
   level: LevelDef,
-  script: LevelSolutionScript
+  script: LevelSolutionScript,
+  segment = 0
 ): ScriptedSolution => {
+  if (script.segments && script.segments.length > 0) {
+    return solveSegments(level, script.segments);
+  }
+  // A thrown-away first try becomes the shade for every later attempt.
+  let shadeInputs: InputBitmask[] | undefined;
+  if (script.discard) {
+    const first = createInitialSimulation(level, [], 'hooded-runner', {
+      segment,
+    });
+    executeWaypointActions(first, script.discard, false);
+    shadeInputs = [...first.recordedInputs];
+  }
+  const options = { segment, ...(shadeInputs ? { shadeInputs } : {}) };
   const ghostRuns: GhostRun[] = [];
   for (let i = 0; i < script.clones.length; i += 1) {
     const cloneSpec = script.clones[i]!;
-    const sim = createInitialSimulation(level, ghostRuns, 'hooded-runner');
+    const sim = createInitialSimulation(
+      level,
+      ghostRuns,
+      'hooded-runner',
+      options
+    );
     executeWaypointActions(sim, cloneSpec.actions, false);
     const ghost = buildGhostRunFromState(sim, '[BOT] Campaign Solver', i + 1);
     if (cloneSpec.roleLabel) {
@@ -288,7 +635,12 @@ export const solveLevelWithScript = (
     ghostRuns.push(ghost);
   }
 
-  const finalSim = createInitialSimulation(level, ghostRuns, 'hooded-runner');
+  const finalSim = createInitialSimulation(
+    level,
+    ghostRuns,
+    'hooded-runner',
+    options
+  );
   executeWaypointActions(finalSim, script.finalPlayer, true);
   if (finalSim.status === 'running') {
     for (let i = 0; i < 60 && finalSim.status === 'running'; i += 1) {
@@ -302,6 +654,7 @@ export const solveLevelWithScript = (
     ticks: finalSim.tick,
     escaped: finalSim.status === 'escaped',
     failReason: finalSim.failReason,
+    ...(shadeInputs ? { shadeInputs } : {}),
   };
 };
 

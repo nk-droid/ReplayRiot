@@ -1,30 +1,43 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  INPUT_FIRE,
   INPUT_JUMP,
   INPUT_LEFT,
   INPUT_NONE,
   INPUT_RIGHT,
+  INPUT_SWAP,
   type GhostRun,
   type InputBitmask,
 } from '../shared/api';
 import { clonesFrozenAt, LAGWARDEN } from '../shared/bosses';
-import { getLevelById, LEVELS, type LevelDef } from '../shared/levels';
 import {
+  getLevelById,
+  LEVELS,
+  segmentMaxClones,
+  type LevelDef,
+} from '../shared/levels';
+import {
+  ARROW_STEP_WIDTH,
   buildGhostRunFromState,
   CRUMBLE_DELAY_TICKS,
   CRUMBLE_RESPAWN_TICKS,
   createInitialSimulation,
+  DRAWBRIDGE_FALL_TICKS,
   LASER_SHORT_TICKS,
   SENTINEL_STUN_TICKS,
+  SHOT_COOLDOWN_TICKS,
   stepSimulation,
   verifyRun,
+  verifySegmentedRun,
   type SimulationState,
 } from '../shared/simulation';
 import {
   buildSeedCommunityGhosts,
   buildSeedLeaderboard,
+  LEVEL_SOLUTIONS,
   solveCampaignLevel,
+  solveLevelWithScript,
 } from '../shared/presets';
 
 /** A bare test chamber: one long floor at y 500, spawn on the left. */
@@ -122,7 +135,7 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
     const boss = level.boss;
     assert.equal(boss?.boss.id, 'lagwarden');
     if (!boss) return;
-    const p = boss.boss.power;
+    const p = LAGWARDEN.power;
 
     // Opening hold, then a time-stop at the end of every pulse cycle.
     const firstStop = p.openingHoldTicks + p.pulseEveryTicks - p.pulseHoldTicks;
@@ -322,17 +335,35 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
         `${level.id} solution uses more clones than maxClones`
       );
 
-      // Independently replay the recorded clone and player input bitmasks from spawn
-      const verifySim = createInitialSimulation(level, solution.ghostRuns);
-      for (const inp of solution.winningInputs) {
-        if (verifySim.status !== 'running') break;
-        stepSimulation(verifySim, inp);
-      }
-      assert.equal(
-        verifySim.status,
-        'escaped',
-        `${level.id} independent physics replay must reach escaped state`
-      );
+      // Independently replay the recorded clone and player input bitmasks
+      // from spawn (multi-phase chambers: every phase from its own spawn).
+      const parts = solution.segments ?? [
+        {
+          ghostRuns: solution.ghostRuns,
+          winningInputs: solution.winningInputs,
+        },
+      ];
+      parts.forEach((part, segment) => {
+        assert.ok(
+          part.ghostRuns.length <= segmentMaxClones(level, segment),
+          `${level.id} phase ${segment + 1} uses more clones than it allows`
+        );
+        const verifySim = createInitialSimulation(
+          level,
+          part.ghostRuns,
+          'hooded-runner',
+          { segment }
+        );
+        for (const inp of part.winningInputs) {
+          if (verifySim.status !== 'running') break;
+          stepSimulation(verifySim, inp);
+        }
+        assert.equal(
+          verifySim.status,
+          'escaped',
+          `${level.id} phase ${segment + 1} independent physics replay must reach escaped state`
+        );
+      });
     }
   });
 });
@@ -633,14 +664,369 @@ void describe('Clone powers', () => {
     for (const level of LEVELS) {
       const solution = solveCampaignLevel(level);
       assert.ok(solution.escaped, `${level.id} solves`);
-      for (let drop = 0; drop < solution.ghostRuns.length; drop += 1) {
-        const fewer = solution.ghostRuns.filter((_, i) => i !== drop);
-        assert.equal(
-          verifyRun(level, fewer, solution.winningInputs).escaped,
-          false,
-          `${level.id}: the final run still escapes without clone ${drop + 1}`
-        );
-      }
+      const parts = solution.segments ?? [
+        {
+          ghostRuns: solution.ghostRuns,
+          winningInputs: solution.winningInputs,
+        },
+      ];
+      parts.forEach((part, segment) => {
+        for (let drop = 0; drop < part.ghostRuns.length; drop += 1) {
+          const fewer = part.ghostRuns.filter((_, i) => i !== drop);
+          assert.equal(
+            verifyRun(level, fewer, part.winningInputs, { segment }).escaped,
+            false,
+            `${level.id} phase ${segment + 1}: still clears without clone ${drop + 1}`
+          );
+        }
+      });
     }
+  });
+});
+
+void describe('Tripwires, arrows and drawbridges', () => {
+  /** A wire on the lab floor (y 500) and a gargoyle it fires. */
+  const wired = (
+    wire: { x1: number; x2: number },
+    trap: { x: number; y: number; dir: 1 | -1 },
+    patch: Partial<LevelDef> = {}
+  ): LevelDef =>
+    lab({
+      tripwires: [{ id: 'tw', ...wire, y: 490, trapIds: ['trap'] }],
+      arrowTraps: [{ id: 'trap', ...trap }],
+      ...patch,
+    });
+
+  const countEvents = (sim: SimulationState, prefix: string): number =>
+    sim.events.filter((e) => e.startsWith(prefix)).length;
+
+  void it('fires a trap when a body walks through a tripwire, not when it jumps over', () => {
+    // The gargoyle shoots straight off the edge of the world.
+    const level = wired({ x1: 300, x2: 340 }, { x: 950, y: 100, dir: 1 });
+    let walkedFired = 0;
+    play(level, [], [[INPUT_RIGHT, 120]], (s) => {
+      walkedFired += countEvents(s, 'trap-fired:trap');
+    });
+    assert.equal(walkedFired, 1, 'Walking through fires it once');
+
+    let jumpedFired = 0;
+    let cleared = false;
+    play(
+      level,
+      [],
+      [
+        [INPUT_RIGHT, 36],
+        [INPUT_RIGHT | INPUT_JUMP, 14],
+        [INPUT_RIGHT, 70],
+      ],
+      (s) => {
+        jumpedFired += countEvents(s, 'trap-fired:trap');
+        if (s.player.x > 360) cleared = true;
+      }
+    );
+    assert.ok(cleared, 'The jump carried you past the wire');
+    assert.equal(jumpedFired, 0, 'Jumping over it does not');
+  });
+
+  void it('stops an arrow at the first clone in its path', () => {
+    // Chest-height arrow along the floor, fired by a wire at x 600.
+    const level = wired({ x1: 600, x2: 640 }, { x: 900, y: 481, dir: -1 });
+    const { run, sim: rec } = record(level, [[INPUT_RIGHT, 200]]);
+    assert.equal(rec.failCause, 'arrow', 'Whoever trips the wire is shot');
+
+    // Replayed as a clone, it trips the wire and takes the arrow; you stand
+    // at spawn, further along the same line of fire, and are fine.
+    let shotAt = -1;
+    const sim = play(level, [run], [[INPUT_NONE, 240]], (s) => {
+      if (shotAt < 0 && s.events.includes('clone-shot:0:trap')) shotAt = s.tick;
+    });
+    assert.ok(shotAt > 0, 'The arrow hit the clone');
+    assert.equal(sim.ghosts[0]!.fate, 'shot');
+    assert.equal(sim.status, 'running', 'You, behind it, were not hit');
+    assert.equal(sim.arrows.length, 0, 'The arrow stopped there');
+  });
+
+  void it('turns arrows in wood into one-way steps that drop out after stuckTicks', () => {
+    const stuckTicks = 90;
+    // A panel left of spawn; the wire under spawn fires on the first tick
+    // and the arrow passes over your head into the panel.
+    const level = wired(
+      { x1: 540, x2: 550 },
+      { x: 800, y: 440, dir: -1 },
+      {
+        spawn: { x: 530, y: 462 },
+        panels: [
+          { id: 'wood', x: 500, y: 380, width: 24, height: 120, stuckTicks },
+        ],
+      }
+    );
+    let stuckAt = -1;
+    let droppedAt = -1;
+    let stoodOnStep = false;
+    play(
+      level,
+      [],
+      [
+        [INPUT_NONE, 60],
+        [INPUT_JUMP, 12],
+        [INPUT_NONE, 160],
+      ],
+      (s) => {
+        if (
+          stuckAt < 0 &&
+          s.events.some((e) => e.startsWith('arrow-stuck:wood'))
+        ) {
+          stuckAt = s.tick;
+          const step = s.stuckArrows[0]!;
+          assert.equal(step.x, 524, 'The step sticks out of the panel face');
+          assert.equal(step.y, 440);
+          assert.equal(step.dir, -1);
+        }
+        if (
+          droppedAt < 0 &&
+          s.events.some((e) => e.startsWith('arrow-drop:'))
+        ) {
+          droppedAt = s.tick;
+        }
+        if (
+          s.stuckArrows.length > 0 &&
+          s.player.onGround &&
+          s.player.y === 440 - 38
+        ) {
+          stoodOnStep = true;
+        }
+      }
+    );
+    assert.ok(stuckAt > 0, 'The arrow stuck in the panel');
+    assert.ok(stoodOnStep, 'You jumped up through the step and stood on it');
+    assert.equal(droppedAt - stuckAt, stuckTicks, 'It dropped out on time');
+    assert.ok(ARROW_STEP_WIDTH === 40);
+  });
+
+  void it('drops a drawbridge when an arrow cuts its rope', () => {
+    // A 300 px gap (400–700) and a bridge standing on the far side, its
+    // rope tied back over the gap; the wire at spawn fires an arrow at it.
+    const level = wired(
+      { x1: 150, x2: 190 },
+      { x: 300, y: 220, dir: 1 },
+      {
+        platforms: [
+          { id: 'near', x: 0, y: 500, width: 400, height: 40, style: 'stone' },
+          { id: 'far', x: 700, y: 500, width: 260, height: 40, style: 'stone' },
+        ],
+        drawbridges: [
+          {
+            id: 'db',
+            hingeX: 700,
+            y: 500,
+            length: 300,
+            side: -1,
+            anchor: { x: 620, y: 230 },
+          },
+        ],
+      }
+    );
+    const phases: string[] = [];
+    let cutAt = -1;
+    let downAt = -1;
+    let snapped = false;
+    let furthestArrow = 0;
+    const sim = play(
+      level,
+      [],
+      [
+        [INPUT_RIGHT, 30],
+        [INPUT_NONE, 90],
+        [INPUT_RIGHT, 150],
+      ],
+      (s) => {
+        const phase = s.drawbridges.db!.phase;
+        if (phases[phases.length - 1] !== phase) phases.push(phase);
+        if (s.events.includes('rope-cut:db')) cutAt = s.tick;
+        if (s.events.includes('drawbridge-down:db')) downAt = s.tick;
+        if (s.events.some((e) => e.startsWith('arrow-snap:'))) snapped = true;
+        for (const a of s.arrows) furthestArrow = Math.max(furthestArrow, a.x);
+      }
+    );
+    assert.deepEqual(phases, ['up', 'falling', 'down']);
+    assert.ok(snapped, 'The arrow broke on the bridge after cutting the rope');
+    assert.ok(furthestArrow < 700, 'It did not fly on past the bridge');
+    assert.equal(downAt - cutAt, DRAWBRIDGE_FALL_TICKS, 'It falls, then lands');
+    assert.equal(sim.status, 'running', 'You crossed on the bridge');
+    assert.ok(sim.player.x > 700, 'You reached the far side');
+    assert.equal(sim.player.y, 462, 'Walking on the floor, not falling');
+
+    // Without the arrow the gap stays open.
+    const noTrap = play(
+      { ...level, tripwires: [], arrowTraps: [] },
+      [],
+      [[INPUT_RIGHT, 200]]
+    );
+    assert.equal(noTrap.drawbridges.db!.phase, 'up');
+    assert.equal(noTrap.status, 'failed', 'You fell into the gap');
+  });
+
+  void it('Observatory: tripping the ladder wire yourself strands you in the pit', () => {
+    const level = getLevelById('starlight-observatory');
+    assert.ok(level);
+    // Walk into the pit, trip the wire, then try to jump out to the right.
+    const steps: Array<[InputBitmask, number]> = [[INPUT_RIGHT, 70]];
+    for (let i = 0; i < 12; i += 1) {
+      steps.push([INPUT_RIGHT | INPUT_JUMP, 30], [INPUT_RIGHT, 20]);
+    }
+    let tripped = false;
+    let highestFeet = Infinity;
+    const sim = play(level, [], steps, (s) => {
+      if (s.events.includes('tripwire:ob-wire-ladder')) tripped = true;
+      if (tripped) highestFeet = Math.min(highestFeet, s.player.y + 38);
+    });
+    assert.ok(tripped, 'You tripped the ladder wire');
+    assert.ok(sim.playerTrips > 0);
+    assert.ok(highestFeet > 420, 'You never got back up to the corridor');
+    assert.equal(sim.keyCollected, false, 'So the key ledge is out of reach');
+  });
+});
+
+void describe('Stage 150 · The Last Echo', () => {
+  const level = getLevelById('the-last-echo');
+  const script = LEVEL_SOLUTIONS['the-last-echo'];
+
+  const simIn = (segment: number, runs: GhostRun[] = []): SimulationState => {
+    if (!level) throw new Error('missing stage 150');
+    return createInitialSimulation(level, runs, 'hooded-runner', { segment });
+  };
+  const step = (
+    sim: SimulationState,
+    input: InputBitmask,
+    ticks: number
+  ): void => {
+    for (let i = 0; i < ticks && sim.status === 'running'; i += 1) {
+      stepSimulation(sim, input);
+    }
+  };
+
+  void it('looses a level shot on a tap and a 45° shot after a hold', () => {
+    const sim = simIn(0);
+    step(sim, INPUT_NONE, 5);
+    step(sim, INPUT_FIRE, 1);
+    step(sim, INPUT_NONE, 1);
+    assert.equal(sim.shots.length, 1);
+    assert.equal(sim.shots[0]?.vy, 0, 'a tap fires level');
+    assert.equal(sim.player.bow?.stun, 4);
+    step(sim, INPUT_NONE, SHOT_COOLDOWN_TICKS);
+    step(sim, INPUT_FIRE, 16);
+    step(sim, INPUT_NONE, 1);
+    const up = sim.shots[sim.shots.length - 1];
+    assert.ok(up && up.vy < 0 && up.vx > 0, 'a held shot flies 45° up');
+  });
+
+  void it('swaps to Resonance Arrows and back', () => {
+    const sim = simIn(0);
+    step(sim, INPUT_SWAP, 1);
+    step(sim, INPUT_NONE, 1);
+    assert.equal(sim.player.bow?.nocked, 'resonance');
+    step(sim, INPUT_FIRE, 1);
+    step(sim, INPUT_NONE, 1);
+    assert.equal(sim.shots[0]?.kind, 'resonance');
+    assert.equal(sim.player.bow?.resonance, 1);
+  });
+
+  void it('pauses a stalled echo and lets it resume late from where it stands', () => {
+    if (!level || !script?.segments)
+      throw new Error('missing stage 150 script');
+    const phase3 = solveLevelWithScript(
+      level,
+      { clones: script.segments[2]!.clones, finalPlayer: [] },
+      2
+    );
+    const sim = simIn(2, phase3.ghostRuns);
+    // Step aside so the shade (it starts at the spawn at pt 120) walks past.
+    step(sim, INPUT_LEFT, 12);
+    step(sim, INPUT_NONE, 188);
+    const echo = sim.ghosts[0]!;
+    assert.equal(
+      echo.strain,
+      'stall',
+      'the Undertow stalls the echo at pt 180'
+    );
+    const x = echo.x;
+    const clock = sim.ghostClocks[0];
+    step(sim, INPUT_NONE, 60);
+    assert.equal(echo.x, x, 'a stalled echo holds still');
+    assert.equal(sim.ghostClocks[0], clock, 'and its recording pauses');
+  });
+
+  void it('opens the hourglass for 2 seals when the Grasp crushes its own counterfeit', () => {
+    if (!level) throw new Error('missing stage 150');
+    const solution = solveCampaignLevel(level);
+    const phase1 = solution.segments?.[0];
+    assert.ok(phase1);
+    const sim = simIn(0, phase1.ghostRuns);
+    const events: string[] = [];
+    for (const inp of phase1.winningInputs) {
+      if (sim.status !== 'running') break;
+      stepSimulation(sim, inp);
+      events.push(...sim.events);
+    }
+    assert.ok(events.some((e) => e.startsWith('grasp-crush:')));
+    assert.ok(events.includes('hourglass-open:crush:2'));
+    assert.equal(sim.status, 'escaped');
+  });
+
+  void it('brings a thrown-away first try back as the shade in phase 3', () => {
+    if (!level) throw new Error('missing stage 150');
+    const solution = solveCampaignLevel(level);
+    const phase3 = solution.segments?.[2];
+    assert.ok(phase3?.shadeInputs, 'the rushed first try is kept as the shade');
+    const sim = createInitialSimulation(
+      level,
+      phase3.ghostRuns,
+      'hooded-runner',
+      {
+        segment: 2,
+        shadeInputs: phase3.shadeInputs,
+      }
+    );
+    const events: string[] = [];
+    for (const inp of phase3.winningInputs) {
+      if (sim.status !== 'running') break;
+      stepSimulation(sim, inp);
+      events.push(...sim.events);
+    }
+    assert.ok(
+      events.includes('shade-drowned'),
+      'it falls where the first try fell'
+    );
+    assert.equal(sim.status, 'escaped');
+    const verified = verifySegmentedRun(level, solution.segments ?? []);
+    assert.equal(verified.escaped, true, 'the server accepts all three phases');
+  });
+
+  void it('needs the purifying arrow inside its window in phase 3', () => {
+    if (!level || !script?.segments)
+      throw new Error('missing stage 150 script');
+    const seg = script.segments[2]!;
+    const withFireAt = (tick: number) =>
+      solveLevelWithScript(
+        level,
+        {
+          clones: seg.clones,
+          finalPlayer: seg.finalPlayer.map((a) =>
+            a.kind === 'waitUntil' && a.tick === 181 ? { ...a, tick } : a
+          ),
+        },
+        2
+      ).escaped;
+    assert.equal(
+      withFireAt(181),
+      true,
+      'on time: the echo reaches the core in a breath'
+    );
+    assert.equal(
+      withFireAt(150),
+      false,
+      'too early: the arrow passes through the echo before it stalls'
+    );
+    assert.equal(withFireAt(225), false, 'too late: the breath has closed');
   });
 });

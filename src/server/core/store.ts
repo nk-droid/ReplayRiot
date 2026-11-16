@@ -24,6 +24,9 @@ export const ALL_SKINS: SkinId[] = [
   'void-knight',
 ];
 
+/** Skins earned by clearing a chamber (`LevelDef.rewardSkinId`), never free. */
+export const REWARD_SKINS: SkinId[] = ['crowned-sovereign'];
+
 const COMMUNITY_GHOST_CAP = 40;
 const LEADERBOARD_PER_LEVEL = 10;
 
@@ -69,7 +72,10 @@ export const getProfile = async (username: string): Promise<PlayerProfile> => {
       if (!merged.tutorialDone && Object.keys(merged.starsByLevel).length > 0) {
         merged.tutorialDone = true;
       }
-      return { ...merged, unlockedSkins: [...ALL_SKINS] };
+      const earned = merged.unlockedSkins.filter((s) =>
+        REWARD_SKINS.includes(s)
+      );
+      return { ...merged, unlockedSkins: [...ALL_SKINS, ...earned] };
     }
   } catch (err) {
     console.error('Failed to parse profile from redis:', err);

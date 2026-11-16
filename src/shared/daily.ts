@@ -16,7 +16,13 @@ export const RELAY_BOT_NAME = '[BOT] Relay Keeper';
  * one and the player records the rest themselves.
  */
 export const getDailyEligibleLevels = (): LevelDef[] =>
-  LEVELS.filter((lvl) => lvl.id !== TUTORIAL_LEVEL_ID && lvl.maxClones >= 2);
+  LEVELS.filter(
+    (lvl) =>
+      lvl.id !== TUTORIAL_LEVEL_ID &&
+      lvl.maxClones >= 2 &&
+      // Multi-phase boss chambers (stage 150) never take a relay ghost.
+      !lvl.segments
+  );
 
 /** The chamber a date lands on in a rotation, or null if there's none. */
 export const pickDailyLevelId = (

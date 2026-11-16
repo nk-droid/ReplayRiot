@@ -6,6 +6,7 @@ import type {
   CustomLevelInfo,
   DailyInfo,
   ErrorResponse,
+  GhostRun,
   FlairPreferenceResponse,
   InitResponse,
   LeaderboardEntry,
@@ -14,6 +15,7 @@ import type {
   PostVictoryCommentResponse,
   PublishLevelResponse,
   ReplayRiotPostData,
+  SegmentRun,
   SelectSkinRequest,
   SelectSkinResponse,
   ShareGhostRequest,
@@ -40,6 +42,7 @@ import {
   isRecord,
   parseGhostRuns,
   parseInputs,
+  parseSegmentRuns,
   sameInputs,
   sanitizeText,
 } from '../../shared/guards';
@@ -52,7 +55,9 @@ import {
   MAX_RUN_TICKS,
   ticksToMs,
   verifyRun,
+  verifySegmentedRun,
 } from '../../shared/simulation';
+import { segmentMaxClones } from '../../shared/levels';
 import { TUTORIAL_LEVEL_ID } from '../../shared/tutorial';
 import {
   incrementCustomClears,
@@ -71,6 +76,7 @@ import {
 import { applyRiotFlair, removeRiotFlair } from '../core/flair';
 import {
   ALL_SKINS,
+  REWARD_SKINS,
   createDefaultProfile,
   getCommunityGhosts,
   getLeaderboard,
@@ -98,7 +104,8 @@ const readJson = async (req: {
 };
 
 const isSkinId = (value: unknown): value is (typeof ALL_SKINS)[number] =>
-  typeof value === 'string' && ALL_SKINS.some((s) => s === value);
+  typeof value === 'string' &&
+  [...ALL_SKINS, ...REWARD_SKINS].some((s) => s === value);
 
 api.get('/init', async (c) => {
   const postId = context.postId ?? 'local-post';
@@ -186,21 +193,46 @@ api.post('/submit-run', async (c) => {
     const level = await resolveLevel(sanitizeText(body.levelId, 60));
     if (!level) return c.json(fail('Unknown chamber'), 400);
 
-    const ghostRuns = parseGhostRuns(
-      body.ghostRuns,
-      level.maxClones,
-      MAX_RUN_TICKS
-    );
-    const winningInputs = parseInputs(body.winningInputs, MAX_RUN_TICKS);
-    if (!ghostRuns || !winningInputs) return c.json(fail('Malformed run'), 400);
-
-    const verified = verifyRun(level, ghostRuns, winningInputs);
+    // Multi-phase chambers (stage 150) send every committed phase; each is
+    // replayed from its own spawn. Attempts and time come from the replays.
+    let segments: SegmentRun[] | null = null;
+    let ghostRuns: GhostRun[] | null;
+    let winningInputs: number[] | null;
+    let verified: { escaped: boolean; ticks: number };
+    let verifiedAttempts: number;
+    if (level.segments) {
+      segments = parseSegmentRuns(
+        body.segments,
+        (segment) => segmentMaxClones(level, segment),
+        level.segments.length,
+        MAX_RUN_TICKS
+      );
+      if (!segments) return c.json(fail('Malformed run'), 400);
+      const run = verifySegmentedRun(level, segments);
+      const last = segments[segments.length - 1];
+      ghostRuns = last?.ghostRuns ?? [];
+      winningInputs = last?.winningInputs ?? [];
+      verified = run;
+      verifiedAttempts = run.attempts;
+    } else {
+      ghostRuns = parseGhostRuns(
+        body.ghostRuns,
+        level.maxClones,
+        MAX_RUN_TICKS
+      );
+      winningInputs = parseInputs(body.winningInputs, MAX_RUN_TICKS);
+      if (!ghostRuns || !winningInputs) {
+        return c.json(fail('Malformed run'), 400);
+      }
+      verified = verifyRun(level, ghostRuns, winningInputs);
+      verifiedAttempts = ghostRuns.length + 1;
+    }
     if (!verified.escaped) {
       return c.json(fail('That run could not be verified on replay.'), 400);
     }
 
     const runner = await getRunner();
-    const attempts = ghostRuns.length + 1;
+    const attempts = verifiedAttempts;
     const timeMs = ticksToMs(verified.ticks);
     const stars = calculateStars(level, attempts, timeMs);
     const moves =
@@ -263,9 +295,13 @@ api.post('/submit-run', async (c) => {
       timeMs,
       moves,
       stars,
-      skinId: isSkinId(body.skinId) ? body.skinId : profile.selectedSkin,
+      skinId:
+        isSkinId(body.skinId) && profile.unlockedSkins.includes(body.skinId)
+          ? body.skinId
+          : profile.selectedSkin,
       ghostRuns,
       winningInputs,
+      ...(segments ? { segments } : {}),
     };
 
     // Daily Relay Chain: only runs on the daily post, on its chamber, that
@@ -568,7 +604,7 @@ api.post('/select-skin', async (c) => {
     const body = await c.req.json<SelectSkinRequest>();
     const runner = await getRunner();
     const profile = await getProfile(runner.name);
-    if (isSkinId(body.skinId)) {
+    if (isSkinId(body.skinId) && profile.unlockedSkins.includes(body.skinId)) {
       profile.selectedSkin = body.skinId;
       await saveProfile(profile);
     }
