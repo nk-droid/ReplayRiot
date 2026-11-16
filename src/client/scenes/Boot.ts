@@ -63,6 +63,14 @@ export class Boot extends Scene {
     this.load.image('raw-gear-hound', 'assets/sprites/gear-hound-sheet.jpg');
     // Chime bats: flap (row 0), stunned / waking (row 1), hooked (row 2).
     this.load.image('raw-chime-bat', 'assets/sprites/chime-bat-sheet.jpg');
+    // Tick mites: walk (rows 0–1), spring, dazed, wind-up (row 2).
+    this.load.image('raw-tick-mite', 'assets/sprites/tick-mite-sheet.jpg');
+    // The Gaol Chain: links, hook, rings, posts, weights, sockets, cannons
+    // (already keyed; cells of 160 px, see ChainRenderer).
+    this.load.spritesheet('chain-atlas', 'assets/sprites/chain-atlas.png', {
+      frameWidth: 160,
+      frameHeight: 160,
+    });
     // Stage 150: the Hall of the Overwritten and the Undertime Sea.
     this.load.image(
       'bg-last-echo-hall',

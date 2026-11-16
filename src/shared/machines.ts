@@ -1,0 +1,298 @@
+import type { LevelDef, PlatformDef } from './levels';
+import type { ActorState, CrateState, SimulationState } from './simulation';
+import { moverTopLeft } from './fields';
+import { cutChainsIn } from './chain';
+
+/**
+ * Foundry machines (`plans/mechanics/environment_objects.md` §2): conveyor
+ * belts, crushers, and carts (movers that carry crates). Pure functions of
+ * the run's state, stepped once per 60 Hz tick, so replays match exactly.
+ *
+ * - A **conveyor** is a strip of floor (its surface is `y`) that carries
+ *   whoever stands on it and every crate resting on it at `speed` px/s
+ *   (+ east). Walls stop what it carries.
+ * - A **crusher** slams a lethal column (x … x + width, topY … bottomY) for
+ *   `slamTicks` every `periodTicks` from `firstSlamTick`, after a
+ *   `telegraphTicks` glow. It kills you, shatters echoes, flattens wooden
+ *   crates and severs every chain through the column. An iron or stone
+ *   crate, or a statue, in the column when a slam begins jams it: that slam
+ *   doesn't happen.
+ * - A mover with `carriesCrates` carries crates resting on its deck (and
+ *   whoever stands on such a crate) the way every mover carries riders.
+ */
+
+/** Crushers slam for this long unless they set their own. */
+export const CRUSHER_SLAM_TICKS = 30;
+/** Their head glows this long before each slam (the tell). */
+export const CRUSHER_TELEGRAPH_TICKS = 30;
+export const CRUSHER_WIDTH = 40;
+
+export type ConveyorDef = {
+  id: string;
+  /** Left edge. */
+  x: number;
+  /** Surface (the y feet and crate bottoms rest on). */
+  y: number;
+  width: number;
+  /** px/s, + carries east. */
+  speed: number;
+};
+
+export type CrusherDef = {
+  id: string;
+  /** Left edge of its column. */
+  x: number;
+  width?: number;
+  /** The head's underside while it's up (top of the lethal column). */
+  topY: number;
+  /** Where it slams to (bottom of the lethal column). */
+  bottomY: number;
+  periodTicks: number;
+  firstSlamTick: number;
+  slamTicks?: number;
+  telegraphTicks?: number;
+};
+
+const ACTOR_W = 28;
+const ACTOR_H = 38;
+
+type Box = { x: number; y: number; w: number; h: number };
+const overlaps = (a: Box, b: Box): boolean =>
+  a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+/** Whether a chamber has any of these machines (or a crate-carrying cart). */
+export const levelHasMachines = (level: LevelDef): boolean =>
+  Boolean(
+    level.conveyors?.length ||
+    level.crushers?.length ||
+    level.movers?.some((m) => m.carriesCrates)
+  );
+
+/** Ticks into the crusher's cycle (negative before its first slam). */
+const crusherPhase = (def: CrusherDef, tick: number): number => {
+  if (tick < def.firstSlamTick) return tick - def.firstSlamTick;
+  return (tick - def.firstSlamTick) % Math.max(1, def.periodTicks);
+};
+
+/** Whether a crusher is down (slamming) this tick, jams aside. */
+export const crusherSlamming = (def: CrusherDef, tick: number): boolean => {
+  const p = crusherPhase(def, tick);
+  return p >= 0 && p < (def.slamTicks ?? CRUSHER_SLAM_TICKS);
+};
+
+/** Ticks until its next slam (0 while slamming). */
+export const crusherTicksToSlam = (def: CrusherDef, tick: number): number => {
+  const p = crusherPhase(def, tick);
+  if (p < 0) return -p;
+  if (p < (def.slamTicks ?? CRUSHER_SLAM_TICKS)) return 0;
+  return Math.max(1, def.periodTicks) - p;
+};
+
+/** Its glowing tell: the last `telegraphTicks` before a slam. */
+export const crusherTelegraph = (def: CrusherDef, tick: number): boolean => {
+  const left = crusherTicksToSlam(def, tick);
+  return left > 0 && left <= (def.telegraphTicks ?? CRUSHER_TELEGRAPH_TICKS);
+};
+
+/** The lethal column. */
+export const crusherBox = (def: CrusherDef): Box => ({
+  x: def.x,
+  y: def.topY,
+  w: def.width ?? CRUSHER_WIDTH,
+  h: def.bottomY - def.topY,
+});
+
+/** Whether a crate rests on a conveyor that's running. */
+export const crateOnConveyor = (
+  level: LevelDef,
+  crate: { x: number; y: number; size: number }
+): boolean =>
+  (level.conveyors ?? []).some(
+    (cv) =>
+      cv.speed !== 0 &&
+      Math.abs(crate.y + crate.size - cv.y) <= 1 &&
+      crate.x + crate.size > cv.x &&
+      crate.x < cv.x + cv.width
+  );
+
+/** Whether a crate rests on a crate-carrying mover's deck. */
+export const crateOnCart = (
+  state: SimulationState,
+  crate: { x: number; y: number; size: number }
+): boolean =>
+  (state.level.movers ?? []).some((m) => {
+    if (!m.carriesCrates) return false;
+    const p = state.movers[m.id];
+    return (
+      p !== undefined &&
+      Math.abs(crate.y + crate.size - p.y) <= 2 &&
+      crate.x + crate.size > p.x &&
+      crate.x < p.x + m.width
+    );
+  });
+
+/** Moves a crate sideways, stopping at walls; returns how far it went. */
+const slideCrate = (
+  crate: CrateState,
+  dx: number,
+  platforms: readonly PlatformDef[]
+): number => {
+  const x0 = crate.x;
+  crate.x += dx;
+  const s = crate.size;
+  for (const p of platforms) {
+    if (p.style === 'ledge' || p.solidFor) continue;
+    const overY = crate.y + s - 4 > p.y && crate.y + 4 < p.y + p.height;
+    const overX = crate.x + s > p.x && crate.x < p.x + p.width;
+    if (overY && overX) crate.x = dx > 0 ? p.x - s : p.x + p.width;
+  }
+  return crate.x - x0;
+};
+
+/** Moves an actor sideways unless a wall is in the way. */
+const slideActor = (
+  a: ActorState,
+  dx: number,
+  platforms: readonly PlatformDef[]
+): void => {
+  const box = { x: a.x + dx, y: a.y + 4, w: ACTOR_W, h: ACTOR_H - 8 };
+  const blocked = platforms.some(
+    (p) =>
+      p.style !== 'ledge' &&
+      (a.isGhost ? p.solidFor !== 'runner' : p.solidFor !== 'echoes') &&
+      overlaps(box, { x: p.x, y: p.y, w: p.width, h: p.height })
+  );
+  if (!blocked) a.x += dx;
+};
+
+/** Whoever stands on top of a crate (it carries them when it moves). */
+const ridersOf = (state: SimulationState, crate: CrateState): ActorState[] =>
+  [state.player, ...state.ghosts].filter(
+    (a) =>
+      a.alive &&
+      a.onGround &&
+      Math.abs(a.y + ACTOR_H - crate.y) <= 1 &&
+      a.x + ACTOR_W > crate.x + 2 &&
+      a.x < crate.x + crate.size - 2
+  );
+
+/**
+ * Before anyone moves this tick: carts carry the crates on their decks, and
+ * belts carry whoever stands on them and the crates resting on them.
+ */
+export const stepMachines = (
+  state: SimulationState,
+  platforms: readonly PlatformDef[]
+): void => {
+  const { level } = state;
+  for (const m of level.movers ?? []) {
+    if (!m.carriesCrates) continue;
+    const from = moverTopLeft(m, state.tick);
+    const to = moverTopLeft(m, state.tick + 1);
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    if (dx === 0 && dy === 0) continue;
+    for (const crate of state.crates) {
+      if (crate.hung || Math.abs(crate.y + crate.size - from.y) > 1) continue;
+      if (crate.x + crate.size <= from.x || crate.x >= from.x + m.width)
+        continue;
+      const riders = ridersOf(state, crate);
+      const moved = slideCrate(crate, dx, platforms);
+      crate.y += dy;
+      for (const a of riders) {
+        a.x += moved;
+        a.y += dy;
+      }
+    }
+  }
+  for (const cv of level.conveyors ?? []) {
+    const step = cv.speed / 60;
+    if (step === 0) continue;
+    for (const a of [state.player, ...state.ghosts]) {
+      if (!a.alive || !a.onGround) continue;
+      const cx = a.x + ACTOR_W / 2;
+      if (Math.abs(a.y + ACTOR_H - cv.y) > 1) continue;
+      if (cx < cv.x || cx > cv.x + cv.width) continue;
+      slideActor(a, step, platforms);
+    }
+    for (const crate of state.crates) {
+      if (crate.hung || Math.abs(crate.y + crate.size - cv.y) > 1) continue;
+      if (crate.x + crate.size <= cv.x || crate.x >= cv.x + cv.width) continue;
+      const riders = ridersOf(state, crate);
+      const moved = slideCrate(crate, step, platforms);
+      for (const a of riders) a.x += moved;
+    }
+  }
+};
+
+export type CrusherContext = {
+  failRun: (cause: 'crusher', reason: string) => void;
+  endClone: (ghost: ActorState, fate: 'shattered') => void;
+  /** Where a flattened crate goes (out of the world). */
+  worldHeight: number;
+};
+
+/**
+ * Crushers slam: you die, echoes shatter, wooden crates are flattened and
+ * every chain through the column is cut. Iron, stone or a statue in the
+ * column as a slam begins jams that slam.
+ */
+export const stepCrushers = (
+  state: SimulationState,
+  ctx: CrusherContext
+): void => {
+  for (const def of state.level.crushers ?? []) {
+    const p = crusherPhase(def, state.tick);
+    if (p < 0 || p >= (def.slamTicks ?? CRUSHER_SLAM_TICKS)) continue;
+    const box = crusherBox(def);
+    const jammer = (): boolean =>
+      state.crates.some((c) => {
+        const mat = state.level.crates.find((d) => d.id === c.id)?.material;
+        return (
+          (mat === 'iron' || mat === 'stone') &&
+          overlaps(box, { x: c.x, y: c.y, w: c.size, h: c.size })
+        );
+      }) ||
+      state.ghosts.some(
+        (g) =>
+          g.fate === 'petrified' &&
+          overlaps(box, { x: g.x, y: g.y, w: ACTOR_W, h: ACTOR_H })
+      );
+    if (p === 0) {
+      state.jammedCrushers ??= {};
+      state.jammedCrushers[def.id] = jammer();
+      state.events.push(
+        state.jammedCrushers[def.id]
+          ? `crusher-jammed:${def.id}`
+          : `crusher-slam:${def.id}`
+      );
+    }
+    if (state.jammedCrushers?.[def.id]) continue;
+    // Chains through it are cut.
+    cutChainsIn(state, box);
+    for (const c of state.crates) {
+      const mat = state.level.crates.find((d) => d.id === c.id)?.material;
+      if (mat === 'iron' || mat === 'stone') continue;
+      if (!overlaps(box, { x: c.x, y: c.y, w: c.size, h: c.size })) continue;
+      c.y = ctx.worldHeight + 400;
+      c.vy = 0;
+      c.hung = true;
+      state.events.push(`crate-crushed:${c.id}:${def.id}`);
+    }
+    const body = (a: ActorState): Box => ({
+      x: a.x + 3,
+      y: a.y + 3,
+      w: ACTOR_W - 6,
+      h: ACTOR_H - 6,
+    });
+    for (const g of state.ghosts) {
+      if (!g.alive || !overlaps(box, body(g))) continue;
+      ctx.endClone(g, 'shattered');
+      state.events.push(`clone-crushed:${g.ghostIndex}:${def.id}`);
+    }
+    if (state.player.alive && overlaps(box, body(state.player))) {
+      ctx.failRun('crusher', 'Flattened by the crusher!');
+      return;
+    }
+  }
+};

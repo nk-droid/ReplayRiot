@@ -62,6 +62,9 @@ import { BossStage } from './BossStage';
 import { LastEchoStage } from './LastEchoStage';
 import { CopycatStage } from './CopycatStage';
 import { WorldExtras } from './WorldExtras';
+import { ChainRenderer } from './ChainRenderer';
+import { levelUsesChain } from '../../shared/chain';
+import { levelHasMachines } from '../../shared/machines';
 import { bossFrameMeta } from '../assets/AssetGenerator';
 import {
   CORE,
@@ -298,6 +301,8 @@ export class Game extends Scene {
   private copycatStage: CopycatStage | null = null;
   /** Glass, haste fields, rift wakes, bullseyes, ropes, lifts, beacons. */
   private worldExtras: WorldExtras | null = null;
+  /** The Gaol Chain and its machines (`ChainRenderer`). */
+  private chainRenderer: ChainRenderer | null = null;
   /** The boss title card plays once per visit to a boss chamber (and once per phase). */
   private bossIntroShownFor: string | null = null;
   private bossIntroUntil = 0;
@@ -365,6 +370,8 @@ export class Game extends Scene {
   /** The Meridian Bow (chambers with a quiver): F fires, Q swaps arrows. */
   private keyFire: Phaser.Input.Keyboard.Key | null = null;
   private keySwap: Phaser.Input.Keyboard.Key | null = null;
+  /** The Gaol Chain (chambers with a chain kit): E throws, taps, reels. */
+  private keyChain: Phaser.Input.Keyboard.Key | null = null;
 
   constructor() {
     super('Game');
@@ -495,6 +502,9 @@ export class Game extends Scene {
       this.keySwap = this.input.keyboard.addKey(
         Phaser.Input.Keyboard.KeyCodes.Q
       );
+      this.keyChain = this.input.keyboard.addKey(
+        Phaser.Input.Keyboard.KeyCodes.E
+      );
 
       this.input.keyboard.on('keydown-R', () => {
         if (
@@ -608,6 +618,8 @@ export class Game extends Scene {
       this.worldExtras.destroy();
       this.worldExtras = null;
     }
+    this.chainRenderer?.destroy();
+    this.chainRenderer = null;
 
     for (const img of this.panelSprites) img.destroy();
     this.panelSprites = [];
@@ -895,11 +907,16 @@ export class Game extends Scene {
       Boolean(level.lifts?.length) ||
       Boolean(level.levers?.length) ||
       Boolean(level.bats?.length) ||
+      Boolean(level.springs?.length) ||
+      Boolean(level.mites?.length) ||
       level.crates.some((c) => c.hangFrom || c.rope) ||
       Boolean(level.movers?.length) ||
       Boolean(level.segments?.some((sg) => sg.beacon)) ||
       (!level.lastEcho && Boolean(level.targets?.length));
     if (hasMachines) this.worldExtras = new WorldExtras(this, level);
+    if (levelUsesChain(level) || levelHasMachines(level)) {
+      this.chainRenderer = new ChainRenderer(this, level);
+    }
 
     if (level.lastEcho) {
       this.lastEchoStage = new LastEchoStage(
@@ -1193,7 +1210,8 @@ export class Game extends Scene {
             kbRight,
             kbJump,
             Boolean(this.keyFire?.isDown),
-            Boolean(this.keySwap?.isDown)
+            Boolean(this.keySwap?.isDown),
+            Boolean(this.keyChain?.isDown)
           );
         }
 
@@ -1231,6 +1249,7 @@ export class Game extends Scene {
           this.lastEchoStage?.onEvent(ev, this.sim);
           this.copycatStage?.onEvent(ev, this.sim);
           this.worldExtras?.onEvent(ev, this.sim);
+          this.chainRenderer?.onEvent(ev, this.sim);
           this.focusLastEchoAction(ev);
           if (ev.startsWith('seal-broken:')) {
             this.bossStage?.sealBroken('', this.sim.level);
@@ -2067,6 +2086,7 @@ export class Game extends Scene {
       this.viewRect
     );
     this.worldExtras?.update(this.sim, dtSec, this.viewRect);
+    this.chainRenderer?.update(this.sim, dtSec, this.viewRect);
     this.lastEchoStage?.update(
       this.sim,
       dtSec,

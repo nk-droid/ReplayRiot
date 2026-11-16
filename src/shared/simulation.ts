@@ -30,6 +30,30 @@ import {
   type CopycatState,
 } from './copycat';
 import {
+  MITE_HEIGHT,
+  MITE_HURT_HEIGHT,
+  MITE_WIDTH,
+  createMiteStates,
+  miteBox,
+  miteHurtHit,
+  miteOnSwitch,
+  mitePlatforms,
+  miteStings,
+  stepMites,
+  stunMite,
+  type MiteState,
+} from './mites';
+import {
+  chainHangsStill,
+  chainPlatforms,
+  chainShotCuts,
+  chainStepActor,
+  createChainState,
+  stepChains,
+  type ChainWorldState,
+} from './chain';
+import { stepCrushers, stepMachines } from './machines';
+import {
   BAT_HIT_RADIUS,
   batHittable,
   batSteps,
@@ -88,6 +112,9 @@ export const MAX_FALL_SPEED = 640;
 
 /** A clone that runs into a live laser shatters and shorts the beam this long. */
 export const LASER_SHORT_TICKS = 120;
+/** A spring pad launches at this speed (≈ 265 px apex), and is this wide. */
+export const SPRING_LAUNCH_SPEED = 780;
+export const SPRING_WIDTH = 40;
 /** A sentinel that eats a clone dozes (still and harmless) this long. */
 export const SENTINEL_STUN_TICKS = 180;
 /** A stun arrow puts a sentinel or hound to sleep this long (2 s)… */
@@ -164,7 +191,11 @@ export type FailCause =
   | 'shade'
   | 'timesand'
   | 'copycat'
-  | 'bat';
+  | 'bat'
+  | 'mite'
+  | 'bolt'
+  | 'arc'
+  | 'crusher';
 
 /**
  * Corruption (`plans/mechanics/corrupted_clones.md`). Stall freezes a clone
@@ -231,6 +262,8 @@ export type ActorState = {
    * `echoVault: false`): no jumping off it until it lands or is held still.
    */
   mountLocked: boolean;
+  /** Rising off a spring pad: letting go of jump doesn't cut the launch short. */
+  springLaunch: boolean;
   /** Id of the platform this actor is standing on, or ''. */
   groundId: string;
   strain: Strain;
@@ -258,6 +291,8 @@ export type CrateState = {
   size: number;
   /** Still hanging on its rope (no gravity until an arrow cuts it). */
   hung?: boolean;
+  /** Iron or stone: one body can't shove it (only chains move it). */
+  heavy?: boolean;
   /** x at the start of the tick (levers read which way it was pushed). */
   prevX?: number;
 };
@@ -384,6 +419,11 @@ export type SimulationState = {
   /** Each mover's deck (top-left) this tick. */
   movers: Record<string, Point>;
   bats: BatState[];
+  mites: MiteState[];
+  /** The Gaol Chain and its machines (`chain.ts`); null without them. */
+  chain: ChainWorldState | null;
+  /** Crushers whose current slam is jammed (`machines.ts`). */
+  jammedCrushers?: Record<string, boolean>;
   recordedInputs: InputBitmask[];
   recordedKeyframes: GhostKeyframe[];
   activeSwitches: Record<string, boolean>;
@@ -437,6 +477,7 @@ const makeActor = (
   prevX: spawn.x,
   rideIdx: -1,
   mountLocked: false,
+  springLaunch: false,
   groundId: '',
   strain: 'none',
   strainClock: 0,
@@ -556,6 +597,7 @@ export const createInitialSimulation = (
     vy: 0,
     size: c.size,
     ...(c.hangFrom || c.rope ? { hung: true } : {}),
+    ...(c.material && c.material !== 'wood' ? { heavy: true } : {}),
   }));
 
   const sentinels: SentinelState[] = level.sentinels.map((s) => ({
@@ -649,6 +691,8 @@ export const createInitialSimulation = (
     levers,
     movers: createMoverStates(level),
     bats: createBatStates(level),
+    mites: createMiteStates(level),
+    chain: createChainState(level, ghostRuns.length),
     recordedInputs: [],
     recordedKeyframes: [{ tick: 0, x: spawn.x, y: spawn.y }],
     activeSwitches,
@@ -796,13 +840,24 @@ const stopCrateAtWalls = (
 };
 
 /** How riders may jump off mounts (see `LevelDef.echoVault`). */
-type MountRule = { grounded: boolean; frozen: boolean };
+type MountRule = {
+  grounded: boolean;
+  frozen: boolean;
+  /** A mount hanging still from its chain counts as held (`chain.ts`). */
+  still?: (body: ActorState) => boolean;
+};
 const FREE_MOUNTS: MountRule = { grounded: false, frozen: false };
 
 /** The grounded-mount rule applies unless the level turns the Echo Vault on. */
 const mountRuleFor = (state: SimulationState): MountRule =>
   state.level.echoVault === false
-    ? { grounded: true, frozen: clonesFrozenAt(state.level.boss, state.tick) }
+    ? {
+        grounded: true,
+        frozen: clonesFrozenAt(state.level.boss, state.tick),
+        ...(state.chain
+          ? { still: (b: ActorState) => chainHangsStill(state, b) }
+          : {}),
+      }
     : FREE_MOUNTS;
 
 const stepActorPhysics = (
@@ -873,8 +928,9 @@ const stepActorPhysics = (
     actor.jumpBufferTicks = 0;
   }
 
-  // Variable jump height if jump released early
-  if (!jump && actor.vy < JUMP_VELOCITY * 0.45) {
+  // Variable jump height if jump released early (not off a spring pad)
+  if (actor.springLaunch && actor.vy >= 0) actor.springLaunch = false;
+  if (!jump && !actor.springLaunch && actor.vy < JUMP_VELOCITY * 0.45) {
     actor.vy = JUMP_VELOCITY * 0.45;
   }
 
@@ -920,8 +976,9 @@ const stepActorPhysics = (
       actor.y + ACTOR_HEIGHT > crate.y + 4 &&
       actor.y < crate.y + crate.size
     ) {
-      // A hanging crate swings on its rope: it stops you like a wall.
-      if (crate.hung) {
+      // A hanging crate swings on its rope: it stops you like a wall (and
+      // so does an iron or stone one: only chains move those).
+      if (crate.hung || crate.heavy) {
         if (actor.vx > 0) actor.x = crate.x - ACTOR_WIDTH;
         else if (actor.vx < 0) actor.x = crate.x + crate.size;
         continue;
@@ -1019,7 +1076,8 @@ const stepActorPhysics = (
         body.onGround ||
         body.fate === 'petrified' ||
         body.strain === 'stall' ||
-        mountRule.frozen;
+        mountRule.frozen ||
+        Boolean(mountRule.still?.(body));
       if (mountRule.grounded && !held) {
         actor.mountLocked = true;
         actor.coyoteTicks = 0;
@@ -1638,6 +1696,8 @@ const stepShots = (
           }
         }
       }
+      // ...and through a counterweight's lashing (`chain.ts`).
+      if (state.chain) chainShotCuts(state, x, y);
       const bell = (level.bells ?? []).find((b) => {
         const dx = x - b.x;
         const dy = y - b.y;
@@ -1686,6 +1746,16 @@ const stepShots = (
         dropPickup(state, shot.kind, sleeper.x, sleeper.y);
         done = true;
         break;
+      }
+      // A Stun Arrow drops a tick mite (its key makes it 24 px tall).
+      if (shot.kind === 'stun') {
+        const mite = state.mites.find((m) => m.mode !== 'stunned' && miteHurtHit(m, x, y));
+        if (mite) {
+          stunMite(mite, state.tick, state.events);
+          dropPickup(state, shot.kind, mite.x, mite.y - MITE_HEIGHT);
+          done = true;
+          break;
+        }
       }
       // A Stun Arrow drops a chime bat; its arrow falls beside it.
       if (shot.kind === 'stun') {
@@ -1982,6 +2052,8 @@ const dynamicPlatforms = (state: SimulationState): PlatformDef[] => {
   out.push(...liftPlatforms(state));
   out.push(...moverPlatforms(state));
   out.push(...batSteps(state.bats));
+  out.push(...mitePlatforms(state.mites));
+  out.push(...chainPlatforms(state));
   return out;
 };
 
@@ -2018,7 +2090,11 @@ const stepTripwires = (state: SimulationState): void => {
           (g.alive || g.fate === 'petrified') &&
           across(g.x, g.y, ACTOR_WIDTH, ACTOR_HEIGHT)
       ) ||
-      state.crates.some((c) => across(c.x, c.y, c.size, c.size));
+      state.crates.some((c) => across(c.x, c.y, c.size, c.size)) ||
+      state.mites.some((m) => {
+        const b = miteBox(m);
+        return across(b.x, b.y, b.w, b.h);
+      });
     const was = state.tripwiresHeld[tw.id] ?? false;
     state.tripwiresHeld[tw.id] = occupied;
     if (occupied && !was) {
@@ -2030,9 +2106,11 @@ const stepTripwires = (state: SimulationState): void => {
 };
 
 type ArrowHit =
+  | { kind: 'mite'; mite: MiteState }
   | { kind: 'player' }
   | { kind: 'clone'; ghost: ActorState }
   | { kind: 'panel'; panelId: string; faceX: number; stuckTicks: number }
+  | { kind: 'bat'; bat: BatState }
   | { kind: 'snap' };
 
 /**
@@ -2108,6 +2186,22 @@ const stepArrows = (
       if (!g.alive && g.fate !== 'petrified') continue;
       const d = boxDistance(g.x, g.y, g.x + ACTOR_WIDTH, g.y + ACTOR_HEIGHT);
       consider(d, g.alive ? { kind: 'clone', ghost: g } : { kind: 'snap' });
+    }
+    // A trap arrow stuns a tick mite for 3 s and breaks.
+    for (const m of state.mites) {
+      if (m.mode === 'stunned') continue;
+      consider(
+        boxDistance(m.x - MITE_WIDTH / 2, m.y - MITE_HURT_HEIGHT, m.x + MITE_WIDTH / 2, m.y),
+        { kind: 'mite', mite: m }
+      );
+    }
+    // A trap arrow stuns a chime bat in flight (as a Stun Arrow would) and breaks.
+    for (const b of state.bats) {
+      if (!batHittable(b)) continue;
+      consider(
+        boxDistance(b.x - BAT_HIT_RADIUS, b.y - BAT_HIT_RADIUS, b.x + BAT_HIT_RADIUS, b.y + BAT_HIT_RADIUS),
+        { kind: 'bat', bat: b }
+      );
     }
     for (const c of state.crates) {
       consider(boxDistance(c.x, c.y, c.x + c.size, c.y + c.size), {
@@ -2191,6 +2285,12 @@ const stepArrows = (
     if (found.kind === 'clone') {
       endClone(state, found.ghost, 'shot');
       state.events.push(`clone-shot:${found.ghost.ghostIndex}:${arrow.trapId}`);
+    } else if (found.kind === 'bat') {
+      stunBat(found.bat, state.tick, state.events);
+      state.events.push(`arrow-snap:${Math.round(hitX)}:${Math.round(arrow.y)}`);
+    } else if (found.kind === 'mite') {
+      stunMite(found.mite, state.tick, state.events);
+      state.events.push(`arrow-snap:${Math.round(hitX)}:${Math.round(arrow.y)}`);
     } else if (found.kind === 'panel') {
       state.stuckArrows.push({
         id: arrow.id,
@@ -2243,7 +2343,34 @@ export const stepSimulation = (
     ...dynamicPlatforms(state),
   ];
   const echoPlatforms = solidPlatforms.filter((p) => p.solidFor !== 'runner');
+  // Carts carry their crates; belts carry bodies and crates (`machines.ts`).
+  if (level.conveyors?.length || level.movers?.some((m) => m.carriesCrates)) {
+    stepMachines(state, solidPlatforms);
+  }
   const mountRule = mountRuleFor(state);
+
+  // Tick mites walk (or wind up, spring, fall, lie stunned); riders move with them.
+  if (state.mites.length > 0) {
+    const obstacles = [
+      ...state.crates.map((c) => ({ x: c.x, y: c.y, w: c.size, h: c.size })),
+      ...state.ghosts
+        .filter((g) => g.fate === 'petrified')
+        .map((g) => ({ x: g.x, y: g.y, w: ACTOR_WIDTH, h: ACTOR_HEIGHT })),
+    ];
+    const watchers = [state.player, ...state.ghosts]
+      .filter((a) => a.alive)
+      .map((a) => ({ x: a.x, y: a.y, w: ACTOR_WIDTH, h: ACTOR_HEIGHT, onGround: a.onGround, groundId: a.groundId }));
+    stepMites(state.mites, solidPlatforms, obstacles, watchers, state.tick, state.events);
+    for (const m of state.mites) {
+      if (m.dx === 0 && m.dy === 0) continue;
+      for (const a of [state.player, ...state.ghosts]) {
+        if (a.alive && a.groundId === `mite-${m.id}`) {
+          a.x += m.dx;
+          a.y += m.dy;
+        }
+      }
+    }
+  }
   const runnerPlatforms = solidPlatforms.filter((p) => p.solidFor !== 'echoes');
   const cratePlatforms = solidPlatforms.filter((p) => !p.solidFor);
 
@@ -2268,22 +2395,28 @@ export const stepSimulation = (
         continue;
       }
       const ghostInput = ghostInputFor(state, i, echoPlatforms);
-      stepActorPhysics(
-        ghost,
-        ghostInput,
-        echoPlatforms,
-        state.crates,
-        bodiesUnder(state, ghost),
-        worldWidth,
-        hastedSpeed(
-          level,
+      // The Gaol Chain moves a hanging or swinging echo itself.
+      const hanging =
+        state.chain !== null &&
+        chainStepActor(state, ghost, ghostInput, echoPlatforms);
+      if (!hanging) {
+        stepActorPhysics(
           ghost,
-          ghost.strain === 'feral' ? FERAL_SPEED : MOVE_SPEED,
-          ACTOR_WIDTH,
-          ACTOR_HEIGHT
-        ),
-        mountRule
-      );
+          ghostInput,
+          echoPlatforms,
+          state.crates,
+          bodiesUnder(state, ghost),
+          worldWidth,
+          hastedSpeed(
+            level,
+            ghost,
+            ghost.strain === 'feral' ? FERAL_SPEED : MOVE_SPEED,
+            ACTOR_WIDTH,
+            ACTOR_HEIGHT
+          ),
+          mountRule
+        );
+      }
       if (ghost.strain !== 'feral') stepBow(state, ghost, ghostInput);
       if (ghost.strain === 'none' || ghost.strain === 'mirror') {
         state.ghostClocks[i] = (state.ghostClocks[i] ?? 0) + 1;
@@ -2303,35 +2436,94 @@ export const stepSimulation = (
   }
 
   // Step live player
-  stepActorPhysics(
-    state.player,
-    playerInput,
-    runnerPlatforms,
-    state.crates,
-    bodiesUnder(state, state.player),
-    worldWidth,
-    hastedSpeed(level, state.player, MOVE_SPEED, ACTOR_WIDTH, ACTOR_HEIGHT),
-    mountRule
-  );
+  const playerHanging =
+    state.chain !== null &&
+    chainStepActor(state, state.player, playerInput, runnerPlatforms);
+  if (!playerHanging) {
+    stepActorPhysics(
+      state.player,
+      playerInput,
+      runnerPlatforms,
+      state.crates,
+      bodiesUnder(state, state.player),
+      worldWidth,
+      hastedSpeed(level, state.player, MOVE_SPEED, ACTOR_WIDTH, ACTOR_HEIGHT),
+      mountRule
+    );
+  }
   stepBow(state, state.player, playerInput);
 
-  // Step crates gravity (a crate on a rope hangs until the rope is cut)
+  // Step crates gravity (a crate on a rope hangs until the rope is cut).
+  // A sprung crate rises through one-way ledges and stops under stone.
   for (const crate of state.crates) {
     if (crate.hung) continue;
     const prevCrateBottom = crate.y + crate.size;
+    const prevCrateTop = crate.y;
     crate.vy = Math.min(crate.vy + GRAVITY * DT, MAX_FALL_SPEED);
     crate.y += crate.vy * DT;
     for (const plat of cratePlatforms) {
-      if (
-        crate.x + crate.size > plat.x &&
-        crate.x < plat.x + plat.width &&
-        prevCrateBottom <= plat.y + 12 &&
-        crate.y + crate.size >= plat.y
-      ) {
+      const overX = crate.x + crate.size > plat.x && crate.x < plat.x + plat.width;
+      if (!overX) continue;
+      if (crate.vy < 0) {
+        const underside = plat.y + plat.height;
+        if (plat.style !== 'ledge' && prevCrateTop >= underside && crate.y < underside) {
+          crate.y = underside;
+          crate.vy = 0;
+        }
+        continue;
+      }
+      if (prevCrateBottom <= plat.y + 12 && crate.y + crate.size >= plat.y) {
         crate.y = plat.y - crate.size;
         crate.vy = 0;
       }
     }
+  }
+
+  // Spring pads launch whoever (or whatever crate) stands on them.
+  for (const pad of level.springs ?? []) {
+    const lo = pad.x - 4;
+    const hi = pad.x + (pad.width ?? SPRING_WIDTH) + 4;
+    const launch = -SPRING_LAUNCH_SPEED * (pad.power ?? 1);
+    let fired = false;
+    for (const a of [state.player, ...state.ghosts]) {
+      const cx = a.x + ACTOR_WIDTH / 2;
+      if (!a.alive || !a.onGround || cx < lo || cx > hi) continue;
+      if (Math.abs(a.y + ACTOR_HEIGHT - pad.y) > 1) continue;
+      a.vy = launch;
+      a.onGround = false;
+      a.springLaunch = true;
+      a.coyoteTicks = 0;
+      a.jumpBufferTicks = 0;
+      fired = true;
+    }
+    for (const c of state.crates) {
+      const cx = c.x + c.size / 2;
+      if (c.hung || c.vy !== 0 || cx < lo || cx > hi) continue;
+      if (Math.abs(c.y + c.size - pad.y) > 1) continue;
+      c.vy = launch;
+      fired = true;
+    }
+    if (fired) state.events.push(`spring-fired:${pad.id}`);
+  }
+
+  // The Gaol Chain's turn: hooks, reels, lengths, swings, weights, cannons.
+  if (state.chain) {
+    stepChains(state, {
+      platforms: solidPlatforms,
+      failRun: (cause, reason) => failRun(state, cause, reason),
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+    });
+    if (state.status !== 'running') return;
+  }
+
+  // Crushers slam: they kill, flatten wooden crates and cut chains.
+  if (level.crushers?.length) {
+    stepCrushers(state, {
+      failRun: (cause, reason) => failRun(state, cause, reason),
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      worldHeight: levelHeight(level),
+    });
+    if (state.status !== 'running') return;
   }
 
   stepCrumbles(state);
@@ -2349,6 +2541,9 @@ export const stepSimulation = (
     }
     for (const sen of state.sentinels) {
       if (sentinelOnSwitch(sen, sw)) load += 1;
+    }
+    for (const m of state.mites) {
+      if (miteOnSwitch(m, sw)) load += 1;
     }
     const nowActive = load >= switchWeight(sw);
     state.switchLoad[sw.id] = load;
@@ -2555,6 +2750,21 @@ export const stepSimulation = (
           ? 'Caught by the gear hound!'
           : 'Crushed by the Clockwork Sentinel!'
       );
+      return;
+    }
+  }
+
+  // An awake tick mite stings whoever touches it from the side (riding on
+  // its back is safe): you die, an echo is shot.
+  for (const m of state.mites) {
+    for (const g of state.ghosts) {
+      if (g.alive && miteStings(m, g.x, g.y, ACTOR_WIDTH, ACTOR_HEIGHT)) {
+        endClone(state, g, 'shot');
+        state.events.push(`clone-shot:${g.ghostIndex}:mite-${m.id}`);
+      }
+    }
+    if (state.player.alive && miteStings(m, state.player.x, state.player.y, ACTOR_WIDTH, ACTOR_HEIGHT)) {
+      failRun(state, 'mite', 'Stung by a tick mite!');
       return;
     }
   }

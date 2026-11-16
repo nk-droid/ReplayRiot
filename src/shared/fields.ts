@@ -48,6 +48,29 @@ export const turnSin = (turns: number): number => {
 };
 export const turnCos = (turns: number): number => turnSin(turns + 0.25);
 
+/**
+ * Distance along a pingpong path for a mover that pauses `pauseTicks` at
+ * each end and starts at `startTick` (sitting at its first point before
+ * then, and pausing there first).
+ */
+export const pausedPingpongDistance = (
+  def: MoverDef,
+  tick: number,
+  total: number
+): number => {
+  const t = tick - (def.startTick ?? 0);
+  if (t <= 0) return 0;
+  const perTick = (def.speed ?? 0) / 60;
+  if (perTick <= 0) return 0;
+  const travel = total / perTick;
+  const pause = Math.max(0, def.pauseTicks ?? 0);
+  const u = t % (2 * (pause + travel));
+  if (u < pause) return 0;
+  if (u < pause + travel) return (u - pause) * perTick;
+  if (u < 2 * pause + travel) return total;
+  return total - (u - 2 * pause - travel) * perTick;
+};
+
 /** Where a mover's centre is at a given tick (a pure function of time). */
 export const moverCenter = (def: MoverDef, tick: number): Point => {
   if (def.mode === 'orbit') {
@@ -75,6 +98,9 @@ export const moverCenter = (def: MoverDef, tick: number): Point => {
   if (total <= 0) return first;
   let d = (((def.speed ?? 0) * tick) / 60) % (2 * total);
   if (d > total) d = 2 * total - d;
+  if (def.pauseTicks !== undefined || def.startTick !== undefined) {
+    d = pausedPingpongDistance(def, tick, total);
+  }
   for (let i = 0; i < lens.length; i += 1) {
     const len = lens[i]!;
     if (d <= len || i === lens.length - 1) {

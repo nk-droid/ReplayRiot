@@ -1,5 +1,16 @@
 import type { SkinId, RelicId } from './api';
 import type { BossDef, BossPlacement } from './bosses';
+import type { ConveyorDef, CrusherDef } from './machines';
+import type {
+  ArcNodeDef,
+  BraceDef,
+  CannonDef,
+  ChainKitDef,
+  ChainPostDef,
+  ChainRingDef,
+  CounterweightDef,
+  SocketDef,
+} from './chain';
 import { CAMPAIGN_CHAMBERS } from './campaign';
 import { DAILY_CHAMBERS } from './chambers';
 
@@ -73,6 +84,12 @@ export type CrateDef = {
    * pushed while it hangs, and whoever stands on it falls with it.
    */
   rope?: Point[];
+  /**
+   * Wood (default) is Light to a chain (weight 1). Iron is Medium (2) and
+   * stone Heavy (4): one body can't shove either (it stops you like a wall),
+   * only chains of enough summed strength move them.
+   */
+  material?: 'wood' | 'iron' | 'stone';
 };
 
 /** A hanging crate's rope as a polyline (crate end first), or null. */
@@ -212,6 +229,27 @@ export type RiftFieldDef = {
   dwellTicks: number;
 };
 
+/** A tick mite walking a floor whose top is `y`, its centre at `x` (see `mites.ts`). */
+export type MiteDef = {
+  id: string;
+  x: number;
+  y: number;
+  dir?: 1 | -1;
+};
+
+/**
+ * A spring pad, flush with the floor (its top is `y`, 40 px wide unless set).
+ * Any runner, echo or crate whose centre is over it (±4 px) and stands on it
+ * is launched straight up at 780 px/s × `power` (≈ 265 px apex at power 1).
+ */
+export type SpringDef = {
+  id: string;
+  x: number;
+  y: number;
+  width?: number;
+  power?: number;
+};
+
 /**
  * A chime bat: flies a sine wave between `minX` and `maxX` (2 px a tick,
  * ±40 px every 1.5 s) around height `y`, starting at `startX` heading `dir`;
@@ -249,6 +287,14 @@ export type MoverDef = {
   dir?: 1 | -1;
   path?: Point[];
   speed?: number;
+  /**
+   * Pingpong only: rests this long at each end of its path, and starts at
+   * this tick (sitting at its first point until then, pausing there first).
+   */
+  pauseTicks?: number;
+  startTick?: number;
+  /** A cart: crates resting on its deck ride along (`machines.ts`). */
+  carriesCrates?: boolean;
 };
 
 /**
@@ -395,6 +441,20 @@ export type LevelDef = {
   levers?: LeverDef[];
   movers?: MoverDef[];
   bats?: BatDef[];
+  springs?: SpringDef[];
+  mites?: MiteDef[];
+  /** The Gaol Chain this chamber hands out (`chain.ts`); its objects below. */
+  chain?: ChainKitDef;
+  rings?: ChainRingDef[];
+  posts?: ChainPostDef[];
+  braces?: BraceDef[];
+  counterweights?: CounterweightDef[];
+  arcNodes?: ArcNodeDef[];
+  sockets?: SocketDef[];
+  cannons?: CannonDef[];
+  /** Belts that carry bodies and crates; crushers (`machines.ts`). */
+  conveyors?: ConveyorDef[];
+  crushers?: CrusherDef[];
   /** Stage 150: the Last Echo runs this chamber (`lastEcho.ts`). */
   lastEcho?: boolean;
   /** Stage 8: the Copycat Automaton runs this chamber (`copycat.ts`). */
@@ -441,7 +501,8 @@ export type MechanicId =
   | 'lever'
   | 'echo-scheduling'
   | 'chrono-key'
-  | 'crate-push';
+  | 'crate-push'
+  | 'spring-pad';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;

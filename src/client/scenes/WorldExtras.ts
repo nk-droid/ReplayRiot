@@ -5,6 +5,7 @@ import {
   type LevelDef,
   type LeverDef,
   type MoverDef,
+  type SpringDef,
 } from '../../shared/levels';
 import { LATCHED_TICKS, type SimulationState } from '../../shared/simulation';
 import { bossFrameMeta } from '../assets/AssetGenerator';
@@ -32,6 +33,8 @@ const AMBER = 0xffbe0b;
 const LEVER_ART_HEIGHT = 64;
 /** On-screen height of a flying chime bat (world px). */
 const BAT_ART_HEIGHT = 50;
+/** On-screen height of a tick mite (world px; its hitbox is 24 × 16). */
+const MITE_ART_HEIGHT = 30;
 
 /**
  * World machines that aren't platforms or props of their own: echo glass
@@ -45,6 +48,14 @@ export class WorldExtras {
   private sparks: Spark[] = [];
   private clock = 0;
   private beaconFlash = -1;
+  /** Spring pads: sprite and the clock time it last fired. */
+  private springs: Array<{
+    def: SpringDef;
+    img: Phaser.GameObjects.Image | null;
+    firedAt: number;
+  }> = [];
+  /** Tick mite sprites, by mite. */
+  private miteImgs = new Map<string, Phaser.GameObjects.Image>();
   /** Chime bat sprites, by bat. */
   private batImgs = new Map<string, Phaser.GameObjects.Image>();
   /** Gear-platform sprites for movers. */
@@ -65,6 +76,28 @@ export class WorldExtras {
   ) {
     this.back = scene.add.graphics().setDepth(9.5);
     this.front = scene.add.graphics().setDepth(22);
+    for (const def of level.springs ?? []) {
+      const w = def.width ?? 40;
+      const img = scene.textures.exists('art-spring-0')
+        ? scene.add.image(def.x + w / 2, def.y, 'art-spring-0').setDepth(10.5)
+        : null;
+      if (img) {
+        // The pad's top plate spans ~60% of the cell and sits ~30% down.
+        img.setScale(w / (img.width * 0.6));
+        img.setOrigin(0.5, 0.3);
+      }
+      this.springs.push({ def, img, firedAt: -1 });
+    }
+    const miteMeta = bossFrameMeta['tick-mite'];
+    for (const def of level.mites ?? []) {
+      if (!miteMeta || !scene.textures.exists('mite-f0')) break;
+      const img = scene.add
+        .image(def.x, def.y, 'mite-f0')
+        .setOrigin(0.5, miteMeta.baseline / miteMeta.height)
+        .setScale(MITE_ART_HEIGHT / Math.max(1, miteMeta.figureHeight))
+        .setDepth(17);
+      this.miteImgs.set(def.id, img);
+    }
     const batMeta = bossFrameMeta['chime-bat'];
     for (const def of level.bats ?? []) {
       if (!batMeta || !scene.textures.exists('bat-f0')) break;
@@ -144,6 +177,27 @@ export class WorldExtras {
       case 'lift-top':
         soundManager.playPortalUnlock();
         break;
+      case 'spring-fired': {
+        soundManager.playJump();
+        const sp = this.springs.find((s) => s.def.id === a);
+        if (sp) {
+          sp.firedAt = this.clock;
+          this.burst(
+            sp.def.x + (sp.def.width ?? 40) / 2,
+            sp.def.y - 4,
+            8,
+            GOLD,
+            120
+          );
+        }
+        break;
+      }
+      case 'mite-stunned':
+        soundManager.playStunHit();
+        break;
+      case 'mite-windup':
+        soundManager.playClockTick();
+        break;
       case 'bat-stunned':
         soundManager.playStunHit();
         break;
@@ -183,6 +237,8 @@ export class WorldExtras {
     this.drawLevers(sim, g, inView);
     this.drawMovers(sim, g);
     this.drawBats(sim, g);
+    this.drawSprings(g);
+    this.drawMites(sim, g);
     this.drawBeacons(sim, g);
     this.drawSparks(f, dtSec);
   }
@@ -510,6 +566,53 @@ export class WorldExtras {
   }
 
   /**
+   * Tick mites: scuttling, rattling through the wind-up, rearing in the
+   * air, dazed (key spinning) while stunned. Without the sheet, a red bead.
+   */
+  private drawMites(
+    sim: SimulationState,
+    g: Phaser.GameObjects.Graphics
+  ): void {
+    for (const m of sim.mites) {
+      const img = this.miteImgs.get(m.id);
+      let frame = Math.floor(this.clock * 12) % 6;
+      if (m.mode === 'windup') frame = 14 + (Math.floor(this.clock * 20) % 2);
+      else if (m.mode === 'air') frame = 10;
+      else if (m.mode === 'stunned')
+        frame = 12 + (Math.floor(this.clock * 6) % 2);
+      if (img) {
+        const key = `mite-f${frame}`;
+        if (img.texture.key !== key && img.scene.textures.exists(key))
+          img.setTexture(key);
+        img.setPosition(m.x, m.y).setFlipX(m.dir < 0);
+      } else {
+        g.fillStyle(0x8a1f2c, 1);
+        g.fillEllipse(m.x, m.y - 8, 24, 16);
+      }
+      if (m.mode === 'stunned') {
+        g.lineStyle(2, 0x9fd8ff, 0.6);
+        g.strokeCircle(m.x, m.y - 10, 16);
+      }
+    }
+  }
+
+  /** Spring pads: idle, then compress → flash → recoil when one fires. */
+  private drawSprings(g: Phaser.GameObjects.Graphics): void {
+    for (const sp of this.springs) {
+      const w = sp.def.width ?? 40;
+      const t = sp.firedAt < 0 ? 99 : (this.clock - sp.firedAt) * 30;
+      const frame = t < 5 ? Math.min(5, Math.floor(t) + 1) : 0;
+      if (sp.img) {
+        const key = `art-spring-${frame}`;
+        if (sp.img.texture.key !== key) sp.img.setTexture(key);
+      } else {
+        g.fillStyle(GOLD, 0.9);
+        g.fillRect(sp.def.x, sp.def.y - 6, w, 6);
+      }
+    }
+  }
+
+  /**
    * Chime bats: flapping on their path, curled while falling, lying (a step)
    * while stunned, waking as they rise. Without the sheet, a brass disc.
    */
@@ -572,6 +675,8 @@ export class WorldExtras {
   }
 
   public destroy(): void {
+    for (const img of this.miteImgs.values()) img.destroy();
+    for (const sp of this.springs) sp.img?.destroy();
     for (const img of this.batImgs.values()) img.destroy();
     for (const mv of this.movers) mv.img?.destroy();
     this.back.destroy();

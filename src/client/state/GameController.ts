@@ -1,4 +1,5 @@
 import {
+  INPUT_CHAIN,
   INPUT_FIRE,
   INPUT_JUMP,
   INPUT_LEFT,
@@ -278,6 +279,7 @@ export class GameController {
   public virtualJump = false;
   public virtualFire = false;
   public virtualSwap = false;
+  public virtualChain = false;
 
   private uiListeners: Listener[] = [];
   private sceneResetHandler: (() => void) | null = null;
@@ -1185,7 +1187,8 @@ export class GameController {
     kbRight: boolean,
     kbJump: boolean,
     kbFire = false,
-    kbSwap = false
+    kbSwap = false,
+    kbChain = false
   ): InputBitmask {
     let mask = INPUT_NONE;
     if (kbLeft || this.virtualLeft) mask |= INPUT_LEFT;
@@ -1195,6 +1198,10 @@ export class GameController {
     if (this.currentLevel.quiver) {
       if (kbFire || this.virtualFire) mask |= INPUT_FIRE;
       if (kbSwap || this.virtualSwap) mask |= INPUT_SWAP;
+    }
+    // So does the Gaol Chain.
+    if (this.currentLevel.chain && (kbChain || this.virtualChain)) {
+      mask |= INPUT_CHAIN;
     }
     return mask;
   }

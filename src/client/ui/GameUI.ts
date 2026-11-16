@@ -40,6 +40,7 @@ import {
   type CloneFate,
   type SimulationState,
 } from '../../shared/simulation';
+import { CHAIN_REFORGE_TICKS, chainOwner, heldChain } from '../../shared/chain';
 import {
   playerSwitchId,
   TUTORIAL_COPY,
@@ -77,6 +78,7 @@ const SVG_ICONS = {
   right: `<svg class="rr-touch-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.5 5.5L16 12l-7.5 6.5V5.5z"/></svg>`,
   up: `<svg class="rr-touch-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.5 15.5L12 8l6.5 7.5H5.5z"/></svg>`,
   bow: `<svg class="rr-touch-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3c6 2 9 6 9 9s-3 7-9 9"/><line x1="6" y1="3" x2="6" y2="21"/><line x1="3" y1="12" x2="21" y2="12"/><polyline points="18 9 21 12 18 15"/></svg>`,
+  chain: `<svg class="rr-touch-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`,
   swap: `<svg class="rr-touch-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 20 7 16 11"/><line x1="4" y1="7" x2="20" y2="7"/><polyline points="8 21 4 17 8 13"/><line x1="20" y1="17" x2="4" y2="17"/></svg>`,
   share: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v4.5h8V9"/><polyline points="5.5 5 8 2.5 10.5 5"/><line x1="8" y1="2.5" x2="8" y2="10.5"/></svg>`,
   create: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M8 1.5v5M5.5 4h5"/></svg>`,
@@ -432,6 +434,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'The Chrono-Key',
     body: 'Anyone can grab the key, echoes too, and it opens the door for everyone. Send an echo where you can’t go.',
   },
+  'spring-pad': {
+    title: 'Spring pads',
+    body: 'Anything that stands on a spring pad is thrown straight up: you, echoes, crates. Steer in the air.',
+  },
   'crate-push': {
     title: 'Crates',
     body: 'Walk into a crate to push it. A crate weighs down a plate and makes a step you can stand on.',
@@ -523,6 +529,8 @@ export class GameUI {
   /** The Meridian Bow (chambers with a quiver): fire and swap arrows. */
   private fireBtnEl!: HTMLButtonElement;
   private swapBtnEl!: HTMLButtonElement;
+  /** The Gaol Chain (chambers with a chain kit): throw, tap, hold to reel. */
+  private chainBtnEl!: HTMLButtonElement;
   private verifyBannerEl: HTMLElement;
   private hintEl: HTMLElement;
   private hintTimer: number | null = null;
@@ -776,8 +784,23 @@ export class GameUI {
     });
     this.swapBtnEl = swapBtn;
     this.fireBtnEl = fireBtn;
+    // The Gaol Chain: press to throw (with Jump held: 45° up), tap to tie
+    // off or let go, hold to reel in.
+    const chainBtn = document.createElement('button');
+    chainBtn.type = 'button';
+    chainBtn.className = 'rr-touch-btn bow chain hidden';
+    chainBtn.setAttribute(
+      'aria-label',
+      'Chain (E): throw, tap to tie off or let go, hold to reel'
+    );
+    chainBtn.innerHTML = SVG_ICONS.chain;
+    this.bindHoldButton(chainBtn, (held) => {
+      gameController.virtualChain = held;
+    });
+    this.chainBtnEl = chainBtn;
     jumpGroup.appendChild(swapBtn);
     jumpGroup.appendChild(fireBtn);
+    jumpGroup.appendChild(chainBtn);
     jumpGroup.appendChild(jumpBtn);
     bottomBar.appendChild(jumpGroup);
 
@@ -853,6 +876,38 @@ export class GameUI {
     btn.addEventListener('pointerup', end);
     btn.addEventListener('pointerleave', end);
     btn.addEventListener('pointercancel', end);
+  }
+
+  /** The chain button's state: ready, out, tied off, or reforging (a fill). */
+  private updateChainButton(sim: SimulationState): void {
+    const owner = chainOwner(sim, sim.player);
+    const show =
+      Boolean(sim.level.chain) &&
+      owner !== null &&
+      gameController.mode !== 'edit';
+    this.chainBtnEl.classList.toggle('hidden', !show);
+    if (!show || !owner) return;
+    const held = heldChain(sim, sim.player);
+    const state =
+      owner.status === 'broken'
+        ? 'broken'
+        : owner.status === 'tied'
+          ? 'tied'
+          : held?.tension === 'over'
+            ? 'over'
+            : held
+              ? 'out'
+              : 'ready';
+    if (this.chainBtnEl.dataset.state !== state) {
+      this.chainBtnEl.dataset.state = state;
+    }
+    const forge =
+      owner.status === 'broken'
+        ? `${Math.round((1 - owner.reforge / CHAIN_REFORGE_TICKS) * 100)}%`
+        : '0%';
+    if (this.chainBtnEl.style.getPropertyValue('--forge') !== forge) {
+      this.chainBtnEl.style.setProperty('--forge', forge);
+    }
   }
 
   /** Quiver readout on the bow buttons: nocked arrow and what's left. */
@@ -993,6 +1048,7 @@ export class GameUI {
     this.timerEl.textContent = formatTimeMs(elapsedMs);
     this.updateBossBar(sim);
     this.updateBowButtons(sim);
+    this.updateChainButton(sim);
 
     // Highlight Record Clone button when player is holding a switch
     const playerOnSwitch = playerSwitchId(sim) !== null;

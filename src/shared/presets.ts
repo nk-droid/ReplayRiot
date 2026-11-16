@@ -11,6 +11,7 @@ import {
   type LeaderboardEntry,
   type SegmentRun,
 } from './api';
+import { isChainWaypoint, runChainWaypoint, type ChainWaypoint } from './chain';
 import { CHAMBER_SOLUTIONS } from './chambers';
 import { LEVELS, type LevelDef } from './levels';
 import {
@@ -58,7 +59,9 @@ export type WaypointAction =
   /** Turn to face a direction (one tick of input). */
   | { kind: 'face'; dir: -1 | 1 }
   /** Loose an arrow: level, or 45° up (hold then release). */
-  | { kind: 'fire'; up?: boolean; arrow?: 'stun' | 'resonance' };
+  | { kind: 'fire'; up?: boolean; arrow?: 'stun' | 'resonance' }
+  /** The Gaol Chain: throw, reel, release, tie, pump, wait (`chain.ts`). */
+  | ChainWaypoint;
 
 export type LevelSolutionScript = {
   clones: Array<{
@@ -122,6 +125,14 @@ const executeWaypointActions = (
 ): void => {
   for (const action of actions) {
     if (sim.status !== 'running') return;
+
+    if (isChainWaypoint(action)) {
+      const going = runChainWaypoint(sim, action, (inp) =>
+        advanceSim(sim, inp, stopOnEscape)
+      );
+      if (!going) return;
+      continue;
+    }
 
     if (action.kind === 'wait') {
       for (let i = 0; i < action.ticks; i += 1) {

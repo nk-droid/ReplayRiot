@@ -675,6 +675,13 @@ const ARTIFACT_FRAMES: Record<string, [number, number]> = {
   'art-lever-2': [4, 2],
   'art-lever-3': [4, 3],
   'art-lever-4': [4, 4],
+  // Spring pad: idle, compress ×2, launch flash, recoil ×2.
+  'art-spring-0': [3, 0],
+  'art-spring-1': [3, 1],
+  'art-spring-2': [3, 2],
+  'art-spring-3': [3, 3],
+  'art-spring-4': [3, 4],
+  'art-spring-5': [3, 5],
   // Gear platform: a stone deck on turning gears (6 frames).
   'art-gear-0': [6, 0],
   'art-gear-1': [6, 1],
@@ -833,6 +840,16 @@ export const createTextureSteps = (scene: Phaser.Scene): TextureStep[] => {
           if (boss.power.kind === 'last-echo') cutLastEchoSheets(scene);
         }
         // The gear hound (stage 131): idle, walk, growl, howl and nap frames.
+        const mite = getSourceImageElement(scene, 'raw-tick-mite');
+        if (mite) {
+          const { frames, meta } = extractAnimationFrames(mite, 6, 3);
+          bossFrameMeta['tick-mite'] = meta;
+          frames.forEach((frame, i) => {
+            const key = `mite-f${i}`;
+            if (!scene.textures.exists(key))
+              scene.textures.addCanvas(key, frame);
+          });
+        }
         const bat = getSourceImageElement(scene, 'raw-chime-bat');
         if (bat) {
           const { frames, meta } = extractAnimationFrames(bat, 6, 3);

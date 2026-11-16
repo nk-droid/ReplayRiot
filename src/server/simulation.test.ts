@@ -281,6 +281,8 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
         ...switchIds,
         ...(level.targets ?? []).map((t) => t.id),
         ...(level.levers ?? []).map((lv) => lv.id),
+        // Chain sockets publish their id and the AND of every target they feed.
+        ...(level.sockets ?? []).flatMap((so) => [so.id, ...(so.targets ?? [])]),
       ]);
       for (const reqId of level.exit.requiredSwitchIds) {
         assert.ok(
@@ -779,6 +781,88 @@ void describe('Clone powers', () => {
     assert.deepEqual(modes, ['fly', 'fall', 'lie', 'rise', 'fly']);
     assert.equal(lyingY, 500 - 10, 'it lay on the floor');
     assert.equal(sim.status, 'running');
+  });
+
+  void it('launches anyone or any crate standing on a spring pad about 265 px up', () => {
+    const level = lab({
+      springs: [{ id: 'sp', x: 260, y: 500 }],
+      crates: [{ id: 'c', x: 340, y: 460, size: 40 }],
+      platforms: [
+        { id: 'floor', x: 0, y: 500, width: 960, height: 40, style: 'stone' },
+        { id: 'shelf', x: 240, y: 300, width: 80, height: 24, style: 'ledge' },
+        { id: 'roof', x: 600, y: 200, width: 120, height: 40, style: 'stone' },
+      ],
+      spawn: { x: 600, y: 462 },
+    });
+    // You walk onto the pad and fly up; letting go of jump doesn't cut it short.
+    let top = Infinity;
+    const runner = play({ ...level, crates: [] }, [], [[INPUT_LEFT, 90], [INPUT_NONE, 60]], (s) => {
+      top = Math.min(top, s.player.y + 38);
+    });
+    assert.ok(500 - top > 240, `rose ${Math.round(500 - top)} px`);
+    assert.equal(runner.status, 'running');
+    // A crate pushed onto it rises through the one-way shelf and lands on it.
+    const sim = play({ ...level, spawn: { x: 420, y: 462 } }, [], [[INPUT_LEFT, 30], [INPUT_NONE, 120]]);
+    const crate = sim.crates[0]!;
+    assert.equal(crate.y + crate.size, 300, 'the crate came to rest on the shelf');
+  });
+
+  void it('runs tick mites: sting from the side, ride on top, turn at edges, spring at a ledge, drop to a stun', () => {
+    // A mite walking at you stings.
+    const sting = play(lab({ mites: [{ id: 'm', x: 400, y: 500, dir: -1 }] }), [], [[INPUT_NONE, 300]]);
+    assert.equal(sting.failCause, 'mite');
+    // Dropped onto its back from above, you ride it safely.
+    const ride = play(
+      lab({ mites: [{ id: 'm', x: 114, y: 500, dir: 1 }], spawn: { x: 100, y: 444 } }),
+      [],
+      [[INPUT_NONE, 120]]
+    );
+    assert.equal(ride.status, 'running');
+    assert.equal(ride.player.groundId, 'mite-m');
+    assert.ok(ride.player.x > 150, 'carried along');
+    // On a short shelf it turns at the edge instead of falling off.
+    const edge = createInitialSimulation(
+      lab({
+        platforms: [
+          { id: 'floor', x: 0, y: 500, width: 960, height: 40, style: 'stone' },
+          { id: 'shelf', x: 600, y: 400, width: 120, height: 20, style: 'stone' },
+        ],
+        mites: [{ id: 'm', x: 640, y: 400, dir: 1 }],
+        spawn: { x: 100, y: 462 },
+      }),
+      []
+    );
+    for (let i = 0; i < 240; i += 1) stepSimulation(edge, INPUT_NONE);
+    assert.equal(edge.mites[0]!.y, 400, 'still on the shelf');
+    // Someone standing on a ledge 80 px above it: wind-up, spring, land there.
+    const leap = createInitialSimulation(
+      lab({
+        platforms: [
+          { id: 'floor', x: 0, y: 500, width: 960, height: 40, style: 'stone' },
+          { id: 'ledge', x: 360, y: 420, width: 120, height: 24, style: 'ledge' },
+        ],
+        mites: [{ id: 'm', x: 300, y: 500, dir: 1 }],
+        spawn: { x: 440, y: 382 },
+      }),
+      []
+    );
+    const events: string[] = [];
+    for (let i = 0; i < 120 && leap.status === 'running'; i += 1) {
+      stepSimulation(leap, INPUT_NONE);
+      events.push(...leap.events);
+    }
+    assert.ok(events.some((e) => e === 'mite-spring:m'), 'it sprang');
+    assert.equal(leap.failCause, 'mite', 'and stung you on the ledge');
+    // A level Stun Arrow from the same floor drops it.
+    const stun = createInitialSimulation(
+      lab({ quiver: { stun: 1, resonance: 0 }, mites: [{ id: 'm', x: 500, y: 500, dir: 1 }] }),
+      []
+    );
+    stepSimulation(stun, INPUT_RIGHT);
+    stepSimulation(stun, INPUT_FIRE);
+    stepSimulation(stun, INPUT_NONE);
+    for (let i = 0; i < 60; i += 1) stepSimulation(stun, INPUT_NONE);
+    assert.equal(stun.mites[0]!.mode, 'stunned');
   });
 
   void it('turns a clone on spikes into a stone step you can stand on', () => {

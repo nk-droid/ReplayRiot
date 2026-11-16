@@ -10,6 +10,11 @@ export const INPUT_JUMP = 4;
 export const INPUT_FIRE = 8;
 /** Bow: cycle the nocked arrow type (Stun ↔ Resonance). */
 export const INPUT_SWAP = 16;
+/**
+ * The Gaol Chain: press to throw the hook (45° up with Jump held), tap while
+ * holding to tie off or let go, hold to reel in (`chain.ts`).
+ */
+export const INPUT_CHAIN = 32;
 /** Movement bits only (counterfeits and shades copy movement, never tools). */
 export const INPUT_MOVE_MASK = INPUT_LEFT | INPUT_RIGHT | INPUT_JUMP;
 
