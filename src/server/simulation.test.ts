@@ -865,6 +865,36 @@ void describe('Clone powers', () => {
     assert.equal(stun.mites[0]!.mode, 'stunned');
   });
 
+  void it('never pops you through a gate that closes on you', () => {
+    // A door held open by a plate the runner stands on; step off it and
+    // nose into the doorway as it shuts, then press back the other way.
+    const level = lab({
+      switches: [
+        { id: 'p', x: 300, y: 500, width: 40, color: 'amber', label: 'P', wirePoints: [] },
+      ],
+      platforms: [
+        { id: 'floor', x: 0, y: 500, width: 960, height: 40, style: 'stone' },
+        {
+          id: 'door',
+          x: 400,
+          y: 300,
+          width: 40,
+          height: 200,
+          style: 'bridge',
+          controlledBySwitchId: 'p',
+          behavior: 'retract',
+        },
+      ],
+      spawn: { x: 306, y: 462 },
+    });
+    const sim = play(level, [], [
+      [INPUT_NONE, 5],
+      [INPUT_RIGHT, 18],
+      [INPUT_LEFT, 20],
+    ]);
+    assert.ok(sim.player.x + 28 <= 400, `stayed west of the door (x ${Math.round(sim.player.x)})`);
+  });
+
   void it('turns a clone on spikes into a stone step you can stand on', () => {
     const level = lab({
       spikes: [{ id: 'sp', x: 300, y: 500, width: 200, orientation: 'up' }],

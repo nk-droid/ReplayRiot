@@ -946,24 +946,32 @@ const stepActorPhysics = (
 
   // Horizontal movement & collisions
   const dx = actor.vx * DT + carry;
+  const startX = actor.x;
   const nextX = actor.x + dx;
   actor.x = Math.max(32, Math.min(worldWidth - 32 - ACTOR_WIDTH, nextX));
 
+  const overlapsAt = (x: number, plat: PlatformDef): boolean =>
+    x + ACTOR_WIDTH > plat.x &&
+    x < plat.x + plat.width &&
+    actor.y + ACTOR_HEIGHT > plat.y + 4 &&
+    actor.y < plat.y + plat.height - 4;
   for (const plat of solidPlatforms) {
     if (plat.style === 'ledge') {
       continue;
     }
-    if (
-      actor.x + ACTOR_WIDTH > plat.x &&
-      actor.x < plat.x + plat.width &&
-      actor.y + ACTOR_HEIGHT > plat.y + 4 &&
-      actor.y < plat.y + plat.height - 4
-    ) {
-      if (dx > 0) {
-        actor.x = plat.x - ACTOR_WIDTH;
-      } else if (dx < 0) {
-        actor.x = plat.x + plat.width;
-      }
+    if (!overlapsAt(actor.x, plat)) continue;
+    if (overlapsAt(startX, plat)) {
+      // Already inside before moving (a gate closed on you): out the side
+      // your centre is on, never through to the far side.
+      const centre = startX + ACTOR_WIDTH / 2;
+      actor.x =
+        centre < plat.x + plat.width / 2
+          ? plat.x - ACTOR_WIDTH
+          : plat.x + plat.width;
+    } else if (dx > 0) {
+      actor.x = plat.x - ACTOR_WIDTH;
+    } else if (dx < 0) {
+      actor.x = plat.x + plat.width;
     }
   }
 
@@ -1081,6 +1089,27 @@ const stepActorPhysics = (
       if (mountRule.grounded && !held) {
         actor.mountLocked = true;
         actor.coyoteTicks = 0;
+      }
+    }
+  }
+
+  // Snapped up onto a head beside a wall, a rider can end up inside it; push
+  // it out to the nearer side now (otherwise the next step resolves it by
+  // walking direction and can pop it through to the far side).
+  if (actor.rideIdx >= 0) {
+    for (const plat of solidPlatforms) {
+      if (plat.style === 'ledge') continue;
+      if (
+        actor.x + ACTOR_WIDTH > plat.x &&
+        actor.x < plat.x + plat.width &&
+        actor.y + ACTOR_HEIGHT > plat.y + 4 &&
+        actor.y < plat.y + plat.height - 4
+      ) {
+        const centre = actor.x + ACTOR_WIDTH / 2;
+        actor.x =
+          centre < plat.x + plat.width / 2
+            ? plat.x - ACTOR_WIDTH
+            : plat.x + plat.width;
       }
     }
   }
