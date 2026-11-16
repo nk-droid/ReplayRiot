@@ -8,7 +8,7 @@ Replay Riot is a deterministic 2D time-clone puzzle-platformer built for Reddit 
 
 ## Core Time-Clone Mechanic
 
-1. **Attempt 1 (Record Clone):** Run to a pressure plate, a spot where you'll need a step, or straight into a hazard, then press **Record Clone (`R`)**. Failed runs are saved as clones too.
+1. **Attempt 1 (Record Clone):** Run to a pressure plate, a spot where you'll need a step, or straight into a hazard, then press **Record Clone (`R`)**. The clone joins at once and your next attempt starts; a toast offers **Undo (`U`)** for a few seconds. A run that dies opens a card instead, where you keep it as a clone or throw it away.
 2. **Attempt 2+ (Synchronize):** Your previous attempts replay frame-for-frame alongside you from the chamber spawn. Hold gates open together, stabilize disappearing stone bridges, collect the Chrono-Key, and escape through the unlocked exit portal.
 3. **Reddit Community Ghosts:** Recruit recorded ghost clones shared by other Redditors into your squad, upvote helpful ghosts, race ghost replays on per-chamber leaderboards, or publish your victory scorecard straight into the post's Reddit comment thread.
 
@@ -28,6 +28,14 @@ Two hazards test timing: **crumbling ledges** fall half a second after anyone (c
 
 **Tripwires and arrows:** walking through a tripwire fires the gargoyles wired to it (a colour pip on each gargoyle matches its wire); jumping over it doesn't. Anyone trips a wire: you, clones, statues or crates. Arrows fly straight and stop at the first thing in their way. They kill you and shoot a clone dead. They snap on stone, statues and crates. They stick in wooden panels as one-way steps that drop out after a few seconds. An arrow that crosses a **drawbridge** rope cuts it, and the bridge falls across its gap and stays down.
 
+**World machines** (`src/shared/fields.ts`, drawn by `src/client/scenes/WorldExtras.ts`):
+- **Echo glass** holds your clones but not you, so a run that falls into its gap comes back standing on it as a step. **Now glass** is the reverse.
+- **Bullseyes** hold their id like a pressed plate, so doors can be wired to them. A timer bullseye stays lit for a while; a latch stays lit for good.
+- **Haste fields** speed up anyone inside them.
+- **Rift wakes** drift along a rail and corrupt clean clones they touch. A crate on the rail halts and smothers them; crates can hang on a rope an arrow cuts.
+- **Lifts** rise while their plate is held.
+- **Beacons** split a long chamber into segments that are each committed and verified on their own.
+
 A chamber can introduce a power with a "New" card in its briefing (`LevelDef.teaches`). Every campaign chamber gets a scripted solution in `presets.ts`, and a test checks that each solution needs every clone it uses.
 
 ---
@@ -38,14 +46,19 @@ A chamber can introduce a power with a "New" card in its briefing (`LevelDef.tea
 | :--- | :--- | :--- |
 | Move Left / Right | `A` / `D` or `←` / `→` | Bottom-left directional buttons |
 | Jump (variable height) | `W`, `↑`, or `Space` | Bottom-right Jump button |
-| Record Clone & Rewind | `R` | `Record Clone (R)` HUD pill |
+| Record Clone & Rewind | `R` (undo with `U`) | `Record Clone (R)` HUD pill |
+| Fire the bow (tap: level, hold: 45°) | `F` | Bow button |
+| Swap Stun / Resonance arrows | `Q` | Swap button |
 | Reset All Clones | UI Button | `Full Reset` HUD pill |
 
 ---
 
 ## Features
 
-- **Campaign (being rebuilt):** new chambers go in `src/shared/campaign.ts` (`LEVELS` in `src/shared/levels.ts` is that list). So far it holds Lv 9, **The Celestial Observatory**: three screens wide, 2 clones. One clone trips the arrow ladder while you wait under the panel, the other feeds the sentinel just before you cross. 20 backdrops and 20 boss sheets are ready for the new chambers; backdrops that aren't preloaded load the first time their chamber opens. Chamber art for tripwires, gargoyles, arrows and panels is cut from `public/assets/sprites/artifacts-sheet.jpg`.
+- **Campaign (being rebuilt):** new chambers go in `src/shared/campaign.ts` (`LEVELS` in `src/shared/levels.ts` is that list). So far it holds:
+  - Lv 9, **The Celestial Observatory**: three screens wide, 2 clones. One clone trips the arrow ladder while you wait under the panel, the other feeds the sentinel just before you cross.
+  - Lv 131, **The Long Way Round**: eight screens wide, four beacon segments. You fall onto echo glass, race a hasted lane against a 4 s door, smother a rift wake with a falling crate under a gear hound's catwalk, then ride a lift held by your echo and run home along the top.
+  - Lv 150, **The Last Echo**, the final boss. 20 backdrops and 20 boss sheets are ready for the new chambers; backdrops that aren't preloaded load the first time their chamber opens. Chamber art for tripwires, gargoyles, arrows and panels is cut from `public/assets/sprites/artifacts-sheet.jpg`.
 - **Deterministic 60 Hz Physics Engine (`src/shared/simulation.ts`):** Identical shared simulation logic drives client gameplay, ghost playback, replay scrubbing, and headless solvability tests.
 - **Reddit-Native Social Loops (`src/server/routes/api.ts`):**
   - Per-chamber leaderboards backed by Redis with watchable ghost + winning input replays.
@@ -98,6 +111,11 @@ A chamber can introduce a power with a "New" card in its briefing (`LevelDef.tea
 - The boss is on stage behind the chamber (`src/client/scenes/BossStage.ts`), animated from a 16-frame sheet: it emerges from its time sigil, roars and taunts on your first visit, idles with a rim-light aura in a darkened, red-lit arena, winds up and casts each time-stop, and chains held clones and encases frozen ones.
 - Each exit **seal** is a chain from its switch to the boss. A clone (or you) on the switch snaps it and the boss recoils; with every seal gone it rages. It laughs when you fall and crumbles to sand when you escape.
 - A title card in the lower third names the boss as it roars, and the HUD boss bar shows its status and the seals as a health bar.
+- **The Last Echo** (stage 150, `src/shared/lastEcho.ts`, drawn by `src/client/scenes/LastEchoStage.ts`) is a three-phase final boss with 12 seals. Each phase is committed and verified on its own as a `SegmentRun`.
+  - **Phase 1:** it copies your clones two seconds behind, and its Grasp crushes those copies when the clone slips away.
+  - **Phase 2:** the Undertow corrupts your clone and a hand seizes it; purify it in the grip with the Meridian Bow's Resonance arrows to burn the hand.
+  - **Phase 3:** one clone, while your last thrown-away run returns as a hunting shade. Free your clone so it reaches the core while it breathes.
+  - Clearing it plays three ending plates and unlocks the Crowned Sovereign skin.
 - Boss art lives in `public/assets/bosses/` as 2048×2048 sheets on #00FF00: a 4×4 grid in the order idle ×4, emerge, rise, roar, taunt, wind-up, charged, cast, recover, hit, enraged, collapse, disintegrate. At load the frames are cut, keyed and aligned on a shared feet baseline (`src/client/assets/AssetGenerator.ts`); only bosses that appear in a chamber are downloaded.
 
 ### Server-verified runs
