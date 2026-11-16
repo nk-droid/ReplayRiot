@@ -1,7 +1,13 @@
 import * as Phaser from 'phaser';
 import { LIFT_THICKNESS, riftBox } from '../../shared/fields';
-import type { LevelDef } from '../../shared/levels';
+import {
+  crateRope,
+  type LevelDef,
+  type LeverDef,
+  type MoverDef,
+} from '../../shared/levels';
 import { LATCHED_TICKS, type SimulationState } from '../../shared/simulation';
+import { bossFrameMeta } from '../assets/AssetGenerator';
 import { soundManager } from '../audio/SoundManager';
 
 type ViewRect = { x: number; y: number; width: number; height: number };
@@ -22,6 +28,10 @@ const GOLD = 0xffd166;
 const GREY = 0xb9b4cc;
 const CRIMSON = 0xff3d5a;
 const AMBER = 0xffbe0b;
+/** On-screen height of a lever's art (world px; the cells are 256 px). */
+const LEVER_ART_HEIGHT = 64;
+/** On-screen height of a flying chime bat (world px). */
+const BAT_ART_HEIGHT = 50;
 
 /**
  * World machines that aren't platforms or props of their own: echo glass
@@ -35,6 +45,19 @@ export class WorldExtras {
   private sparks: Spark[] = [];
   private clock = 0;
   private beaconFlash = -1;
+  /** Chime bat sprites, by bat. */
+  private batImgs = new Map<string, Phaser.GameObjects.Image>();
+  /** Gear-platform sprites for movers. */
+  private movers: Array<{
+    def: MoverDef;
+    img: Phaser.GameObjects.Image | null;
+  }> = [];
+  /** Lever sprites and the frame each one is easing toward its state. */
+  private levers: Array<{
+    def: LeverDef;
+    img: Phaser.GameObjects.Image | null;
+    frame: number;
+  }> = [];
 
   constructor(
     scene: Phaser.Scene,
@@ -42,6 +65,40 @@ export class WorldExtras {
   ) {
     this.back = scene.add.graphics().setDepth(9.5);
     this.front = scene.add.graphics().setDepth(22);
+    const batMeta = bossFrameMeta['chime-bat'];
+    for (const def of level.bats ?? []) {
+      if (!batMeta || !scene.textures.exists('bat-f0')) break;
+      const img = scene.add
+        .image(def.startX, def.y, 'bat-f0')
+        .setOrigin(0.5, batMeta.baseline / batMeta.height)
+        .setScale(BAT_ART_HEIGHT / Math.max(1, batMeta.figureHeight))
+        .setDepth(17);
+      this.batImgs.set(def.id, img);
+    }
+    for (const def of level.movers ?? []) {
+      const img = scene.textures.exists('art-gear-0')
+        ? scene.add.image(0, 0, 'art-gear-0').setDepth(10)
+        : null;
+      if (img) {
+        // The deck spans ~84% of the cell's width; its top sits ~22% down.
+        img.setScale(def.width / (img.width * 0.84));
+        img.setOrigin(0.5, 0.22);
+      }
+      this.movers.push({ def, img });
+    }
+    for (const def of level.levers ?? []) {
+      // Armed right = handle leaning left (frame 0), toward whoever pushes it.
+      const frame = def.state === 'right' ? 0 : 4;
+      const key = `art-lever-${frame}`;
+      const img = scene.textures.exists(key)
+        ? scene.add
+            .image(def.x, def.y + 3, key)
+            .setOrigin(0.5, 0.86)
+            .setDepth(11)
+        : null;
+      if (img) img.setScale(LEVER_ART_HEIGHT / Math.max(1, img.height));
+      this.levers.push({ def, img, frame });
+    }
   }
 
   /** Effects and sounds for this tick's engine events. */
@@ -87,6 +144,18 @@ export class WorldExtras {
       case 'lift-top':
         soundManager.playPortalUnlock();
         break;
+      case 'bat-stunned':
+        soundManager.playStunHit();
+        break;
+      case 'bat-rising':
+        soundManager.playSentinelWake();
+        break;
+      case 'lever-flipped': {
+        soundManager.playArrowStick();
+        const lv = (this.level.levers ?? []).find((l) => l.id === a);
+        if (lv) this.burst(lv.x, lv.y - 30, 8, AMBER, 110);
+        break;
+      }
       case 'beacon-lit':
         // The segment-clear chime (Game.handlePhaseCleared) covers the sound.
         this.beaconFlash = 0;
@@ -111,6 +180,9 @@ export class WorldExtras {
     this.drawTargets(sim, g, inView);
     this.drawRopes(sim, g);
     this.drawLifts(sim, g);
+    this.drawLevers(sim, g, inView);
+    this.drawMovers(sim, g);
+    this.drawBats(sim, g);
     this.drawBeacons(sim, g);
     this.drawSparks(f, dtSec);
   }
@@ -264,18 +336,25 @@ export class WorldExtras {
     g: Phaser.GameObjects.Graphics
   ): void {
     for (const def of this.level.crates) {
-      if (!def.hangFrom) continue;
+      if (!def.hangFrom && !def.rope) continue;
       const crate = sim.crates.find((c) => c.id === def.id);
-      g.fillStyle(0x4a3f63, 1);
-      g.fillRect(def.hangFrom.x - 6, def.hangFrom.y, 12, 6);
+      const anchor = def.rope?.[def.rope.length - 1] ?? def.hangFrom;
+      if (anchor) {
+        g.fillStyle(0x4a3f63, 1);
+        g.fillRect(anchor.x - 6, anchor.y, 12, 6);
+      }
+      // Pulleys where a bent rope turns.
+      for (const p of def.rope?.slice(1, -1) ?? []) {
+        g.fillStyle(0x6b5a3a, 1);
+        g.fillCircle(p.x, p.y, 5);
+      }
       if (!crate?.hung) continue;
+      const rope = crateRope(def, crate);
+      if (!rope) continue;
       g.lineStyle(2, 0xc9a66b, 1);
-      g.lineBetween(
-        def.hangFrom.x,
-        def.hangFrom.y + 4,
-        crate.x + crate.size / 2,
-        crate.y
-      );
+      for (let k = 1; k < rope.length; k += 1) {
+        g.lineBetween(rope[k - 1]!.x, rope[k - 1]!.y, rope[k]!.x, rope[k]!.y);
+      }
     }
   }
 
@@ -380,8 +459,123 @@ export class WorldExtras {
     }
   }
 
+  /**
+   * Levers: the handle eases over when knocked, a chevron shows which way of
+   * walking flips it next, and a floor wire to what it drives glows while its
+   * circuit is on.
+   */
+  private drawLevers(
+    sim: SimulationState,
+    g: Phaser.GameObjects.Graphics,
+    inView: (x: number, w: number) => boolean
+  ): void {
+    for (const lv of this.levers) {
+      const st = sim.levers[lv.def.id];
+      if (!st) continue;
+      const on = st.state === 'right';
+      const target = on ? 0 : 4;
+      lv.frame +=
+        Math.sign(target - lv.frame) *
+        Math.min(0.5, Math.abs(target - lv.frame));
+      if (lv.img) {
+        const key = `art-lever-${Math.round(lv.frame)}`;
+        if (lv.img.texture.key !== key) lv.img.setTexture(key);
+      }
+      if (!inView(lv.def.x - 40, 80)) continue;
+      // Wires along the floor to each target it drives.
+      for (const id of lv.def.targets ?? []) {
+        const p = this.level.platforms.find((pl) => pl.id === id);
+        if (!p) continue;
+        const tx = p.x + p.width / 2;
+        g.lineStyle(3, on ? AMBER : GREY, on ? 0.75 : 0.3);
+        g.lineBetween(lv.def.x, lv.def.y + 12, tx, lv.def.y + 12);
+        g.lineBetween(
+          tx,
+          lv.def.y + 12,
+          tx,
+          Math.min(lv.def.y + 12, p.y + p.height)
+        );
+      }
+      // Chevron: the direction of travel that knocks it over next.
+      const dir = on ? 1 : -1;
+      const cx = lv.def.x + dir * 4;
+      const cy = lv.def.y - LEVER_ART_HEIGHT - 8;
+      g.lineStyle(3, on ? AMBER : CYAN, 0.85);
+      g.beginPath();
+      g.moveTo(cx - dir * 6, cy - 7);
+      g.lineTo(cx + dir * 4, cy);
+      g.lineTo(cx - dir * 6, cy + 7);
+      g.strokePath();
+    }
+  }
+
+  /**
+   * Chime bats: flapping on their path, curled while falling, lying (a step)
+   * while stunned, waking as they rise. Without the sheet, a brass disc.
+   */
+  private drawBats(sim: SimulationState, g: Phaser.GameObjects.Graphics): void {
+    for (const b of sim.bats) {
+      const img = this.batImgs.get(b.id);
+      const flap = Math.floor(this.clock * 12) % 6;
+      let frame = flap;
+      // The feet sit about this far below the centre while flying.
+      let footY = b.y + 16;
+      if (b.mode === 'fall') frame = 8;
+      else if (b.mode === 'lie') {
+        frame = 6 + (Math.floor(this.clock * 2) % 2);
+        footY = b.y + 10;
+      } else if (b.mode === 'rise')
+        frame = 9 + (Math.floor(this.clock * 8) % 3);
+      if (img) {
+        img.setVisible(b.mode !== 'gone');
+        const key = `bat-f${frame}`;
+        if (img.texture.key !== key && img.scene.textures.exists(key))
+          img.setTexture(key);
+        img.setPosition(b.x, footY).setFlipX(b.facing < 0);
+      } else if (b.mode !== 'gone') {
+        g.fillStyle(0xb9b4cc, 1);
+        g.fillCircle(b.x, b.y, 12);
+      }
+      if (b.mode === 'lie' || b.mode === 'fall') {
+        // A faint daze ring while it's down.
+        g.lineStyle(2, 0x9fd8ff, 0.6);
+        g.strokeCircle(b.x, b.y - 4, 18);
+      }
+    }
+  }
+
+  /** Movers: the gear deck art where the engine has the deck, gears turning. */
+  private drawMovers(
+    sim: SimulationState,
+    g: Phaser.GameObjects.Graphics
+  ): void {
+    const frame = Math.floor(this.clock * 10) % 6;
+    for (const mv of this.movers) {
+      const p = sim.movers[mv.def.id];
+      if (!p) continue;
+      if (mv.img) {
+        const key = `art-gear-${frame}`;
+        if (mv.img.texture.key !== key) mv.img.setTexture(key);
+        mv.img.setPosition(p.x + mv.def.width / 2, p.y);
+      } else {
+        g.fillStyle(0x5a4d73, 1);
+        g.fillRect(p.x, p.y, mv.def.width, mv.def.height);
+      }
+      // The orbit's hub and its faint track.
+      if (mv.def.mode === 'orbit' && mv.def.center) {
+        g.lineStyle(1, GOLD, 0.18);
+        g.strokeCircle(mv.def.center.x, mv.def.center.y, mv.def.radius ?? 0);
+        g.fillStyle(0x8a7350, 0.8);
+        g.fillCircle(mv.def.center.x, mv.def.center.y, 6);
+      }
+    }
+  }
+
   public destroy(): void {
+    for (const img of this.batImgs.values()) img.destroy();
+    for (const mv of this.movers) mv.img?.destroy();
     this.back.destroy();
     this.front.destroy();
+    for (const lv of this.levers) lv.img?.destroy();
   }
 }

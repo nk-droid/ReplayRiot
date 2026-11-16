@@ -669,6 +669,19 @@ const ARTIFACT_FRAMES: Record<string, [number, number]> = {
   'art-arrow-stuck': [14, 3],
   'art-panel': [14, 4],
   'art-arrow-snapped': [14, 5],
+  // Floor lever: full left → full right (0–4), activation spark (5).
+  'art-lever-0': [4, 0],
+  'art-lever-1': [4, 1],
+  'art-lever-2': [4, 2],
+  'art-lever-3': [4, 3],
+  'art-lever-4': [4, 4],
+  // Gear platform: a stone deck on turning gears (6 frames).
+  'art-gear-0': [6, 0],
+  'art-gear-1': [6, 1],
+  'art-gear-2': [6, 2],
+  'art-gear-3': [6, 3],
+  'art-gear-4': [6, 4],
+  'art-gear-5': [6, 5],
 };
 
 /**
@@ -820,6 +833,16 @@ export const createTextureSteps = (scene: Phaser.Scene): TextureStep[] => {
           if (boss.power.kind === 'last-echo') cutLastEchoSheets(scene);
         }
         // The gear hound (stage 131): idle, walk, growl, howl and nap frames.
+        const bat = getSourceImageElement(scene, 'raw-chime-bat');
+        if (bat) {
+          const { frames, meta } = extractAnimationFrames(bat, 6, 3);
+          bossFrameMeta['chime-bat'] = meta;
+          frames.forEach((frame, i) => {
+            const key = `bat-f${i}`;
+            if (!scene.textures.exists(key))
+              scene.textures.addCanvas(key, frame);
+          });
+        }
         const hound = getSourceImageElement(scene, 'raw-gear-hound');
         if (hound) {
           const { frames, meta } = extractAnimationFrames(hound, 4, 4);

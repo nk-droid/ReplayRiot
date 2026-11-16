@@ -61,6 +61,8 @@ export class Boot extends Scene {
       'assets/backgrounds/the-long-way-round.jpg'
     );
     this.load.image('raw-gear-hound', 'assets/sprites/gear-hound-sheet.jpg');
+    // Chime bats: flap (row 0), stunned / waking (row 1), hooked (row 2).
+    this.load.image('raw-chime-bat', 'assets/sprites/chime-bat-sheet.jpg');
     // Stage 150: the Hall of the Overwritten and the Undertime Sea.
     this.load.image(
       'bg-last-echo-hall',

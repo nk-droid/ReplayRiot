@@ -65,6 +65,24 @@ export type CrateDef = {
   size: number;
   /** Hangs on a rope from this anchor until an arrow cuts it. */
   hangFrom?: Point;
+  /**
+   * A rope that bends over pulleys: points from the crate's top centre to
+   * its anchor. An arrow crossing any stretch of it cuts it. (Use this or
+   * `hangFrom`.) A hanging crate is solid and can be stood on; it can't be
+   * pushed while it hangs, and whoever stands on it falls with it.
+   */
+  rope?: Point[];
+};
+
+/** A hanging crate's rope as a polyline (crate end first), or null. */
+export const crateRope = (
+  def: CrateDef,
+  crate: { x: number; y: number; size: number }
+): Point[] | null => {
+  const top = { x: crate.x + crate.size / 2, y: crate.y };
+  if (def.rope && def.rope.length >= 2) return [top, ...def.rope.slice(1)];
+  if (def.hangFrom) return [top, def.hangFrom];
+  return null;
 };
 
 export type SentinelDef = {
@@ -193,6 +211,62 @@ export type RiftFieldDef = {
   dwellTicks: number;
 };
 
+/**
+ * A chime bat: flies a sine wave between `minX` and `maxX` (2 px a tick,
+ * ±40 px every 1.5 s) around height `y`, starting at `startX` heading `dir`;
+ * `phaseDeg` shifts its bob. Contact kills you and shoots an echo dead. A
+ * Stun Arrow drops it onto the first platform below as a 28 × 20 step for
+ * 3 s, then it rises back onto its path over 1 s.
+ */
+export type BatDef = {
+  id: string;
+  minX: number;
+  maxX: number;
+  y: number;
+  startX: number;
+  dir?: 1 | -1;
+  phaseDeg?: number;
+};
+
+/**
+ * A moving gear platform (solid like stone, so arrows snap on it; whoever
+ * stands on it rides it). Its centre:
+ * - `orbit`: circles `center` at `radius`, staying level, one turn every
+ *   `periodTicks`; `phaseDeg` is the start angle (0 = east, y down) and
+ *   `dir` 1 turns clockwise on screen, -1 anticlockwise.
+ * - `pingpong`: runs back and forth along `path` at `speed` px/s.
+ */
+export type MoverDef = {
+  id: string;
+  width: number;
+  height: number;
+  mode: 'orbit' | 'pingpong';
+  center?: Point;
+  radius?: number;
+  periodTicks?: number;
+  phaseDeg?: number;
+  dir?: 1 | -1;
+  path?: Point[];
+  speed?: number;
+};
+
+/**
+ * A floor lever. `state` names the direction of travel that flips it next
+ * (its handle leans the other way, toward whoever will push it). A body
+ * entering its 24 × 40 zone (centred on x, standing on y) while moving that
+ * way knocks it over; standing in it doesn't flip it again, and a body that
+ * clears it in the air never touches it. Its circuit (`activeSwitches[id]`)
+ * is on while it is armed right, so two passes the opposite way cancel.
+ */
+export type LeverDef = {
+  id: string;
+  x: number;
+  y: number;
+  state: 'right' | 'left';
+  /** What it drives (drawn as wires; the circuit is its id). */
+  targets?: string[];
+};
+
 /** A lift: rises to `topY` while its plate is held and sinks back when released. */
 export type LiftDef = {
   id: string;
@@ -254,6 +328,11 @@ export type SegmentDef = {
 export type QuiverDef = {
   stun: number;
   resonance: number;
+  /**
+   * Whether spent arrows come back as pickups (default true). A chamber that
+   * counts arrows (every shot is a body's job) turns it off.
+   */
+  recover?: boolean;
 };
 
 export type ExitDoorDef = {
@@ -312,8 +391,25 @@ export type LevelDef = {
   hasteFields?: HasteFieldDef[];
   rifts?: RiftFieldDef[];
   lifts?: LiftDef[];
+  levers?: LeverDef[];
+  movers?: MoverDef[];
+  bats?: BatDef[];
   /** Stage 150: the Last Echo runs this chamber (`lastEcho.ts`). */
   lastEcho?: boolean;
+  /** Stage 8: the Copycat Automaton runs this chamber (`copycat.ts`). */
+  copycat?: boolean;
+  /**
+   * Echo Vault (jumping off an echo at the top of its own jump). Campaign
+   * stages 1–58 and the dailies set it false: a rider can jump off a mount
+   * only while the mount stands on something, is a statue, or is held still
+   * (stalled or frozen). Left unset, today's free vault applies.
+   */
+  echoVault?: boolean;
+  /**
+   * Daily challenges: clone slot 1 is today's community relay ghost (the
+   * solution's first clone is the bot fallback). Relay days only.
+   */
+  relay?: boolean;
   /**
    * Player chambers published before clones became solid and mortal keep
    * the original rules (intangible, unkillable clones) so their stored
@@ -340,7 +436,11 @@ export type MechanicId =
   | 'echo-glass'
   | 'haste-field'
   | 'rift-wake'
-  | 'lift';
+  | 'lift'
+  | 'lever'
+  | 'echo-scheduling'
+  | 'chrono-key'
+  | 'crate-push';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;

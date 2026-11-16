@@ -220,6 +220,8 @@ const GARGOYLE_FIRE_TICKS = 16;
 /** Where the arrowhead enters the wood in the stuck-arrow art (0–1). */
 const STUCK_ARROW_TIP = 0.82;
 const STUCK_ARROW_WIDTH = 54;
+/** A loose arrow lying on the floor. */
+const PICKUP_ARROW_WIDTH = 40;
 const ARROW_SPRITE_WIDTH = 50;
 /** The collected key at the runner's hip (offsets from the sprite's feet). */
 const CARRIED_KEY_SIZE = 20;
@@ -332,6 +334,10 @@ export class Game extends Scene {
   private gargoyleSprites = new Map<string, Phaser.GameObjects.Image>();
   private arrowSprites = new Map<number, Phaser.GameObjects.Image>();
   private stuckArrowSprites = new Map<number, Phaser.GameObjects.Image>();
+  /** Loose bow arrows lying where they fell (pickups), by id. */
+  private pickupSprites = new Map<number, Phaser.GameObjects.Image>();
+  /** Stuck bow arrows: they come back as pickups, not falling debris. */
+  private stuckBowArrows = new Set<number>();
   private drawbridgeSprites = new Map<string, Phaser.GameObjects.Image>();
   /** Short-lived props (snapped and falling arrows), cleared on reset. */
   private debrisSprites: Phaser.GameObjects.Image[] = [];
@@ -600,7 +606,9 @@ export class Game extends Scene {
       this.arrowSprites,
       this.stuckArrowSprites,
       this.drawbridgeSprites,
+      this.pickupSprites,
     ];
+    this.stuckBowArrows.clear();
     for (const map of spriteMaps) {
       for (const img of map.values()) img.destroy();
       map.clear();
@@ -866,7 +874,10 @@ export class Game extends Scene {
       Boolean(level.hasteFields?.length) ||
       Boolean(level.rifts?.length) ||
       Boolean(level.lifts?.length) ||
-      level.crates.some((c) => c.hangFrom) ||
+      Boolean(level.levers?.length) ||
+      Boolean(level.bats?.length) ||
+      level.crates.some((c) => c.hangFrom || c.rope) ||
+      Boolean(level.movers?.length) ||
       Boolean(level.segments?.some((sg) => sg.beacon)) ||
       (!level.lastEcho && Boolean(level.targets?.length));
     if (hasMachines) this.worldExtras = new WorldExtras(this, level);
@@ -2266,6 +2277,7 @@ export class Game extends Scene {
     const liveStuck = new Set<number>();
     for (const st of this.sim.stuckArrows) {
       liveStuck.add(st.id);
+      if (st.kind) this.stuckBowArrows.add(st.id);
       const faceX = st.dir < 0 ? st.x : st.x + ARROW_STEP_WIDTH;
       let img = this.stuckArrowSprites.get(st.id) ?? null;
       if (!img) {
@@ -2296,7 +2308,34 @@ export class Game extends Scene {
     for (const [id, img] of this.stuckArrowSprites) {
       if (liveStuck.has(id)) continue;
       this.stuckArrowSprites.delete(id);
-      this.dropDebris(img, img.flipX ? -1 : 1);
+      if (this.stuckBowArrows.delete(id)) img.destroy();
+      else this.dropDebris(img, img.flipX ? -1 : 1);
+    }
+
+    // Loose bow arrows: lying flat with a soft glow, blinking before they go.
+    const livePickups = new Set<number>();
+    for (const pk of this.sim.pickups) {
+      livePickups.add(pk.id);
+      let img = this.pickupSprites.get(pk.id) ?? null;
+      if (!img) {
+        img = this.addArt('art-arrow', pk.x, pk.y - 4, { width: PICKUP_ARROW_WIDTH }, 13);
+        if (img) this.pickupSprites.set(pk.id, img);
+      }
+      const blink = pk.ticksLeft < 60 && Math.floor(pk.ticksLeft / 5) % 2 === 0;
+      const glow = 0.25 + 0.15 * Math.sin(this.sim.tick / 9);
+      fx.fillStyle(pk.kind === 'resonance' ? 0x7fe7ff : 0xffd166, blink ? 0.05 : glow);
+      fx.fillEllipse(pk.x, pk.y - 3, 40, 12);
+      if (img) {
+        img.setPosition(pk.x, pk.y - 4).setAlpha(blink ? 0.35 : 1);
+      } else {
+        fx.lineStyle(3, 0xb08a4a, blink ? 0.35 : 1);
+        fx.lineBetween(pk.x - 14, pk.y - 3, pk.x + 14, pk.y - 3);
+      }
+    }
+    for (const [id, img] of this.pickupSprites) {
+      if (livePickups.has(id)) continue;
+      this.pickupSprites.delete(id);
+      img.destroy();
     }
 
     for (const db of level.drawbridges ?? []) {
@@ -2837,6 +2876,8 @@ export class Game extends Scene {
           kind === 'sentinel-stunned' ? 0x9fd8ff : 0xffffff
         );
       }
+    } else if (kind === 'pickup-taken') {
+      soundManager.playKeyPickup();
     } else if (kind === 'hound-growl') {
       const sen = this.sim.sentinels.find((s) => s.id === a);
       soundManager.playHoundGrowl();

@@ -23,15 +23,35 @@ import {
   type LastEchoState,
 } from './lastEcho';
 import {
+  BAT_HIT_RADIUS,
+  batHittable,
+  batSteps,
+  batTouches,
+  createBatStates,
+  stepBats,
+  stunBat,
+  type BatState,
+} from './bats';
+import {
+  createLeverStates,
   createLiftStates,
+  createMoverStates,
   createRiftStates,
+  flipLever,
   hastedSpeed,
+  leverZoneHit,
   liftPlatforms,
+  moverPlatforms,
+  stepLevers,
   stepLifts,
+  stepMovers,
   stepRifts,
+  type LeverBody,
+  type LeverState,
   type RiftState,
 } from './fields';
 import {
+  crateRope,
   levelHeight,
   levelWidth,
   segmentMaxClones,
@@ -135,7 +155,9 @@ export type FailCause =
   | 'scarf'
   | 'feral'
   | 'shade'
-  | 'timesand';
+  | 'timesand'
+  | 'copycat'
+  | 'bat';
 
 /**
  * Corruption (`plans/mechanics/corrupted_clones.md`). Stall freezes a clone
@@ -197,6 +219,11 @@ export type ActorState = {
   prevX: number;
   /** Index of the clone this actor is standing on, or -1. */
   rideIdx: number;
+  /**
+   * Standing on a mount that is in the air (grounded-mount rule, levels with
+   * `echoVault: false`): no jumping off it until it lands or is held still.
+   */
+  mountLocked: boolean;
   /** Id of the platform this actor is standing on, or ''. */
   groundId: string;
   strain: Strain;
@@ -224,6 +251,8 @@ export type CrateState = {
   size: number;
   /** Still hanging on its rope (no gravity until an arrow cuts it). */
   hung?: boolean;
+  /** x at the start of the tick (levers read which way it was pushed). */
+  prevX?: number;
 };
 
 export type SentinelState = {
@@ -292,6 +321,21 @@ export type StuckArrowState = {
   y: number;
   dir: 1 | -1;
   ticksLeft: number;
+  /** A bow arrow (yours or a clone's) drops out as a pickup; a trap's doesn't. */
+  kind?: ArrowKind;
+};
+
+/**
+ * A bow arrow lying loose: it falls to the first surface below and anyone
+ * with a bow who touches it takes it back into their quiver.
+ */
+export type PickupState = {
+  id: number;
+  kind: ArrowKind;
+  x: number;
+  y: number;
+  vy: number;
+  ticksLeft: number;
 };
 
 export type DrawbridgeState = {
@@ -327,6 +371,10 @@ export type SimulationState = {
   rifts: Record<string, RiftState>;
   /** Each lift's deck height, by id. */
   lifts: Record<string, number>;
+  levers: Record<string, LeverState>;
+  /** Each mover's deck (top-left) this tick. */
+  movers: Record<string, Point>;
+  bats: BatState[];
   recordedInputs: InputBitmask[];
   recordedKeyframes: GhostKeyframe[];
   activeSwitches: Record<string, boolean>;
@@ -338,6 +386,7 @@ export type SimulationState = {
   crumbles: Record<string, CrumbleState>;
   arrows: ArrowState[];
   stuckArrows: StuckArrowState[];
+  pickups: PickupState[];
   nextArrowId: number;
   /** Whether something is on each tripwire (it fires on the rising edge). */
   tripwiresHeld: Record<string, boolean>;
@@ -378,6 +427,7 @@ const makeActor = (
   fateTick: -1,
   prevX: spawn.x,
   rideIdx: -1,
+  mountLocked: false,
   groundId: '',
   strain: 'none',
   strainClock: 0,
@@ -496,7 +546,7 @@ export const createInitialSimulation = (
     y: c.y,
     vy: 0,
     size: c.size,
-    ...(c.hangFrom ? { hung: true } : {}),
+    ...(c.hangFrom || c.rope ? { hung: true } : {}),
   }));
 
   const sentinels: SentinelState[] = level.sentinels.map((s) => ({
@@ -527,6 +577,12 @@ export const createInitialSimulation = (
   for (const sw of level.switches) {
     activeSwitches[sw.id] = false;
     switchLoad[sw.id] = 0;
+  }
+
+  // A lever's circuit is live from the first tick (armed right = on).
+  const levers = createLeverStates(level);
+  for (const lv of level.levers ?? []) {
+    activeSwitches[lv.id] = lv.state === 'right';
   }
 
   const activeLasers: Record<string, boolean> = {};
@@ -568,6 +624,9 @@ export const createInitialSimulation = (
     lastEcho,
     rifts: createRiftStates(level),
     lifts: createLiftStates(level),
+    levers,
+    movers: createMoverStates(level),
+    bats: createBatStates(level),
     recordedInputs: [],
     recordedKeyframes: [{ tick: 0, x: spawn.x, y: spawn.y }],
     activeSwitches,
@@ -577,6 +636,7 @@ export const createInitialSimulation = (
     crumbles,
     arrows: [],
     stuckArrows: [],
+    pickups: [],
     nextArrowId: 1,
     tripwiresHeld,
     trapFiredTick,
@@ -626,6 +686,17 @@ const crateOnSwitch = (crate: CrateState, sw: SwitchDef): boolean => {
     Math.abs(crateBottom - sw.y) <= 16
   );
 };
+
+/**
+ * A sentinel or hound asleep on a plate (dozing after a meal, or stunned)
+ * weighs it down like one body; awake, it never stays put long enough.
+ */
+const sentinelOnSwitch = (sen: SentinelState, sw: SwitchDef): boolean =>
+  sen.stunTicks > 0 &&
+  !sen.leap &&
+  sen.x >= sw.x - 8 &&
+  sen.x <= sw.x + sw.width + 8 &&
+  Math.abs(sen.y + sen.radius - sw.y) <= 16;
 
 /** Bodies a plate needs at once to switch on. */
 export const switchWeight = (sw: SwitchDef): number =>
@@ -702,6 +773,16 @@ const stopCrateAtWalls = (
   }
 };
 
+/** How riders may jump off mounts (see `LevelDef.echoVault`). */
+type MountRule = { grounded: boolean; frozen: boolean };
+const FREE_MOUNTS: MountRule = { grounded: false, frozen: false };
+
+/** The grounded-mount rule applies unless the level turns the Echo Vault on. */
+const mountRuleFor = (state: SimulationState): MountRule =>
+  state.level.echoVault === false
+    ? { grounded: true, frozen: clonesFrozenAt(state.level.boss, state.tick) }
+    : FREE_MOUNTS;
+
 const stepActorPhysics = (
   actor: ActorState,
   input: InputBitmask,
@@ -709,7 +790,8 @@ const stepActorPhysics = (
   crates: CrateState[],
   bodies: readonly ActorState[],
   worldWidth: number,
-  moveSpeed = MOVE_SPEED
+  moveSpeed = MOVE_SPEED,
+  mountRule: MountRule = FREE_MOUNTS
 ): void => {
   if (!actor.alive) {
     return;
@@ -743,8 +825,8 @@ const stepActorPhysics = (
     actor.knockTicks -= 1;
   }
 
-  // Coyote time & jump buffer
-  if (actor.onGround) {
+  // Coyote time & jump buffer (none while riding a mount in the air)
+  if (actor.onGround && !actor.mountLocked) {
     actor.coyoteTicks = 7;
   } else if (actor.coyoteTicks > 0) {
     actor.coyoteTicks -= 1;
@@ -816,6 +898,12 @@ const stepActorPhysics = (
       actor.y + ACTOR_HEIGHT > crate.y + 4 &&
       actor.y < crate.y + crate.size
     ) {
+      // A hanging crate swings on its rope: it stops you like a wall.
+      if (crate.hung) {
+        if (actor.vx > 0) actor.x = crate.x - ACTOR_WIDTH;
+        else if (actor.vx < 0) actor.x = crate.x + crate.size;
+        continue;
+      }
       if (actor.vx > 0) {
         crate.x = Math.min(worldWidth - 60 - crate.size, actor.x + ACTOR_WIDTH);
         stopCrateAtWalls(crate, solidPlatforms, 1);
@@ -834,6 +922,7 @@ const stepActorPhysics = (
   actor.onGround = false;
   actor.rideIdx = -1;
   actor.groundId = '';
+  actor.mountLocked = false;
 
   for (const plat of solidPlatforms) {
     const overlapsX =
@@ -878,6 +967,12 @@ const stepActorPhysics = (
       actor.vy = 0;
       actor.onGround = true;
       actor.groundId = '';
+      // Grounded-mount rule: a falling crate (its rope just cut) is no
+      // springboard either.
+      if (mountRule.grounded && !crate.hung && crate.vy > 0) {
+        actor.mountLocked = true;
+        actor.coyoteTicks = 0;
+      }
     }
   }
 
@@ -896,6 +991,17 @@ const stepActorPhysics = (
       actor.onGround = true;
       actor.rideIdx = body.ghostIndex;
       actor.groundId = '';
+      // Grounded-mount rule: a mount in the air is no springboard. A
+      // statue, a stalled or frozen echo is held still, so it counts.
+      const held =
+        body.onGround ||
+        body.fate === 'petrified' ||
+        body.strain === 'stall' ||
+        mountRule.frozen;
+      if (mountRule.grounded && !held) {
+        actor.mountLocked = true;
+        actor.coyoteTicks = 0;
+      }
     }
   }
 };
@@ -1145,6 +1251,73 @@ const SHOT_SUBSTEPS = 5;
 export const LATCHED_TICKS = 1_000_000_000;
 /** An arrow this close to a rope cuts it. */
 const ROPE_HALF = 5;
+/** A loose arrow lies this long (6 s) before it's gone. */
+export const PICKUP_TICKS = 360;
+/** How far past your body (each side) you can reach a loose arrow. */
+const PICKUP_REACH = 6;
+
+/** Drops a bow arrow as a pickup at (x, y); it falls to what's below. */
+const dropPickup = (state: SimulationState, kind: ArrowKind, x: number, y: number): void => {
+  if (state.level.quiver?.recover === false) return;
+  const id = state.nextArrowId;
+  state.nextArrowId += 1;
+  state.pickups.push({ id, kind, x, y, vy: 0, ticksLeft: PICKUP_TICKS });
+  state.events.push(`pickup-dropped:${id}`);
+};
+
+/**
+ * Loose arrows fall onto the first surface below, wait 6 s, and go back into
+ * the quiver of whoever with a bow touches one first (you, then clones).
+ */
+const stepPickups = (state: SimulationState, solidPlatforms: PlatformDef[]): void => {
+  const worldH = levelHeight(state.level);
+  const kept: PickupState[] = [];
+  for (const pk of state.pickups) {
+    pk.ticksLeft -= 1;
+    if (pk.ticksLeft <= 0 || pk.y > worldH + 40) {
+      state.events.push(`pickup-gone:${pk.id}`);
+      continue;
+    }
+    const prevY = pk.y;
+    pk.vy = Math.min(pk.vy + GRAVITY * DT, MAX_FALL_SPEED);
+    pk.y += pk.vy * DT;
+    for (const p of solidPlatforms) {
+      if (pk.x >= p.x && pk.x <= p.x + p.width && prevY <= p.y && pk.y >= p.y) {
+        pk.y = p.y;
+        pk.vy = 0;
+      }
+    }
+    const takers = [state.player, ...state.ghosts.filter((g) => g.strain === 'none')];
+    const taker = takers.find(
+      (a) =>
+        a.alive &&
+        a.bow &&
+        pk.x > a.x - PICKUP_REACH &&
+        pk.x < a.x + ACTOR_WIDTH + PICKUP_REACH &&
+        pk.y > a.y - 4 &&
+        pk.y < a.y + ACTOR_HEIGHT + 6
+    );
+    if (taker?.bow) {
+      taker.bow[pk.kind] += 1;
+      state.events.push(`pickup-taken:${pk.id}:${taker.isGhost ? taker.ghostIndex : -1}`);
+      continue;
+    }
+    kept.push(pk);
+  }
+  state.pickups = kept;
+};
+
+/** Whether (x, y) is within `r` of the segment a–b. */
+const nearSegment = (x: number, y: number, a: Point, b: Point, r: number): boolean => {
+  const vx = b.x - a.x;
+  const vy = b.y - a.y;
+  const len2 = vx * vx + vy * vy;
+  let f = len2 > 0 ? ((x - a.x) * vx + (y - a.y) * vy) / len2 : 0;
+  f = Math.max(0, Math.min(1, f));
+  const dx = a.x + vx * f - x;
+  const dy = a.y + vy * f - y;
+  return dx * dx + dy * dy <= r * r;
+};
 
 /** Lands a leap in flight at once (a stun mid-air drops it where it aimed). */
 const finishLeap = (sen: SentinelState): void => {
@@ -1419,15 +1592,28 @@ const stepShots = (
         done = true;
         break;
       }
-      // An arrow through a crate's rope cuts it (and flies on).
+      // A bow arrow through a standing drawbridge's rope cuts it (and flies on).
+      for (const db of level.drawbridges ?? []) {
+        const bridge = state.drawbridges[db.id];
+        if (bridge?.phase !== 'up') continue;
+        if (nearSegment(x, y, drawbridgeTop(db), db.anchor, ROPE_HALF)) {
+          bridge.phase = 'falling';
+          bridge.ticks = DRAWBRIDGE_FALL_TICKS;
+          state.events.push(`rope-cut:${db.id}`);
+        }
+      }
+      // An arrow through any stretch of a crate's rope cuts it (and flies on).
       for (const crate of state.crates) {
         if (!crate.hung) continue;
-        const anchor = level.crates.find((c) => c.id === crate.id)?.hangFrom;
-        if (!anchor) continue;
-        const ropeX = crate.x + crate.size / 2;
-        if (Math.abs(x - ropeX) <= ROPE_HALF && y >= anchor.y && y <= crate.y) {
-          crate.hung = false;
-          state.events.push(`crate-cut:${crate.id}`);
+        const def = level.crates.find((c) => c.id === crate.id);
+        const rope = def ? crateRope(def, crate) : null;
+        if (!rope) continue;
+        for (let k = 1; k < rope.length; k += 1) {
+          if (nearSegment(x, y, rope[k - 1]!, rope[k]!, ROPE_HALF)) {
+            crate.hung = false;
+            state.events.push(`crate-cut:${crate.id}`);
+            break;
+          }
         }
       }
       const bell = (level.bells ?? []).find((b) => {
@@ -1452,6 +1638,18 @@ const stepShots = (
         done = true;
         break;
       }
+      // An arrow flying the way a lever is armed knocks it over.
+      const lever = (level.levers ?? []).find(
+        (lv) =>
+          leverZoneHit(lv, x - 1, y - 1, 2, 2) &&
+          state.levers[lv.id]?.state === (shot.vx > 0 ? 'right' : 'left')
+      );
+      if (lever) {
+        const st = state.levers[lever.id];
+        if (st) flipLever(lever, st, shot.vx > 0 ? 'right' : 'left', state.events);
+        done = true;
+        break;
+      }
       // Stun arrows put awake sentinels and hounds to sleep.
       const sleeper =
         shot.kind === 'stun' && !level.classicClones
@@ -1463,6 +1661,43 @@ const stepShots = (
           : undefined;
       if (sleeper) {
         stunSentinelByArrow(state, sleeper);
+        dropPickup(state, shot.kind, sleeper.x, sleeper.y);
+        done = true;
+        break;
+      }
+      // A Stun Arrow drops a chime bat; its arrow falls beside it.
+      if (shot.kind === 'stun') {
+        const bat = state.bats.find(
+          (b) =>
+            batHittable(b) &&
+            (x - b.x) * (x - b.x) + (y - b.y) * (y - b.y) <=
+              BAT_HIT_RADIUS * BAT_HIT_RADIUS
+        );
+        if (bat) {
+          stunBat(bat, state.tick, state.events);
+          dropPickup(state, shot.kind, bat.x, bat.y);
+          done = true;
+          break;
+        }
+      }
+      // A wooden panel catches it: a one-way step until it drops out.
+      const panel = (level.panels ?? []).find(
+        (pn) => x > pn.x && x < pn.x + pn.width && y > pn.y && y < pn.y + pn.height
+      );
+      if (panel) {
+        const dir: 1 | -1 = shot.vx >= 0 ? 1 : -1;
+        const id = state.nextArrowId;
+        state.nextArrowId += 1;
+        state.stuckArrows.push({
+          id,
+          panelId: panel.id,
+          x: dir > 0 ? panel.x - ARROW_STEP_WIDTH : panel.x + panel.width,
+          y,
+          dir,
+          ticksLeft: panel.stuckTicks ?? ARROW_STUCK_TICKS,
+          kind: shot.kind,
+        });
+        state.events.push(`arrow-stuck:${panel.id}:${id}`);
         done = true;
         break;
       }
@@ -1501,13 +1736,13 @@ const stepShots = (
         done = true;
         break;
       }
-      if (
-        shot.travelled >= SHOT_RANGE ||
-        x < -40 ||
-        x > worldW + 40 ||
-        y < -80 ||
-        y > worldH + 40
-      ) {
+      // Out of range, the arrow drops where it is and can be picked up.
+      if (shot.travelled >= SHOT_RANGE) {
+        dropPickup(state, shot.kind, x, y);
+        done = true;
+        break;
+      }
+      if (x < -40 || x > worldW + 40 || y < -80 || y > worldH + 40) {
         done = true;
         break;
       }
@@ -1723,6 +1958,8 @@ const dynamicPlatforms = (state: SimulationState): PlatformDef[] => {
     }
   }
   out.push(...liftPlatforms(state));
+  out.push(...moverPlatforms(state));
+  out.push(...batSteps(state.bats));
   return out;
 };
 
@@ -1796,6 +2033,9 @@ const stepArrows = (
     if (stuck.ticksLeft <= 0) {
       state.stuckArrows.splice(i, 1);
       state.events.push(`arrow-drop:${stuck.id}`);
+      if (stuck.kind) {
+        dropPickup(state, stuck.kind, stuck.x + ARROW_STEP_WIDTH / 2, stuck.y);
+      }
     }
   }
 
@@ -1965,8 +2205,9 @@ export const stepSimulation = (
 
   const worldWidth = levelWidth(level);
 
-  // Lifts move first, carrying whoever stands on them.
+  // Lifts and movers move first, carrying whoever stands on them.
   stepLifts(state);
+  stepMovers(state);
 
   // Determine currently solid platforms (plus stuck-arrow steps, fallen
   // drawbridges and lifts). Glass holds only some bodies: echo glass only
@@ -1978,10 +2219,12 @@ export const stepSimulation = (
     ...dynamicPlatforms(state),
   ];
   const echoPlatforms = solidPlatforms.filter((p) => p.solidFor !== 'runner');
+  const mountRule = mountRuleFor(state);
   const runnerPlatforms = solidPlatforms.filter((p) => p.solidFor !== 'echoes');
   const cratePlatforms = solidPlatforms.filter((p) => !p.solidFor);
 
   state.player.prevX = state.player.x;
+  for (const crate of state.crates) crate.prevX = crate.x;
   for (const ghost of state.ghosts) ghost.prevX = ghost.x;
 
   // Step all ghosts along their recorded input timeline. A boss can freeze
@@ -2014,7 +2257,8 @@ export const stepSimulation = (
           ghost.strain === 'feral' ? FERAL_SPEED : MOVE_SPEED,
           ACTOR_WIDTH,
           ACTOR_HEIGHT
-        )
+        ),
+        mountRule
       );
       if (ghost.strain !== 'feral') stepBow(state, ghost, ghostInput);
       if (ghost.strain === 'none' || ghost.strain === 'mirror') {
@@ -2042,7 +2286,8 @@ export const stepSimulation = (
     state.crates,
     bodiesUnder(state, state.player),
     worldWidth,
-    hastedSpeed(level, state.player, MOVE_SPEED, ACTOR_WIDTH, ACTOR_HEIGHT)
+    hastedSpeed(level, state.player, MOVE_SPEED, ACTOR_WIDTH, ACTOR_HEIGHT),
+    mountRule
   );
   stepBow(state, state.player, playerInput);
 
@@ -2078,6 +2323,9 @@ export const stepSimulation = (
     for (const crate of state.crates) {
       if (crateOnSwitch(crate, sw)) load += 1;
     }
+    for (const sen of state.sentinels) {
+      if (sentinelOnSwitch(sen, sw)) load += 1;
+    }
     const nowActive = load >= switchWeight(sw);
     state.switchLoad[sw.id] = load;
     state.activeSwitches[sw.id] = nowActive;
@@ -2086,6 +2334,22 @@ export const stepSimulation = (
     } else if (wasActive && !nowActive) {
       state.events.push(`switch-off:${sw.id}`);
     }
+  }
+
+  // Levers: bodies walking through knock them over; each publishes its circuit.
+  if (level.levers?.length) {
+    const leverBodies: LeverBody[] = [];
+    if (state.player.alive) {
+      leverBodies.push({ key: 'p', x: state.player.x, prevX: state.player.prevX, y: state.player.y, w: ACTOR_WIDTH, h: ACTOR_HEIGHT });
+    }
+    state.ghosts.forEach((g, i) => {
+      if (!g.alive && g.fate !== 'petrified') return;
+      leverBodies.push({ key: `g${i}`, x: g.x, prevX: g.prevX, y: g.y, w: ACTOR_WIDTH, h: ACTOR_HEIGHT });
+    });
+    for (const c of state.crates) {
+      leverBodies.push({ key: `c${c.id}`, x: c.x, prevX: c.prevX ?? c.x, y: c.y, w: c.size, h: c.size });
+    }
+    stepLevers(level.levers, state.levers, leverBodies, state.events, state.activeSwitches);
   }
 
   // Evaluate lasers: cut while all their plates are held, off between
@@ -2164,6 +2428,25 @@ export const stepSimulation = (
   stepArrows(state, solidPlatforms);
   if (state.status !== 'running') return;
   stepShots(state, solidPlatforms);
+  stepPickups(state, solidPlatforms);
+
+  // Chime bats fly (or fall, lie as steps and rise); a flying one kills you
+  // on contact and shoots an echo dead.
+  if (state.bats.length > 0) {
+    stepBats(level, state.bats, state.tick + 1, solidPlatforms, levelHeight(level), state.events);
+    for (const bat of state.bats) {
+      for (const g of state.ghosts) {
+        if (g.alive && batTouches(bat, g.x, g.y, ACTOR_WIDTH, ACTOR_HEIGHT)) {
+          endClone(state, g, 'shot');
+          state.events.push(`clone-shot:${g.ghostIndex}:${bat.id}`);
+        }
+      }
+      if (state.player.alive && batTouches(bat, state.player.x, state.player.y, ACTOR_WIDTH, ACTOR_HEIGHT)) {
+        failRun(state, 'bat', 'Struck by a chime bat!');
+        return;
+      }
+    }
+  }
 
   // Spikes turn clones to stone and kill you.
   for (const sp of level.spikes) {

@@ -16,7 +16,10 @@ import {
   LEVELS,
   segmentMaxClones,
   type LevelDef,
+  type MoverDef,
 } from '../shared/levels';
+import { moverCenter } from '../shared/fields';
+import { stunBat } from '../shared/bats';
 import {
   ARROW_STEP_WIDTH,
   buildGhostRunFromState,
@@ -276,6 +279,7 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
       const controllerIds = new Set([
         ...switchIds,
         ...(level.targets ?? []).map((t) => t.id),
+        ...(level.levers ?? []).map((lv) => lv.id),
       ]);
       for (const reqId of level.exit.requiredSwitchIds) {
         assert.ok(
@@ -541,6 +545,239 @@ void describe('Clone powers', () => {
       LASER_SHORT_TICKS,
       'Beam is down for the short'
     );
+  });
+
+  void it('only vaults off a jumping echo when the level allows the Echo Vault', () => {
+    // The echo idles, then jumps; you stand on its head and jump at its apex.
+    const peak = (patch: Partial<LevelDef>): { top: number; after: number } => {
+      const level = lab(patch);
+      const echo = record(level, [
+        [INPUT_NONE, 70],
+        [INPUT_JUMP, 18],
+        [INPUT_NONE, 60],
+      ]).run;
+      let top = Infinity;
+      let after = Infinity;
+      play(
+        level,
+        [echo],
+        [
+          [INPUT_JUMP, 18],
+          [INPUT_NONE, 76],
+          [INPUT_JUMP, 18],
+          [INPUT_NONE, 40],
+          [INPUT_JUMP, 18],
+          [INPUT_NONE, 30],
+        ],
+        (sim) => {
+          if (sim.tick <= 150) top = Math.min(top, sim.player.y);
+          else after = Math.min(after, sim.player.y);
+        }
+      );
+      return { top, after };
+    };
+    const vault = peak({});
+    const grounded = peak({ echoVault: false });
+    assert.ok(
+      vault.top < grounded.top - 60,
+      `vault ${vault.top} should clear grounded ${grounded.top}`
+    );
+    // Standing on the echo's head, your top is at 500 - 38 - 38 = 424.
+    assert.ok(
+      grounded.after < 424 - 60,
+      'once the echo has landed you can jump off its head again'
+    );
+  });
+
+  void it('flips a lever only for bodies walking its armed way, and the last one through decides', () => {
+    const level = lab({
+      levers: [{ id: 'lv', x: 300, y: 500, state: 'right' }],
+      platforms: [
+        { id: 'floor', x: 0, y: 500, width: 960, height: 40, style: 'stone' },
+        {
+          id: 'door',
+          x: 700,
+          y: 300,
+          width: 40,
+          height: 200,
+          style: 'bridge',
+          controlledBySwitchId: 'lv',
+          behavior: 'retract',
+        },
+      ],
+    });
+    const fresh = createInitialSimulation(level, []);
+    assert.equal(fresh.activeSwitches.lv, true, 'armed right: the circuit starts on');
+    const states: string[] = [];
+    play(
+      level,
+      [],
+      [
+        [INPUT_RIGHT, 60],
+        [INPUT_NONE, 10],
+        [INPUT_LEFT, 60],
+        [INPUT_NONE, 10],
+        [INPUT_RIGHT, 60],
+      ],
+      (sim) => {
+        const ev = sim.events.find((e) => e.startsWith('lever-flipped:'));
+        if (ev) states.push(ev.split(':')[2] ?? '');
+      }
+    );
+    assert.deepEqual(states, ['left', 'right', 'left'], 'east, west, east');
+    // Stepping in and turning back isn't going through: the flip is undone.
+    const turned = play(level, [], [[INPUT_RIGHT, 52], [INPUT_LEFT, 30]]);
+    assert.equal(turned.levers.lv?.state, 'right', 'a turn-back leaves it as it was');
+    // Standing in the zone doesn't flip it again; jumping over it never touches it.
+    const hop = play(level, [], [[INPUT_RIGHT, 10], [INPUT_RIGHT | INPUT_JUMP, 30], [INPUT_RIGHT, 30]]);
+    assert.equal(hop.levers.lv?.state, 'right', 'cleared it in the air');
+  });
+
+  void it('runs movers on a pure clock (orbit turns clockwise with dir 1) and carries riders', () => {
+    const orbit: MoverDef = {
+      id: 'g',
+      width: 120,
+      height: 20,
+      mode: 'orbit',
+      center: { x: 500, y: 300 },
+      radius: 60,
+      periodTicks: 240,
+      dir: 1,
+    };
+    const at0 = moverCenter(orbit, 0);
+    const at60 = moverCenter(orbit, 60);
+    assert.ok(Math.abs(at0.x - 560) < 1e-6 && Math.abs(at0.y - 300) < 1e-6, 'starts east');
+    assert.ok(Math.abs(at60.x - 500) < 1e-6 && Math.abs(at60.y - 360) < 1e-6, 'a quarter turn later it is below (y down)');
+    // A shuttle under the spawn carries you right while you stand still.
+    const level = lab({
+      movers: [
+        {
+          id: 'shuttle',
+          width: 100,
+          height: 20,
+          mode: 'pingpong',
+          path: [
+            { x: 150, y: 400 },
+            { x: 450, y: 400 },
+          ],
+          speed: 60,
+        },
+      ],
+      spawn: { x: 100, y: 352 },
+    });
+    const sim = play(level, [], [[INPUT_NONE, 120]]);
+    assert.equal(sim.player.groundId, 'shuttle');
+    assert.ok(sim.player.x > 200, `carried along (x ${Math.round(sim.player.x)})`);
+  });
+
+  void it('cuts a bent rope anywhere along it', () => {
+    const level = lab({
+      quiver: { stun: 2, resonance: 0 },
+      crates: [
+        {
+          id: 'w',
+          x: 690,
+          y: 420,
+          size: 40,
+          rope: [
+            { x: 710, y: 420 },
+            { x: 710, y: 400 },
+            { x: 150, y: 400 },
+          ],
+        },
+      ],
+    });
+    const before = createInitialSimulation(level, []);
+    assert.equal(before.crates[0]!.hung, true);
+    const events: string[] = [];
+    const sim = play(
+      level,
+      [],
+      [
+        [INPUT_RIGHT, 1],
+        [INPUT_FIRE, 16],
+        [INPUT_NONE, 40],
+      ],
+      (s) => events.push(...s.events)
+    );
+    assert.ok(events.includes('crate-cut:w'), 'the 45° arrow crossed the level stretch');
+    assert.ok(sim.crates[0]!.y > 420, 'and the crate fell');
+  });
+
+  void it('drops bow arrows as pickups (out of range, out of a panel) that go back in the quiver', () => {
+    // A shot flies its 720 px, drops, and you walk over and take it back.
+    const open = lab({ quiver: { stun: 1, resonance: 0 } });
+    const events: string[] = [];
+    const sim = play(
+      open,
+      [],
+      [
+        [INPUT_RIGHT, 1],
+        [INPUT_FIRE, 1],
+        [INPUT_NONE, 80],
+        [INPUT_RIGHT, 200],
+      ],
+      (s) => events.push(...s.events)
+    );
+    assert.ok(events.some((e) => e.startsWith('pickup-dropped:')), 'it dropped at range');
+    assert.ok(events.some((e) => e.startsWith('pickup-taken:')), 'and you took it back');
+    assert.equal(sim.player.bow?.stun, 1);
+    // A shot into a wooden panel sticks as a step, then drops out as a pickup.
+    const paneled = lab({
+      quiver: { stun: 1, resonance: 0 },
+      panels: [{ id: 'pn', x: 400, y: 440, width: 24, height: 60, stuckTicks: 60 }],
+    });
+    const seen: string[] = [];
+    const s2 = play(
+      paneled,
+      [],
+      [
+        [INPUT_RIGHT, 1],
+        [INPUT_FIRE, 1],
+        [INPUT_NONE, 30],
+      ],
+      (s) => seen.push(...s.events)
+    );
+    assert.ok(seen.some((e) => e.startsWith('arrow-stuck:pn')), 'it stuck in the panel');
+    assert.equal(s2.stuckArrows[0]?.kind, 'stun');
+    const s3 = play(paneled, [], [[INPUT_RIGHT, 1], [INPUT_FIRE, 1], [INPUT_NONE, 100]]);
+    assert.equal(s3.stuckArrows.length, 0);
+    assert.equal(s3.pickups.length, 1, 'dropped out as a pickup');
+    assert.equal(s3.pickups[0]!.y, 500, 'lying on the floor');
+  });
+
+  void it('lets your own arrow cut a drawbridge rope', () => {
+    const level = lab({
+      quiver: { stun: 1, resonance: 0 },
+      drawbridges: [{ id: 'db', hingeX: 520, y: 500, length: 160, side: -1, anchor: { x: 440, y: 160 } }],
+    });
+    const events: string[] = [];
+    play(level, [], [[INPUT_RIGHT, 1], [INPUT_FIRE, 16], [INPUT_NONE, 90]], (s) => events.push(...s.events));
+    assert.ok(events.includes('rope-cut:db'));
+  });
+
+  void it('kills on a chime bat\'s touch, and a stun drops it as a step that rises again', () => {
+    // A bat sweeping the spawn at chest height.
+    const swept = lab({ bats: [{ id: 'b', minX: 60, maxX: 400, y: 481, startX: 300, dir: -1 }] });
+    const hit = play(swept, [], [[INPUT_NONE, 200]]);
+    assert.equal(hit.failCause, 'bat');
+    // A bat flying overhead: stunned, it lands on the floor, lies there as a
+    // step, then rises back onto its path.
+    const level = lab({ bats: [{ id: 'b', minX: 200, maxX: 500, y: 300, startX: 250, dir: 1 }] });
+    const sim = createInitialSimulation(level, []);
+    stepSimulation(sim, INPUT_NONE);
+    stunBat(sim.bats[0]!, sim.tick, sim.events);
+    const modes: string[] = ['fly'];
+    let lyingY = 0;
+    for (let i = 0; i < 300; i += 1) {
+      stepSimulation(sim, INPUT_NONE);
+      const b = sim.bats[0]!;
+      if (b.mode === 'lie') lyingY = b.y;
+      if (modes[modes.length - 1] !== b.mode) modes.push(b.mode);
+    }
+    assert.deepEqual(modes, ['fly', 'fall', 'lie', 'rise', 'fly']);
+    assert.equal(lyingY, 500 - 10, 'it lay on the floor');
+    assert.equal(sim.status, 'running');
   });
 
   void it('turns a clone on spikes into a stone step you can stand on', () => {

@@ -1,4 +1,11 @@
-import type { LevelDef, PlatformDef, RiftFieldDef } from './levels';
+import type {
+  LeverDef,
+  LevelDef,
+  MoverDef,
+  PlatformDef,
+  Point,
+  RiftFieldDef,
+} from './levels';
 import type {
   ActorState,
   CrateState,
@@ -14,6 +21,227 @@ import type {
 
 /** Anyone moving inside a haste field runs this much faster. */
 export const HASTE_MULTIPLIER = 1.5;
+
+const TAU = 6.283185307179586;
+
+/**
+ * sin(2π·turns) from + − × ÷ only (a Taylor series after folding into
+ * [−π/2, π/2]), so every JavaScript engine computes the same bits and
+ * replays match the server exactly. Accurate to ~1e-9.
+ */
+export const turnSin = (turns: number): number => {
+  let t = turns - Math.floor(turns); // [0, 1)
+  if (t > 0.5) t -= 1; // (−0.5, 0.5]
+  if (t > 0.25) t = 0.5 - t;
+  else if (t < -0.25) t = -0.5 - t;
+  const x = t * TAU;
+  const x2 = x * x;
+  return (
+    x *
+    (1 -
+      (x2 / 6) *
+        (1 -
+          (x2 / 20) *
+            (1 -
+              (x2 / 42) * (1 - (x2 / 72) * (1 - (x2 / 110) * (1 - x2 / 156))))))
+  );
+};
+export const turnCos = (turns: number): number => turnSin(turns + 0.25);
+
+/** Where a mover's centre is at a given tick (a pure function of time). */
+export const moverCenter = (def: MoverDef, tick: number): Point => {
+  if (def.mode === 'orbit') {
+    const c = def.center ?? { x: 0, y: 0 };
+    const r = def.radius ?? 0;
+    const turns =
+      (def.phaseDeg ?? 0) / 360 +
+      ((def.dir ?? 1) * tick) / Math.max(1, def.periodTicks ?? 240);
+    return { x: c.x + r * turnCos(turns), y: c.y + r * turnSin(turns) };
+  }
+  const path = def.path ?? [];
+  const first = path[0] ?? { x: 0, y: 0 };
+  if (path.length < 2) return first;
+  const lens: number[] = [];
+  let total = 0;
+  for (let i = 1; i < path.length; i += 1) {
+    const a = path[i - 1]!;
+    const b = path[i]!;
+    const len = Math.sqrt(
+      (b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)
+    );
+    lens.push(len);
+    total += len;
+  }
+  if (total <= 0) return first;
+  let d = (((def.speed ?? 0) * tick) / 60) % (2 * total);
+  if (d > total) d = 2 * total - d;
+  for (let i = 0; i < lens.length; i += 1) {
+    const len = lens[i]!;
+    if (d <= len || i === lens.length - 1) {
+      const a = path[i]!;
+      const b = path[i + 1]!;
+      const f = len > 0 ? Math.min(1, d / len) : 0;
+      return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+    }
+    d -= len;
+  }
+  return first;
+};
+
+/** A mover's deck (top-left) at a given tick. */
+export const moverTopLeft = (def: MoverDef, tick: number): Point => {
+  const c = moverCenter(def, tick);
+  return { x: c.x - def.width / 2, y: c.y - def.height / 2 };
+};
+
+export const createMoverStates = (level: LevelDef): Record<string, Point> => {
+  const out: Record<string, Point> = {};
+  for (const m of level.movers ?? []) out[m.id] = moverTopLeft(m, 0);
+  return out;
+};
+
+/** Each mover's deck where it is now (solid like stone). */
+export const moverPlatforms = (state: SimulationState): PlatformDef[] =>
+  (state.level.movers ?? []).map((m) => {
+    const p = state.movers[m.id] ?? moverTopLeft(m, 0);
+    return {
+      id: m.id,
+      x: p.x,
+      y: p.y,
+      width: m.width,
+      height: m.height,
+      style: 'stone',
+    };
+  });
+
+/** Movers advance one tick and carry whoever stands on them. */
+export const stepMovers = (state: SimulationState): void => {
+  for (const m of state.level.movers ?? []) {
+    const from = state.movers[m.id] ?? moverTopLeft(m, state.tick);
+    const to = moverTopLeft(m, state.tick + 1);
+    state.movers[m.id] = to;
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    for (const a of [state.player, ...state.ghosts]) {
+      if (a.alive && a.groundId === m.id) {
+        a.x += dx;
+        a.y += dy;
+      }
+    }
+  }
+};
+
+/** A lever's trigger zone: 24 px wide, 40 px tall, standing on its y. */
+export const LEVER_HALF_WIDTH = 12;
+export const LEVER_HEIGHT = 40;
+
+/** A body inside a lever's zone: where it came in, and what it flipped. */
+export type LeverVisit = {
+  key: string;
+  /** The side it came in from (-1 west, 1 east). */
+  side: -1 | 1;
+  /** The state it left the lever in, if it knocked it over. */
+  set: 'right' | 'left' | null;
+};
+
+export type LeverState = {
+  state: 'right' | 'left';
+  /** Bodies inside the zone last tick (standing in it doesn't flip it again). */
+  inside: LeverVisit[];
+};
+
+/** A body that can knock a lever over. */
+export type LeverBody = {
+  key: string;
+  x: number;
+  prevX: number;
+  y: number;
+  w: number;
+  h: number;
+};
+
+export const createLeverStates = (
+  level: LevelDef
+): Record<string, LeverState> => {
+  const out: Record<string, LeverState> = {};
+  for (const lv of level.levers ?? [])
+    out[lv.id] = { state: lv.state, inside: [] };
+  return out;
+};
+
+export const leverZoneHit = (
+  lv: LeverDef,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+): boolean =>
+  x + w > lv.x - LEVER_HALF_WIDTH &&
+  x < lv.x + LEVER_HALF_WIDTH &&
+  y + h > lv.y - LEVER_HEIGHT &&
+  y < lv.y;
+
+/** Knocks a lever over toward `dir` if it is armed that way. */
+export const flipLever = (
+  lv: LeverDef,
+  st: LeverState,
+  dir: 'right' | 'left',
+  events: string[]
+): boolean => {
+  if (st.state !== dir) return false;
+  st.state = dir === 'right' ? 'left' : 'right';
+  events.push(`lever-flipped:${lv.id}:${st.state}`);
+  return true;
+};
+
+/**
+ * Bodies entering a lever's zone while moving its armed way knock it over.
+ * One that turns back and leaves on the side it came in from never went
+ * through, so its flip is undone (unless someone has flipped it since):
+ * the last body *through* decides. Then each lever publishes its circuit
+ * (on while armed right).
+ */
+export const stepLevers = (
+  levers: readonly LeverDef[],
+  states: Record<string, LeverState>,
+  bodies: readonly LeverBody[],
+  events: string[],
+  activeSwitches: Record<string, boolean>
+): void => {
+  for (const lv of levers) {
+    const st = states[lv.id];
+    if (!st) continue;
+    const inside: LeverVisit[] = [];
+    for (const b of bodies) {
+      if (!leverZoneHit(lv, b.x, b.y, b.w, b.h)) continue;
+      const was = st.inside.find((v) => v.key === b.key);
+      if (was) {
+        inside.push(was);
+        continue;
+      }
+      const dx = b.x - b.prevX;
+      const centre = b.prevX + b.w / 2;
+      const side: -1 | 1 = dx > 0 ? -1 : dx < 0 ? 1 : centre < lv.x ? -1 : 1;
+      let set: 'right' | 'left' | null = null;
+      if (dx > 0 && flipLever(lv, st, 'right', events)) set = st.state;
+      else if (dx < 0 && flipLever(lv, st, 'left', events)) set = st.state;
+      inside.push({ key: b.key, side, set });
+    }
+    // Bodies that left: a turn-back undoes its own flip.
+    for (const v of st.inside) {
+      if (inside.some((n) => n.key === v.key) || !v.set) continue;
+      const b = bodies.find((x) => x.key === v.key);
+      if (!b) continue;
+      const exitSide = b.x + b.w / 2 < lv.x ? -1 : 1;
+      if (exitSide === v.side && st.state === v.set) {
+        st.state = v.set === 'right' ? 'left' : 'right';
+        events.push(`lever-flipped:${lv.id}:${st.state}`);
+      }
+    }
+    st.inside = inside;
+    activeSwitches[lv.id] = st.state === 'right';
+  }
+};
 
 const DT = 1 / 60;
 /** A lift's deck is this thick. */

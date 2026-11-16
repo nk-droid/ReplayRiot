@@ -417,6 +417,22 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Lifts',
     body: 'A lift rises while its plate is held and sinks when it is released. Leave an echo on the plate.',
   },
+  'echo-scheduling': {
+    title: 'One echo, two jobs',
+    body: 'An echo does what you did, when you did it. Hold one plate, then walk to the next just in time.',
+  },
+  'chrono-key': {
+    title: 'The Chrono-Key',
+    body: 'Anyone can grab the key, echoes too, and it opens the door for everyone. Send an echo where you can’t go.',
+  },
+  'crate-push': {
+    title: 'Crates',
+    body: 'Walk into a crate to push it. A crate weighs down a plate and makes a step you can stand on.',
+  },
+  lever: {
+    title: 'Levers',
+    body: 'Walking through a lever knocks it over; walking back knocks it back. The last body through decides.',
+  },
   'purifying-echo': {
     title: 'The purifying echo',
     body: 'One echo, clean, at the core during a breath. A stall is a pause button: purify it to resume late.',
