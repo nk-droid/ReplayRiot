@@ -1069,11 +1069,11 @@ void describe('Stage 131 · The Long Way Round', () => {
     assert.ok(echo.alive && echo.groundId === 'eg-1', 'the echo stands on it');
   });
 
-  void it('clears all four segments and the server verifies them', () => {
+  void it('clears all five segments and the server verifies them', () => {
     if (!level) throw new Error('missing stage 131');
     const solution = solveCampaignLevel(level);
     assert.equal(solution.escaped, true, solution.failReason);
-    assert.equal(solution.segments?.length, 4);
+    assert.equal(solution.segments?.length, 5);
     const verified = verifySegmentedRun(level, solution.segments ?? []);
     assert.equal(verified.escaped, true, verified.failReason);
   });
@@ -1120,6 +1120,56 @@ void describe('Stage 131 · The Long Way Round', () => {
     assert.equal(sim.switchLoad.HP3, 2, 'the echo and the crate');
   });
 
+  void it('gives no free pass on the catwalk: the hound leaps up after you', () => {
+    if (!level) throw new Error('missing stage 131');
+    const climb = solveLevelWithScript(
+      level,
+      {
+        clones: [],
+        finalPlayer: [
+          { kind: 'jumpTo', x: 3990 },
+          { kind: 'runTo', x: 4390, maxTicks: 200 },
+        ],
+      },
+      2
+    );
+    const sim = simIn(2);
+    const events = run(sim, climb.winningInputs);
+    assert.ok(events.includes('hound-growl:hd-3'), 'it growls first');
+    assert.ok(events.includes('hound-leap:hd-3'), 'then leaps');
+    assert.equal(sim.status, 'failed');
+    assert.equal(sim.failCause, 'sentinel');
+    const hound = sim.sentinels.find((s) => s.id === 'hd-3')!;
+    assert.equal(
+      hound.perchId || hound.leap?.perchId,
+      'cat-3',
+      'it caught you on (or pouncing onto) the catwalk'
+    );
+  });
+
+  void it('sleeps 2 s per stun arrow, 1 s on a quick second, and shrugs off a third', () => {
+    const sim = simIn(2);
+    const hound = sim.sentinels.find((s) => s.id === 'hd-3')!;
+    const until = (prefix: string): boolean => {
+      for (let i = 0; i < 400 && sim.status === 'running'; i += 1) {
+        stepSimulation(sim, INPUT_NONE);
+        if (sim.events.some((e) => e.startsWith(prefix))) return true;
+      }
+      return false;
+    };
+    run(sim, [INPUT_RIGHT, INPUT_FIRE, INPUT_NONE]);
+    assert.ok(until('sentinel-stunned:hd-3'));
+    assert.ok(hound.stunTicks >= 118, `full stun, got ${hound.stunTicks}`);
+    assert.ok(until('sentinel-woke:hd-3'));
+    run(sim, [INPUT_FIRE, INPUT_NONE]);
+    assert.ok(until('sentinel-stunned:hd-3'));
+    assert.ok(hound.stunTicks <= 60, `half stun, got ${hound.stunTicks}`);
+    assert.ok(until('sentinel-woke:hd-3'));
+    run(sim, [INPUT_FIRE, INPUT_NONE]);
+    assert.ok(until('sentinel-wary:hd-3'), 'the third is shrugged off');
+    assert.equal(hound.stunTicks, 0);
+  });
+
   void it('turns a clean echo feral when the wake touches it', () => {
     const idle = simIn(2);
     run(idle, Array(400).fill(INPUT_NONE));
@@ -1136,6 +1186,15 @@ void describe('Stage 131 · The Long Way Round', () => {
     const sim = simIn(3, part.ghostRuns);
     const events = run(sim, part.winningInputs);
     assert.ok(events.includes('lift-top:lift-4'));
+    assert.ok(events.includes('beacon-lit:3'), 'the halfway beacon on top');
     assert.equal(sim.status, 'escaped');
+  });
+
+  void it('shoots you when you walk through a processional wire', () => {
+    const sim = simIn(4);
+    sim.player.x = 2700;
+    const events = run(sim, Array(200).fill(INPUT_LEFT));
+    assert.ok(events.includes('trap-fired:ga-u3'));
+    assert.equal(sim.failCause, 'arrow');
   });
 });

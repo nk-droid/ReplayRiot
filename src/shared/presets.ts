@@ -342,12 +342,16 @@ const executeWaypointActions = (
 
 /** Scripted solutions for campaign chambers, by chamber id. */
 export const LEVEL_SOLUTIONS: Record<string, LevelSolutionScript> = {
-  // Stage 131: four beacon segments along the lower deck, then home.
+  // Stage 131: five beacon segments, four along the lower deck, then home.
   // 1: two failed runs fall onto the echo glass as steps; latch the shutter.
   // 2: light the 4 s timer from the hot lane's start and run it hasted.
-  // 3: an echo cuts the rope (the crate smothers the wake) and pushes the
-  //    crate onto the heavy plate; you cross the catwalk over the sentinel.
-  // 4: an echo holds the lift plate; ride up and run home along the top.
+  // 3: an echo puts the hound to sleep (it leaps onto the catwalk after
+  //    anyone up there), cuts the rope (the crate smothers the wake) and
+  //    pushes the crate onto the heavy plate; you cross while it dozes.
+  // 4: time the beam, jump the pit and the spikes; an echo holds the lift
+  //    plate; ride up and run the processional's first half (beam, spikes,
+  //    tripwire, gargoyle post, a bullseye door, spikes, a hound).
+  // 5: the second half: beam, spikes, tripwire, post, door, hound, beam.
   'rift-long-way-round': {
     clones: [],
     finalPlayer: [],
@@ -357,6 +361,8 @@ export const LEVEL_SOLUTIONS: Record<string, LevelSolutionScript> = {
           {
             roleLabel: 'Falls onto the echo glass: the first step',
             actions: [
+              { kind: 'runTo', x: 300 },
+              { kind: 'jumpTo', x: 500 },
               { kind: 'runTo', x: 680 },
               { kind: 'jumpTo', x: 860, maxTicks: 200 },
             ],
@@ -365,6 +371,8 @@ export const LEVEL_SOLUTIONS: Record<string, LevelSolutionScript> = {
             roleLabel: 'Falls from the first step: the second',
             actions: [
               { kind: 'wait', ticks: 50 },
+              { kind: 'runTo', x: 300 },
+              { kind: 'jumpTo', x: 500 },
               { kind: 'runTo', x: 680 },
               { kind: 'jumpTo', x: 860 },
               { kind: 'jumpTo', x: 1020, maxTicks: 200 },
@@ -372,6 +380,8 @@ export const LEVEL_SOLUTIONS: Record<string, LevelSolutionScript> = {
           },
         ],
         finalPlayer: [
+          { kind: 'runTo', x: 300 },
+          { kind: 'jumpTo', x: 500 },
           { kind: 'runTo', x: 620 },
           { kind: 'waitUntil', tick: 290 },
           { kind: 'runTo', x: 680 },
@@ -400,11 +410,11 @@ export const LEVEL_SOLUTIONS: Record<string, LevelSolutionScript> = {
         clones: [
           {
             roleLabel:
-              'Cuts the rope, then pushes the crate onto the heavy plate',
+              'Puts the hound to sleep, cuts the rope, pushes the crate onto the heavy plate',
             actions: [
-              { kind: 'jumpTo', x: 3940 },
-              { kind: 'runTo', x: 4390 },
-              { kind: 'runTo', x: 4520, maxTicks: 80 },
+              { kind: 'face', dir: 1 },
+              { kind: 'fire' },
+              { kind: 'runTo', x: 4520, maxTicks: 250 },
               { kind: 'face', dir: 1 },
               { kind: 'fire', up: true },
               { kind: 'waitUntil', tick: 290 },
@@ -414,11 +424,12 @@ export const LEVEL_SOLUTIONS: Record<string, LevelSolutionScript> = {
           },
         ],
         finalPlayer: [
-          { kind: 'jumpTo', x: 3940 },
-          { kind: 'runTo', x: 4390 },
+          { kind: 'runTo', x: 4420, maxTicks: 250 },
           { kind: 'waitUntil', tick: 340 },
           { kind: 'runTo', x: 4780, maxTicks: 160 },
           { kind: 'jumpTo', x: 5030 },
+          { kind: 'runTo', x: 5240 },
+          { kind: 'waitForLaser', laserId: 'lz-6', on: false },
           { kind: 'runTo', x: 5705, maxTicks: 300 },
           { kind: 'wait', ticks: 30 },
         ],
@@ -429,15 +440,66 @@ export const LEVEL_SOLUTIONS: Record<string, LevelSolutionScript> = {
             roleLabel: 'Holds the lift plate',
             actions: [
               { kind: 'wait', ticks: 110 },
+              { kind: 'runTo', x: 5960 },
+              { kind: 'waitForLaser', laserId: 'lz-7', on: false },
+              { kind: 'runTo', x: 6380 },
+              { kind: 'jumpTo', x: 6620 },
+              { kind: 'runTo', x: 6900 },
+              { kind: 'jumpTo', x: 7100 },
               { kind: 'runTo', x: 7440, maxTicks: 600 },
               { kind: 'wait', ticks: 20 },
             ],
           },
         ],
         finalPlayer: [
+          { kind: 'runTo', x: 5960 },
+          { kind: 'waitForLaser', laserId: 'lz-7', on: false },
+          { kind: 'runTo', x: 6380 },
+          { kind: 'jumpTo', x: 6620 },
+          { kind: 'runTo', x: 6900 },
+          { kind: 'jumpTo', x: 7100 },
           { kind: 'runTo', x: 7600, maxTicks: 600 },
-          { kind: 'waitUntil', tick: 765 },
-          { kind: 'runTo', x: 120, maxTicks: 1400 },
+          { kind: 'waitForSwitch', switchId: 'PL', maxTicks: 900 },
+          { kind: 'wait', ticks: 240 },
+          { kind: 'runTo', x: 7240, maxTicks: 200 },
+          { kind: 'waitForLaser', laserId: 'lz-u8', on: false },
+          { kind: 'runTo', x: 6880 },
+          { kind: 'jumpTo', x: 6680 },
+          { kind: 'runTo', x: 6380 },
+          { kind: 'jumpTo', x: 6220 },
+          { kind: 'runTo', x: 5990 },
+          { kind: 'jumpTo', x: 5810 },
+          { kind: 'runTo', x: 5701 },
+          { kind: 'face', dir: -1 },
+          { kind: 'fire', up: true },
+          { kind: 'runTo', x: 5010 },
+          { kind: 'jumpTo', x: 4830 },
+          { kind: 'face', dir: -1 },
+          { kind: 'fire' },
+          { kind: 'runTo', x: 3880, maxTicks: 400 },
+          { kind: 'wait', ticks: 30 },
+        ],
+      },
+      {
+        clones: [],
+        finalPlayer: [
+          { kind: 'runTo', x: 3520 },
+          { kind: 'waitForLaser', laserId: 'lz-u4', on: false },
+          { kind: 'runTo', x: 3130 },
+          { kind: 'jumpTo', x: 2950 },
+          { kind: 'runTo', x: 2670 },
+          { kind: 'jumpTo', x: 2540 },
+          { kind: 'runTo', x: 2270 },
+          { kind: 'jumpTo', x: 2090 },
+          { kind: 'runTo', x: 2001 },
+          { kind: 'face', dir: -1 },
+          { kind: 'fire', up: true },
+          { kind: 'runTo', x: 1600 },
+          { kind: 'face', dir: -1 },
+          { kind: 'fire' },
+          { kind: 'runTo', x: 600, maxTicks: 400 },
+          { kind: 'waitForLaser', laserId: 'lz-u1', on: false },
+          { kind: 'runTo', x: 120, maxTicks: 400 },
           { kind: 'wait', ticks: 30 },
         ],
       },

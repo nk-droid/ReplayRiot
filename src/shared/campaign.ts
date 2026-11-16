@@ -278,12 +278,56 @@ const deckGate = (id: string, x: number, switchId: string): PlatformDef => ({
   behavior: 'retract',
 });
 
+/** A vertical pulse beam on the lower deck (ceiling to floor) or the upper one. */
+const pulseBeam = (
+  id: string,
+  x: number,
+  deck: 'lower' | 'upper',
+  onTicks: number,
+  offTicks: number,
+  offsetTicks = 0
+) => ({
+  id,
+  x1: x,
+  y1: deck === 'lower' ? 160 : 8,
+  x2: x,
+  y2: deck === 'lower' ? 420 : 140,
+  controlledBySwitchIds: [],
+  pulse: { onTicks, offTicks, offsetTicks },
+});
+
+/** A gate across the upper deck, open while its timer target is lit. */
+const deckDoor = (id: string, x: number, targetId: string): PlatformDef => ({
+  id,
+  x,
+  y: 0,
+  width: 40,
+  height: 140,
+  style: 'bridge',
+  controlledBySwitchId: targetId,
+  behavior: 'retract',
+});
+
+/** A gear hound on the upper deck (nothing above it to leap to). */
+const deckHound = (id: string, minX: number, maxX: number) => ({
+  id,
+  look: 'gear-hound' as const,
+  x: (minX + maxX) / 2,
+  y: 118,
+  minX,
+  maxX,
+  speed: 140,
+  radius: 22,
+});
+
 /**
  * Stage 131 · The Long Way Round. The exit glows right above the spawn on
  * the sealed upper deck; the only way up is a lift eight screens east. Four
  * beacon segments along the lower deck (echo glass, a hasted stair against
- * a 4 s door, a wake yard with a sentinel and a rope-hung crate, the lift),
- * then one long hasted run home along the top.
+ * a 4 s door, a wake yard with a leaping hound and a rope-hung crate, the
+ * lift), then the run home along the hasted top, split by a beacon halfway.
+ * Every screen, on both decks, holds something to time, jump, shoot or
+ * solve.
  */
 export const THE_LONG_WAY_ROUND: LevelDef = {
   id: 'rift-long-way-round',
@@ -294,9 +338,9 @@ export const THE_LONG_WAY_ROUND: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/the-long-way-round.jpg',
   width: 7680,
   maxClones: 2,
-  parAttempts: 12,
-  parTimeMs: 75000,
-  parMoves: 120,
+  parAttempts: 14,
+  parTimeMs: 90000,
+  parMoves: 150,
   teaches: ['echo-glass', 'haste-field', 'rift-wake', 'lift'],
   spawn: spawnOn(60, 420),
   segments: [
@@ -322,9 +366,16 @@ export const THE_LONG_WAY_ROUND: LevelDef = {
       beacon: { x: 5700, y: 420 },
     },
     {
-      id: 'long-way-round',
-      title: 'The Long Way Round',
+      id: 'lift-shaft',
+      title: 'The Lift Shaft',
       spawn: spawnOn(5700, 420),
+      maxClones: 2,
+      beacon: { x: 3880, y: 140 },
+    },
+    {
+      id: 'processional',
+      title: 'The Processional',
+      spawn: spawnOn(3880, 140),
       maxClones: 2,
     },
   ],
@@ -340,6 +391,11 @@ export const THE_LONG_WAY_ROUND: LevelDef = {
     glass('sky-3', 5000, 140, 160, 'runner'),
     block('up-4', 5160, 140, 2400, 20),
     block('wall-e', 7640, 0, 40, 540),
+    // The processional's gargoyle posts and timer doors.
+    block('post-u7', 5880, 70, 40, 70),
+    deckDoor('ug-6', 5400, 'T6'),
+    block('post-u3', 2160, 70, 40, 70),
+    deckDoor('ug-2', 1700, 'T7'),
     // Segment 1 · The Glass Toll: a bottomless gap spanned by echo glass.
     block('lw-1a', 0, 420, 700),
     glass('eg-1', 700, 420, 480, 'echoes'),
@@ -349,12 +405,13 @@ export const THE_LONG_WAY_ROUND: LevelDef = {
     block('lw-2', 1920, 420, 1920),
     ledge('lane-2', 2400, 340, 860),
     deckGate('d-2', 3500, 'T2'),
-    // Segment 3 · The Wake Yard: a catwalk over the sentinel's lane.
+    // Segment 3 · The Wake Yard: a catwalk the hound leaps onto.
     block('lw-3', 3840, 420, 1920),
     ledge('cat-3', 3880, 330, 520),
     deckGate('g-3', 5600, 'HP3'),
-    // Segment 4: the lift plate and the shaft up to the processional.
-    block('lw-4', 5760, 420, 1800),
+    // Segment 4: a beam, a pit, spikes, the lift plate and the shaft.
+    block('lw-4a', 5760, 420, 640),
+    block('lw-4b', 6560, 420, 1000),
   ],
   switches: [
     {
@@ -383,8 +440,20 @@ export const THE_LONG_WAY_ROUND: LevelDef = {
       ],
     },
   ],
-  lasers: [],
-  spikes: [],
+  lasers: [
+    pulseBeam('lz-6', 5280, 'lower', 45, 75),
+    pulseBeam('lz-7', 6000, 'lower', 50, 70),
+    pulseBeam('lz-u8', 7200, 'upper', 50, 70),
+    pulseBeam('lz-u4', 3480, 'upper', 50, 70, 30),
+    pulseBeam('lz-u1', 560, 'upper', 50, 70, 60),
+  ],
+  spikes: [
+    { id: 'sp-1', x: 360, y: 420, width: 80, orientation: 'up' },
+    { id: 'sp-8', x: 6960, y: 420, width: 80, orientation: 'up' },
+    { id: 'sp-u8', x: 6740, y: 140, width: 80, orientation: 'up' },
+    { id: 'sp-u6', x: 4880, y: 140, width: 80, orientation: 'up' },
+    { id: 'sp-u4', x: 3000, y: 140, width: 80, orientation: 'up' },
+  ],
   crates: [
     { id: 'cr-3', x: 4700, y: 240, size: 40, hangFrom: { x: 4720, y: 160 } },
   ],
@@ -398,16 +467,29 @@ export const THE_LONG_WAY_ROUND: LevelDef = {
       maxX: 4300,
       speed: 140,
       radius: 22,
+      leap: { up: 120, across: 200 },
     },
+    deckHound('hd-u5', 4200, 4560),
+    deckHound('hd-u2', 980, 1320),
   ],
   key: null,
+  tripwires: [
+    { id: 'tw-u7', x1: 6300, x2: 6316, y: 130, trapIds: ['ga-u7'] },
+    { id: 'tw-u3', x1: 2600, x2: 2616, y: 130, trapIds: ['ga-u3'] },
+  ],
+  arrowTraps: [
+    { id: 'ga-u7', x: 5926, y: 118, dir: 1 },
+    { id: 'ga-u3', x: 2206, y: 118, dir: 1 },
+  ],
   targets: [
     { id: 'T1', x: 1500, y: 200, ticks: 0, latch: true },
     { id: 'T2', x: 2560, y: 180, ticks: 240 },
+    { id: 'T6', x: 5620, y: 40, ticks: 180 },
+    { id: 'T7', x: 1920, y: 40, ticks: 180 },
   ],
   hasteFields: [
     { id: 'hf-2', x: 2400, y: 220, width: 860, height: 120 },
-    { id: 'hf-up', x: 400, y: 40, width: 7120, height: 100, boost: 2 },
+    { id: 'hf-up', x: 400, y: 40, width: 7120, height: 100 },
   ],
   rifts: [
     {
@@ -455,8 +537,8 @@ export const THE_LONG_WAY_ROUND: LevelDef = {
   hints: [
     'Echo glass holds echoes, not you: a run that falls into the gap becomes a step.',
     'The hot lane hastes you. Light the timer from its start and run.',
-    'Cut the rope over the rail: a crate stops the wake. Then two bodies on the heavy plate.',
-    'An echo holds the lift plate. Ride up and run home along the top.',
+    'The hound leaps onto the catwalk after you: put it to sleep with an arrow first. Then cut the rope: a crate stops the wake.',
+    'An echo holds the lift plate. Ride up; on top, shoot the bullseyes to open the doors and jump the tripwires.',
   ],
 };
 

@@ -59,7 +59,7 @@ A chamber can introduce a power with a "New" card in its briefing (`LevelDef.tea
 
 - **Campaign (being rebuilt):** new chambers go in `src/shared/campaign.ts` (`LEVELS` in `src/shared/levels.ts` is that list). So far it holds:
   - Lv 9, **The Celestial Observatory**: three screens wide, 2 clones. One clone trips the arrow ladder while you wait under the panel, the other feeds the sentinel just before you cross.
-  - Lv 131, **The Long Way Round**: eight screens wide, four beacon segments. You fall onto echo glass, race a hasted lane against a 4 s door, smother a rift wake with a falling crate under a gear hound's catwalk, then ride a lift held by your echo and run home along the top.
+  - Lv 131, **The Long Way Round**: eight screens wide, five beacon segments, and something to do on every screen. You fall onto echo glass, race a hasted lane against a 4 s door, stun a gear hound that leaps onto its catwalk after you and smother a rift wake with a falling crate, then cross a beam, a pit and spikes to a lift your echo holds. Then you run home along the top through beams, spikes, tripwires, gargoyle posts, bullseye doors and two more hounds, with a beacon halfway.
   - Lv 150, **The Last Echo**, the final boss. 20 backdrops and 20 boss sheets are ready for the new chambers; backdrops that aren't preloaded load the first time their chamber opens. Chamber art for tripwires, gargoyles, arrows and panels is cut from `public/assets/sprites/artifacts-sheet.jpg`.
 - **Deterministic 60 Hz Physics Engine (`src/shared/simulation.ts`):** Identical shared simulation logic drives client gameplay, ghost playback, replay scrubbing, and headless solvability tests.
 - **Reddit-Native Social Loops (`src/server/routes/api.ts`):**

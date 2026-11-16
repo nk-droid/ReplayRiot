@@ -150,8 +150,8 @@ export class WorldExtras {
   ): void {
     for (const h of this.level.hasteFields ?? []) {
       if (!inView(h.x, h.width)) continue;
-      // A long express field stays a whisper; a short lane reads clearly.
-      const express = (h.boost ?? 1.5) > 1.6;
+      // A long processional field stays a whisper; a short lane reads clearly.
+      const express = h.width > 1920;
       const color = express ? GOLD : CYAN;
       g.fillStyle(color, express ? 0.025 : 0.05);
       g.fillRect(h.x, h.y, h.width, h.height);
