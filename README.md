@@ -21,10 +21,11 @@ Clones are solid and mortal, so every run you record is a tool:
 - **Echo step:** clones are solid underfoot. Stand on a clone's head to reach higher; a walking clone carries you. A clone can stand on any clone recorded before it (never a later one, so every replay stays exact), so clones stack into towers.
 - **Short circuit:** a clone that runs into a live laser shatters and shorts it out for 2 seconds. Lasers no plate controls can only be crossed this way.
 - **Stone step:** a clone that falls on spikes turns to stone. Statues are solid, safe to stand on and weigh down plates.
-- **Sentinel food:** a sentinel that catches a clone eats it and sleeps for 3 seconds, harmless.
+- **Sentinel food:** a sentinel that catches a clone eats it and sleeps for 3 seconds, harmless. Asleep on a plate, it weighs the plate down like a body.
 - **Stun arrows** put a sentinel or gear hound to sleep for 2 seconds. A second stun within 2 seconds of it waking lasts 1 second, and a third is shrugged off.
 - **Gear hounds leap:** a ledge above a hound's lane is no free pass. When it sees someone standing up there (within 120 px up and 200 px across, inside its patrol band), it growls for half a second, then pounces where they'll be. With nobody left up there it hops back down.
 - **Heavy plates** need two bodies at once: you, clones, statues or crates.
+- **Grounded mounts (campaign stages 1–58 and the dailies, `echoVault: false`):** you can jump off an echo only while it stands on something, is a statue, or is held still. Leaping off a jumping echo at the top of its jump (the Echo Vault) only works in chambers that allow it, so early towers really need two echoes.
 
 Two hazards test timing: **crumbling ledges** fall half a second after anyone (clones too) lands on them and grow back 5 seconds later, and **pulsing lasers** switch on and off by themselves, with a flicker before they fire.
 
@@ -36,6 +37,11 @@ Two hazards test timing: **crumbling ledges** fall half a second after anyone (c
 - **Haste fields** speed up anyone inside them.
 - **Rift wakes** drift along a rail and corrupt clean clones they touch. A crate on the rail halts and smothers them; crates can hang on a rope an arrow cuts.
 - **Lifts** rise while their plate is held.
+- **Levers** are knocked over by anyone walking through them the way they're armed (a chevron shows which). Stepping in and turning back doesn't count, so the last body *through* decides. A lever's circuit is on while it's armed right, and gates are wired to it like plates.
+- **Gear platforms** orbit a hub or shuttle along a path, carrying whoever stands on them. Their decks stop arrows. The path is a pure function of time, using a deterministic sine, so every replay matches the server.
+- **Ropes** can bend over pulleys: an arrow anywhere along one cuts it. A hanging weight is solid to stand on, can't be pushed, and drops when its rope goes.
+- **Arrows come back:** a bow arrow that sticks in a wooden panel is a step until it drops out. An arrow that drops out, flies its full range or stuns an enemy falls as a pickup for 6 s, and touching it puts it back in your (or your echo's) quiver. A chamber that counts arrows turns this off (`quiver.recover: false`).
+- **Chime bats** fly a sine wave and kill on touch. A Stun Arrow drops one onto the floor below as a 3 s step, then it rises back to its path.
 - **Beacons** split a long chamber into segments that are each committed and verified on their own.
 
 A chamber can introduce a power with a "New" card in its briefing (`LevelDef.teaches`). Every campaign chamber gets a scripted solution in `presets.ts`, and a test checks that each solution needs every clone it uses.
@@ -57,8 +63,9 @@ A chamber can introduce a power with a "New" card in its briefing (`LevelDef.tea
 
 ## Features
 
-- **Campaign (being rebuilt):** new chambers go in `src/shared/campaign.ts` (`LEVELS` in `src/shared/levels.ts` is that list). So far it holds:
-  - Lv 9, **The Celestial Observatory**: three screens wide, 2 clones. One clone trips the arrow ladder while you wait under the panel, the other feeds the sentinel just before you cross.
+- **Campaign (being rebuilt):** new chambers go in `src/shared/campaign.ts` (`LEVELS` in `src/shared/levels.ts` is that list), and chambers built from `plans/` live one per file in `src/shared/chambers/` with their scripted solutions. So far it holds:
+  - Lv 1–10, the **Moonlit Courtyard** and the **Clockmaker's Workshop**: the guided first echo, one echo with two jobs, fetching the Chrono-Key from a well, echo steps, crates, a two-echo tower, a crumbling colonnade, the Copycat Automaton (the first boss), a heavy scale pan, and a lever that remembers who went through last.
+  - Lv 9 (now stage 21 in the plan), **The Celestial Observatory**: three screens wide, 2 clones. One clone trips the arrow ladder while you wait under the panel, the other feeds the sentinel just before you cross.
   - Lv 131, **The Long Way Round**: eight screens wide, five beacon segments, and something to do on every screen. You fall onto echo glass, race a hasted lane against a 4 s door, stun a gear hound that leaps onto its catwalk after you and smother a rift wake with a falling crate, then cross a beam, a pit and spikes to a lift your echo holds. Then you run home along the top through beams, spikes, tripwires, gargoyle posts, bullseye doors and two more hounds, with a beacon halfway.
   - Lv 150, **The Last Echo**, the final boss. 20 backdrops and 20 boss sheets are ready for the new chambers; backdrops that aren't preloaded load the first time their chamber opens. Chamber art for tripwires, gargoyles, arrows and panels is cut from `public/assets/sprites/artifacts-sheet.jpg`.
 - **Deterministic 60 Hz Physics Engine (`src/shared/simulation.ts`):** Identical shared simulation logic drives client gameplay, ghost playback, replay scrubbing, and headless solvability tests.
@@ -76,11 +83,12 @@ A chamber can introduce a power with a "New" card in its briefing (`LevelDef.tea
 - Each chamber gets its own Reddit post (`postData.kind = 'custom'`), its own leaderboard, a clear counter, and a "Watch Creator's Run" spoiler. Limit: 5 publishes per creator per day.
 - New chambers are stored with `rules: 'echo'` and play with solid, mortal clones. Chambers published before that keep the classic, intangible clones (`classicClones`), so their stored solutions still replay.
 
-### Daily Relay Chain (automatic)
+### Daily challenges (automatic)
 
-- `devvit.json → scheduler.tasks.daily-challenge` runs at 00:05 UTC: it opens today's post and freezes yesterday's board. The mod menu item and the install trigger reuse the same idempotent path, so a day never gets two posts. No post is made while no campaign chamber has room for a relay clone.
-- **The relay:** clone slot 1 on the daily is a community ghost, snapshotted at rollover. It is the most-upvoted ghost for that chamber that actually does a job when replayed alone (holds a switch, baits or feeds a sentinel, grabs the key, shorts a laser or turns to stone). Redditors rank before seeded bots, and a bot relay is the fallback. Ghosts only work on the chamber they were recorded on, so candidates are always picked per chamber. Players can swap in another ghost for that chamber via **Ghosts → Use as Relay**.
-- Only runs that include a community ghost (matched by recorded inputs) count for the daily board. Upvotes are one per Redditor per ghost.
+- `devvit.json → scheduler.tasks.daily-challenge` runs at 00:05 UTC: it opens today's post and freezes yesterday's board. The mod menu item and the install trigger reuse the same idempotent path, so a day never gets two posts.
+- **The daily set:** each day is one of the planned daily challenges (`DAILY_LEVELS`, in schedule order; dailies 1–10 so far: Week 1 · Echo Drills and the start of Week 2 · Volley), built from `plans/daily/` like the campaign. Each is a hard, self-contained chamber with its own kit (echoes, a quiver). Every clear counts for the day's board: fewer clones first, then faster. Until a daily is built, the day falls back to a campaign chamber with a relay.
+- **The relay (relay days only, `LevelDef.relay`):** clone slot 1 on the daily is a community ghost, snapshotted at rollover. It is the most-upvoted ghost for that chamber that actually does a job when replayed alone (holds a switch, baits or feeds a sentinel, grabs the key, shorts a laser or turns to stone). Redditors rank before seeded bots, and a bot relay is the fallback. Ghosts only work on the chamber they were recorded on, so candidates are always picked per chamber. Players can swap in another ghost for that chamber via **Ghosts → Use as Relay**.
+- On a relay day, only runs that include a community ghost (matched by recorded inputs) count for the daily board. Upvotes are one per Redditor per ghost.
 
 ### Reddit-native rewards
 
