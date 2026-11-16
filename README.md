@@ -22,6 +22,8 @@ Clones are solid and mortal, so every run you record is a tool:
 - **Short circuit:** a clone that runs into a live laser shatters and shorts it out for 2 seconds. Lasers no plate controls can only be crossed this way.
 - **Stone step:** a clone that falls on spikes turns to stone. Statues are solid, safe to stand on and weigh down plates.
 - **Sentinel food:** a sentinel that catches a clone eats it and sleeps for 3 seconds, harmless.
+- **Stun arrows** put a sentinel or gear hound to sleep for 2 seconds. A second stun within 2 seconds of it waking lasts 1 second, and a third is shrugged off.
+- **Gear hounds leap:** a ledge above a hound's lane is no free pass. When it sees someone standing up there (within 120 px up and 200 px across, inside its patrol band), it growls for half a second, then pounces where they'll be. With nobody left up there it hops back down.
 - **Heavy plates** need two bodies at once: you, clones, statues or crates.
 
 Two hazards test timing: **crumbling ledges** fall half a second after anyone (clones too) lands on them and grow back 5 seconds later, and **pulsing lasers** switch on and off by themselves, with a flicker before they fire.

@@ -244,6 +244,25 @@ export class SoundManager {
     this.playTone(180, 900, 0.18, 'sawtooth', 0.05, 0);
   }
 
+  /** A hound has seen you on a ledge: a low, rising growl. */
+  public playHoundGrowl(): void {
+    this.playNoise(420, 180, 0.42, 0.07, 0);
+    this.playTone(92, 128, 0.4, 'sawtooth', 0.06, 0);
+  }
+
+  /** A hound pounces: a quick scrape and a lunge. */
+  public playHoundLeap(): void {
+    this.playNoise(2600, 900, 0.14, 0.07, 0);
+    this.playTone(180, 360, 0.14, 'square', 0.05, 0.02);
+  }
+
+  /** A stun arrow drops a sentinel or hound: a dull thunk, then a daze chime. */
+  public playStunHit(): void {
+    this.playTone(200, 90, 0.1, 'square', 0.08, 0);
+    this.playTone(988, 1318, 0.16, 'sine', 0.05, 0.08);
+    this.playTone(1318, 988, 0.2, 'sine', 0.04, 0.2);
+  }
+
   /** A sentinel wakes from its nap. */
   public playSentinelWake(): void {
     this.playTone(220, 440, 0.12, 'square', 0.06, 0);

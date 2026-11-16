@@ -77,6 +77,13 @@ export type SentinelDef = {
   radius: number;
   /** Drawn as a chained gear hound instead of the spiked sentinel. */
   look?: 'gear-hound';
+  /**
+   * Follows you onto passes above its lane: after a growl it leaps onto a
+   * surface up to `up` px higher and `across` px away where it sees someone
+   * standing, never past its patrol band (gear hounds: 120 / 200). Without
+   * it, it keeps to its lane.
+   */
+  leap?: { up: number; across: number };
 };
 
 export type KeyDef = {

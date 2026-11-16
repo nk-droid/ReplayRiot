@@ -1917,6 +1917,7 @@ export class Game extends Scene {
           sp.setTexture(key);
         sp.setPosition(sen.x, sen.y + sen.radius);
         if (Math.abs(sen.vx) > 1) sp.setFlipX(sen.vx < 0);
+        if (asleep) this.drawSleepRing(fx, sen, sen.x, sen.y - 8);
       } else if (sp) {
         sp.setPosition(sen.x, sen.y);
         sp.setFlipX(sen.vx > 0);
@@ -1925,33 +1926,7 @@ export class Game extends Scene {
         const asleep = sen.stunTicks > 0;
         sp.setAngle(asleep ? 16 : 0);
         sp.setAlpha(asleep ? 0.78 : 1);
-        if (asleep) {
-          const frac = sen.stunTicks / SENTINEL_STUN_TICKS;
-          fx.lineStyle(3, 0x9fd8ff, 0.9);
-          fx.beginPath();
-          fx.arc(
-            sen.x,
-            sen.y,
-            sen.radius + 10,
-            -Math.PI / 2,
-            -Math.PI / 2 + Math.PI * 2 * frac,
-            false
-          );
-          fx.strokePath();
-          for (let z = 0; z < 3; z += 1) {
-            const t = (((this.sim.tick / 50 + z / 3) % 1) + 1) % 1;
-            const zx = sen.x + 14 + t * 18 + z * 2;
-            const zy = sen.y - 30 - t * 34;
-            const size = 4 + z * 1.6;
-            fx.lineStyle(2, 0xc9ecff, 0.9 * (1 - t));
-            fx.beginPath();
-            fx.moveTo(zx - size, zy - size);
-            fx.lineTo(zx + size, zy - size);
-            fx.lineTo(zx - size, zy + size);
-            fx.lineTo(zx + size, zy + size);
-            fx.strokePath();
-          }
-        }
+        if (asleep) this.drawSleepRing(fx, sen, sen.x, sen.y);
 
         if (sen.alerted) {
           fx.fillStyle(0xff1e56, 0.95);
@@ -2849,6 +2824,25 @@ export class Game extends Scene {
       soundManager.playLaserRestore();
     } else if (kind === 'sentinel-woke') {
       soundManager.playSentinelWake();
+    } else if (kind === 'sentinel-stunned' || kind === 'sentinel-wary') {
+      const sen = this.sim.sentinels.find((s) => s.id === a);
+      if (kind === 'sentinel-stunned') soundManager.playStunHit();
+      else soundManager.playArrowSnap();
+      if (sen) {
+        burst(sen.x, sen.y - 6, 12, [0x9fd8ff, 0xffffff], 110);
+        this.floatWorldLabel(
+          kind === 'sentinel-stunned' ? 'STUNNED' : 'WARY: SHRUGS IT OFF',
+          sen.x,
+          sen.y - 44,
+          kind === 'sentinel-stunned' ? 0x9fd8ff : 0xffffff
+        );
+      }
+    } else if (kind === 'hound-growl') {
+      const sen = this.sim.sentinels.find((s) => s.id === a);
+      soundManager.playHoundGrowl();
+      if (sen) this.floatWorldLabel('GRRR', sen.x, sen.y - 48, 0xff8a3d);
+    } else if (kind === 'hound-leap') {
+      soundManager.playHoundLeap();
     } else if (kind === 'tripwire' && a) {
       this.wireTwangAt.set(a, performance.now());
       soundManager.playTripwire();
@@ -2962,6 +2956,50 @@ export class Game extends Scene {
   }
 
   /** A short tag that pops up in the world and floats away. */
+  /** How long each sentinel's current nap started at (for its ring). */
+  private sleepTotals = new Map<string, number>();
+
+  /** A draining ring and drifting Zs over a sleeping sentinel or hound. */
+  private drawSleepRing(
+    fx: Phaser.GameObjects.Graphics,
+    sen: SimulationState['sentinels'][number],
+    cx: number,
+    cy: number
+  ): void {
+    const prev = this.sleepTotals.get(sen.id) ?? 0;
+    if (sen.stunTicks > prev) this.sleepTotals.set(sen.id, sen.stunTicks);
+    const total = Math.max(
+      1,
+      this.sleepTotals.get(sen.id) ?? SENTINEL_STUN_TICKS
+    );
+    const frac = sen.stunTicks / total;
+    if (sen.stunTicks <= 1) this.sleepTotals.delete(sen.id);
+    fx.lineStyle(3, 0x9fd8ff, 0.9);
+    fx.beginPath();
+    fx.arc(
+      cx,
+      cy,
+      sen.radius + 10,
+      -Math.PI / 2,
+      -Math.PI / 2 + Math.PI * 2 * frac,
+      false
+    );
+    fx.strokePath();
+    for (let z = 0; z < 3; z += 1) {
+      const t = (((this.sim.tick / 50 + z / 3) % 1) + 1) % 1;
+      const zx = cx + 14 + t * 18 + z * 2;
+      const zy = cy - 30 - t * 34;
+      const size = 4 + z * 1.6;
+      fx.lineStyle(2, 0xc9ecff, 0.9 * (1 - t));
+      fx.beginPath();
+      fx.moveTo(zx - size, zy - size);
+      fx.lineTo(zx + size, zy - size);
+      fx.lineTo(zx - size, zy + size);
+      fx.lineTo(zx + size, zy + size);
+      fx.strokePath();
+    }
+  }
+
   private floatWorldLabel(
     text: string,
     x: number,

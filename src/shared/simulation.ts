@@ -63,6 +63,15 @@ export const MAX_FALL_SPEED = 640;
 export const LASER_SHORT_TICKS = 120;
 /** A sentinel that eats a clone dozes (still and harmless) this long. */
 export const SENTINEL_STUN_TICKS = 180;
+/** A stun arrow puts a sentinel or hound to sleep this long (2 s)… */
+export const SENTINEL_ARROW_STUN_TICKS = 120;
+/** …half as long within 2 s of its last wake; a third in a row is shrugged off. */
+const STUN_CHAIN_WINDOW = 120;
+/** A hound growls this long before it leaps (the tell)… */
+export const HOUND_GROWL_TICKS = 30;
+/** …is in the air this long going up, and this long hopping back down. */
+const HOUND_LEAP_TICKS = 26;
+const HOUND_DROP_TICKS = 18;
 /** A crumbling ledge gives way this long after someone stands on it… */
 export const CRUMBLE_DELAY_TICKS = 30;
 /** …and grows back this long after it fell. */
@@ -228,8 +237,35 @@ export type SentinelState = {
   radius: number;
   alerted: boolean;
   distractedByGhost: boolean;
-  /** Ticks left asleep after eating a clone (still and harmless). */
+  /** Ticks left asleep after eating a clone or taking an arrow (still and harmless). */
   stunTicks: number;
+  /** Leap reach (0 for sentinels that keep to their lane). */
+  leapUp: number;
+  leapAcross: number;
+  /** The centre height of its lane, where it returns after a leap. */
+  laneY: number;
+  /** The platform it leapt onto, or '' while on its lane. */
+  perchId: string;
+  /** A leap in flight. */
+  leap: SentinelLeap | null;
+  /** Growl ticks left before it leaps onto `growlPerchId` (its tell). */
+  growlTicks: number;
+  growlPerchId: string;
+  /** When it last woke, and how many arrow stuns chained on that wake. */
+  wokeAt: number;
+  stunChain: number;
+};
+
+/** A fixed arc from one surface to another (deterministic, no physics). */
+export type SentinelLeap = {
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  perchId: string;
+  tick: number;
+  ticks: number;
+  height: number;
 };
 
 export type CrumbleState = {
@@ -475,6 +511,15 @@ export const createInitialSimulation = (
     alerted: false,
     distractedByGhost: false,
     stunTicks: 0,
+    leapUp: s.leap?.up ?? 0,
+    leapAcross: s.leap?.across ?? 0,
+    laneY: s.y,
+    perchId: '',
+    leap: null,
+    growlTicks: 0,
+    growlPerchId: '',
+    wokeAt: -1_000_000,
+    stunChain: 0,
   }));
 
   const activeSwitches: Record<string, boolean> = {};
@@ -1101,6 +1146,255 @@ export const LATCHED_TICKS = 1_000_000_000;
 /** An arrow this close to a rope cuts it. */
 const ROPE_HALF = 5;
 
+/** Lands a leap in flight at once (a stun mid-air drops it where it aimed). */
+const finishLeap = (sen: SentinelState): void => {
+  const leap = sen.leap;
+  if (!leap) return;
+  sen.x = leap.toX;
+  sen.y = leap.toY;
+  sen.perchId = leap.perchId;
+  sen.leap = null;
+  sen.vx = 0;
+};
+
+/**
+ * A stun arrow puts a sentinel or hound to sleep for 2 s. One landing within
+ * 2 s of its last wake lasts half as long; a third in that chain is shrugged
+ * off (it turns wary), so nothing can be stun-locked.
+ */
+const stunSentinelByArrow = (
+  state: SimulationState,
+  sen: SentinelState
+): void => {
+  sen.stunChain =
+    state.tick - sen.wokeAt <= STUN_CHAIN_WINDOW ? sen.stunChain + 1 : 0;
+  if (sen.stunChain >= 2) {
+    state.events.push(`sentinel-wary:${sen.id}`);
+    return;
+  }
+  finishLeap(sen);
+  sen.stunTicks =
+    sen.stunChain === 1
+      ? SENTINEL_ARROW_STUN_TICKS / 2
+      : SENTINEL_ARROW_STUN_TICKS;
+  sen.vx = 0;
+  sen.growlTicks = 0;
+  sen.alerted = false;
+  sen.distractedByGhost = false;
+  state.events.push(`sentinel-stunned:${sen.id}`);
+};
+
+const startLeap = (
+  sen: SentinelState,
+  toX: number,
+  toY: number,
+  perchId: string,
+  ticks: number
+): void => {
+  sen.leap = {
+    fromX: sen.x,
+    fromY: sen.y,
+    toX,
+    toY,
+    perchId,
+    tick: 0,
+    ticks,
+    height: toY < sen.y ? (sen.y - toY) * 0.5 + 26 : 14,
+  };
+};
+
+const stepLeap = (sen: SentinelState): void => {
+  const leap = sen.leap;
+  if (!leap) return;
+  leap.tick += 1;
+  const f = Math.min(1, leap.tick / leap.ticks);
+  sen.x = leap.fromX + (leap.toX - leap.fromX) * f;
+  sen.y =
+    leap.fromY + (leap.toY - leap.fromY) * f - leap.height * 4 * f * (1 - f);
+  sen.vx = (leap.toX - leap.fromX) / (leap.ticks * DT);
+  if (leap.tick >= leap.ticks) finishLeap(sen);
+};
+
+/** Where on a surface a hound may land: the surface inside its band. */
+const perchSpan = (
+  sen: SentinelState,
+  p: PlatformDef
+): { lo: number; hi: number } => ({
+  lo: Math.max(p.x + sen.radius, sen.minX),
+  hi: Math.min(p.x + p.width - sen.radius, sen.maxX),
+});
+
+/**
+ * Hounds (sentinels with a leap) follow you onto passes above their lane:
+ * seeing someone stand on a surface within reach, one growls for 0.5 s and
+ * leaps up; with nobody left up there it hops back down. Returns true when
+ * this took its move for the tick (in the air, growling, closing in or
+ * hopping down); false hands it to the ordinary chase and patrol.
+ */
+const stepHoundLeap = (
+  state: SimulationState,
+  sen: SentinelState,
+  perches: PlatformDef[]
+): boolean => {
+  if (sen.leap) {
+    stepLeap(sen);
+    sen.alerted = true;
+    return true;
+  }
+  const actors = [
+    ...state.ghosts.filter((g) => g.alive),
+    ...(state.player.alive ? [state.player] : []),
+  ];
+  const inBand = (a: ActorState): boolean => {
+    const cx = a.x + ACTOR_WIDTH / 2;
+    return cx >= sen.minX - 20 && cx <= sen.maxX + 20;
+  };
+  // Standing on the perch, or in the air just above it (a hop).
+  const upOn = (a: ActorState, perch: PlatformDef): boolean => {
+    if (!inBand(a)) return false;
+    if (a.onGround) return a.groundId === perch.id;
+    const cx = a.x + ACTOR_WIDTH / 2;
+    const bottom = a.y + ACTOR_HEIGHT;
+    return (
+      cx >= perch.x &&
+      cx <= perch.x + perch.width &&
+      bottom <= perch.y + 2 &&
+      bottom >= perch.y - 140
+    );
+  };
+
+  if (sen.perchId) {
+    const perch = perches.find((p) => p.id === sen.perchId);
+    if (perch && actors.some((a) => upOn(a, perch))) return false;
+    startLeap(sen, sen.x, sen.laneY, '', HOUND_DROP_TICKS);
+    stepLeap(sen);
+    return true;
+  }
+
+  if (sen.growlTicks > 0) {
+    const perch = perches.find((p) => p.id === sen.growlPerchId);
+    const target = perch && actors.find((a) => upOn(a, perch));
+    if (!perch || !target) {
+      sen.growlTicks = 0;
+      return false;
+    }
+    sen.vx = 0;
+    sen.alerted = true;
+    sen.growlTicks -= 1;
+    if (sen.growlTicks === 0) {
+      // It pounces where its target will be when it lands.
+      const { lo, hi } = perchSpan(sen, perch);
+      const aim =
+        target.x + ACTOR_WIDTH / 2 + target.vx * HOUND_LEAP_TICKS * DT;
+      const tx = Math.min(hi, Math.max(lo, aim));
+      startLeap(sen, tx, perch.y - sen.radius, perch.id, HOUND_LEAP_TICKS);
+      state.events.push(`hound-leap:${sen.id}`);
+    }
+    return true;
+  }
+
+  // Someone on its own lane comes first (the ordinary chase).
+  if (
+    actors.some(
+      (a) => Math.abs(a.y + ACTOR_HEIGHT / 2 - sen.laneY) < 42 && inBand(a)
+    )
+  ) {
+    return false;
+  }
+  const laneTop = sen.laneY + sen.radius;
+  for (const a of actors) {
+    if (!a.onGround || !inBand(a)) continue;
+    const perch = perches.find((p) => p.id === a.groundId);
+    if (!perch) continue;
+    const rise = laneTop - perch.y;
+    if (rise < 20 || rise > sen.leapUp) continue;
+    const { lo, hi } = perchSpan(sen, perch);
+    if (lo > hi) continue;
+    const tx = Math.min(hi, Math.max(lo, a.x + ACTOR_WIDTH / 2));
+    sen.alerted = true;
+    if (Math.abs(tx - sen.x) <= sen.leapAcross) {
+      sen.growlTicks = HOUND_GROWL_TICKS;
+      sen.growlPerchId = perch.id;
+      sen.vx = 0;
+      state.events.push(`hound-growl:${sen.id}`);
+    } else {
+      sen.vx = Math.sign(tx - sen.x) * sen.speed * 1.35;
+      sen.x = Math.min(sen.maxX, Math.max(sen.minX, sen.x + sen.vx * DT));
+    }
+    return true;
+  }
+  return false;
+};
+
+/**
+ * The ordinary sentinel move: chase a clone at its height (to eat it),
+ * charge you at its height, or patrol its band.
+ */
+const stepSentinelChase = (
+  state: SimulationState,
+  sen: SentinelState,
+  classic: boolean
+): void => {
+  // Check if any ghost is on the same height level to bait/distract the sentinel
+  let targetGhost: ActorState | null = null;
+  for (const ghost of state.ghosts) {
+    if (!ghost.alive) continue;
+    const ghostCenterY = ghost.y + ACTOR_HEIGHT / 2;
+    if (
+      Math.abs(ghostCenterY - sen.y) < 42 &&
+      ghost.x + ACTOR_WIDTH >= sen.minX - 20 &&
+      ghost.x <= sen.maxX + 20
+    ) {
+      targetGhost = ghost;
+      break;
+    }
+  }
+
+  if (targetGhost) {
+    sen.alerted = true;
+    sen.distractedByGhost = true;
+    const ghostCenterX = targetGhost.x + ACTOR_WIDTH / 2;
+    const diff = ghostCenterX - sen.x;
+    if (classic) {
+      if (Math.abs(diff) > sen.radius + 14) {
+        sen.vx = Math.sign(diff) * sen.speed * 1.25;
+        sen.x += sen.vx * DT;
+      } else {
+        sen.vx = 0;
+      }
+    } else {
+      const chase = sen.speed * 1.25;
+      if (Math.abs(diff) > chase * DT) {
+        sen.vx = Math.sign(diff) * chase;
+        sen.x += sen.vx * DT;
+      } else {
+        sen.vx = 0;
+        sen.x = ghostCenterX;
+      }
+    }
+  } else {
+    // Normal patrol or charge at player if player is on bridge
+    const playerCenterY = state.player.y + ACTOR_HEIGHT / 2;
+    const playerCenterX = state.player.x + ACTOR_WIDTH / 2;
+    if (
+      Math.abs(playerCenterY - sen.y) < 42 &&
+      playerCenterX >= sen.minX - 10 &&
+      playerCenterX <= sen.maxX + 10
+    ) {
+      sen.alerted = true;
+      sen.vx = Math.sign(playerCenterX - sen.x) * sen.speed * 1.35;
+    }
+    sen.x += sen.vx * DT;
+    if (sen.x <= sen.minX) {
+      sen.x = sen.minX;
+      sen.vx = sen.speed;
+    } else if (sen.x >= sen.maxX) {
+      sen.x = sen.maxX;
+      sen.vx = -sen.speed;
+    }
+  }
+};
+
 /**
  * Moves arrows fired by you and your clones in straight lines (level or
  * 45° up). They pass through clean clones and you; they stop at the first
@@ -1155,6 +1449,20 @@ const stepShots = (
           ? LATCHED_TICKS
           : target.ticks;
         state.events.push(`target-lit:${target.id}`);
+        done = true;
+        break;
+      }
+      // Stun arrows put awake sentinels and hounds to sleep.
+      const sleeper =
+        shot.kind === 'stun' && !level.classicClones
+          ? state.sentinels.find(
+              (sen) =>
+                sen.stunTicks === 0 &&
+                planarDistance(x - sen.x, y - sen.y) <= sen.radius
+            )
+          : undefined;
+      if (sleeper) {
+        stunSentinelByArrow(state, sleeper);
         done = true;
         break;
       }
@@ -1874,7 +2182,9 @@ export const stepSimulation = (
   }
 
   // Step Spiky Sentinels: they chase clones in their lane, eat the first one
-  // they catch and doze off (harmless) for a while.
+  // they catch and doze off (harmless) for a while. Hounds also leap onto
+  // passes above their lane (anything solid that isn't glass).
+  const perches = solidPlatforms.filter((p) => !p.solidFor);
   for (const sen of state.sentinels) {
     sen.alerted = false;
     sen.distractedByGhost = false;
@@ -1884,67 +2194,21 @@ export const stepSimulation = (
       sen.vx = 0;
       if (sen.stunTicks === 0) {
         sen.vx = -sen.speed;
+        sen.wokeAt = state.tick;
         state.events.push(`sentinel-woke:${sen.id}`);
       }
       continue;
     }
 
-    // Check if any ghost is on the same height level to bait/distract the sentinel
-    let targetGhost: ActorState | null = null;
-    for (const ghost of state.ghosts) {
-      if (!ghost.alive) continue;
-      const ghostCenterY = ghost.y + ACTOR_HEIGHT / 2;
-      if (
-        Math.abs(ghostCenterY - sen.y) < 42 &&
-        ghost.x + ACTOR_WIDTH >= sen.minX - 20 &&
-        ghost.x <= sen.maxX + 20
-      ) {
-        targetGhost = ghost;
-        break;
-      }
-    }
-
-    if (targetGhost) {
-      sen.alerted = true;
-      sen.distractedByGhost = true;
-      const ghostCenterX = targetGhost.x + ACTOR_WIDTH / 2;
-      const diff = ghostCenterX - sen.x;
-      if (classic) {
-        if (Math.abs(diff) > sen.radius + 14) {
-          sen.vx = Math.sign(diff) * sen.speed * 1.25;
-          sen.x += sen.vx * DT;
-        } else {
-          sen.vx = 0;
-        }
-      } else {
-        const chase = sen.speed * 1.25;
-        if (Math.abs(diff) > chase * DT) {
-          sen.vx = Math.sign(diff) * chase;
-          sen.x += sen.vx * DT;
-        } else {
-          sen.vx = 0;
-          sen.x = ghostCenterX;
-        }
-      }
-    } else {
-      // Normal patrol or charge at player if player is on bridge
-      const playerCenterY = state.player.y + ACTOR_HEIGHT / 2;
-      const playerCenterX = state.player.x + ACTOR_WIDTH / 2;
-      if (
-        Math.abs(playerCenterY - sen.y) < 42 &&
-        playerCenterX >= sen.minX - 10 &&
-        playerCenterX <= sen.maxX + 10
-      ) {
-        sen.alerted = true;
-        sen.vx = Math.sign(playerCenterX - sen.x) * sen.speed * 1.35;
-      }
-      sen.x += sen.vx * DT;
-      if (sen.x <= sen.minX) {
-        sen.x = sen.minX;
-        sen.vx = sen.speed;
-      } else if (sen.x >= sen.maxX) {
-        sen.x = sen.maxX;
-        sen.vx = -sen.speed;
+    const leapt =
+      !classic && sen.leapUp > 0 && stepHoundLeap(state, sen, perches);
+    if (!leapt) stepSentinelChase(state, sen, classic);
+    if (sen.perchId && !sen.leap) {
+      // Up on a perch it keeps to the part inside its band.
+      const perch = perches.find((p) => p.id === sen.perchId);
+      if (perch) {
+        const { lo, hi } = perchSpan(sen, perch);
+        sen.x = Math.min(hi, Math.max(lo, sen.x));
       }
     }
 
@@ -1975,7 +2239,15 @@ export const stepSimulation = (
     const pCenterY = state.player.y + ACTOR_HEIGHT / 2;
     const distToPlayer = planarDistance(pCenterX - sen.x, pCenterY - sen.y);
     if (distToPlayer < sen.radius + 12) {
-      failRun(state, 'sentinel', 'Crushed by the Clockwork Sentinel!');
+      const hound =
+        level.sentinels.find((d) => d.id === sen.id)?.look === 'gear-hound';
+      failRun(
+        state,
+        'sentinel',
+        hound
+          ? 'Caught by the gear hound!'
+          : 'Crushed by the Clockwork Sentinel!'
+      );
       return;
     }
   }
