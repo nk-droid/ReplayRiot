@@ -272,6 +272,11 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
       titles.add(level.title);
 
       const switchIds = new Set(level.switches.map((s) => s.id));
+      // A lit bullseye holds a door just like a pressed plate.
+      const controllerIds = new Set([
+        ...switchIds,
+        ...(level.targets ?? []).map((t) => t.id),
+      ]);
       for (const reqId of level.exit.requiredSwitchIds) {
         assert.ok(
           switchIds.has(reqId),
@@ -281,7 +286,7 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
       for (const plat of level.platforms) {
         if (plat.controlledBySwitchId) {
           assert.ok(
-            switchIds.has(plat.controlledBySwitchId),
+            controllerIds.has(plat.controlledBySwitchId),
             `${level.id}: platform ${plat.id} references missing switch ${plat.controlledBySwitchId}`
           );
         }
@@ -1028,5 +1033,109 @@ void describe('Stage 150 · The Last Echo', () => {
       'too early: the arrow passes through the echo before it stalls'
     );
     assert.equal(withFireAt(225), false, 'too late: the breath has closed');
+  });
+});
+
+void describe('Stage 131 · The Long Way Round', () => {
+  const level = getLevelById('rift-long-way-round');
+  const script = LEVEL_SOLUTIONS['rift-long-way-round'];
+  const simIn = (segment: number, runs: GhostRun[] = []): SimulationState => {
+    if (!level) throw new Error('missing stage 131');
+    return createInitialSimulation(level, runs, 'hooded-runner', { segment });
+  };
+  const run = (sim: SimulationState, inputs: number[]): string[] => {
+    const events: string[] = [];
+    for (const inp of inputs) {
+      if (sim.status !== 'running') break;
+      stepSimulation(sim, inp);
+      events.push(...sim.events);
+    }
+    return events;
+  };
+
+  void it('lets a fallen run stand on the echo glass while you fall through', () => {
+    if (!level || !script?.segments) throw new Error('missing script');
+    const seg = solveLevelWithScript(
+      level,
+      { clones: script.segments[0]!.clones.slice(0, 1), finalPlayer: [] },
+      0
+    );
+    const recording = simIn(0);
+    run(recording, seg.ghostRuns[0]!.inputs);
+    assert.equal(recording.status, 'failed', 'the live run falls through');
+    const replay = simIn(0, seg.ghostRuns);
+    run(replay, Array(260).fill(INPUT_NONE));
+    const echo = replay.ghosts[0]!;
+    assert.ok(echo.alive && echo.groundId === 'eg-1', 'the echo stands on it');
+  });
+
+  void it('clears all four segments and the server verifies them', () => {
+    if (!level) throw new Error('missing stage 131');
+    const solution = solveCampaignLevel(level);
+    assert.equal(solution.escaped, true, solution.failReason);
+    assert.equal(solution.segments?.length, 4);
+    const verified = verifySegmentedRun(level, solution.segments ?? []);
+    assert.equal(verified.escaped, true, verified.failReason);
+  });
+
+  void it('holds the shutter open for good once the latch is hit', () => {
+    if (!level) throw new Error('missing stage 131');
+    const solution = solveCampaignLevel(level);
+    const sim = simIn(0, solution.segments![0]!.ghostRuns);
+    const events = run(sim, solution.segments![0]!.winningInputs);
+    assert.ok(events.includes('target-lit:T1'));
+    assert.equal(sim.activeSwitches.T1, true);
+    run(sim, Array(400).fill(INPUT_NONE));
+    assert.equal(sim.targetsLit.T1! > 1000, true, 'a latch never runs out');
+  });
+
+  void it('needs the hot lane: the 4 s door shuts on a floor run', () => {
+    if (!level) throw new Error('missing stage 131');
+    const floor = solveLevelWithScript(
+      level,
+      {
+        clones: [],
+        finalPlayer: [
+          { kind: 'runTo', x: 2320 },
+          { kind: 'face', dir: 1 },
+          { kind: 'fire', up: true },
+          { kind: 'runTo', x: 3785, maxTicks: 400 },
+        ],
+      },
+      1
+    );
+    assert.equal(floor.escaped, false, 'too slow on the floor');
+    const lane = solveCampaignLevel(level).segments![1]!;
+    assert.equal(lane.ghostRuns.length, 0, 'the lane needs no echo');
+  });
+
+  void it('smothers the wake on the cut crate and weighs the heavy plate', () => {
+    if (!level) throw new Error('missing stage 131');
+    const part = solveCampaignLevel(level).segments![2]!;
+    const sim = simIn(2, part.ghostRuns);
+    const events = run(sim, part.winningInputs);
+    assert.ok(events.includes('crate-cut:cr-3'));
+    assert.ok(events.includes('rift-smothered:df-3'));
+    assert.equal(sim.ghosts[0]!.strain, 'none', 'the echo was never touched');
+    assert.equal(sim.switchLoad.HP3, 2, 'the echo and the crate');
+  });
+
+  void it('turns a clean echo feral when the wake touches it', () => {
+    const idle = simIn(2);
+    run(idle, Array(400).fill(INPUT_NONE));
+    const sim = simIn(2, [buildGhostRunFromState(idle, 'test', 1)]);
+    // Park the echo on the wake's rail.
+    sim.ghosts[0]!.x = 4600;
+    run(sim, Array(200).fill(INPUT_NONE));
+    assert.equal(sim.ghosts[0]!.strain, 'feral');
+  });
+
+  void it('carries a rider up the lift while its plate is held', () => {
+    if (!level) throw new Error('missing stage 131');
+    const part = solveCampaignLevel(level).segments![3]!;
+    const sim = simIn(3, part.ghostRuns);
+    const events = run(sim, part.winningInputs);
+    assert.ok(events.includes('lift-top:lift-4'));
+    assert.equal(sim.status, 'escaped');
   });
 });

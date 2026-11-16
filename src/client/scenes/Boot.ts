@@ -55,6 +55,12 @@ export class Boot extends Scene {
       'bg-sovereign-throne',
       'assets/backgrounds/sovereign-throne.jpg'
     );
+    // Stage 131: the lower deck of the Rift Bridge, and its gear hound.
+    this.load.image(
+      'bg-long-way-round',
+      'assets/backgrounds/the-long-way-round.jpg'
+    );
+    this.load.image('raw-gear-hound', 'assets/sprites/gear-hound-sheet.jpg');
     // Stage 150: the Hall of the Overwritten and the Undertime Sea.
     this.load.image(
       'bg-last-echo-hall',

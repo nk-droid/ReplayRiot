@@ -342,6 +342,107 @@ const executeWaypointActions = (
 
 /** Scripted solutions for campaign chambers, by chamber id. */
 export const LEVEL_SOLUTIONS: Record<string, LevelSolutionScript> = {
+  // Stage 131: four beacon segments along the lower deck, then home.
+  // 1: two failed runs fall onto the echo glass as steps; latch the shutter.
+  // 2: light the 4 s timer from the hot lane's start and run it hasted.
+  // 3: an echo cuts the rope (the crate smothers the wake) and pushes the
+  //    crate onto the heavy plate; you cross the catwalk over the sentinel.
+  // 4: an echo holds the lift plate; ride up and run home along the top.
+  'rift-long-way-round': {
+    clones: [],
+    finalPlayer: [],
+    segments: [
+      {
+        clones: [
+          {
+            roleLabel: 'Falls onto the echo glass: the first step',
+            actions: [
+              { kind: 'runTo', x: 680 },
+              { kind: 'jumpTo', x: 860, maxTicks: 200 },
+            ],
+          },
+          {
+            roleLabel: 'Falls from the first step: the second',
+            actions: [
+              { kind: 'wait', ticks: 50 },
+              { kind: 'runTo', x: 680 },
+              { kind: 'jumpTo', x: 860 },
+              { kind: 'jumpTo', x: 1020, maxTicks: 200 },
+            ],
+          },
+        ],
+        finalPlayer: [
+          { kind: 'runTo', x: 620 },
+          { kind: 'waitUntil', tick: 290 },
+          { kind: 'runTo', x: 680 },
+          { kind: 'jumpTo', x: 860 },
+          { kind: 'jumpTo', x: 1020 },
+          { kind: 'jumpTo', x: 1210 },
+          { kind: 'runTo', x: 1299 },
+          { kind: 'face', dir: 1 },
+          { kind: 'fire', up: true },
+          { kind: 'runTo', x: 1860, maxTicks: 300 },
+          { kind: 'wait', ticks: 30 },
+        ],
+      },
+      {
+        clones: [],
+        finalPlayer: [
+          { kind: 'runTo', x: 2380 },
+          { kind: 'jumpTo', x: 2414 },
+          { kind: 'face', dir: 1 },
+          { kind: 'fire', up: true },
+          { kind: 'runTo', x: 3785, maxTicks: 400 },
+          { kind: 'wait', ticks: 30 },
+        ],
+      },
+      {
+        clones: [
+          {
+            roleLabel:
+              'Cuts the rope, then pushes the crate onto the heavy plate',
+            actions: [
+              { kind: 'jumpTo', x: 3940 },
+              { kind: 'runTo', x: 4390 },
+              { kind: 'runTo', x: 4520, maxTicks: 80 },
+              { kind: 'face', dir: 1 },
+              { kind: 'fire', up: true },
+              { kind: 'waitUntil', tick: 290 },
+              { kind: 'runTo', x: 4864, maxTicks: 200 },
+              { kind: 'wait', ticks: 20 },
+            ],
+          },
+        ],
+        finalPlayer: [
+          { kind: 'jumpTo', x: 3940 },
+          { kind: 'runTo', x: 4390 },
+          { kind: 'waitUntil', tick: 340 },
+          { kind: 'runTo', x: 4780, maxTicks: 160 },
+          { kind: 'jumpTo', x: 5030 },
+          { kind: 'runTo', x: 5705, maxTicks: 300 },
+          { kind: 'wait', ticks: 30 },
+        ],
+      },
+      {
+        clones: [
+          {
+            roleLabel: 'Holds the lift plate',
+            actions: [
+              { kind: 'wait', ticks: 110 },
+              { kind: 'runTo', x: 7440, maxTicks: 600 },
+              { kind: 'wait', ticks: 20 },
+            ],
+          },
+        ],
+        finalPlayer: [
+          { kind: 'runTo', x: 7600, maxTicks: 600 },
+          { kind: 'waitUntil', tick: 765 },
+          { kind: 'runTo', x: 120, maxTicks: 1400 },
+          { kind: 'wait', ticks: 30 },
+        ],
+      },
+    ],
+  },
   // Stage 150: three phases, each its own committed run.
   // I: two echoes bait the Grasp and slip away, so it crushes their
   //    counterfeits; you shoot from the left ledge, sprint under the colossus

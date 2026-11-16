@@ -401,6 +401,22 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'The Undertow',
     body: 'It corrupts your newest clean echo with the strain on its wheel. Purify one inside a palm’s grip to burn the hand.',
   },
+  'echo-glass': {
+    title: 'Echo glass',
+    body: 'It holds your echoes, not you. A run that falls into the gap comes back standing on it: a step.',
+  },
+  'haste-field': {
+    title: 'Haste fields',
+    body: 'Anyone running inside one runs faster. Race a timer along it.',
+  },
+  'rift-wake': {
+    title: 'Rift wakes',
+    body: 'A carriage of static drifting on a rail corrupts clean echoes it touches. A crate on its rail stops it for good.',
+  },
+  lift: {
+    title: 'Lifts',
+    body: 'A lift rises while its plate is held and sinks when it is released. Leave an echo on the plate.',
+  },
   'purifying-echo': {
     title: 'The purifying echo',
     body: 'One echo, clean, at the core during a breath. A stall is a pause button: purify it to resume late.',
@@ -469,6 +485,8 @@ export class GameUI {
   private clonePillsEl: HTMLElement;
   private timerEl: HTMLElement;
   private bossBarEl: HTMLElement;
+  /** Beacon stages: segment progress in the bar's centre slot. */
+  private segmentBarEl!: HTMLElement;
   private bossBarFor: string | null = null;
   private bossBarState = '';
   private muteBtnEl: HTMLButtonElement;
@@ -604,6 +622,9 @@ export class GameUI {
     this.bossBarEl = document.createElement('div');
     this.bossBarEl.className = 'rr-boss-bar hidden';
     topBar.appendChild(this.bossBarEl);
+    this.segmentBarEl = document.createElement('div');
+    this.segmentBarEl.className = 'rr-segment-bar hidden';
+    topBar.appendChild(this.segmentBarEl);
 
     topBar.appendChild(rightGroup);
     this.root.appendChild(topBar);
@@ -859,6 +880,27 @@ export class GameUI {
     this.refreshCoach();
     const boss = lvl.boss?.boss;
     this.bossBarEl.classList.toggle('hidden', !boss || editing);
+    // Beacon stages: which segment you're on, beacons behind you lit.
+    const segs = !boss && lvl.segments ? lvl.segments : null;
+    this.segmentBarEl.classList.toggle('hidden', !segs || editing);
+    if (segs) {
+      const at = gameController.isWatchingReplay
+        ? segs.length - 1
+        : gameController.currentSegment;
+      const html = `
+        <span class="rr-segment-dots">${segs
+          .map(
+            (_, i) =>
+              `<i class="${i < at ? 'done' : i === at ? 'now' : ''}"></i>`
+          )
+          .join('')}</span>
+        <strong>${escapeHtml(segs[at]?.title ?? `Segment ${at + 1}`)}</strong>
+        <span class="rr-segment-count">${at + 1}/${segs.length}</span>`;
+      if (this.segmentBarEl.dataset.html !== html) {
+        this.segmentBarEl.innerHTML = html;
+        this.segmentBarEl.dataset.html = html;
+      }
+    }
     if (boss && this.bossBarFor !== lvl.id) {
       this.bossBarFor = lvl.id;
       this.bossBarState = '';
@@ -1108,16 +1150,33 @@ export class GameUI {
     // The boss performs its own entrance on stage, so the card sits in the
     // lower third and slams in on its roar. Multi-phase bosses reuse the
     // card to announce each phase.
+    this.showTitleCard(
+      {
+        kicker: card?.kicker ?? 'Boss',
+        title: card?.title ?? boss.name,
+        epithet: card?.epithet ?? boss.epithet,
+        power: card?.power ?? boss.powerText,
+      },
+      SVG_ICONS.skull
+    );
+  }
+
+  /** A lower-third title card (boss entrances, phases and segments). */
+  public showTitleCard(
+    card: { kicker: string; title: string; epithet: string; power: string },
+    icon: string = SVG_ICONS.bolt,
+    tone: 'boss' | 'segment' = 'boss'
+  ): void {
     this.root.querySelector('.rr-boss-intro')?.remove();
     const intro = document.createElement('div');
-    intro.className = 'rr-boss-intro';
+    intro.className = `rr-boss-intro ${tone === 'segment' ? 'segment' : ''}`;
     intro.innerHTML = `
       <div class="rr-boss-intro-band">
         <div class="rr-boss-intro-text">
-          <span class="rr-boss-intro-kicker">${SVG_ICONS.skull}${escapeHtml(card?.kicker ?? 'Boss')}</span>
-          <h2>${escapeHtml(card?.title ?? boss.name)}</h2>
-          <p class="rr-boss-intro-epithet">${escapeHtml(card?.epithet ?? boss.epithet)}</p>
-          <p class="rr-boss-intro-power">${escapeHtml(card?.power ?? boss.powerText)}</p>
+          <span class="rr-boss-intro-kicker">${icon}${escapeHtml(card.kicker)}</span>
+          <h2>${escapeHtml(card.title)}</h2>
+          <p class="rr-boss-intro-epithet">${escapeHtml(card.epithet)}</p>
+          <p class="rr-boss-intro-power">${escapeHtml(card.power)}</p>
         </div>
       </div>`;
     this.root.appendChild(intro);
@@ -1470,7 +1529,8 @@ export class GameUI {
       )
       .join('');
 
-    const relicInfo = RELIC_META[victory.level.rewardRelicId];
+    const relicId = victory.level.rewardRelicId;
+    const relicInfo = relicId ? RELIC_META[relicId] : null;
     // Reward skins (stage 150's Crowned Sovereign) are announced here too.
     const newSkin = victory.newlyUnlockedSkin
       ? SKIN_META.find((sk) => sk.id === victory.newlyUnlockedSkin)
@@ -1523,11 +1583,15 @@ export class GameUI {
           <strong>+${victory.fragmentEarned}</strong>
           <small>Map Piece</small>
         </div>
-        <div class="rr-reward-item highlight">
-          <img src="${relicPreviewDataUrls[victory.level.rewardRelicId] ?? 'assets/ui/relic-hourglass.png'}" alt="${relicInfo.name}" class="rr-relic-thumb" />
+        ${
+          relicId && relicInfo
+            ? `<div class="rr-reward-item highlight">
+          <img src="${relicPreviewDataUrls[relicId] ?? 'assets/ui/relic-hourglass.png'}" alt="${relicInfo.name}" class="rr-relic-thumb" />
           <strong>${relicInfo.name}</strong>
           <small>${victory.newlyUnlockedRelic ? 'New Relic!' : 'Relic Synced'}</small>
-        </div>
+        </div>`
+            : ''
+        }
         ${newSkin ? `<div class="rr-reward-item highlight">${skinPreviewDataUrls[newSkin.id] ? `<img src="${skinPreviewDataUrls[newSkin.id]}" alt="${newSkin.name}" class="rr-relic-thumb" />` : ''}<strong>${newSkin.name}</strong><small>New Skin!</small></div>` : ''}
       </div>
     `;

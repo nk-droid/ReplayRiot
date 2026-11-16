@@ -23,6 +23,15 @@ import {
   type LastEchoState,
 } from './lastEcho';
 import {
+  createLiftStates,
+  createRiftStates,
+  hastedSpeed,
+  liftPlatforms,
+  stepLifts,
+  stepRifts,
+  type RiftState,
+} from './fields';
+import {
   levelHeight,
   levelWidth,
   segmentMaxClones,
@@ -204,6 +213,8 @@ export type CrateState = {
   y: number;
   vy: number;
   size: number;
+  /** Still hanging on its rope (no gravity until an arrow cuts it). */
+  hung?: boolean;
 };
 
 export type SentinelState = {
@@ -276,6 +287,10 @@ export type SimulationState = {
   /** Which phase of a multi-phase chamber this run plays (0 otherwise). */
   segment: number;
   lastEcho: LastEchoState | null;
+  /** Drifting rift wakes, by id. */
+  rifts: Record<string, RiftState>;
+  /** Each lift's deck height, by id. */
+  lifts: Record<string, number>;
   recordedInputs: InputBitmask[];
   recordedKeyframes: GhostKeyframe[];
   activeSwitches: Record<string, boolean>;
@@ -445,6 +460,7 @@ export const createInitialSimulation = (
     y: c.y,
     vy: 0,
     size: c.size,
+    ...(c.hangFrom ? { hung: true } : {}),
   }));
 
   const sentinels: SentinelState[] = level.sentinels.map((s) => ({
@@ -505,6 +521,8 @@ export const createInitialSimulation = (
     targetsLit,
     segment,
     lastEcho,
+    rifts: createRiftStates(level),
+    lifts: createLiftStates(level),
     recordedInputs: [],
     recordedKeyframes: [{ tick: 0, x: spawn.x, y: spawn.y }],
     activeSwitches,
@@ -1078,6 +1096,10 @@ const ACTOR_BOX = { actorWidth: ACTOR_WIDTH, actorHeight: ACTOR_HEIGHT };
 const BELL_HIT_RADIUS = 20;
 const TARGET_HALF = 20;
 const SHOT_SUBSTEPS = 5;
+/** A latch bullseye stays lit for the rest of the run. */
+export const LATCHED_TICKS = 1_000_000_000;
+/** An arrow this close to a rope cuts it. */
+const ROPE_HALF = 5;
 
 /**
  * Moves arrows fired by you and your clones in straight lines (level or
@@ -1103,6 +1125,17 @@ const stepShots = (
         done = true;
         break;
       }
+      // An arrow through a crate's rope cuts it (and flies on).
+      for (const crate of state.crates) {
+        if (!crate.hung) continue;
+        const anchor = level.crates.find((c) => c.id === crate.id)?.hangFrom;
+        if (!anchor) continue;
+        const ropeX = crate.x + crate.size / 2;
+        if (Math.abs(x - ropeX) <= ROPE_HALF && y >= anchor.y && y <= crate.y) {
+          crate.hung = false;
+          state.events.push(`crate-cut:${crate.id}`);
+        }
+      }
       const bell = (level.bells ?? []).find((b) => {
         const dx = x - b.x;
         const dy = y - b.y;
@@ -1118,7 +1151,9 @@ const stepShots = (
           Math.abs(x - t.x) <= TARGET_HALF && Math.abs(y - t.y) <= TARGET_HALF
       );
       if (target) {
-        state.targetsLit[target.id] = target.ticks;
+        state.targetsLit[target.id] = target.latch
+          ? LATCHED_TICKS
+          : target.ticks;
         state.events.push(`target-lit:${target.id}`);
         done = true;
         break;
@@ -1226,7 +1261,7 @@ const stepLampsAndTargets = (state: SimulationState): void => {
   }
   for (const id of Object.keys(state.targetsLit)) {
     const left = state.targetsLit[id] ?? 0;
-    if (left > 0) {
+    if (left > 0 && left !== LATCHED_TICKS) {
       state.targetsLit[id] = left - 1;
       if (left === 1) state.events.push(`target-out:${id}`);
     }
@@ -1379,6 +1414,7 @@ const dynamicPlatforms = (state: SimulationState): PlatformDef[] => {
       out.push(drawbridgeDeck(db));
     }
   }
+  out.push(...liftPlatforms(state));
   return out;
 };
 
@@ -1621,14 +1657,21 @@ export const stepSimulation = (
 
   const worldWidth = levelWidth(level);
 
-  // Determine currently solid platforms (plus stuck-arrow steps and fallen
-  // drawbridges)
+  // Lifts move first, carrying whoever stands on them.
+  stepLifts(state);
+
+  // Determine currently solid platforms (plus stuck-arrow steps, fallen
+  // drawbridges and lifts). Glass holds only some bodies: echo glass only
+  // clones, now glass only you; crates fall through both.
   const solidPlatforms = [
     ...level.platforms.filter((p) =>
       isPlatformSolid(p, state.activeSwitches, state.crumbles)
     ),
     ...dynamicPlatforms(state),
   ];
+  const echoPlatforms = solidPlatforms.filter((p) => p.solidFor !== 'runner');
+  const runnerPlatforms = solidPlatforms.filter((p) => p.solidFor !== 'echoes');
+  const cratePlatforms = solidPlatforms.filter((p) => !p.solidFor);
 
   state.player.prevX = state.player.x;
   for (const ghost of state.ghosts) ghost.prevX = ghost.x;
@@ -1649,15 +1692,21 @@ export const stepSimulation = (
         if (ghost.strain !== 'none') ghost.strainTicks += 1;
         continue;
       }
-      const ghostInput = ghostInputFor(state, i, solidPlatforms);
+      const ghostInput = ghostInputFor(state, i, echoPlatforms);
       stepActorPhysics(
         ghost,
         ghostInput,
-        solidPlatforms,
+        echoPlatforms,
         state.crates,
         bodiesUnder(state, ghost),
         worldWidth,
-        ghost.strain === 'feral' ? FERAL_SPEED : MOVE_SPEED
+        hastedSpeed(
+          level,
+          ghost,
+          ghost.strain === 'feral' ? FERAL_SPEED : MOVE_SPEED,
+          ACTOR_WIDTH,
+          ACTOR_HEIGHT
+        )
       );
       if (ghost.strain !== 'feral') stepBow(state, ghost, ghostInput);
       if (ghost.strain === 'none' || ghost.strain === 'mirror') {
@@ -1673,7 +1722,7 @@ export const stepSimulation = (
   // Statues drop onto whatever is below them.
   for (const ghost of state.ghosts) {
     if (ghost.fate === 'petrified') {
-      settleStatue(ghost, solidPlatforms, levelHeight(level));
+      settleStatue(ghost, echoPlatforms, levelHeight(level));
     }
   }
 
@@ -1681,19 +1730,21 @@ export const stepSimulation = (
   stepActorPhysics(
     state.player,
     playerInput,
-    solidPlatforms,
+    runnerPlatforms,
     state.crates,
     bodiesUnder(state, state.player),
-    worldWidth
+    worldWidth,
+    hastedSpeed(level, state.player, MOVE_SPEED, ACTOR_WIDTH, ACTOR_HEIGHT)
   );
   stepBow(state, state.player, playerInput);
 
-  // Step crates gravity
+  // Step crates gravity (a crate on a rope hangs until the rope is cut)
   for (const crate of state.crates) {
+    if (crate.hung) continue;
     const prevCrateBottom = crate.y + crate.size;
     crate.vy = Math.min(crate.vy + GRAVITY * DT, MAX_FALL_SPEED);
     crate.y += crate.vy * DT;
-    for (const plat of solidPlatforms) {
+    for (const plat of cratePlatforms) {
       if (
         crate.x + crate.size > plat.x &&
         crate.x < plat.x + plat.width &&
@@ -1969,6 +2020,19 @@ export const stepSimulation = (
   }
 
   stepLampsAndTargets(state);
+  // A lit bullseye holds its id like a pressed plate (doors wired to it).
+  for (const t of level.targets ?? []) {
+    state.activeSwitches[t.id] = (state.targetsLit[t.id] ?? 0) > 0;
+  }
+
+  // Rift wakes drift, corrupt clean echoes they touch, and smother on crates.
+  stepRifts(
+    state,
+    state.crates,
+    (i, strain) => fractureClone(state, i, strain),
+    ACTOR_WIDTH,
+    ACTOR_HEIGHT
+  );
 
   // Stage 150: the Last Echo takes its turn once every body has moved.
   if (state.lastEcho) {
@@ -2036,6 +2100,21 @@ export const stepSimulation = (
       Math.abs(pBottom - level.exit.y) <= 36
     ) {
       state.status = 'escaped';
+      state.events.push('level-escaped');
+    }
+  }
+
+  // Beacon stages: reaching this segment's beacon commits it.
+  const beacon = level.segments?.[state.segment]?.beacon;
+  if (beacon && state.status === 'running' && state.player.alive) {
+    const pCenterX = state.player.x + ACTOR_WIDTH / 2;
+    const pBottom = state.player.y + ACTOR_HEIGHT;
+    if (
+      Math.abs(pCenterX - beacon.x) <= 24 &&
+      Math.abs(pBottom - beacon.y) <= 40
+    ) {
+      state.status = 'escaped';
+      state.events.push(`beacon-lit:${state.segment}`);
       state.events.push('level-escaped');
     }
   }

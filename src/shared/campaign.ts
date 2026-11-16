@@ -249,8 +249,220 @@ export const THE_LAST_ECHO_CHAMBER: LevelDef = {
   ],
 };
 
+/** Glass that holds only some bodies (`PlatformDef.solidFor`). */
+const glass = (
+  id: string,
+  x: number,
+  y: number,
+  width: number,
+  holds: 'echoes' | 'runner'
+): PlatformDef => ({
+  id,
+  x,
+  y,
+  width,
+  height: 20,
+  style: 'ledge',
+  solidFor: holds,
+});
+
+/** A floor-to-ceiling gate on the lower deck, open while `switchId` holds. */
+const deckGate = (id: string, x: number, switchId: string): PlatformDef => ({
+  id,
+  x,
+  y: 160,
+  width: 40,
+  height: 260,
+  style: 'bridge',
+  controlledBySwitchId: switchId,
+  behavior: 'retract',
+});
+
+/**
+ * Stage 131 · The Long Way Round. The exit glows right above the spawn on
+ * the sealed upper deck; the only way up is a lift eight screens east. Four
+ * beacon segments along the lower deck (echo glass, a hasted stair against
+ * a 4 s door, a wake yard with a sentinel and a rope-hung crate, the lift),
+ * then one long hasted run home along the top.
+ */
+export const THE_LONG_WAY_ROUND: LevelDef = {
+  id: 'rift-long-way-round',
+  dayLabel: 'Lv 131 • Rift Bridge',
+  title: 'The Long Way Round',
+  subtitle: 'The exit is right above you. The only way up is at the far end.',
+  bgKey: 'bg-long-way-round',
+  bgAssetUrl: 'assets/backgrounds/the-long-way-round.jpg',
+  width: 7680,
+  maxClones: 2,
+  parAttempts: 12,
+  parTimeMs: 75000,
+  parMoves: 120,
+  teaches: ['echo-glass', 'haste-field', 'rift-wake', 'lift'],
+  spawn: spawnOn(60, 420),
+  segments: [
+    {
+      id: 'glass-toll',
+      title: 'The Glass Toll',
+      spawn: spawnOn(60, 420),
+      maxClones: 2,
+      beacon: { x: 1860, y: 420 },
+    },
+    {
+      id: 'hot-stair',
+      title: 'The Hot Stair',
+      spawn: spawnOn(1860, 420),
+      maxClones: 2,
+      beacon: { x: 3780, y: 420 },
+    },
+    {
+      id: 'wake-yard',
+      title: 'The Wake Yard',
+      spawn: spawnOn(3780, 420),
+      maxClones: 2,
+      beacon: { x: 5700, y: 420 },
+    },
+    {
+      id: 'long-way-round',
+      title: 'The Long Way Round',
+      spawn: spawnOn(5700, 420),
+      maxClones: 2,
+    },
+  ],
+  quiver: { stun: 5, resonance: 2 },
+  platforms: [
+    // The upper deck (the sealed processional) is the lower deck's ceiling.
+    // Its three skylights are now glass: they hold you, not your echoes.
+    block('up-1', 0, 140, 1400, 20),
+    glass('sky-1', 1400, 140, 160, 'runner'),
+    block('up-2', 1560, 140, 1640, 20),
+    glass('sky-2', 3200, 140, 160, 'runner'),
+    block('up-3', 3360, 140, 1640, 20),
+    glass('sky-3', 5000, 140, 160, 'runner'),
+    block('up-4', 5160, 140, 2400, 20),
+    block('wall-e', 7640, 0, 40, 540),
+    // Segment 1 · The Glass Toll: a bottomless gap spanned by echo glass.
+    block('lw-1a', 0, 420, 700),
+    glass('eg-1', 700, 420, 480, 'echoes'),
+    block('lw-1b', 1180, 420, 740),
+    deckGate('sh-1', 1600, 'T1'),
+    // Segment 2 · The Hot Stair: a hasted lane above the floor, a 4 s door.
+    block('lw-2', 1920, 420, 1920),
+    ledge('lane-2', 2400, 340, 860),
+    deckGate('d-2', 3500, 'T2'),
+    // Segment 3 · The Wake Yard: a catwalk over the sentinel's lane.
+    block('lw-3', 3840, 420, 1920),
+    ledge('cat-3', 3880, 330, 520),
+    deckGate('g-3', 5600, 'HP3'),
+    // Segment 4: the lift plate and the shaft up to the processional.
+    block('lw-4', 5760, 420, 1800),
+  ],
+  switches: [
+    {
+      id: 'HP3',
+      x: 4840,
+      y: 420,
+      width: 120,
+      color: 'magenta',
+      label: 'Heavy plate',
+      weight: 2,
+      wirePoints: [
+        { x: 4960, y: 436 },
+        { x: 5620, y: 436 },
+      ],
+    },
+    {
+      id: 'PL',
+      x: 7400,
+      y: 420,
+      width: 80,
+      color: 'amber',
+      label: 'Lift plate',
+      wirePoints: [
+        { x: 7480, y: 436 },
+        { x: 7560, y: 436 },
+      ],
+    },
+  ],
+  lasers: [],
+  spikes: [],
+  crates: [
+    { id: 'cr-3', x: 4700, y: 240, size: 40, hangFrom: { x: 4720, y: 160 } },
+  ],
+  sentinels: [
+    {
+      id: 'hd-3',
+      look: 'gear-hound',
+      x: 4100,
+      y: 398,
+      minX: 3920,
+      maxX: 4300,
+      speed: 140,
+      radius: 22,
+    },
+  ],
+  key: null,
+  targets: [
+    { id: 'T1', x: 1500, y: 200, ticks: 0, latch: true },
+    { id: 'T2', x: 2560, y: 180, ticks: 240 },
+  ],
+  hasteFields: [
+    { id: 'hf-2', x: 2400, y: 220, width: 860, height: 120 },
+    { id: 'hf-up', x: 400, y: 40, width: 7120, height: 100, boost: 2 },
+  ],
+  rifts: [
+    {
+      id: 'df-2',
+      strain: 'stall',
+      y: 280,
+      width: 160,
+      height: 140,
+      fromX: 2180,
+      toX: 2420,
+      speed: 120,
+      dwellTicks: 30,
+    },
+    {
+      id: 'df-3',
+      strain: 'feral',
+      y: 260,
+      width: 160,
+      height: 160,
+      fromX: 4480,
+      toX: 4880,
+      speed: 120,
+      dwellTicks: 30,
+    },
+  ],
+  lifts: [
+    {
+      id: 'lift-4',
+      x: 7560,
+      width: 80,
+      bottomY: 420,
+      topY: 140,
+      speed: 80,
+      switchId: 'PL',
+    },
+  ],
+  exit: {
+    x: 120,
+    y: 140,
+    width: 68,
+    height: 86,
+    requiredSwitchIds: [],
+    requiresKey: false,
+  },
+  hints: [
+    'Echo glass holds echoes, not you: a run that falls into the gap becomes a step.',
+    'The hot lane hastes you. Light the timer from its start and run.',
+    'Cut the rope over the rail: a crate stops the wake. Then two bodies on the heavy plate.',
+    'An echo holds the lift plate. Ride up and run home along the top.',
+  ],
+};
+
 /** The campaign, in play order. */
 export const CAMPAIGN_CHAMBERS: LevelDef[] = [
   CELESTIAL_OBSERVATORY,
+  THE_LONG_WAY_ROUND,
   THE_LAST_ECHO_CHAMBER,
 ];

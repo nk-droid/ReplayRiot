@@ -779,7 +779,7 @@ export class GameController {
       stars,
       inkEarned: 50,
       fragmentEarned: 1,
-      newlyUnlockedRelic: this.currentLevel.rewardRelicId,
+      newlyUnlockedRelic: this.currentLevel.rewardRelicId ?? null,
       newlyUnlockedSkin: this.currentLevel.rewardSkinId ?? null,
       ghostRuns: [...this.ghostRuns],
       winningInputs,

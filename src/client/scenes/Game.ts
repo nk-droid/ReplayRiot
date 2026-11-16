@@ -60,6 +60,8 @@ import {
 import { soundManager } from '../audio/SoundManager';
 import { BossStage } from './BossStage';
 import { LastEchoStage } from './LastEchoStage';
+import { WorldExtras } from './WorldExtras';
+import { bossFrameMeta } from '../assets/AssetGenerator';
 import {
   CORE,
   LAST_ECHO_PHASE_NAMES,
@@ -183,6 +185,8 @@ const levelGuardTop = (level: LevelDef, segment = 0): number => {
 };
 
 const RELAY_TINT = 0xffd166;
+/** A gear hound stands this tall (world px; about its sheet's native size). */
+const HOUND_HEIGHT = 70;
 /** Clones turned to stone by spikes. */
 const STONE_TINT = 0x8f8a9e;
 const CRUMBLE_COLOR = 0xffa45c;
@@ -282,6 +286,8 @@ export class Game extends Scene {
   private bossStage: BossStage | null = null;
   /** Stage 150: hourglass, hands, core, counterfeits, shade, arrows… */
   private lastEchoStage: LastEchoStage | null = null;
+  /** Glass, haste fields, rift wakes, bullseyes, ropes, lifts, beacons. */
+  private worldExtras: WorldExtras | null = null;
   /** The boss title card plays once per visit to a boss chamber (and once per phase). */
   private bossIntroShownFor: string | null = null;
   private bossIntroUntil = 0;
@@ -582,6 +588,10 @@ export class Game extends Scene {
       this.lastEchoStage.destroy();
       this.lastEchoStage = null;
     }
+    if (this.worldExtras) {
+      this.worldExtras.destroy();
+      this.worldExtras = null;
+    }
 
     for (const img of this.panelSprites) img.destroy();
     this.panelSprites = [];
@@ -659,6 +669,8 @@ export class Game extends Scene {
       if (band && (plat.y >= band.bottom || plat.y + plat.height <= band.top)) {
         continue;
       }
+      // Echo glass and now glass are drawn by WorldExtras.
+      if (plat.solidFor) continue;
       if (plat.style === 'bridge') {
         const isHorizontal = plat.width >= plat.height;
         const texKey = getOrCreatePlatformTexture(
@@ -803,12 +815,26 @@ export class Game extends Scene {
       .setDepth(20);
 
     // 9. Create Painted Spiky Sentinel Sprites (depth 18)
-    this.sentinelSprites = this.sim.sentinels.map((s) =>
-      this.add
+    this.sentinelSprites = this.sim.sentinels.map((s, i) => {
+      const def = level.sentinels[i];
+      const hound = bossFrameMeta['gear-hound'];
+      if (
+        def?.look === 'gear-hound' &&
+        hound &&
+        this.textures.exists('hound-f0')
+      ) {
+        // A chained gear hound: walk, growl and nap frames from its sheet.
+        return this.add
+          .image(s.x, s.y + s.radius, 'hound-f0')
+          .setOrigin(0.5, hound.baseline / hound.height)
+          .setScale(HOUND_HEIGHT / Math.max(1, hound.figureHeight))
+          .setDepth(18);
+      }
+      return this.add
         .image(s.x, s.y, 'prop-sentinel')
         .setDisplaySize(56, 56)
-        .setDepth(18)
-    );
+        .setDepth(18);
+    });
 
     // 10. Create Golden Key Sprite (depth 18)
     if (this.sim.level.key) {
@@ -834,6 +860,16 @@ export class Game extends Scene {
         this.bossStage.awaitEntrance();
       }
     }
+
+    const hasMachines =
+      level.platforms.some((p) => p.solidFor) ||
+      Boolean(level.hasteFields?.length) ||
+      Boolean(level.rifts?.length) ||
+      Boolean(level.lifts?.length) ||
+      level.crates.some((c) => c.hangFrom) ||
+      Boolean(level.segments?.some((sg) => sg.beacon)) ||
+      (!level.lastEcho && Boolean(level.targets?.length));
+    if (hasMachines) this.worldExtras = new WorldExtras(this, level);
 
     if (level.lastEcho) {
       this.lastEchoStage = new LastEchoStage(
@@ -1156,6 +1192,7 @@ export class Game extends Scene {
         for (const ev of this.sim.events) {
           this.showWorldEvent(ev);
           this.lastEchoStage?.onEvent(ev, this.sim);
+          this.worldExtras?.onEvent(ev, this.sim);
           this.focusLastEchoAction(ev);
           if (ev.startsWith('seal-broken:')) {
             this.bossStage?.sealBroken('', this.sim.level);
@@ -1866,7 +1903,23 @@ export class Game extends Scene {
     for (let i = 0; i < this.sim.sentinels.length; i += 1) {
       const sen = this.sim.sentinels[i]!;
       const sp = this.sentinelSprites[i];
-      if (sp) {
+      if (sp && sp.texture.key.startsWith('hound-f')) {
+        // Walk while patrolling, growl when it has seen you, nap after a meal.
+        const asleep = sen.stunTicks > 0;
+        const step = Math.floor(this.sim.tick / 8) % 4;
+        const frame = asleep
+          ? 15
+          : sen.alerted
+            ? 8 + step
+            : Math.abs(sen.vx) > 1
+              ? 4 + step
+              : step;
+        const key = `hound-f${frame}`;
+        if (sp.texture.key !== key && this.textures.exists(key))
+          sp.setTexture(key);
+        sp.setPosition(sen.x, sen.y + sen.radius);
+        if (Math.abs(sen.vx) > 1) sp.setFlipX(sen.vx < 0);
+      } else if (sp) {
         sp.setPosition(sen.x, sen.y);
         sp.setFlipX(sen.vx > 0);
 
@@ -1993,6 +2046,7 @@ export class Game extends Scene {
             : { alpha: 1, tint: null },
       this.viewRect
     );
+    this.worldExtras?.update(this.sim, dtSec, this.viewRect);
     this.lastEchoStage?.update(
       this.sim,
       dtSec,
@@ -3247,7 +3301,7 @@ export class Game extends Scene {
   private maybeShowBossIntro(): void {
     const boss = this.sim.level.boss;
     if (!boss) {
-      this.bossIntroShownFor = null;
+      this.maybeShowSegmentCard();
       return;
     }
     if (gameController.isWatchingReplay || gameController.mode !== 'play') {
@@ -3324,6 +3378,40 @@ export class Game extends Scene {
     });
   }
 
+  /** Beacon stages open each segment with a short title card. */
+  private maybeShowSegmentCard(): void {
+    const level = this.sim.level;
+    const segs = level.segments;
+    if (!segs) {
+      this.bossIntroShownFor = null;
+      return;
+    }
+    if (
+      gameController.isWatchingReplay ||
+      gameController.mode !== 'play' ||
+      gameController.pausedForModal ||
+      this.bossIntroShownFor === this.introKey()
+    ) {
+      return;
+    }
+    this.bossIntroShownFor = this.introKey();
+    const seg = this.sim.segment;
+    this.bossIntroUntil = performance.now() + 1900;
+    sharedGameUiInstance?.showTitleCard(
+      {
+        kicker:
+          seg === segs.length - 1
+            ? 'Last stretch'
+            : `Segment ${seg + 1} of ${segs.length}`,
+        title: segs[seg]?.title ?? level.title,
+        epithet: level.title,
+        power: level.hints[seg] ?? level.subtitle,
+      },
+      undefined,
+      'segment'
+    );
+  }
+
   /** Which title card has been shown: per chamber, and per phase of stage 150. */
   private introKey(): string {
     const level = this.sim.level;
@@ -3340,7 +3428,7 @@ export class Game extends Scene {
     this.bossStage?.sealBroken('', sim.level);
     this.lastEchoStage?.phaseBroken();
     this.floatWorldLabel(
-      'Phase broken',
+      sim.level.lastEcho ? 'Phase broken' : 'Beacon lit',
       sim.player.x + ACTOR_WIDTH / 2,
       sim.player.y - 20,
       0xffd166

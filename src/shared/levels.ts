@@ -18,6 +18,12 @@ export type PlatformDef = {
   behavior?: 'extend' | 'retract';
   /** Gives way shortly after anyone stands on it, then grows back. */
   crumble?: boolean;
+  /**
+   * Glass that holds only some bodies: echo glass holds only your clones
+   * (a failed run that falls onto it becomes a step); now glass holds only
+   * you. Arrows and crates pass through either.
+   */
+  solidFor?: 'echoes' | 'runner';
 };
 
 export type SwitchDef = {
@@ -57,6 +63,8 @@ export type CrateDef = {
   x: number;
   y: number;
   size: number;
+  /** Hangs on a rope from this anchor until an arrow cuts it. */
+  hangFrom?: Point;
 };
 
 export type SentinelDef = {
@@ -67,6 +75,8 @@ export type SentinelDef = {
   maxX: number;
   speed: number;
   radius: number;
+  /** Drawn as a chained gear hound instead of the spiked sentinel. */
+  look?: 'gear-hound';
 };
 
 export type KeyDef = {
@@ -133,12 +143,59 @@ export type BellDef = {
   radius: number;
 };
 
-/** A bullseye: an arrow lights it for `ticks` (a timer target). */
+/**
+ * A bullseye: an arrow lights it for `ticks` (a timer target), or for good
+ * (a latch). While lit it holds its id like a pressed plate, so doors and
+ * shutters can be wired to it.
+ */
 export type TargetDef = {
   id: string;
   x: number;
   y: number;
   ticks: number;
+  latch?: boolean;
+};
+
+/** A haste field: anyone moving inside it runs faster (1.5× unless `boost`). */
+export type HasteFieldDef = {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  boost?: number;
+};
+
+/**
+ * A drifting rift wake: a carriage of static that slides along its rail
+ * between the centres `fromX` and `toX`, resting `dwellTicks` at each end.
+ * A clean echo it touches is corrupted with its strain. A crate in its path
+ * halts it, and it smothers for good.
+ */
+export type RiftFieldDef = {
+  id: string;
+  strain: 'stall' | 'feral';
+  /** Top of the carriage. */
+  y: number;
+  width: number;
+  height: number;
+  fromX: number;
+  toX: number;
+  /** px/s */
+  speed: number;
+  dwellTicks: number;
+};
+
+/** A lift: rises to `topY` while its plate is held and sinks back when released. */
+export type LiftDef = {
+  id: string;
+  x: number;
+  width: number;
+  bottomY: number;
+  topY: number;
+  /** px/s */
+  speed: number;
+  switchId: string;
 };
 
 /**
@@ -173,10 +230,17 @@ export type WaterDef = {
 /** One phase of a multi-phase chamber: a fresh two-clone puzzle of its own. */
 export type SegmentDef = {
   id: string;
+  /** Shown on the segment's title card and the HUD. */
+  title?: string;
   spawn: Point;
   maxClones: number;
   /** Its own backdrop (else the chamber's). */
   backdrop?: { key: string; url: string };
+  /**
+   * A beacon: reaching it commits this segment (beacon stages). Without
+   * one the segment ends the chamber's own way (the exit, or a boss).
+   */
+  beacon?: Point;
 };
 
 /** Arrows each actor (you and every clone) spawns with. */
@@ -205,7 +269,8 @@ export type LevelDef = {
   parAttempts: number;
   parTimeMs: number;
   parMoves: number;
-  rewardRelicId: RelicId;
+  /** The relic a first clear unlocks (some chambers give none). */
+  rewardRelicId?: RelicId;
   rewardSkinId?: SkinId;
   spawn: Point;
   platforms: PlatformDef[];
@@ -237,6 +302,9 @@ export type LevelDef = {
   targets?: TargetDef[];
   lamps?: LampDef[];
   water?: WaterDef[];
+  hasteFields?: HasteFieldDef[];
+  rifts?: RiftFieldDef[];
+  lifts?: LiftDef[];
   /** Stage 150: the Last Echo runs this chamber (`lastEcho.ts`). */
   lastEcho?: boolean;
   /**
@@ -261,7 +329,11 @@ export type MechanicId =
   | 'arrow-steps'
   | 'counterfeit'
   | 'undertow'
-  | 'purifying-echo';
+  | 'purifying-echo'
+  | 'echo-glass'
+  | 'haste-field'
+  | 'rift-wake'
+  | 'lift';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;

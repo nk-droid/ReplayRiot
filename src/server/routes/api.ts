@@ -274,7 +274,10 @@ api.post('/submit-run', async (c) => {
     profile.mapFragments += fragmentEarned;
 
     let newlyUnlockedRelic = null;
-    if (!profile.unlockedRelics.includes(level.rewardRelicId)) {
+    if (
+      level.rewardRelicId &&
+      !profile.unlockedRelics.includes(level.rewardRelicId)
+    ) {
       profile.unlockedRelics.push(level.rewardRelicId);
       newlyUnlockedRelic = level.rewardRelicId;
     }

@@ -819,6 +819,17 @@ export const createTextureSteps = (scene: Phaser.Scene): TextureStep[] => {
           if (idle) bossPreviewDataUrls[boss.id] = trimCanvas(idle).toDataURL();
           if (boss.power.kind === 'last-echo') cutLastEchoSheets(scene);
         }
+        // The gear hound (stage 131): idle, walk, growl, howl and nap frames.
+        const hound = getSourceImageElement(scene, 'raw-gear-hound');
+        if (hound) {
+          const { frames, meta } = extractAnimationFrames(hound, 4, 4);
+          bossFrameMeta['gear-hound'] = meta;
+          frames.forEach((frame, i) => {
+            const key = `hound-f${i}`;
+            if (!scene.textures.exists(key))
+              scene.textures.addCanvas(key, frame);
+          });
+        }
       },
     },
     {

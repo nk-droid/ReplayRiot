@@ -4322,3 +4322,82 @@ button {
     transform: translateX(-50%);
   }
 }
+
+/* Beacon stages: segment progress (stage 131). */
+.rr-segment-bar {
+  flex: 0 1 320px;
+  min-width: 0;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: linear-gradient(
+    180deg,
+    rgba(16, 40, 60, 0.92),
+    rgba(8, 18, 32, 0.92)
+  );
+  border: 1px solid rgba(127, 231, 255, 0.55);
+  color: #e8f9ff;
+  font:
+    800 13px/1 Inter,
+    system-ui,
+    sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.rr-segment-bar.hidden {
+  display: none;
+}
+
+.rr-segment-bar strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rr-segment-dots {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.rr-segment-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(185, 180, 204, 0.35);
+}
+
+.rr-segment-dots i.done {
+  background: #7fe7ff;
+  box-shadow: 0 0 6px #7fe7ff;
+}
+
+.rr-segment-dots i.now {
+  background: #ffbe0b;
+  box-shadow: 0 0 6px #ffbe0b;
+}
+
+.rr-segment-count {
+  margin-left: auto;
+  opacity: 0.7;
+  font-weight: 700;
+}
+
+.rr-compact .rr-segment-bar {
+  flex: 0 1 150px;
+  height: 34px;
+  gap: 6px;
+  padding: 0 10px;
+}
+
+.rr-compact .rr-segment-count {
+  display: none;
+}
+
+/* Segment title cards are cyan, not boss crimson. */
+.rr-boss-intro.segment .rr-boss-intro-kicker {
+  color: #7fe7ff;
+}
