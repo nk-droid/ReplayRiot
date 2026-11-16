@@ -1087,17 +1087,11 @@ export class Game extends Scene {
       attemptNumber
     );
 
-    if (sharedGameUiInstance) {
-      sharedGameUiInstance.openAttemptRecordedModal({
-        level: this.sim.level,
-        attemptNumber,
-        reason: `Locked in your timeline (${ghost.roleLabel})`,
-        wasManualRecord: true,
-        moves: ghost.moves,
-        timeMs: ticksToMs(this.sim.tick),
-        recordedGhost: ghost,
-      });
-    }
+    // Recording a run you're still alive in is direct: the clone joins and
+    // the next attempt starts at once, with a moment to undo it. (A death
+    // still opens the card, where a bad run can be thrown away.)
+    const recorded = gameController.recordCloneNow(ghost);
+    sharedGameUiInstance?.showRecordToast(recorded);
   }
 
   override update(): void {

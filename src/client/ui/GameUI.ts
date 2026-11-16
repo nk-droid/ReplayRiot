@@ -485,6 +485,7 @@ export class GameUI {
   private clonePillsEl: HTMLElement;
   private timerEl: HTMLElement;
   private bossBarEl: HTMLElement;
+  private recordToastTimer: number | null = null;
   /** Beacon stages: segment progress in the bar's centre slot. */
   private segmentBarEl!: HTMLElement;
   private bossBarFor: string | null = null;
@@ -2692,6 +2693,48 @@ export class GameUI {
         </div>`;
     }
     return '';
+  }
+
+  /**
+   * "Clone 2 recorded" after an instant record, with a short Undo. It
+   * says so when the oldest clone was pushed out of a full set of slots.
+   */
+  public showRecordToast(info: { slot: number; replaced: boolean }): void {
+    this.root.querySelector('.rr-record-toast')?.remove();
+    if (this.recordToastTimer !== null) {
+      window.clearTimeout(this.recordToastTimer);
+    }
+    const toast = document.createElement('div');
+    toast.className = 'rr-record-toast';
+    toast.innerHTML = `
+      ${SVG_ICONS.rewind}
+      <span><strong>Clone ${info.slot} recorded</strong>${
+        info.replaced ? ' · replaced the oldest' : ''
+      }</span>`;
+    const undo = document.createElement('button');
+    undo.type = 'button';
+    undo.className = 'rr-record-undo';
+    undo.innerHTML = `<span>Undo</span><kbd class="rr-kbd">U</kbd>`;
+    const doUndo = (): void => {
+      if (!gameController.canUndoRecord()) return;
+      this.closeModal();
+      toast.remove();
+      window.removeEventListener('keydown', onKey);
+      gameController.undoRecord();
+    };
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'u' || e.key === 'U') doUndo();
+    };
+    undo.addEventListener('click', doUndo);
+    window.addEventListener('keydown', onKey);
+    toast.appendChild(undo);
+    this.root.appendChild(toast);
+    this.recordToastTimer = window.setTimeout(() => {
+      toast.remove();
+      window.removeEventListener('keydown', onKey);
+      gameController.clearRecordUndo();
+      this.recordToastTimer = null;
+    }, 3500);
   }
 
   public flashHint(text: string): void {

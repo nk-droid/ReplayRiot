@@ -408,6 +408,7 @@ export class GameController {
 
   /** A phase was cleared: lock it in and start the next one with empty slots. */
   public commitSegment(sim: SimulationState): void {
+    this.recordUndo = null;
     const shade = this.shadeInputs();
     this.committedSegments.push({
       ghostRuns: [...this.ghostRuns],
@@ -512,6 +513,7 @@ export class GameController {
   /** Loads a chamber. Pausing is owned by pages: closing one unpauses. */
   private loadLevel(levelId: string): void {
     this.currentLevel = this.resolveLevel(levelId);
+    this.recordUndo = null;
     this.resetSegments();
     this.ghostRuns = this.baseGhostsFor(levelId);
     this.isWatchingReplay = false;
@@ -609,6 +611,59 @@ export class GameController {
   public fullResetLevel(): void {
     soundManager.playUiClick();
     this.ghostRuns = this.baseGhostsFor(this.currentLevel.id);
+    this.isWatchingReplay = false;
+    this.pausedForModal = false;
+    this.resetScene();
+    this.notifyUi();
+  }
+
+  /** The last instant record, kept for a moment so it can be undone. */
+  private recordUndo: {
+    ghostRuns: GhostRun[];
+    lastDiscarded: number[] | null;
+    ghost: GhostRun;
+  } | null = null;
+
+  /**
+   * Record Clone during a run: keep the clone and start the next attempt at
+   * once (no card to click through). Says which slot it took and whether it
+   * pushed out the oldest clone; `undoRecord` takes it back.
+   */
+  public recordCloneNow(ghost: GhostRun): { slot: number; replaced: boolean } {
+    const locked = this.isRelayRun() ? 1 : 0;
+    const own = this.ghostRuns.length - locked;
+    const cap = this.ownCloneSlots();
+    const replaced = cap > 0 && own >= cap;
+    const undo = {
+      ghostRuns: [...this.ghostRuns],
+      lastDiscarded: this.lastDiscardedInputs,
+      ghost,
+    };
+    this.addRecordedGhostAndContinue(ghost);
+    this.recordUndo = undo;
+    return { slot: Math.min(own + 1, Math.max(1, cap)), replaced };
+  }
+
+  public canUndoRecord(): boolean {
+    return this.recordUndo !== null;
+  }
+
+  public clearRecordUndo(): void {
+    this.recordUndo = null;
+  }
+
+  /**
+   * Takes back the last instant record: the clones return as they were and
+   * the run counts as thrown away (stage 150's shade remembers it).
+   */
+  public undoRecord(): void {
+    const undo = this.recordUndo;
+    if (!undo) return;
+    this.recordUndo = null;
+    soundManager.playUiClick();
+    this.ghostRuns = undo.ghostRuns;
+    this.lastDiscardedInputs = undo.lastDiscarded;
+    this.noteDiscardedRun(undo.ghost);
     this.isWatchingReplay = false;
     this.pausedForModal = false;
     this.resetScene();
