@@ -88,7 +88,7 @@ export class WorldExtras {
         soundManager.playPortalUnlock();
         break;
       case 'beacon-lit':
-        soundManager.playPortalUnlock();
+        // The segment-clear chime (Game.handlePhaseCleared) covers the sound.
         this.beaconFlash = 0;
         break;
       default:
