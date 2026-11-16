@@ -1,6 +1,6 @@
 import type { CommunityGhost, DailyBoardEntry } from './api';
 import { formatDailyDate } from './dates';
-import { LEVELS, type LevelDef } from './levels';
+import { DAILY_LEVELS, LEVELS, type LevelDef } from './levels';
 import { solveCampaignLevel } from './presets';
 import { ghostDoesUsefulWork, ticksToMs } from './simulation';
 import { TUTORIAL_LEVEL_ID } from './tutorial';
@@ -12,17 +12,28 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const RELAY_BOT_NAME = '[BOT] Relay Keeper';
 
 /**
- * Relay days need at least two clone slots: the community relay ghost fills
- * one and the player records the rest themselves.
+ * Whether a day's clone slot 1 is a community relay ghost. The planned daily
+ * set opts in per challenge (`relay`); the old campaign rotation (used only
+ * while no daily is built) always relays.
+ */
+export const dailyUsesRelay = (level: LevelDef): boolean =>
+  DAILY_LEVELS.length === 0 || Boolean(level.relay);
+
+/**
+ * The daily rotation: the planned daily challenges once any are built.
+ * Until then, campaign chambers with room for a relay clone (the community
+ * relay ghost fills one slot and the player records the rest).
  */
 export const getDailyEligibleLevels = (): LevelDef[] =>
-  LEVELS.filter(
-    (lvl) =>
-      lvl.id !== TUTORIAL_LEVEL_ID &&
-      lvl.maxClones >= 2 &&
-      // Multi-phase boss chambers (stage 150) never take a relay ghost.
-      !lvl.segments
-  );
+  DAILY_LEVELS.length > 0
+    ? DAILY_LEVELS
+    : LEVELS.filter(
+        (lvl) =>
+          lvl.id !== TUTORIAL_LEVEL_ID &&
+          lvl.maxClones >= 2 &&
+          // Multi-phase boss chambers (stage 150) never take a relay ghost.
+          !lvl.segments
+      );
 
 /** The chamber a date lands on in a rotation, or null if there's none. */
 export const pickDailyLevelId = (

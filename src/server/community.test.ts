@@ -14,6 +14,7 @@ import {
 import {
   buildBotRelayGhost,
   describeFastest,
+  dailyUsesRelay,
   getDailyEligibleLevels,
   getDailyLevelIdForDate,
   pickDailyLevelId,
@@ -214,7 +215,7 @@ void describe('Daily Relay Chain', () => {
   });
 
   void it('always has a working bot relay to fall back on', () => {
-    for (const lvl of getDailyEligibleLevels()) {
+    for (const lvl of getDailyEligibleLevels().filter(dailyUsesRelay)) {
       const relay = buildBotRelayGhost(lvl);
       assert.ok(relay, `${lvl.id} should have a bot relay ghost`);
       assert.ok(

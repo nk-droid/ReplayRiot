@@ -11,6 +11,7 @@ import {
   type LeaderboardEntry,
   type SegmentRun,
 } from './api';
+import { CHAMBER_SOLUTIONS } from './chambers';
 import { LEVELS, type LevelDef } from './levels';
 import {
   ACTOR_WIDTH,
@@ -342,6 +343,7 @@ const executeWaypointActions = (
 
 /** Scripted solutions for campaign chambers, by chamber id. */
 export const LEVEL_SOLUTIONS: Record<string, LevelSolutionScript> = {
+  ...CHAMBER_SOLUTIONS,
   // Stage 131: five beacon segments, four along the lower deck, then home.
   // 1: two failed runs fall onto the echo glass as steps; latch the shutter.
   // 2: light the 4 s timer from the hot lane's start and run it hasted.

@@ -35,7 +35,7 @@ export const TUTORIAL_COPY: Record<
   'reach-switch': {
     kicker: 'Step 1 of 3',
     title: 'Run to the golden switch',
-    body: 'Hop across the slab and stand on the glowing plate.',
+    body: 'Walk to the glowing plate and stand on it.',
   },
   record: {
     kicker: 'Step 2 of 3',

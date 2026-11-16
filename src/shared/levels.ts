@@ -1,6 +1,7 @@
 import type { SkinId, RelicId } from './api';
 import type { BossDef, BossPlacement } from './bosses';
 import { CAMPAIGN_CHAMBERS } from './campaign';
+import { DAILY_CHAMBERS } from './chambers';
 
 export type Point = {
   x: number;
@@ -470,9 +471,14 @@ export const segmentMaxClones = (level: LevelDef, segment: number): number =>
  */
 export const LEVELS: LevelDef[] = CAMPAIGN_CHAMBERS;
 
-/** A campaign chamber by id, or null if there is none. */
+/** The daily challenges, in schedule order (they are not in the campaign). */
+export const DAILY_LEVELS: LevelDef[] = DAILY_CHAMBERS;
+
+/** A campaign chamber or daily challenge by id, or null if there is none. */
 export const getLevelById = (levelId: string): LevelDef | null =>
-  LEVELS.find((lvl) => lvl.id === levelId) ?? null;
+  LEVELS.find((lvl) => lvl.id === levelId) ??
+  DAILY_LEVELS.find((lvl) => lvl.id === levelId) ??
+  null;
 
 /** Every distinct boss that appears somewhere in the campaign. */
 export const campaignBosses = (): BossDef[] => {

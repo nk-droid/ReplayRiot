@@ -13,6 +13,7 @@ import {
 import { clonesFrozenAt, LAGWARDEN } from '../shared/bosses';
 import {
   getLevelById,
+  DAILY_LEVELS,
   LEVELS,
   segmentMaxClones,
   type LevelDef,
@@ -264,11 +265,11 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
     }
   });
 
-  void it('keeps every campaign chamber distinct, well-formed and solvable under real physics', () => {
+  void it('keeps every campaign chamber and daily distinct, well-formed and solvable under real physics', () => {
     const ids = new Set<string>();
     const titles = new Set<string>();
 
-    for (const level of LEVELS) {
+    for (const level of [...LEVELS, ...DAILY_LEVELS]) {
       assert.ok(!ids.has(level.id), `Duplicate level id: ${level.id}`);
       ids.add(level.id);
       assert.ok(!titles.has(level.title), `Duplicate title: ${level.title}`);
@@ -283,7 +284,7 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
       ]);
       for (const reqId of level.exit.requiredSwitchIds) {
         assert.ok(
-          switchIds.has(reqId),
+          controllerIds.has(reqId),
           `${level.id}: exit requires missing switch ${reqId}`
         );
       }
@@ -902,8 +903,8 @@ void describe('Clone powers', () => {
     assert.equal(sim.player.rideIdx, -1, 'Classic clones are not solid');
   });
 
-  void it('needs every clone each campaign solution uses', () => {
-    for (const level of LEVELS) {
+  void it('needs every clone each campaign and daily solution uses', () => {
+    for (const level of [...LEVELS, ...DAILY_LEVELS]) {
       const solution = solveCampaignLevel(level);
       assert.ok(solution.escaped, `${level.id} solves`);
       const parts = solution.segments ?? [

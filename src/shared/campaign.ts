@@ -1,30 +1,12 @@
 import { THE_LAST_ECHO } from './bosses';
-import type { LevelDef, PlatformDef, Point } from './levels';
+import type { LevelDef, PlatformDef } from './levels';
+import { block, ledge, spawnOn } from './chambers/build';
+import { EARLY_CAMPAIGN } from './chambers';
 
 /**
  * Campaign chambers. Each one is a plain LevelDef; geometry is in world
  * px (a screen is 960 × 540, wider chambers scroll).
  */
-
-const BOTTOM = 540;
-
-/** A stone block from y down to the bottom of the world (or a set height). */
-const block = (
-  id: string,
-  x: number,
-  y: number,
-  width: number,
-  height = BOTTOM - y
-): PlatformDef => ({ id, x, y, width, height, style: 'stone' });
-
-const ledge = (
-  id: string,
-  x: number,
-  y: number,
-  width: number
-): PlatformDef => ({ id, x, y, width, height: 24, style: 'ledge' });
-
-const spawnOn = (x: number, floorY: number): Point => ({ x, y: floorY - 38 });
 
 /**
  * Stage 9 · The Celestial Observatory. Tripwires fire gargoyles; the
@@ -544,6 +526,7 @@ export const THE_LONG_WAY_ROUND: LevelDef = {
 
 /** The campaign, in play order. */
 export const CAMPAIGN_CHAMBERS: LevelDef[] = [
+  ...EARLY_CAMPAIGN,
   CELESTIAL_OBSERVATORY,
   THE_LONG_WAY_ROUND,
   THE_LAST_ECHO_CHAMBER,
