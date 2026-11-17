@@ -760,6 +760,21 @@ export class CopycatStage {
       .setVisible(cc.mode !== 'falling')
       .setTint(glowColor)
       .setAlpha(glowAlpha * alpha);
+
+    // Distinct dark-silver mirror aura & crimson optical visor gleam on the Copycat.
+    if (running && cc.mode !== 'falling' && this.defeatT < 0) {
+      const m = this.mirrorPoint(cc);
+      // Faded in with the figure (entrance, rising from the floor).
+      this.light.lineStyle(2, 0xc9d6ff, (0.28 + 0.14 * pulse) * alpha);
+      this.light.strokeEllipse(
+        cc.x,
+        cc.y - COPYCAT_HEIGHT * 0.5,
+        58,
+        COPYCAT_HEIGHT + 10
+      );
+      this.light.fillStyle(0xff2a55, (0.65 + 0.25 * pulse) * alpha);
+      this.light.fillCircle(m.x + cc.facing * 2, m.y, 4.5);
+    }
   }
 
   /** The entrance frame right now, or -1 once the entrance has played. */

@@ -342,7 +342,8 @@ const stepCounterfeits = (
     ctx.stepActor(cf, input);
     if (state.player.alive && boxesOverlap(cf, state.player, ctx)) {
       ctx.failRun('counterfeit', 'Touched by your own counterfeit!');
-      return;
+      // Unless an Aegis took it: then the other counterfeits still move.
+      if (state.status !== 'running') return;
     }
   }
 };
@@ -396,8 +397,11 @@ const stepGrasp = (
   const taken = state.ghosts.find((g) => g.alive && inZone(g));
   if (taken) {
     ctx.endClone(taken, 'absorbed');
-    state.events.push(`grasp-take:${taken.ghostIndex}`);
-    openHourglass(state, le, GRASP.takeOpen, 1, 'take');
+    // An Aegis took it (as it took it for you): nothing is taken.
+    if (!taken.alive) {
+      state.events.push(`grasp-take:${taken.ghostIndex}`);
+      openHourglass(state, le, GRASP.takeOpen, 1, 'take');
+    }
   } else {
     const crushed = le.counterfeits.find((cf) => cf.alive && inZone(cf));
     if (crushed) {
@@ -427,7 +431,7 @@ const stepScarfLash = (
       !isGhostGripped(state, g.ghostIndex)
     ) {
       ctx.endClone(g, 'shot');
-      state.events.push(`clone-lashed:${g.ghostIndex}`);
+      if (!g.alive) state.events.push(`clone-lashed:${g.ghostIndex}`);
     }
   }
   if (onFloor(state.player)) {

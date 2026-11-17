@@ -444,13 +444,16 @@ const kill = (
   reason: string
 ): void => {
   if (!a.alive) return;
-  m.lastKillAt = state.tick;
   if (a.isGhost) {
     ctx.endClone(a, 'shot');
-    state.events.push(`clone-shot:${a.ghostIndex}:magnet-prior`);
+    // An Aegis may take it: then the echo lives on.
+    if (!a.alive) {
+      state.events.push(`clone-shot:${a.ghostIndex}:magnet-prior`);
+    }
   } else {
     ctx.failRun('magnet', reason);
   }
+  if (!a.alive) m.lastKillAt = state.tick;
 };
 
 const phaseBreak = (state: SimulationState, m: MagnetPriorState): void => {

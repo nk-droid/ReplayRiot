@@ -616,7 +616,8 @@ const strike = (
   for (const gh of state.ghosts) {
     if (gh.alive && hits(gh)) {
       ctx.endClone(gh, 'shot');
-      state.events.push(`clone-shot:${gh.ghostIndex}:bishop`);
+      // An Aegis may take it: then the echo lives on.
+      if (!gh.alive) state.events.push(`clone-shot:${gh.ghostIndex}:bishop`);
     }
   }
   if (state.player.alive && hits(state.player)) {

@@ -352,13 +352,15 @@ const killIn = (
   for (const ghost of state.ghosts) {
     if (ghost.alive && overlaps(actorBox(ghost, ctx), box)) {
       ctx.endClone(ghost, 'shot');
+      // An Aegis may take it: then the echo lives on.
+      if (ghost.alive) continue;
       g.lastKillAt = state.tick;
       state.events.push(`clone-shot:${ghost.ghostIndex}:gaoler`);
     }
   }
   if (state.player.alive && overlaps(actorBox(state.player, ctx), box)) {
-    g.lastKillAt = state.tick;
     ctx.failRun('gaoler', reason);
+    if (!state.player.alive) g.lastKillAt = state.tick;
   }
 };
 

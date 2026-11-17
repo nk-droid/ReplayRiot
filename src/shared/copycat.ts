@@ -450,7 +450,8 @@ const stepAfterimage = (
       touches(g, ai.x, floorY, AFTERIMAGE.halfWidth, AFTERIMAGE.height, ctx)
     ) {
       ctx.endClone(g, 'shot');
-      state.events.push(`copycat-shot:${g.ghostIndex}`);
+      // An Aegis may take it: then the echo lives on.
+      if (!g.alive) state.events.push(`copycat-shot:${g.ghostIndex}`);
     }
   }
   if (
@@ -481,7 +482,8 @@ const stepContact = (
       touches(g, cc.x, cc.y, COPYCAT.halfWidth, COPYCAT.height, ctx)
     ) {
       ctx.endClone(g, 'shot');
-      state.events.push(`copycat-shot:${g.ghostIndex}`);
+      // An Aegis may take it: then the echo lives on.
+      if (!g.alive) state.events.push(`copycat-shot:${g.ghostIndex}`);
     }
   }
   if (

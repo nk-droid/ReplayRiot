@@ -556,7 +556,10 @@ const loose = (
     kind = 'kill';
     if (found.actor.isGhost) {
       ctx.endClone(found.actor, 'shot');
-      state.events.push(`clone-shot:${found.actor.ghostIndex}:orrery`);
+      // An Aegis may take it (the arrow still stops there).
+      if (!found.actor.alive) {
+        state.events.push(`clone-shot:${found.actor.ghostIndex}:orrery`);
+      }
     } else {
       ctx.failRun('arrow', 'Shot by the Orrery Archer!');
     }

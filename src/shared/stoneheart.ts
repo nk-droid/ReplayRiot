@@ -2,7 +2,7 @@ import type { StoneSentinelPower } from './bosses';
 import type { LevelDef, PlatformDef, Point, QuiverDef } from './levels';
 import { pendulumHitsBox } from './pendulums';
 import type { Loadout } from './api';
-import { damageWindowMultiplier } from './satchel';
+import { damageWindowMultiplier, sealHitBonus } from './satchel';
 import type {
   ActorState,
   CloneFate,
@@ -373,7 +373,8 @@ const crushTouching = (
   for (const g of state.ghosts) {
     if (g.alive && overlaps(actorBox(g, ctx), box)) {
       ctx.endClone(g, 'shot');
-      state.events.push(`clone-shot:${g.ghostIndex}:knight`);
+      // An Aegis may take it: then the echo lives on.
+      if (!g.alive) state.events.push(`clone-shot:${g.ghostIndex}:knight`);
     }
   }
   if (state.player.alive && overlaps(actorBox(state.player, ctx), box)) {
@@ -527,9 +528,13 @@ const stepGaze = (
     if (shielded) continue;
     if (!a.isGhost) {
       ctx.failRun('knight', "Turned to stone by the Knight's gaze!");
-      return;
+      // An Aegis can absorb it: you aren't stone, so it sweeps on past you.
+      if (state.status !== 'running') return;
+      continue;
     }
     ctx.endClone(a, 'petrified');
+    // An Aegis may take it: not stone, so it shields nobody behind it.
+    if (a.alive) continue;
     state.events.push(`clone-petrified:${a.ghostIndex}:knight-gaze`);
     blockers.push(box);
   }
@@ -549,12 +554,16 @@ const stepSlam = (
   for (const g of state.ghosts) {
     if (onFloor(g)) {
       ctx.endClone(g, 'shot');
-      state.events.push(`clone-shot:${g.ghostIndex}:knight-slam`);
+      // An Aegis may take it: then the echo lives on.
+      if (!g.alive) {
+        state.events.push(`clone-shot:${g.ghostIndex}:knight-slam`);
+      }
     }
   }
   if (onFloor(state.player)) {
     ctx.failRun('knight', "Thrown by the Knight's shockwave!");
-    return;
+    // An Aegis can absorb it: then it roars as usual.
+    if (state.status !== 'running') return;
   }
   startRoar(state, sk, def);
 };
@@ -614,7 +623,16 @@ const stepArrows = (
     }
     // A stagger: it kneels, the heart flaring; seals break.
     const cap = def.seals - (def.takedown?.seals ?? 0);
-    const add = Math.max(0, Math.min(def.heartSeals, cap - sk.heartSeals));
+    const leftBefore = cap - sk.heartSeals;
+    // A plain hit's seals, plus any loadout bonus that stops short of the
+    // phase's last seal (the bonus never takes a seal away).
+    const plain = Math.min(def.heartSeals, leftBefore);
+    const bonus = def.takedown ? 0 : sealHitBonus(state.loadout);
+    const add = Math.max(
+      0,
+      plain,
+      Math.min(def.heartSeals + bonus, leftBefore - 1)
+    );
     sk.heartSeals += add;
     sk.sealsBroken += add;
     sk.staggerAt = t;

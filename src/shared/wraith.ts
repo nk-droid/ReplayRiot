@@ -176,6 +176,11 @@ const NOT_WORLD: ReadonlySet<string> = new Set([
   'lagwarden',
   'wraith',
   'chain',
+  // The runner's loadout and what it has picked up are carried like the
+  // key. (An Aegis lives on its actor, so a spent one is never handed back.)
+  'loadout',
+  'goldFragmentCollected',
+  'collectedInkCaches',
   // Ids only grow, so a restored object never shares one with a new one.
   'nextShotId',
   'nextArrowId',
@@ -632,12 +637,18 @@ const stepSpears = (
         y <= a.y + ctx.actorHeight;
       if (hits(state.player)) {
         ctx.failRun('arrow', 'Run through by the Hand-Spear!');
-        return;
+        if (state.status !== 'running') return;
+        // An Aegis absorbed it: the spear is spent.
+        done = true;
+        break;
       }
       const ghost = state.ghosts.find(hits);
       if (ghost) {
         ctx.endClone(ghost, 'shot');
-        state.events.push(`clone-shot:${ghost.ghostIndex}:wraith-spear`);
+        // An Aegis may take it: the echo lives on, the spear is spent.
+        if (!ghost.alive) {
+          state.events.push(`clone-shot:${ghost.ghostIndex}:wraith-spear`);
+        }
         done = true;
         break;
       }
@@ -734,6 +745,18 @@ const arrowOnWraith = (
   if (shot.kind !== 'stun' || !aimedAt(shot, hg, power.hourglassRadius)) {
     snap('body');
     return;
+  }
+  // Stage 30 P1: require weak-point shots from gantry height (or level flight),
+  // closing the blind floor-alley jump-up shot. A 45° hit always reaches the
+  // body at about the same height wherever it was loosed, so judge it by
+  // where the archer stood: the shot's start, back along its flight.
+  if (w.phase === 0 && shot.vy !== 0) {
+    const speed = Math.sqrt(shot.vx * shot.vx + shot.vy * shot.vy);
+    const fromY = shot.y - (shot.vy * shot.travelled) / speed;
+    if (fromY > 210) {
+      snap('body');
+      return;
+    }
   }
   if (!wraithShutterOpen(state, def)) {
     snap('shutter');

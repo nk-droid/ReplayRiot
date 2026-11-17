@@ -18,7 +18,11 @@ import {
   type CrusherDef,
 } from './machines';
 import type { Loadout } from './api';
-import { damageWindowMultiplier, tetherBonusMultiplier } from './satchel';
+import {
+  damageWindowMultiplier,
+  sealHitBonus,
+  tetherBonusMultiplier,
+} from './satchel';
 import type {
   ActorState,
   CloneFate,
@@ -766,7 +770,16 @@ const stepArrows = (
     }
     // A stagger: it drops flat (the strain stops, so the chain holds).
     const cap = def.seals - (def.takedown?.seals ?? 0);
-    const add = Math.max(0, Math.min(def.latchSeals, cap - sj.latchSeals));
+    const leftBefore = cap - sj.latchSeals;
+    // A plain hit's seals, plus any loadout bonus that stops short of the
+    // phase's last seal (the bonus never takes a seal away).
+    const plain = Math.min(def.latchSeals, leftBefore);
+    const bonus = def.takedown ? 0 : sealHitBonus(state.loadout);
+    const add = Math.max(
+      0,
+      plain,
+      Math.min(def.latchSeals + bonus, leftBefore - 1)
+    );
     sj.latchSeals += add;
     sj.staggerAt = t;
     sj.staggerOwner = owner;
@@ -921,16 +934,18 @@ const stepBites = (
   for (const g of state.ghosts) {
     if (g.alive && overlaps(actorBox(g, ctx), box)) {
       ctx.endClone(g, 'shot');
+      // An Aegis may take it: then the echo lives on.
+      if (g.alive) continue;
       sj.lastBiteAt = state.tick;
       state.events.push(`clone-shot:${g.ghostIndex}:shacklejaw`);
     }
   }
   if (state.player.alive && overlaps(actorBox(state.player, ctx), box)) {
-    sj.lastBiteAt = state.tick;
     ctx.failRun(
       'shacklejaw',
       sj.mode === 'charge' ? 'Run down by Shacklejaw!' : 'Mauled by Shacklejaw!'
     );
+    if (!state.player.alive) sj.lastBiteAt = state.tick;
   }
 };
 
