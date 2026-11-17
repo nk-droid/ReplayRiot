@@ -30,7 +30,52 @@ export type BossPower =
   /** Stage 73: the Mirror Matron (`mirrorMatron.ts`). */
   | MirrorPower
   /** Stage 80: the Echo Thief (`echoThief.ts`). */
-  | HijackPower;
+  | HijackPower
+  /** Stage 88: the Slowtide Abbot (`slowtideAbbot.ts`, `slowField.ts`). */
+  | SlowTidePower;
+
+/**
+ * Stage 88: a drowned abbot who stands only in full basins, where his
+ * water runs echoes on a half clock (`slowField.ts`). He rolls Undertow
+ * waves; drain his basin while no other is full and he is Stranded
+ * (`slowtideAbbot.ts`).
+ */
+export type SlowTidePower = {
+  kind: 'slow-tide';
+  /** Standing, his feet at the water line (arrows snap on his robes). */
+  bodyW: number;
+  bodyH: number;
+  /** Stranded: kneeling on the dry basin floor. */
+  strandedW: number;
+  strandedH: number;
+  /** The hourglass (weak point) in the wind-up, and while Stranded. */
+  hourglass: {
+    windup: { ahead: number; up: number };
+    /** Up from the water line (the bank's top), not the basin floor. */
+    stranded: { ahead: number; up: number };
+    radius: number;
+  };
+  /** The brass ring on his planted staff (P2 Phase Break). */
+  staffRing: { ahead: number; up: number };
+  /** The Undertow: telegraph (wind-up + charged), recover, the wave. */
+  undertow: {
+    windup: number;
+    charged: number;
+    recover: number;
+    waveHeight: number;
+    waveWidth: number;
+    /** px per tick (300 px/s). */
+    speed: number;
+    range: number;
+  };
+  sinkTicks: number;
+  emergeTicks: number;
+  /** P3: the emergency refill's telegraph. */
+  refillTelegraph: number;
+  staggerTicks: number;
+  damageWindowTicks: number;
+  staggerCooldownTicks: number;
+};
 
 /**
  * Stage 80: a grinning pickpocket who steals your newest echo and walks it
@@ -819,6 +864,54 @@ export const ECHO_THIEF: BossDef & { power: HijackPower } = {
     staggerCooldownTicks: 180,
   },
   sheetUrl: 'assets/bosses/echo-thief-clean.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
+};
+
+/**
+ * The Slowtide Abbot (stage 88): a drowned monk in dripping teal robes
+ * with an hourglass staff, always knee-deep. Standard 16-frame sheet,
+ * facing right, its baked pools cut away at the water line
+ * (`slowtide-abbot-clean.jpg`, from `slowtide-abbot-2k.jpg`). Its 512 px
+ * cells hold a ≈ 395 px figure (water line to hourglass), so he is drawn
+ * 196 world px tall (0.496×); his hitbox stays 200. The supplementary
+ * sheet in art-source is another character and isn't used (effects are
+ * code-drawn).
+ */
+export const SLOWTIDE_ABBOT: BossDef & { power: SlowTidePower } = {
+  id: 'slowtide-abbot',
+  name: 'The Slowtide Abbot',
+  epithet: 'Who Keeps the Hours Underwater',
+  powerText:
+    'Where he stands, time thickens: echoes in his water fall behind their own memory and stall. Drain the basin under him while no other is full.',
+  power: {
+    kind: 'slow-tide',
+    bodyW: 120,
+    bodyH: 200,
+    strandedW: 90,
+    strandedH: 120,
+    hourglass: {
+      windup: { ahead: 60, up: 190 },
+      stranded: { ahead: 50, up: 40 },
+      radius: 24,
+    },
+    staffRing: { ahead: 50, up: 15 },
+    undertow: {
+      windup: 48,
+      charged: 24,
+      recover: 40,
+      waveHeight: 60,
+      waveWidth: 40,
+      speed: 5,
+      range: 720,
+    },
+    sinkTicks: 60,
+    emergeTicks: 60,
+    refillTelegraph: 48,
+    staggerTicks: 90,
+    damageWindowTicks: 180,
+    staggerCooldownTicks: 180,
+  },
+  sheetUrl: 'assets/bosses/slowtide-abbot-clean.jpg',
   sheetGrid: { cols: 4, rows: 4 },
 };
 

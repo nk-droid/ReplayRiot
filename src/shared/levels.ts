@@ -11,6 +11,7 @@ import type { TwinPhaseDef } from './hollowTwin';
 import type { BishopPhaseDef } from './graveboundBishop';
 import type { MatronPhaseDef } from './mirrorMatron';
 import type { ThiefPhaseDef } from './echoThief';
+import type { AbbotPhaseDef } from './slowtideAbbot';
 import type { GroundRodDef } from './magnetism';
 import type { MagnetPhaseDef } from './magnetPrior';
 import type { ConveyorDef, CrusherDef } from './machines';
@@ -544,6 +545,11 @@ export type WaterDef = {
   tide?: TideDef;
   /** The surface at the start (default y, full). Sluices: their first level. */
   startY?: number;
+  /**
+   * Stage 88: a slow pool. Echoes inside run their recording at this rate
+   * (0.5: one tick in two); the runner is immune (`slowField.ts`).
+   */
+  slow?: number;
   /** A film you wade through: no swim physics for anyone (`water.ts`). */
   shallow?: boolean;
 };
@@ -727,6 +733,8 @@ export type LevelDef = {
   matron?: MatronPhaseDef[];
   /** Stage 80: the Echo Thief's phases, one per segment (`echoThief.ts`). */
   echoThief?: ThiefPhaseDef[];
+  /** Stage 88: the Slowtide Abbot's phases, one per segment (`slowtideAbbot.ts`). */
+  abbot?: AbbotPhaseDef[];
   /** Stage 51: the Magnet Prior's phases, one per segment (`magnetPrior.ts`). */
   magnetPrior?: MagnetPhaseDef[];
   /** Copper grounding rods (`magnetism.ts`). */
@@ -874,6 +882,7 @@ export type MechanicId =
   | 'buoyancy'
   | 'chain-ii-strength'
   | 'water-current'
+  | 'slow-field'
   | 'sluice-gate'
   | 'anchor-arrow'
   | 'sweeping-lamp';

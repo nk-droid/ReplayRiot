@@ -89,6 +89,11 @@ import {
   thiefSealsIntact,
 } from '../../shared/echoThief';
 import {
+  abbotBar,
+  abbotSealCount,
+  abbotSealsIntact,
+} from '../../shared/slowtideAbbot';
+import {
   matronBar,
   matronSealCount,
   matronSealsIntact,
@@ -942,6 +947,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Chain bridges',
     body: 'A span of chain between two brass rings: walk it, it sags. A lowered one swings level only while its pan is held. Cut its anchor chain (a press slamming on it) or tap CHAIN at its anchor ring and it drops for good.',
   },
+  'slow-field': {
+    title: 'Slow pools',
+    body: 'Violet water runs echoes on a half clock: one step every second tick. A wading echo falls behind its own memory; its drift ghost shows, and a second later it stalls where it is. You are the present: you wade at full speed. Keep echoes on the banks, over beams or in drained basins.',
+  },
   hijack: {
     title: 'Hijack',
     body: 'The Echo Thief steals your newest echo he can see (slot 2 first) and walks it on a violet thread: its recording pauses. Stagger him and every thread snaps; his puppets stall where they stand. Out of his sight, an echo is safe.',
@@ -1551,8 +1560,10 @@ export class GameUI {
                           ? bishopSealCount(lvl) +
                             thiefSealCount(lvl) +
                             matronSealCount(lvl)
-                          : lvl.exit.requiredSwitchIds.length +
-                            (lvl.exit.requiresKey ? 1 : 0);
+                          : lvl.abbot
+                            ? abbotSealCount(lvl)
+                            : lvl.exit.requiredSwitchIds.length +
+                              (lvl.exit.requiresKey ? 1 : 0);
       const portrait = bossPreviewDataUrls[boss.id];
       this.bossBarEl.title = `${boss.name}: ${boss.powerText}`;
       this.bossBarEl.innerHTML = `
@@ -1698,6 +1709,10 @@ export class GameUI {
       this.updateThiefBar(sim);
       return;
     }
+    if (sim.abbot) {
+      this.updateAbbotBar(sim);
+      return;
+    }
     if (sim.matron) {
       this.updateMatronBar(sim);
       return;
@@ -1775,6 +1790,21 @@ export class GameUI {
   private updateThiefBar(sim: SimulationState): void {
     const bar = thiefBar(sim);
     const intact = thiefSealsIntact(sim);
+    const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
+    if (key === this.bossBarState) return;
+    this.bossBarState = key;
+    this.bossBarEl.className = `rr-boss-bar state-${bar.state}`;
+    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
+    if (statusEl) statusEl.textContent = bar.status;
+    this.bossBarEl
+      .querySelectorAll('.rr-boss-bar-seals i')
+      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
+  }
+
+  /** Stage 88: 9 seals over three phases, and what the Abbot is doing. */
+  private updateAbbotBar(sim: SimulationState): void {
+    const bar = abbotBar(sim);
+    const intact = abbotSealsIntact(sim);
     const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
     if (key === this.bossBarState) return;
     this.bossBarState = key;

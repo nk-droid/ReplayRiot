@@ -31,6 +31,7 @@ import { bishopWaitDone, type BishopWait } from './graveboundBishop';
 import { matronWaitDone, type MatronWait } from './mirrorMatron';
 import { twinWaitDone, type TwinWait } from './hollowTwin';
 import { thiefWaitDone, type ThiefWait } from './echoThief';
+import { abbotWaitDone, type AbbotWait } from './slowtideAbbot';
 import { cloneStrainIs } from './corruption';
 import {
   ACTOR_WIDTH,
@@ -148,6 +149,12 @@ export type WaypointAction =
    * open) or back in his hand, a Bag or Snatch wind-up.
    */
   | ({ kind: 'waitForThief'; maxTicks?: number } & ThiefWait)
+  /**
+   * Idle until the Slowtide Abbot is in a state: standing in his basin,
+   * winding up an Undertow, his hourglass taking a Stun, staggered,
+   * bracing, Stranded, his staff ring offered, sinking or emerging.
+   */
+  | ({ kind: 'waitForAbbot'; maxTicks?: number } & AbbotWait)
   /** Idle until a clock-bomb is lit, or has blown. */
   | {
       kind: 'waitForBomb';
@@ -406,6 +413,17 @@ const executeWaypointActions = (
       const ok = idleUntil(
         sim,
         () => thiefWaitDone(sim, action),
+        action.maxTicks ?? 900,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'waitForAbbot') {
+      const ok = idleUntil(
+        sim,
+        () => abbotWaitDone(sim, action),
         action.maxTicks ?? 900,
         stopOnEscape
       );

@@ -125,6 +125,21 @@ import {
   type ThiefState,
 } from './echoThief';
 import {
+  abbotExitOpen,
+  abbotPhaseLevel,
+  abbotShotHit,
+  createAbbotState,
+  stepAbbot,
+  type AbbotState,
+} from './slowtideAbbot';
+import {
+  createSlowFieldState,
+  slowFieldRests,
+  slowFieldSettle,
+  slowInputClock,
+  type SlowFieldState,
+} from './slowField';
+import {
   createSluiceState,
   stepSluices,
   type SluiceWorldState,
@@ -433,7 +448,8 @@ export type FailCause =
   | 'blast'
   | 'censer'
   | 'matron'
-  | 'thief';
+  | 'thief'
+  | 'abbot';
 
 /**
  * Corruption (`plans/mechanics/corrupted_clones.md`). Stall freezes a clone
@@ -701,6 +717,8 @@ export type SimulationState = {
   matron?: MatronState | null;
   /** Stage 80: the Echo Thief, his thefts, puppets, sack and seals (`echoThief.ts`). */
   thief?: ThiefState | null;
+  /** Stage 88: the Slowtide Abbot, his basins, Undertow and seals (`slowtideAbbot.ts`). */
+  abbot?: AbbotState | null;
   /** Boss shackle points the chain can hook this tick (`chain.ts`). */
   shackles?: ShacklePoint[];
   /** Anchor Arrows' live rings (`anchorArrow.ts`); unset until one bites. */
@@ -717,6 +735,8 @@ export type SimulationState = {
   foldedBeams?: Record<string, Point[]>;
   /** Paradox snags: each echo's drift count (`strains.ts`). */
   snag?: SnagState | null;
+  /** Stage 88: echoes' half-steps and lag in slow water (`slowField.ts`). */
+  slowField?: SlowFieldState | null;
   /** Sluices: each ring's pull and open/shut (`sluices.ts`). */
   sluices?: SluiceWorldState | null;
   /** Each lift's deck height, by id. */
@@ -886,6 +906,8 @@ export const createInitialSimulation = (
   level = matronPhaseLevel(level, segment);
   // Stage 80: and the Echo Thief's.
   level = thiefPhaseLevel(level, segment);
+  // Stage 88: and the Slowtide Abbot's.
+  level = abbotPhaseLevel(level, segment);
   const spawn = segmentSpawn(level, segment);
   const player = makeActor(
     {
@@ -1113,11 +1135,13 @@ export const createInitialSimulation = (
     hollowTwin: createHollowTwinState(level, segment),
     matron: createMatronState(level, segment, ghostRuns.length),
     thief: createThiefState(level, segment),
+    abbot: createAbbotState(level, segment),
     rifts: createRiftStates(level),
     corruption: createCorruptionState(level, ghostRuns.length),
     snag: createSnagState(level, ghostRuns, (prior, run) =>
       recordingPath(chamber, prior, run, options)
     ),
+    slowField: createSlowFieldState(level, ghostRuns.length),
     lifts: createLiftStates(level),
     levers,
     movers: createMoverStates(level),
@@ -1756,7 +1780,12 @@ const ghostInputFor = (
     run && k >= 0 && k < run.inputs.length
       ? (run.inputs[k] ?? INPUT_NONE)
       : INPUT_NONE;
-  const clock = state.ghostClocks[idx] ?? state.ghostClock;
+  // Stage 88: in slow water an echo plays behind its memory (`slowField.ts`).
+  const clock = slowInputClock(
+    state,
+    idx,
+    state.ghostClocks[idx] ?? state.ghostClock
+  );
   // Stage 80: a hijacked echo walks the Echo Thief's script.
   if (ghost.hijack) return thiefPuppetInput(state, idx);
   if (ghost.strain === 'mirror') return mirrorInput(at(clock));
@@ -1828,6 +1857,8 @@ const fractureClone = (
 ): void => {
   const ghost = state.ghosts[idx];
   if (!ghost?.alive || ghost.strain !== 'none' || strain === 'none') return;
+  // Stage 88: a slowed echo's memory goes back to where it really is.
+  slowFieldSettle(state, idx);
   ghost.strain = strain;
   ghost.strainClock = state.ghostClocks[idx] ?? state.ghostClock;
   ghost.strainTicks = 0;
@@ -2244,6 +2275,11 @@ const stepShots = (
       }
       // Stage 73: her back face, heartglass, gown, Reflections and pools.
       if (state.matron && matronShotHit(state, shot, x, y)) {
+        done = true;
+        break;
+      }
+      // Stage 88: the Slowtide Abbot's hourglass, then his robes.
+      if (state.abbot && abbotShotHit(state, shot, x, y)) {
         done = true;
         break;
       }
@@ -3207,6 +3243,8 @@ export const stepSimulation = (
         if (ghost.strain !== 'none') ghost.strainTicks += 1;
         continue;
       }
+      // Stage 88: in slow water an echo takes one turn in two (`slowField.ts`).
+      if (state.slowField && slowFieldRests(state, i)) continue;
       const ghostInput = ghostInputFor(state, i, echoPlatforms);
       // The Gaol Chain moves a hanging or swinging echo itself.
       const hanging =
@@ -4019,6 +4057,21 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 88: the Slowtide Abbot wades, rolls his Undertow and is Stranded.
+  if (state.abbot) {
+    stepAbbot(state, {
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+      solidPlatforms,
+    });
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // A cut key or gold fragment drops to the floor (`vault.ts`).
   if (state.keyFall) stepKeyFall(state, solidPlatforms, levelHeight(level));
   if (state.goldFragmentFall) {
@@ -4154,6 +4207,7 @@ export const stepSimulation = (
     (!state.hollowTwin || twinExitOpen(state.hollowTwin)) &&
     (!state.matron || matronExitOpen(state.matron)) &&
     (!state.thief || thiefExitOpen(state.thief)) &&
+    (!state.abbot || abbotExitOpen(state.abbot)) &&
     exitLive(state);
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');

@@ -73,6 +73,8 @@ import { HourglassLeechStage } from './HourglassLeechStage';
 import { HollowTwinStage } from './HollowTwinStage';
 import { GraveboundBishopStage } from './GraveboundBishopStage';
 import { EchoThiefStage } from './EchoThiefStage';
+import { SlowWaterLayer, SlowtideAbbotStage } from './SlowtideAbbotStage';
+import { slowFieldsIn } from '../../shared/slowField';
 import { MirrorMatronStage } from './MirrorMatronStage';
 import { WorldExtras } from './WorldExtras';
 import { GlassRenderer } from './GlassRenderer';
@@ -356,6 +358,10 @@ export class Game extends Scene {
   private bishopStage: GraveboundBishopStage | null = null;
   /** Stage 80: the Echo Thief, his thefts, puppets, sack and face. */
   private thiefStage: EchoThiefStage | null = null;
+  /** Stage 88: the Slowtide Abbot, his waves, hourglass and staff ring. */
+  private abbotStage: SlowtideAbbotStage | null = null;
+  /** Slow water (`WaterDef.slow`) and the echoes on a half clock in it. */
+  private slowWater: SlowWaterLayer | null = null;
   /** Stage 73: the Mirror Matron, her Reflections, shards, Waltz and pools. */
   private matronStage: MirrorMatronStage | null = null;
   /** Glass, haste fields, rift wakes, bullseyes, ropes, lifts, beacons. */
@@ -725,6 +731,10 @@ export class Game extends Scene {
     this.bishopStage = null;
     this.thiefStage?.destroy();
     this.thiefStage = null;
+    this.abbotStage?.destroy();
+    this.abbotStage = null;
+    this.slowWater?.destroy();
+    this.slowWater = null;
     this.matronStage?.destroy();
     this.matronStage = null;
     if (this.worldExtras) {
@@ -1057,6 +1067,7 @@ export class Game extends Scene {
       !level.hollowTwin &&
       !level.bishop &&
       !level.echoThief &&
+      !level.abbot &&
       !level.matron &&
       this.textures.exists(`boss-${boss.boss.id}-f0`)
     ) {
@@ -1304,6 +1315,21 @@ export class Game extends Scene {
         this.thiefStage.awaitEntrance();
       }
     }
+
+    // Stage 88: the Slowtide Abbot wades, rolls his Undertow and is Stranded.
+    if (level.abbot) {
+      this.abbotStage = new SlowtideAbbotStage(this, level, () =>
+        this.worldTextScale()
+      );
+      if (
+        this.bossIntroShownFor !== this.introKey() &&
+        gameController.mode === 'play' &&
+        !gameController.isWatchingReplay
+      ) {
+        this.abbotStage.awaitEntrance();
+      }
+    }
+    if (slowFieldsIn(level)) this.slowWater = new SlowWaterLayer(this, level);
 
     // Stage 73: the Mirror Matron watches, hexes, waltzes and guards her pools.
     if (level.matron) {
@@ -1649,6 +1675,7 @@ export class Game extends Scene {
           this.hollowTwinStage?.onEvent(ev, this.sim);
           this.bishopStage?.onEvent(ev, this.sim);
           this.thiefStage?.onEvent(ev, this.sim);
+          this.abbotStage?.onEvent(ev, this.sim);
           this.matronStage?.onEvent(ev, this.sim);
           this.worldExtras?.onEvent(ev, this.sim);
           this.chainRenderer?.onEvent(ev, this.sim);
@@ -1778,6 +1805,7 @@ export class Game extends Scene {
     this.hollowTwinStage?.taunt();
     this.bishopStage?.taunt();
     this.thiefStage?.taunt();
+    this.abbotStage?.taunt();
     this.matronStage?.taunt();
     const attemptNumber = gameController.ghostRuns.length + 1;
     const recordedGhost = buildGhostRunFromState(
@@ -2599,6 +2627,8 @@ export class Game extends Scene {
     this.hollowTwinStage?.update(this.sim, dtSec, this.viewRect);
     this.bishopStage?.update(this.sim, dtSec, this.viewRect);
     this.thiefStage?.update(this.sim, dtSec, this.viewRect);
+    this.abbotStage?.update(this.sim, dtSec, this.viewRect);
+    this.slowWater?.update(this.sim, dtSec);
     this.matronStage?.update(
       this.sim,
       dtSec,
@@ -3912,6 +3942,7 @@ export class Game extends Scene {
         Boolean(level.hollowTwin) ||
         Boolean(level.bishop) ||
         Boolean(level.echoThief) ||
+        Boolean(level.abbot) ||
         Boolean(level.matron)) &&
       layout.stageWidth / frameWidth >= ARENA_MIN_CSS_PER_WORLD;
     const screenWidth =
@@ -4085,6 +4116,7 @@ export class Game extends Scene {
       this.hollowTwinStage ||
       this.bishopStage ||
       this.thiefStage ||
+      this.abbotStage ||
       this.matronStage
     ) {
       return 1700;
@@ -4112,6 +4144,7 @@ export class Game extends Scene {
       this.hollowTwinStage?.cancelEntrance();
       this.bishopStage?.cancelEntrance();
       this.thiefStage?.cancelEntrance();
+      this.abbotStage?.cancelEntrance();
       this.matronStage?.cancelEntrance();
       return;
     }
@@ -4275,6 +4308,20 @@ export class Game extends Scene {
       });
       return;
     }
+    const abbot = this.sim.level.abbot;
+    if (abbot) {
+      // Stage 88: he rises out of his basin; each phase has a card.
+      this.abbotStage?.playEntrance();
+      const seg = this.sim.segment;
+      const name = this.sim.level.segments?.[seg]?.title ?? '';
+      sharedGameUiInstance?.showBossIntro(boss.boss, {
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${abbot.length}`,
+        title: seg === 0 ? boss.boss.name : name,
+        epithet: seg === 0 ? name : boss.boss.name,
+        power: abbot[seg]?.rule ?? boss.boss.powerText,
+      });
+      return;
+    }
     const matron = this.sim.level.matron;
     if (matron) {
       // Stage 73: she rises out of her dais inlay; each phase has a card.
@@ -4424,6 +4471,7 @@ export class Game extends Scene {
     this.hollowTwinStage?.phaseBroken();
     this.bishopStage?.phaseBroken();
     this.thiefStage?.phaseBroken();
+    this.abbotStage?.phaseBroken();
     this.matronStage?.phaseBroken();
     this.floatWorldLabel(
       sim.level.lastEcho ||
@@ -4438,6 +4486,7 @@ export class Game extends Scene {
         sim.level.hollowTwin ||
         sim.level.bishop ||
         sim.level.echoThief ||
+        sim.level.abbot ||
         sim.level.matron
         ? 'Phase broken'
         : 'Beacon lit',
