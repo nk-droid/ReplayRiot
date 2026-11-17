@@ -47,6 +47,27 @@ export type WaypointAction =
     }
   /** Idle until a drawbridge is down. */
   | { kind: 'waitForDrawbridge'; id: string; maxTicks?: number }
+  /**
+   * Idle until a pendulum is halted, or until its blade next turns back at
+   * its left or right apex (`leftApex`: it has just started swinging right).
+   */
+  | {
+      kind: 'waitForPendulum';
+      id: string;
+      until: 'halted' | 'leftApex' | 'rightApex';
+      maxTicks?: number;
+    }
+  /**
+   * Idle until a mover's deck centre is within `within` px (default 3) of a
+   * point, or of its path's start or end.
+   */
+  | {
+      kind: 'waitForMover';
+      moverId: string;
+      at: 'start' | 'end' | { x: number; y: number };
+      within?: number;
+      maxTicks?: number;
+    }
   /** Idle until a wooden panel has this many arrows stuck in it. */
   | {
       kind: 'waitForArrowSteps';
@@ -203,6 +224,34 @@ const executeWaypointActions = (
       continue;
     }
 
+    if (action.kind === 'waitForPendulum') {
+      const swingOf = () => sim.pendulums.find((p) => p.id === action.id);
+      // Apexes are edges: the blade turning back there after this moment.
+      const at = (): boolean => {
+        const p = swingOf();
+        if (!p) return true;
+        if (action.until === 'halted') return p.halted !== '';
+        if (p.halted) return false;
+        return action.until === 'leftApex'
+          ? p.dir > 0 && p.angle < 0
+          : p.dir < 0 && p.angle > 0;
+      };
+      let was = action.until === 'halted' ? false : at();
+      const ok = idleUntil(
+        sim,
+        () => {
+          const now = at();
+          const edge = now && !was;
+          was = now;
+          return edge;
+        },
+        action.maxTicks ?? 900,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
     if (action.kind === 'waitForArrowSteps') {
       const ok = idleUntil(
         sim,
@@ -221,6 +270,33 @@ const executeWaypointActions = (
         sim,
         () => sim.crumbles[action.platformId]?.phase === action.phase,
         action.maxTicks ?? 600,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'waitForMover') {
+      const def = (sim.level.movers ?? []).find((m) => m.id === action.moverId);
+      const path = def?.path ?? [];
+      const goal =
+        action.at === 'start'
+          ? path[0]
+          : action.at === 'end'
+            ? path[path.length - 1]
+            : action.at;
+      const near = action.within ?? 3;
+      const ok = idleUntil(
+        sim,
+        () => {
+          const p = sim.movers[action.moverId];
+          if (!def || !p || !goal) return true;
+          return (
+            Math.abs(p.x + def.width / 2 - goal.x) <= near &&
+            Math.abs(p.y + def.height / 2 - goal.y) <= near
+          );
+        },
+        action.maxTicks ?? 1200,
         stopOnEscape
       );
       if (!ok) return;

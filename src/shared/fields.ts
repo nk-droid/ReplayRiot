@@ -12,6 +12,7 @@ import type {
   SimulationState,
   Strain,
 } from './simulation';
+import { pointAlongPath, stepSwitchMover } from './switchMovers';
 
 /**
  * World fields and machines: haste fields, drifting rift wakes and lifts.
@@ -71,8 +72,12 @@ export const pausedPingpongDistance = (
   return total - (u - 2 * pause - travel) * perTick;
 };
 
-/** Where a mover's centre is at a given tick (a pure function of time). */
+/**
+ * Where a mover's centre is at a given tick (a pure function of time). A
+ * switch-driven mover's is run state (`switchMovers.ts`): this is its home.
+ */
 export const moverCenter = (def: MoverDef, tick: number): Point => {
+  if (def.mode === 'onSwitch') return pointAlongPath(def.path ?? [], 0);
   if (def.mode === 'orbit') {
     const c = def.center ?? { x: 0, y: 0 };
     const r = def.radius ?? 0;
@@ -144,7 +149,10 @@ export const moverPlatforms = (state: SimulationState): PlatformDef[] =>
 export const stepMovers = (state: SimulationState): void => {
   for (const m of state.level.movers ?? []) {
     const from = state.movers[m.id] ?? moverTopLeft(m, state.tick);
-    const to = moverTopLeft(m, state.tick + 1);
+    const to =
+      m.mode === 'onSwitch'
+        ? stepSwitchMover(state, m)
+        : moverTopLeft(m, state.tick + 1);
     state.movers[m.id] = to;
     const dx = to.x - from.x;
     const dy = to.y - from.y;

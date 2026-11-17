@@ -79,6 +79,11 @@ import {
 } from './chain';
 import { stepCrushers, stepMachines } from './machines';
 import {
+  createPendulumStates,
+  stepPendulums,
+  type PendulumState,
+} from './pendulums';
+import {
   createGlassStates,
   glassSolid,
   stepGlass,
@@ -227,6 +232,7 @@ export type FailCause =
   | 'mite'
   | 'bolt'
   | 'arc'
+  | 'pendulum'
   | 'crusher';
 
 /**
@@ -456,12 +462,16 @@ export type SimulationState = {
   levers: Record<string, LeverState>;
   /** Each mover's deck (top-left) this tick. */
   movers: Record<string, Point>;
+  /** Switch-driven movers' progress, px along their paths (`switchMovers.ts`). */
+  moverTravel?: Record<string, { travel: number; prevTravel: number }>;
   bats: BatState[];
   mites: MiteState[];
   /** The Gaol Chain and its machines (`chain.ts`); null without them. */
   chain: ChainWorldState | null;
   /** Crushers whose current slam is jammed (`machines.ts`). */
   jammedCrushers?: Record<string, boolean>;
+  /** Pendulum blades: angle, and the stopper holding each (`pendulums.ts`). */
+  pendulums: PendulumState[];
   /** Quiver racks' pegs, once someone has used one (`racks.ts`). */
   racks?: Record<string, RackPegs>;
   recordedInputs: InputBitmask[];
@@ -744,6 +754,7 @@ export const createInitialSimulation = (
     bats: createBatStates(level),
     mites: createMiteStates(level),
     chain: createChainState(level, ghostRuns.length),
+    pendulums: createPendulumStates(level),
     recordedInputs: [],
     recordedKeyframes: [{ tick: 0, x: spawn.x, y: spawn.y }],
     activeSwitches,
@@ -2785,6 +2796,17 @@ export const stepSimulation = (
       failRun(state, 'spikes', 'Impaled on Crystal Spikes!');
       return;
     }
+  }
+  // Pendulum blades swing, halt against stone and cut down whoever they
+  // touch (`pendulums.ts`).
+  if (state.pendulums.length > 0) {
+    stepPendulums(state, {
+      actorWidth: ACTOR_WIDTH,
+      actorHeight: ACTOR_HEIGHT,
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+    });
+    if (state.status !== 'running') return;
   }
 
   // Step Spiky Sentinels: they chase clones in their lane, eat the first one

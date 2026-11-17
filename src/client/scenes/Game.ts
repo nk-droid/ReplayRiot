@@ -67,6 +67,7 @@ import { WraithStage } from './WraithStage';
 import { OrreryStage } from './OrreryStage';
 import { WorldExtras } from './WorldExtras';
 import { GlassRenderer } from './GlassRenderer';
+import { PendulumRenderer } from './PendulumRenderer';
 import { ChainRenderer } from './ChainRenderer';
 import { levelUsesChain } from '../../shared/chain';
 import { levelHasMachines } from '../../shared/machines';
@@ -323,6 +324,8 @@ export class Game extends Scene {
   private chainRenderer: ChainRenderer | null = null;
   /** Cracking glass panes (`GlassRenderer`). */
   private glassRenderer: GlassRenderer | null = null;
+  /** Pendulum blades (`PendulumRenderer`). */
+  private pendulumRenderer: PendulumRenderer | null = null;
   /** The boss title card plays once per visit to a boss chamber (and once per phase). */
   private bossIntroShownFor: string | null = null;
   private bossIntroUntil = 0;
@@ -650,6 +653,8 @@ export class Game extends Scene {
     this.chainRenderer = null;
     this.glassRenderer?.destroy();
     this.glassRenderer = null;
+    this.pendulumRenderer?.destroy();
+    this.pendulumRenderer = null;
 
     for (const img of this.panelSprites) img.destroy();
     this.panelSprites = [];
@@ -953,6 +958,9 @@ export class Game extends Scene {
     if (hasMachines) this.worldExtras = new WorldExtras(this, level);
     if (level.platforms.some((p) => p.style === 'glass')) {
       this.glassRenderer = new GlassRenderer(this, level);
+    }
+    if (level.pendulums?.length) {
+      this.pendulumRenderer = new PendulumRenderer(this, level);
     }
     if (levelUsesChain(level) || levelHasMachines(level)) {
       this.chainRenderer = new ChainRenderer(this, level);
@@ -1333,6 +1341,7 @@ export class Game extends Scene {
           this.worldExtras?.onEvent(ev, this.sim);
           this.chainRenderer?.onEvent(ev, this.sim);
           this.glassRenderer?.onEvent(ev);
+          this.pendulumRenderer?.onEvent(ev, this.sim);
           this.focusLastEchoAction(ev);
           if (ev.startsWith('seal-broken:')) {
             this.bossStage?.sealBroken('', this.sim.level);
@@ -2174,6 +2183,7 @@ export class Game extends Scene {
     this.worldExtras?.update(this.sim, dtSec, this.viewRect);
     this.chainRenderer?.update(this.sim, dtSec, this.viewRect);
     this.glassRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.pendulumRenderer?.update(this.sim, dtSec, this.viewRect);
     this.lastEchoStage?.update(
       this.sim,
       dtSec,
@@ -3110,8 +3120,15 @@ export class Game extends Scene {
         [cloneColor(hit.i, relaySlot), 0xffffff, 0xffe9b0],
         170
       );
-      this.spawnSnappedArrow(cx, cy);
-      this.floatWorldLabel('SHOT!', cx, hit.ghost.y - 8, 0xffd166);
+      // A pendulum blade cuts rather than shoots: no snapped arrow.
+      const blade = b?.startsWith('pendulum-') ?? false;
+      if (!blade) this.spawnSnappedArrow(cx, cy);
+      this.floatWorldLabel(
+        blade ? 'CUT!' : 'SHOT!',
+        cx,
+        hit.ghost.y - 8,
+        0xffd166
+      );
       this.markCloneFate(hit.i, 'shot');
     } else if (kind === 'rope-cut') {
       const db = (this.sim.level.drawbridges ?? []).find((d) => d.id === a);

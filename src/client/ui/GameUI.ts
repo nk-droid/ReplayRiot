@@ -373,6 +373,22 @@ const CHAMBER_MECHANICS: Array<{
     count: (l) => (l.drawbridges ?? []).length,
   },
   {
+    id: 'pendulum',
+    label: 'Pendulum blades',
+    icon: mechIcon(
+      '<circle cx="5" cy="2.5" r="1.2"/><path d="M5.6 3.6l4.4 6.4"/><path d="M6.5 11.5a4.5 4.5 0 0 0 7.5-3"/>'
+    ),
+    count: (l) => (l.pendulums ?? []).length,
+  },
+  {
+    id: 'mover',
+    label: 'Gear platforms',
+    icon: mechIcon(
+      '<rect x="2" y="10" width="12" height="3" rx="1"/><circle cx="8" cy="5.5" r="2.5"/><path d="M1.5 15h13"/>'
+    ),
+    count: (l) => (l.movers ?? []).length,
+  },
+  {
     id: 'key',
     label: 'Chrono-Key',
     icon: mechIcon(
@@ -464,6 +480,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Spring pads',
     body: 'Anything that stands on a spring pad is thrown straight up: you, echoes, crates. Steer in the air.',
   },
+  pendulum: {
+    title: 'Pendulum blades',
+    body: 'The blade cuts down you and your echoes. It swings through stone, but a statue in its arc stops it dead.',
+  },
   bow: {
     title: 'The Meridian Bow',
     body: 'Tap Fire for a level shot; hold it, then let go, for 45° up. Arrows light bullseyes and stun sentinels. Echoes fire their own.',
@@ -475,6 +495,14 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   'chime-bat': {
     title: 'Chime bats',
     body: 'Their touch kills, and a bat that flares its wings dives at anyone in the air below it: you can’t jump past one. A Stun Arrow drops it for 3 s (a step on a roof); into the fog, it’s gone 4 s.',
+  },
+  'gear-platform': {
+    title: 'Gear platforms',
+    body: 'A slab carries whoever stands on it. Some shuttle on their own; others run out along their track only while their plate or bullseye is held, and slide home when it lets go.',
+  },
+  'clock-hand': {
+    title: 'Clock hands',
+    body: 'A hand circles its hub at a steady pace and stays level. Step on as it passes and ride it round; it comes back once a lap.',
   },
   'crate-push': {
     title: 'Crates',

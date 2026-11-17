@@ -2,6 +2,7 @@ import type { LevelDef, PlatformDef } from './levels';
 import type { ActorState, CrateState, SimulationState } from './simulation';
 import { moverTopLeft } from './fields';
 import { cutChainsIn } from './chain';
+import { switchMoverDecks } from './switchMovers';
 
 /**
  * Foundry machines (`plans/mechanics/environment_objects.md` §2): conveyor
@@ -187,8 +188,13 @@ export const stepMachines = (
   const { level } = state;
   for (const m of level.movers ?? []) {
     if (!m.carriesCrates) continue;
-    const from = moverTopLeft(m, state.tick);
-    const to = moverTopLeft(m, state.tick + 1);
+    const { from, to } =
+      m.mode === 'onSwitch'
+        ? switchMoverDecks(m, state.moverTravel?.[m.id])
+        : {
+            from: moverTopLeft(m, state.tick),
+            to: moverTopLeft(m, state.tick + 1),
+          };
     const dx = to.x - from.x;
     const dy = to.y - from.y;
     if (dx === 0 && dy === 0) continue;

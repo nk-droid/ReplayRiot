@@ -4,6 +4,7 @@ import type { LagwardenPhaseDef } from './lagwarden';
 import type { WraithPhaseDef } from './wraith';
 import type { OrreryPhaseDef } from './orrery';
 import type { ConveyorDef, CrusherDef } from './machines';
+import type { PendulumDef } from './pendulums';
 import type { RackDef } from './racks';
 import type {
   ArcNodeDef,
@@ -285,12 +286,17 @@ export type BatDef = {
  *   `periodTicks`; `phaseDeg` is the start angle (0 = east, y down) and
  *   `dir` 1 turns clockwise on screen, -1 anticlockwise.
  * - `pingpong`: runs back and forth along `path` at `speed` px/s.
+ * - `onSwitch`: advances along `path` at `speed` px/s while `switchId` is
+ *   on, holds at the end, and runs back home when it's off
+ *   (`switchMovers.ts`; its progress is run state, not a clock).
  */
 export type MoverDef = {
   id: string;
   width: number;
   height: number;
-  mode: 'orbit' | 'pingpong';
+  mode: 'orbit' | 'pingpong' | 'onSwitch';
+  /** `onSwitch`: the plate, lever or bullseye that drives it. */
+  switchId?: string;
   center?: Point;
   radius?: number;
   periodTicks?: number;
@@ -468,6 +474,8 @@ export type LevelDef = {
   /** Belts that carry bodies and crates; crushers (`machines.ts`). */
   conveyors?: ConveyorDef[];
   crushers?: CrusherDef[];
+  /** Swinging blades that statues stop (`pendulums.ts`). */
+  pendulums?: PendulumDef[];
   /** Stage 150: the Last Echo runs this chamber (`lastEcho.ts`). */
   lastEcho?: boolean;
   /** Stage 8: the Copycat Automaton runs this chamber (`copycat.ts`). */
@@ -522,10 +530,13 @@ export type MechanicId =
   | 'echo-scheduling'
   | 'chrono-key'
   | 'crate-push'
+  | 'pendulum'
   | 'spring-pad'
   | 'bow'
   | 'quiver-rack'
-  | 'chime-bat';
+  | 'chime-bat'
+  | 'gear-platform'
+  | 'clock-hand';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;

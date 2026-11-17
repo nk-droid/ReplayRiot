@@ -9,6 +9,7 @@ import {
 } from '../../shared/levels';
 import { LATCHED_TICKS, type SimulationState } from '../../shared/simulation';
 import { RACK_PEGS, rackPegs } from '../../shared/racks';
+import { pathUpTo } from '../../shared/switchMovers';
 import { bossFrameMeta } from '../assets/AssetGenerator';
 import { soundManager } from '../audio/SoundManager';
 
@@ -735,6 +736,7 @@ export class WorldExtras {
     for (const mv of this.movers) {
       const p = sim.movers[mv.def.id];
       if (!p) continue;
+      this.drawMoverTrack(sim, g, mv.def);
       if (mv.img) {
         const key = `art-gear-${frame}`;
         if (mv.img.texture.key !== key) mv.img.setTexture(key);
@@ -751,6 +753,67 @@ export class WorldExtras {
         g.fillCircle(mv.def.center.x, mv.def.center.y, 6);
       }
     }
+  }
+
+  /**
+   * A path mover's gear track: a toothed rail along its path. A switch-driven
+   * one has end stops and lights its rail (in its switch's colour) as far as
+   * it has run, bright while the switch holds it out.
+   */
+  private drawMoverTrack(
+    sim: SimulationState,
+    g: Phaser.GameObjects.Graphics,
+    def: MoverDef
+  ): void {
+    const path = def.path ?? [];
+    if (path.length < 2) return;
+    const line = (pts: readonly { x: number; y: number }[]): void => {
+      g.beginPath();
+      g.moveTo(pts[0]!.x, pts[0]!.y);
+      for (let i = 1; i < pts.length; i += 1) g.lineTo(pts[i]!.x, pts[i]!.y);
+      g.strokePath();
+    };
+    g.lineStyle(6, 0x1c1530, 0.75);
+    line(path);
+    g.lineStyle(1.5, GOLD, 0.3);
+    line(path);
+    g.lineStyle(1, GOLD, 0.3);
+    for (let i = 1; i < path.length; i += 1) {
+      const a = path[i - 1]!;
+      const b = path[i]!;
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      if (len < 1) continue;
+      const nx = (-(b.y - a.y) / len) * 4;
+      const ny = ((b.x - a.x) / len) * 4;
+      for (let d = 8; d < len; d += 16) {
+        const x = a.x + ((b.x - a.x) * d) / len;
+        const y = a.y + ((b.y - a.y) * d) / len;
+        g.lineBetween(x - nx, y - ny, x + nx, y + ny);
+      }
+    }
+    if (def.mode !== 'onSwitch') return;
+    const sw = this.level.switches.find((s) => s.id === def.switchId);
+    const color =
+      sw?.color === 'cyan'
+        ? 0x00f5d4
+        : sw?.color === 'magenta'
+          ? 0xff2a85
+          : sw
+            ? AMBER
+            : GOLD;
+    const on = Boolean(sim.activeSwitches[def.switchId ?? '']);
+    const travel = sim.moverTravel?.[def.id]?.travel ?? 0;
+    if (travel > 0) {
+      g.lineStyle(2.5, color, on ? 0.9 : 0.45);
+      line([...pathUpTo(path, travel)]);
+    }
+    const home = path[0]!;
+    const end = path[path.length - 1]!;
+    g.fillStyle(0x3b3352, 1);
+    g.fillCircle(home.x, home.y, 5);
+    g.fillCircle(end.x, end.y, 5);
+    g.fillStyle(color, on ? 1 : 0.35);
+    g.fillCircle(home.x, home.y, 3);
   }
 
   public destroy(): void {
