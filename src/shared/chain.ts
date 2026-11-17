@@ -2407,6 +2407,26 @@ export const cutChainsIn = (
   }
 };
 
+/**
+ * Breaks every chain in play (a flying hook too) whose line crosses the
+ * segment a–b, reason 'cut': chains snap at portal rings (`portals.ts`).
+ */
+export const cutChainsAcross = (
+  state: SimulationState,
+  a: Point,
+  b: Point
+): void => {
+  const w = state.chain;
+  if (!w) return;
+  for (const c of [...w.chains]) {
+    if (c.phase === 'retract') continue;
+    const segs = chainSegments(state, c);
+    if (segs.some(([p, q]) => segmentsCross(p, q, a, b))) {
+      breakChain(state, c, 'cut');
+    }
+  }
+};
+
 /** A bow arrow at (x, y) cuts any counterweight lashing it crosses. */
 export const chainShotCuts = (
   state: SimulationState,

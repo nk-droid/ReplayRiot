@@ -284,3 +284,15 @@ export const cloneStrainIs = (
   if (strain === 'any') return g.strain !== 'none';
   return g.strain === strain;
 };
+
+/**
+ * Mirror (`corrupted_clones.md` §4.3, stage 67): a Mirror echo keeps
+ * playing its recording with Left ↔ Right swapped (`ghostInputFor` in
+ * `simulation.ts`; its recording clock keeps running). Its facing turns at
+ * the fracture and back at purification, so FIRE and CHAIN go the mirrored
+ * way even before it moves. Standing still changes nothing, so its later
+ * path is the recorder's, reflected about where it fractured.
+ */
+export const turnMirrored = (ghost: ActorState): void => {
+  ghost.facing = ghost.facing === 1 ? -1 : 1;
+};

@@ -17,6 +17,7 @@ import {
 import { soundManager } from '../audio/SoundManager';
 import { StrainRenderer } from './StrainRenderer';
 import { MoteFeralRenderer } from './MoteFeralRenderer';
+import { MirrorStrainRenderer, drawMirrorIcon } from './MirrorStrainRenderer';
 
 type ViewRect = { x: number; y: number; width: number; height: number };
 
@@ -79,6 +80,8 @@ export class CorruptionRenderer {
   private readonly strains: StrainRenderer;
   /** Rift motes, arrow-darkened nodes, ferals (`MoteFeralRenderer`). */
   private readonly hunt: MoteFeralRenderer;
+  /** Mirror echoes' glass seam and dotted path (`MirrorStrainRenderer`). */
+  private readonly mirrored: MirrorStrainRenderer;
 
   constructor(
     scene: Phaser.Scene,
@@ -89,6 +92,7 @@ export class CorruptionRenderer {
     this.front = scene.add.graphics().setDepth(22);
     this.strains = new StrainRenderer(scene, level);
     this.hunt = new MoteFeralRenderer(scene, level);
+    this.mirrored = new MirrorStrainRenderer(scene, level);
   }
 
   /** Sounds and bursts for this tick's corruption events. */
@@ -151,6 +155,7 @@ export class CorruptionRenderer {
     this.drawEchoes(sim, ghostSprites);
     this.strains.update(sim, dtSec);
     this.hunt.update(sim, dtSec, view);
+    this.mirrored.update(sim, dtSec);
     this.drawRunnerPreview(sim);
     this.drawMotes(dtSec);
   }
@@ -158,6 +163,7 @@ export class CorruptionRenderer {
   public destroy(): void {
     this.strains.destroy();
     this.hunt.destroy();
+    this.mirrored.destroy();
     this.back.destroy();
     this.mid.destroy();
     this.front.destroy();
@@ -273,6 +279,21 @@ export class CorruptionRenderer {
       g.lineBetween(x, y, x + 3, y - 5);
       g.lineStyle(1, 0xffffff, 0.7 * alpha);
       g.lineBetween(x + 2, y + 2, x + 6, y + 5);
+    } else if (strain === 'loop') {
+      // A ring that chases its own tail.
+      g.beginPath();
+      g.arc(x, y, 4.5, -Math.PI * 0.35, Math.PI * 1.35);
+      g.strokePath();
+      g.fillStyle(color, alpha);
+      g.fillTriangle(x + 2, y - 7, x + 6.5, y - 3.5, x + 1, y - 2);
+    } else if (strain === 'mirror') {
+      drawMirrorIcon(g, x, y, alpha);
+    } else if (strain === 'feral') {
+      // A red eye, slit like a hunter's.
+      g.fillStyle(color, alpha);
+      g.fillEllipse(x, y, 11, 6);
+      g.fillStyle(0x161126, alpha);
+      g.fillEllipse(x, y, 2.5, 5.5);
     } else {
       g.fillStyle(color, alpha);
       g.fillCircle(x, y, 3);

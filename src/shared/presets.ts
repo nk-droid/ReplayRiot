@@ -133,6 +133,8 @@ export type WaypointAction =
   | { kind: 'jump'; holdJumpTicks?: number }
   /** Turn to face a direction (one tick of input). */
   | { kind: 'face'; dir: -1 | 1 }
+  /** Hold left or right for a number of ticks (e.g. through a portal ring). */
+  | { kind: 'walk'; dir: -1 | 1; ticks: number }
   /** Loose an arrow: level, or 45° up (hold then release). */
   | { kind: 'fire'; up?: boolean; arrow?: 'stun' | 'resonance' }
   /** The Gaol Chain: throw, reel, release, tie, pump, wait (`chain.ts`). */
@@ -464,6 +466,16 @@ const executeWaypointActions = (
       ) {
         return;
       }
+      continue;
+    }
+
+    if (action.kind === 'walk') {
+      const inp = action.dir < 0 ? INPUT_LEFT : INPUT_RIGHT;
+      let going = true;
+      for (let i = 0; i < action.ticks && going; i += 1) {
+        going = advanceSim(sim, inp, stopOnEscape);
+      }
+      if (!going) return;
       continue;
     }
 

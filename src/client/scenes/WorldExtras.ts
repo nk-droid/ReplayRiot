@@ -379,9 +379,9 @@ export class WorldExtras {
       if (!inView(t.x - 30, 60)) continue;
       const left = sim.targetsLit[t.id] ?? 0;
       const lit = left > 0;
-      // Bracket from the ceiling.
+      // Bracket from the ceiling (a faced bullseye is set into a surface).
       g.lineStyle(3, 0x4a3f63, 1);
-      g.lineBetween(t.x, t.y - 20, t.x, 160);
+      if (!t.facing) g.lineBetween(t.x, t.y - 20, t.x, 160);
       g.fillStyle(0x221a33, 1);
       g.fillCircle(t.x, t.y, 19);
       const ring = lit ? (t.latch ? GOLD : AMBER) : 0xd8c6a0;

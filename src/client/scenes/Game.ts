@@ -77,6 +77,7 @@ import { GlassRenderer } from './GlassRenderer';
 import { TimerRenderer } from './TimerRenderer';
 import { PendulumRenderer } from './PendulumRenderer';
 import { CorruptionRenderer, levelShowsCorruption } from './CorruptionRenderer';
+import { MirrorRenderer, levelShowsMirrors } from './MirrorRenderer';
 import { HoistRenderer } from './HoistRenderer';
 import { FireRenderer } from './FireRenderer';
 import { isBomb, levelUsesFire } from '../../shared/fire';
@@ -357,6 +358,8 @@ export class Game extends Scene {
   private pendulumRenderer: PendulumRenderer | null = null;
   /** Rift fields, exposure rings, stalls and lamps (`CorruptionRenderer`). */
   private corruptionRenderer: CorruptionRenderer | null = null;
+  /** Mirrors, folded beams, portal rings, glass cases (`MirrorRenderer`). */
+  private mirrorRenderer: MirrorRenderer | null = null;
   /** Pulley wheels and portcullises (`HoistRenderer`). */
   private hoistRenderer: HoistRenderer | null = null;
   /** Braziers, hot chains, clock-bombs, cracked walls (`FireRenderer`). */
@@ -708,6 +711,8 @@ export class Game extends Scene {
     this.pendulumRenderer = null;
     this.corruptionRenderer?.destroy();
     this.corruptionRenderer = null;
+    this.mirrorRenderer?.destroy();
+    this.mirrorRenderer = null;
     this.hoistRenderer?.destroy();
     this.hoistRenderer = null;
     this.fireRenderer?.destroy();
@@ -795,6 +800,8 @@ export class Game extends Scene {
       if (plat.solidFor) continue;
       // Cracking glass is drawn by GlassRenderer.
       if (plat.style === 'glass') continue;
+      // Glass cases are drawn by MirrorRenderer.
+      if (plat.skin === 'glass-case') continue;
       // The Copycat's fence and gear hatches are drawn by CopycatStage.
       if (level.copycat && COPYCAT_PROP_IDS.has(plat.id)) continue;
       // Shelves the Stoneheart Knight can smash are drawn by StoneheartStage.
@@ -1039,6 +1046,9 @@ export class Game extends Scene {
     }
     if (levelShowsCorruption(level)) {
       this.corruptionRenderer = new CorruptionRenderer(this, level);
+    }
+    if (levelShowsMirrors(level)) {
+      this.mirrorRenderer = new MirrorRenderer(this, level);
     }
     if (level.pulleys?.length || level.gates?.length) {
       this.hoistRenderer = new HoistRenderer(this, level);
@@ -1531,6 +1541,7 @@ export class Game extends Scene {
           this.timerRenderer?.onEvent(ev);
           this.pendulumRenderer?.onEvent(ev, this.sim);
           this.corruptionRenderer?.onEvent(ev, this.sim);
+          this.mirrorRenderer?.onEvent(ev, this.sim);
           this.markCloneStrain(ev);
           this.hoistRenderer?.onEvent(ev);
           this.fireRenderer?.onEvent(ev, this.sim);
@@ -2175,6 +2186,13 @@ export class Game extends Scene {
       const ls = level.lasers[i]!;
       const lv = this.laserVisuals[i];
       if (!lv) continue;
+      // A beam folded by mirrors is drawn along its path by MirrorRenderer.
+      if (ls.reflect) {
+        lv.beam.setVisible(false);
+        lv.turret.setVisible(false);
+        lv.receiver.setVisible(false);
+        continue;
+      }
 
       const isOn = Boolean(this.sim.activeLasers[ls.id]);
       lv.beam.setVisible(isOn);
@@ -2400,6 +2418,7 @@ export class Game extends Scene {
     );
     this.hoistRenderer?.update(this.sim, dtSec, this.viewRect);
     this.fireRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.mirrorRenderer?.update(this.sim, dtSec, this.viewRect);
     this.lastEchoStage?.update(
       this.sim,
       dtSec,

@@ -455,6 +455,22 @@ const CHAMBER_MECHANICS: Array<{
     count: (l) => (l.lastEcho ? 0 : (l.lamps ?? []).length),
   },
   {
+    id: 'mirror',
+    label: 'Mirrors',
+    icon: mechIcon(
+      '<rect x="2" y="2" width="12" height="12" rx="1.5"/><path d="M4 12L12 4"/>'
+    ),
+    count: (l) => (l.mirrors ?? []).length,
+  },
+  {
+    id: 'portal',
+    label: 'Portal rings',
+    icon: mechIcon(
+      '<ellipse cx="4.5" cy="8" rx="2.5" ry="5"/><ellipse cx="11.5" cy="8" rx="2.5" ry="5"/>'
+    ),
+    count: (l) => (l.portals ?? []).length,
+  },
+  {
     id: 'mote',
     label: 'Rift motes',
     icon: mechIcon(
@@ -817,6 +833,18 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   'feral-spread': {
     title: 'Feral spread',
     body: 'A feral that touches a clean echo turns it feral too. Its red thread shows who it hunts: stay nearer to it than your other echoes.',
+  },
+  'strain-mirror': {
+    title: 'Mirror',
+    body: 'Cyan static reflects an echo: from the moment it breaks, its lefts are rights and its rights are lefts, and it keeps playing. A dotted line shows where it’s headed. To send an echo left, walk right.',
+  },
+  'mirror-reflector': {
+    title: 'Mirrors',
+    body: 'A silver mirror turns a level or straight arrow by a right angle, and a laser too. Bank shots reach targets you can’t see. A beam folded by mirrors is still one beam.',
+  },
+  'portal-ring': {
+    title: 'Portal rings',
+    body: 'Rings come in pairs of one colour. Whatever goes into one comes out of the other, still moving: you, echoes, crates, arrows. Chains snap at a ring.',
   },
 };
 

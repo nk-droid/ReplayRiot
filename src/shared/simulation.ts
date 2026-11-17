@@ -199,8 +199,17 @@ import {
   mountInRift,
   stallPlatforms,
   stepRiftFields,
+  turnMirrored,
   type CorruptionState,
 } from './corruption';
+import {
+  bendShot,
+  bullseyeTakes,
+  isMirrorBlock,
+  mirrorPlatforms,
+  stepFoldedLasers,
+} from './mirrors';
+import { portalShot, stepPortals, type PortalState } from './portals';
 import {
   actorIsStone,
   crateIsStone,
@@ -587,6 +596,10 @@ export type SimulationState = {
   rifts: Record<string, RiftState>;
   /** Rift fields' exposure rings and smothered nodes (`corruption.ts`). */
   corruption?: CorruptionState | null;
+  /** Portal rings: where each body was last tick (`portals.ts`). */
+  portals?: PortalState | null;
+  /** Each reflecting laser's folded path this tick (`mirrors.ts`). */
+  foldedBeams?: Record<string, Point[]>;
   /** Paradox snags: each echo's drift count (`strains.ts`). */
   snag?: SnagState | null;
   /** Each lift's deck height, by id. */
@@ -1534,6 +1547,7 @@ const fractureClone = (
   ghost.lampTicks = 0;
   ghost.stunTicks = 0;
   if (strain === 'stall') ghost.vx = 0;
+  if (strain === 'mirror') turnMirrored(ghost);
   state.events.push(`clone-fractured:${idx}:${strain}`);
 };
 
@@ -1546,6 +1560,7 @@ const purifyClone = (state: SimulationState, idx: number): void => {
   const ghost = state.ghosts[idx];
   if (!ghost?.alive || ghost.strain === 'none') return;
   if (ghost.strain === 'stall') ghost.vy = ghost.savedVy;
+  if (ghost.strain === 'mirror') turnMirrored(ghost);
   ghost.strain = 'none';
   ghost.strainTicks = 0;
   ghost.stunTicks = 0;
@@ -1908,9 +1923,21 @@ const stepShots = (
   for (const shot of state.shots) {
     let done = false;
     for (let step = 0; step < SHOT_SUBSTEPS && !done; step += 1) {
+      const px = shot.x;
+      const py = shot.y;
       shot.x += (shot.vx * DT) / SHOT_SUBSTEPS;
       shot.y += (shot.vy * DT) / SHOT_SUBSTEPS;
       shot.travelled += (SHOT_SPEED * DT) / SHOT_SUBSTEPS;
+      // Mirrors turn it 90°; portal rings carry it (`mirrors.ts`, `portals.ts`).
+      const bend = bendShot(state, shot, px, py);
+      if (bend === 'snap') {
+        state.events.push(
+          `arrow-snap:${Math.round(shot.x)}:${Math.round(shot.y)}`
+        );
+        done = true;
+        break;
+      }
+      if (bend === 'none') portalShot(state, shot, px);
       const { x, y } = shot;
       if (lastEchoShotHit(state, shot, x, y, ACTOR_BOX)) {
         done = true;
@@ -1967,6 +1994,12 @@ const stepShots = (
         (t) =>
           Math.abs(x - t.x) <= TARGET_HALF && Math.abs(y - t.y) <= TARGET_HALF
       );
+      // A faced bullseye takes only an arrow flying into its face.
+      if (target && !bullseyeTakes(target, shot)) {
+        state.events.push(`arrow-snap:${Math.round(x)}:${Math.round(y)}`);
+        done = true;
+        break;
+      }
       if (target) {
         state.targetsLit[target.id] = target.latch
           ? LATCHED_TICKS
@@ -2078,6 +2111,7 @@ const stepShots = (
         solidPlatforms.some(
           (p) =>
             p.style !== 'ledge' &&
+            !isMirrorBlock(p) &&
             x > p.x &&
             x < p.x + p.width &&
             y > p.y &&
@@ -2321,6 +2355,8 @@ const dynamicPlatforms = (state: SimulationState): PlatformDef[] => {
   if (state.wraith) out.push(...wraithPlatforms(state));
   // Stage 23: the Orrery Archer's perch deck.
   if (state.orrery) out.push(...orreryPlatforms(state));
+  // Mirror blocks are stone to bodies (arrows and beams turn: `mirrors.ts`).
+  if (state.level.mirrors) out.push(...mirrorPlatforms(state.level));
   return out;
 };
 
@@ -2781,6 +2817,9 @@ export const stepSimulation = (
     }
   }
 
+  // Portal rings carry bodies and crates to their twins (`portals.ts`).
+  if (level.portals?.length) stepPortals(state);
+
   // Spring pads launch whoever (or whatever crate) stands on them.
   for (const pad of level.springs ?? []) {
     const lo = pad.x - 4;
@@ -2917,9 +2956,9 @@ export const stepSimulation = (
       (state.laserShorts[ls.id] ?? 0) <= 0;
   }
 
-  // Check laser collisions
+  // Check laser collisions (beams folded by mirrors after: `mirrors.ts`)
   for (const ls of level.lasers) {
-    if (!state.activeLasers[ls.id]) continue;
+    if (!state.activeLasers[ls.id] || ls.reflect) continue;
     const minX = Math.min(ls.x1, ls.x2) - 5;
     const maxX = Math.max(ls.x1, ls.x2) + 5;
     const minY = Math.min(ls.y1, ls.y2) - 4;
@@ -2966,6 +3005,14 @@ export const stepSimulation = (
       failRun(state, 'laser', 'Vaporized by Security Laser!');
       return;
     }
+  }
+  if (level.lasers.some((ls) => ls.reflect)) {
+    stepFoldedLasers(state, solidPlatforms, worldWidth, levelHeight(level), {
+      shortTicks: LASER_SHORT_TICKS,
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+    });
+    if (state.status !== 'running') return;
   }
 
   // Tripwires fire their traps; arrows fly, stick, snap or shoot.

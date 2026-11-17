@@ -16,6 +16,8 @@ import type { PendulumDef } from './pendulums';
 import type { RackDef } from './racks';
 import type { TimerSwitchDef } from './timers';
 import type { RiftZoneDef } from './corruption';
+import type { MirrorDef } from './mirrors';
+import type { PortalDef } from './portals';
 import type { MoteDef } from './motes';
 import type { GateDef, PulleyDef } from './pulleys';
 import type { BombDef, BrazierDef, BreakableDef } from './fire';
@@ -55,6 +57,8 @@ export type PlatformDef = {
    * you. Arrows and crates pass through either.
    */
   solidFor?: 'echoes' | 'runner';
+  /** 'glass-case': solid stone that is drawn as clear glass (it never cracks). */
+  skin?: 'glass-case';
 };
 
 export type SwitchDef = {
@@ -97,6 +101,11 @@ export type LaserDef = {
   controlledBySwitchIds: string[];
   /** The beam cycles on and off by itself (world ticks). */
   pulse?: { onTicks: number; offTicks: number; offsetTicks?: number };
+  /**
+   * Folds through mirrors (`mirrors.ts`): traced from (x1, y1) toward
+   * (x2, y2), turning at each mirror until stone absorbs it.
+   */
+  reflect?: boolean;
 };
 
 export type SpikeStripDef = {
@@ -243,6 +252,12 @@ export type TargetDef = {
   y: number;
   ticks: number;
   latch?: boolean;
+  /**
+   * The way its face points: only an arrow flying straight into it lights
+   * it ('down': hung in a ceiling, lit by an arrow flying up). Any other
+   * arrow snaps on the board. Default: any arrow (`mirrors.ts`).
+   */
+  facing?: 'up' | 'down' | 'left' | 'right';
 };
 
 /** A haste field: anyone moving inside it runs faster (1.5× unless `boost`). */
@@ -512,6 +527,10 @@ export type LevelDef = {
   rifts?: RiftFieldDef[];
   /** Rift fields of static, with nodes and exposure rings (`corruption.ts`). */
   riftFields?: RiftZoneDef[];
+  /** Mirror reflectors: turn arrows and lasers 90° (`mirrors.ts`). */
+  mirrors?: MirrorDef[];
+  /** Portal ring pairs: bodies and arrows pass through (`portals.ts`). */
+  portals?: PortalDef[];
   /**
    * Rift-touched (stage 61 on): paradox snags are live. An echo held more
    * than 48 px off its recorded path for 60 ticks stalls (`strains.ts`).
@@ -683,6 +702,9 @@ export type MechanicId =
   | 'arrow-on-rift-node'
   | 'strain-feral'
   | 'feral-spread'
+  | 'strain-mirror'
+  | 'mirror-reflector'
+  | 'portal-ring'
   | 'blessed-still'
   | 'censer-pin'
   | 'loop-smoke';

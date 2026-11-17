@@ -306,8 +306,9 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
       }
       for (const ls of level.lasers) {
         for (const swId of ls.controlledBySwitchIds) {
+          // Lasers can be wired to any circuit (stage 68: a bullseye timer).
           assert.ok(
-            switchIds.has(swId),
+            controllerIds.has(swId),
             `${level.id}: laser ${ls.id} references missing switch ${swId}`
           );
         }
