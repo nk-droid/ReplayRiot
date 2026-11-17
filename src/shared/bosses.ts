@@ -14,7 +14,48 @@ export type BossPower =
   /** Stage 23: the Orrery Archer (`orrery.ts`). */
   | OrreryPower
   /** Stage 36: the Stoneheart Knight (`stoneheart.ts`). */
-  | StoneSentinelPower;
+  | StoneSentinelPower
+  /** Stage 41: Shacklejaw (`shacklejaw.ts`). */
+  | HoundPower;
+
+/**
+ * Stage 41: a clockwork hound that charges whoever is nearest and never
+ * stops on its own. Tied to a ring by its collar it strains at the end of
+ * the chain and its throat latch opens (`shacklejaw.ts`).
+ */
+export type HoundPower = {
+  kind: 'hound';
+  growlTicks: number;
+  chargePxPerTick: number;
+  chargeMaxPx: number;
+  /** Stopped by a crate, a wall or a pillar: dazed this long. */
+  dazeTicks: number;
+  recoverTicks: number;
+  /** Tethered and not straining, it gnaws a chain through in this long. */
+  gnawTicks: number;
+  /**
+   * A tied leash with nobody at its knot it bites through in this long (a
+   * phase may set its own).
+   */
+  unguardedTicks: number;
+  /** Straining at the end of a chain, it lunges: it bites this far ahead. */
+  lungePx: number;
+  /** Its hitbox (it bites what this touches; arrows reach it here). */
+  bodyW: number;
+  bodyH: number;
+  /** To the top of its spine vents: hooks catch on its body this high. */
+  figureH: number;
+  /** Rearing between two leashes, it bites this high. */
+  rearH: number;
+  /** The collar ring and the throat latch: ahead of its centre, up from its feet. */
+  collar: { ahead: number; up: number };
+  latch: { ahead: number; up: number; radius: number };
+  staggerTicks: number;
+  /** The white rim after a stagger: arrows snap off it. */
+  staggerCooldownTicks: number;
+  /** Unstaggered, it leaps clear of a crusher about to slam on it. */
+  crusherAware: boolean;
+};
 
 /**
  * Stage 36: a stone knight whose gaze makes statues and whose charge stops
@@ -269,6 +310,42 @@ export const STONEHEART_KNIGHT: BossDef & { power: StoneSentinelPower } = {
     staggerCooldownTicks: 240,
   },
   sheetUrl: 'assets/bosses/stoneheart-knight.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
+};
+
+/**
+ * Shacklejaw, the Gaoler's Hound (stage 41): a clockwork wolf in a riveted
+ * collar. Its 4×4 sheet faces right and isn't in the standard order (cells
+ * 0–2 and 14 strain against a chain, 4–7 growl, 9 and 13 charge, 10 is
+ * dazed); `ShacklejawStage` picks its frames.
+ */
+export const SHACKLEJAW: BossDef & { power: HoundPower } = {
+  id: 'shacklejaw',
+  name: 'Shacklejaw',
+  epithet: 'The Gaoler’s Hound',
+  powerText:
+    'It charges whoever is nearest and never stops on its own. Tie its collar to a ring: at the end of the chain it strains, and its throat latch opens.',
+  power: {
+    kind: 'hound',
+    growlTicks: 40,
+    chargePxPerTick: 6,
+    chargeMaxPx: 480,
+    dazeTicks: 60,
+    recoverTicks: 60,
+    gnawTicks: 180,
+    unguardedTicks: 20,
+    lungePx: 40,
+    bodyW: 120,
+    bodyH: 80,
+    figureH: 110,
+    rearH: 130,
+    collar: { ahead: 30, up: 50 },
+    latch: { ahead: 40, up: 25, radius: 18 },
+    staggerTicks: 120,
+    staggerCooldownTicks: 240,
+    crusherAware: true,
+  },
+  sheetUrl: 'assets/bosses/shacklejaw.jpg',
   sheetGrid: { cols: 4, rows: 4 },
 };
 

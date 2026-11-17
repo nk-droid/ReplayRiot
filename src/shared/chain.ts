@@ -228,7 +228,9 @@ export type ChainTargetKind =
   | 'weight'
   | 'echo'
   | 'mite'
-  | 'lever';
+  | 'lever'
+  /** A boss's shackle point (`ShacklePoint`, `SimulationState.shackles`). */
+  | 'shackle';
 
 /** What a hook bit. `ox`/`oy`: the bite on a crate, from its top-left. */
 export type ChainTarget = {
@@ -605,6 +607,10 @@ export const chainTargetPoint = (
     case 'lever': {
       const lv = (level.levers ?? []).find((x) => x.id === t.id);
       return lv ? { x: lv.x, y: lv.y - LEVER_BALL_HEIGHT } : null;
+    }
+    case 'shackle': {
+      const s = (state.shackles ?? []).find((x) => x.id === t.id);
+      return s ? { x: s.x, y: s.y } : null;
     }
   }
 };
@@ -1340,6 +1346,19 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
     for (const n of level.arcNodes ?? []) point('node', n.id, n);
     for (const lv of level.levers ?? []) {
       point('lever', lv.id, { x: lv.x, y: lv.y - LEVER_BALL_HEIGHT });
+    }
+    // A boss's shackle points: its body (`catchBox`) bites the hook onto
+    // the ring while exposed, and clanks it off while not.
+    for (const s of state.shackles ?? []) {
+      const target: ChainTarget = { kind: 'shackle', id: s.id, ox: 0, oy: 0 };
+      if (!s.catchBox) {
+        if (s.hookable) point('shackle', s.id, s);
+        continue;
+      }
+      const t = segBox(p0, p1, s.catchBox);
+      if (t !== Infinity) {
+        consider(t, s.hookable ? target : null, s.hookable ? s : at(t));
+      }
     }
     for (const crate of state.crates) {
       const box = { x: crate.x, y: crate.y, w: crate.size, h: crate.size };
@@ -2277,6 +2296,67 @@ export const chainShotCuts = (
   }
 };
 
+/**
+ * A boss's shackle point (stage 41's collar ring; stage 44's flail and
+ * gauntlet rings): a Fixed hook and tie target that the boss module
+ * publishes in `SimulationState.shackles` each tick (`shacklejaw.ts`).
+ * While `hookable`, a hook bites it within the catch radius of (x, y), or
+ * as it enters `catchBox` (the boss's body); while not, `catchBox` clanks
+ * hooks off. A point that leaves the list breaks the chains on it ('lost').
+ */
+export type ShacklePoint = {
+  id: string;
+  x: number;
+  y: number;
+  hookable: boolean;
+  catchBox?: Box;
+};
+
+/** Chains hooked (attached) or tied to a shackle point, oldest first. */
+export const shackleChains = (
+  state: SimulationState,
+  id: string
+): ChainState[] =>
+  (state.chain?.chains ?? []).filter(
+    (c) =>
+      (c.phase === 'attached' || c.phase === 'tied') &&
+      c.target?.kind === 'shackle' &&
+      c.target.id === id
+  );
+
+/**
+ * The tied chains on a shackle point as tethers: for a point held at height
+ * `y`, the span of x each allows (its tie's circle of radius L, cut at y).
+ * A boss keeps the point inside every span, and strains on the one it hits.
+ */
+export const shackleTethers = (
+  state: SimulationState,
+  id: string,
+  y: number
+): Array<{ c: ChainState; x: number; lo: number; hi: number }> =>
+  shackleChains(state, id).flatMap((c) => {
+    if (c.phase !== 'tied' || !c.tie) return [];
+    const dy = y - c.tie.y;
+    const r = Math.sqrt(Math.max(0, c.length * c.length - dy * dy));
+    return [{ c, x: c.tie.x, lo: c.tie.x - r, hi: c.tie.x + r }];
+  });
+
+/**
+ * A boss out-pulls this chain this tick (call it after `stepChains`): it
+ * goes red and snaps after the kit's over-tension ticks (60; Tempered 120)
+ * unless the strain stops first.
+ */
+export const strainChain = (c: ChainState): void => {
+  c.strained = true;
+};
+
+/** A boss tears or bites a chain through: it breaks, and reforges in 3 s. */
+export const snapChain = (
+  state: SimulationState,
+  c: ChainState,
+  reason: 'tension' | 'chew' | 'cut'
+): void => breakChain(state, c, reason);
+
 // ---------------------------------------------------------------------------
 // Scripted solutions (`presets.ts` waypoints)
 // ---------------------------------------------------------------------------
@@ -2318,6 +2398,13 @@ export type ChainWaypoint =
       x?: number;
       dir?: -1 | 1;
       maxTicks?: number;
+    }
+  /** Idle until a boss's shackle point takes a hook, has a tied chain, or is gone. */
+  | {
+      kind: 'waitForShackle';
+      id: string;
+      until: 'hookable' | 'tied' | 'gone';
+      maxTicks?: number;
     };
 
 const CHAIN_WAYPOINTS = new Set([
@@ -2326,6 +2413,7 @@ const CHAIN_WAYPOINTS = new Set([
   'waitForChain',
   'waitForSwing',
   'waitForMite',
+  'waitForShackle',
 ]);
 
 export const isChainWaypoint = (a: { kind: string }): a is ChainWaypoint =>
@@ -2414,6 +2502,14 @@ export const runChainWaypoint = (
           return c?.phase === 'attached' && c.tension !== 'slack';
       }
     }, a.maxTicks ?? 600);
+  }
+  if (a.kind === 'waitForShackle') {
+    return idle(() => {
+      const s = (sim.shackles ?? []).find((x) => x.id === a.id);
+      if (a.until === 'gone') return !s;
+      if (a.until === 'hookable') return Boolean(s?.hookable);
+      return shackleChains(sim, a.id).some((c) => c.phase === 'tied');
+    }, a.maxTicks ?? 900);
   }
   if (a.kind === 'waitForSwing') {
     const sinAt = turnSin((a.angleDeg ?? 20) / 360);

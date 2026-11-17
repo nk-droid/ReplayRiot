@@ -66,6 +66,7 @@ import { LagwardenStage } from './LagwardenStage';
 import { WraithStage } from './WraithStage';
 import { OrreryStage } from './OrreryStage';
 import { StoneheartStage } from './StoneheartStage';
+import { ShacklejawStage } from './ShacklejawStage';
 import { WorldExtras } from './WorldExtras';
 import { GlassRenderer } from './GlassRenderer';
 import { PendulumRenderer } from './PendulumRenderer';
@@ -322,6 +323,8 @@ export class Game extends Scene {
   private orreryStage: OrreryStage | null = null;
   /** Stage 36: the Stoneheart Knight, its gaze, charges, slams and heart. */
   private stoneheartStage: StoneheartStage | null = null;
+  /** Stage 41: Shacklejaw, its charges, leashes, latch and escape ring. */
+  private shacklejawStage: ShacklejawStage | null = null;
   /** Glass, haste fields, rift wakes, bullseyes, ropes, lifts, beacons. */
   private worldExtras: WorldExtras | null = null;
   /** The Gaol Chain and its machines (`ChainRenderer`). */
@@ -651,6 +654,8 @@ export class Game extends Scene {
     this.orreryStage = null;
     this.stoneheartStage?.destroy();
     this.stoneheartStage = null;
+    this.shacklejawStage?.destroy();
+    this.shacklejawStage = null;
     if (this.worldExtras) {
       this.worldExtras.destroy();
       this.worldExtras = null;
@@ -939,6 +944,7 @@ export class Game extends Scene {
       !level.wraith &&
       !level.orrery &&
       !level.stoneheart &&
+      !level.shacklejaw &&
       this.textures.exists(`boss-${boss.boss.id}-f0`)
     ) {
       this.bossStage = new BossStage(this, boss, () => this.worldTextScale());
@@ -1038,6 +1044,20 @@ export class Game extends Scene {
         !gameController.isWatchingReplay
       ) {
         this.stoneheartStage.awaitEntrance();
+      }
+    }
+
+    // Stage 41: Shacklejaw growls, charges, strains and rears itself.
+    if (level.shacklejaw) {
+      this.shacklejawStage = new ShacklejawStage(this, level, () =>
+        this.worldTextScale()
+      );
+      if (
+        this.bossIntroShownFor !== this.introKey() &&
+        gameController.mode === 'play' &&
+        !gameController.isWatchingReplay
+      ) {
+        this.shacklejawStage.awaitEntrance();
       }
     }
 
@@ -1364,6 +1384,7 @@ export class Game extends Scene {
           this.wraithStage?.onEvent(ev, this.sim);
           this.orreryStage?.onEvent(ev, this.sim);
           this.stoneheartStage?.onEvent(ev, this.sim);
+          this.shacklejawStage?.onEvent(ev, this.sim);
           this.worldExtras?.onEvent(ev, this.sim);
           this.chainRenderer?.onEvent(ev, this.sim);
           this.glassRenderer?.onEvent(ev);
@@ -1467,6 +1488,7 @@ export class Game extends Scene {
     this.wraithStage?.taunt();
     this.orreryStage?.taunt();
     this.stoneheartStage?.taunt();
+    this.shacklejawStage?.taunt();
     const attemptNumber = gameController.ghostRuns.length + 1;
     const recordedGhost = buildGhostRunFromState(
       this.sim,
@@ -2227,6 +2249,7 @@ export class Game extends Scene {
     this.wraithStage?.update(this.sim, dtSec, this.viewRect);
     this.orreryStage?.update(this.sim, dtSec, this.viewRect);
     this.stoneheartStage?.update(this.sim, dtSec, this.viewRect);
+    this.shacklejawStage?.update(this.sim, dtSec, this.viewRect);
     this.drawEditorOverlay();
 
     // 10b. Clone-assist rings
@@ -3447,7 +3470,8 @@ export class Game extends Scene {
         Boolean(level.lagwarden) ||
         Boolean(level.wraith) ||
         Boolean(level.orrery) ||
-        Boolean(level.stoneheart)) &&
+        Boolean(level.stoneheart) ||
+        Boolean(level.shacklejaw)) &&
       layout.stageWidth / frameWidth >= ARENA_MIN_CSS_PER_WORLD;
     const screenWidth =
       editing || wholeArena ? frameWidth : Math.min(frameWidth, WORLD_WIDTH);
@@ -3612,7 +3636,8 @@ export class Game extends Scene {
       this.copycatStage ||
       this.wraithStage ||
       this.orreryStage ||
-      this.stoneheartStage
+      this.stoneheartStage ||
+      this.shacklejawStage
     ) {
       return 1700;
     }
@@ -3632,6 +3657,7 @@ export class Game extends Scene {
       this.wraithStage?.cancelEntrance();
       this.orreryStage?.cancelEntrance();
       this.stoneheartStage?.cancelEntrance();
+      this.shacklejawStage?.cancelEntrance();
       return;
     }
     if (
@@ -3693,6 +3719,20 @@ export class Game extends Scene {
         title: seg === 0 ? boss.boss.name : name,
         epithet: seg === 0 ? name : boss.boss.name,
         power: stoneheart[seg]?.rule ?? boss.boss.powerText,
+      });
+      return;
+    }
+    const shacklejaw = this.sim.level.shacklejaw;
+    if (shacklejaw) {
+      // Stage 41: it lifts its head and howls; each phase has a card.
+      this.shacklejawStage?.playEntrance();
+      const seg = this.sim.segment;
+      const name = this.sim.level.segments?.[seg]?.title ?? '';
+      sharedGameUiInstance?.showBossIntro(boss.boss, {
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${shacklejaw.length}`,
+        title: seg === 0 ? boss.boss.name : name,
+        epithet: seg === 0 ? name : boss.boss.name,
+        power: shacklejaw[seg]?.rule ?? boss.boss.powerText,
       });
       return;
     }
@@ -3824,12 +3864,14 @@ export class Game extends Scene {
     this.lagwardenStage?.phaseBroken();
     this.orreryStage?.phaseBroken();
     this.stoneheartStage?.phaseBroken();
+    this.shacklejawStage?.phaseBroken();
     this.floatWorldLabel(
       sim.level.lastEcho ||
         sim.level.copycat ||
         sim.level.lagwarden ||
         sim.level.orrery ||
-        sim.level.stoneheart
+        sim.level.stoneheart ||
+        sim.level.shacklejaw
         ? 'Phase broken'
         : 'Beacon lit',
       sim.player.x + ACTOR_WIDTH / 2,

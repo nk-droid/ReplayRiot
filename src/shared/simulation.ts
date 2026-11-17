@@ -62,6 +62,13 @@ import {
   type StoneheartState,
 } from './stoneheart';
 import {
+  createShacklejawState,
+  shacklejawExitOpen,
+  shacklejawPhaseLevel,
+  stepShacklejaw,
+  type ShacklejawState,
+} from './shacklejaw';
+import {
   MITE_HEIGHT,
   MITE_HURT_HEIGHT,
   MITE_WIDTH,
@@ -83,6 +90,7 @@ import {
   createChainState,
   stepChains,
   type ChainWorldState,
+  type ShacklePoint,
 } from './chain';
 import {
   stepCrushers,
@@ -245,7 +253,8 @@ export type FailCause =
   | 'arc'
   | 'pendulum'
   | 'crusher'
-  | 'knight';
+  | 'knight'
+  | 'shacklejaw';
 
 /**
  * Corruption (`plans/mechanics/corrupted_clones.md`). Stall freezes a clone
@@ -469,6 +478,10 @@ export type SimulationState = {
   orrery?: OrreryState | null;
   /** Stage 36: the Stoneheart Knight, its charges, statues and heart (`stoneheart.ts`). */
   stoneheart?: StoneheartState | null;
+  /** Stage 41: Shacklejaw, its charges, tethers and latch (`shacklejaw.ts`). */
+  shacklejaw?: ShacklejawState | null;
+  /** Boss shackle points the chain can hook this tick (`chain.ts`). */
+  shackles?: ShacklePoint[];
   /** Drifting rift wakes, by id. */
   rifts: Record<string, RiftState>;
   /** Each lift's deck height, by id. */
@@ -593,6 +606,8 @@ export const createInitialSimulation = (
   level = orreryPhaseLevel(level, segment);
   // Stage 36: and the Stoneheart Knight's.
   level = stoneheartPhaseLevel(level, segment);
+  // Stage 41: and Shacklejaw's.
+  level = shacklejawPhaseLevel(level, segment);
   const spawn = segmentSpawn(level, segment);
   const player = makeActor(
     {
@@ -766,6 +781,7 @@ export const createInitialSimulation = (
     wraith: createWraithState(level, segment),
     orrery: createOrreryState(level, segment),
     stoneheart: createStoneheartState(level, segment),
+    shacklejaw: createShacklejawState(level, segment),
     rifts: createRiftStates(level),
     lifts: createLiftStates(level),
     levers,
@@ -3086,6 +3102,25 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 41: Shacklejaw's charges, tethers, latch and crusher beats.
+  if (state.shacklejaw) {
+    stepShacklejaw(state, {
+      actorWidth: ACTOR_WIDTH,
+      actorHeight: ACTOR_HEIGHT,
+      worldWidth,
+      worldHeight: levelHeight(level),
+      solidPlatforms,
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+    });
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // Check Key collection (player or ghost can grab it)
   if (level.key && !state.keyCollected && state.keyPosition) {
     for (const actor of bodies) {
@@ -3119,7 +3154,8 @@ export const stepSimulation = (
     (!state.lagwarden || lagwardenExitOpen(state.lagwarden)) &&
     (!state.wraith || wraithExitOpen(state.wraith)) &&
     (!state.orrery || orreryExitOpen(state.orrery)) &&
-    (!state.stoneheart || stoneheartExitOpen(state.stoneheart));
+    (!state.stoneheart || stoneheartExitOpen(state.stoneheart)) &&
+    (!state.shacklejaw || shacklejawExitOpen(state.shacklejaw));
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');
   }

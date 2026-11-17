@@ -52,6 +52,11 @@ import {
   stoneheartSealCount,
   stoneheartSealsIntact,
 } from '../../shared/stoneheart';
+import {
+  shacklejawBar,
+  shacklejawSealCount,
+  shacklejawSealsIntact,
+} from '../../shared/shacklejaw';
 import { LEVELS, type LevelDef, type MechanicId } from '../../shared/levels';
 import {
   switchWeight,
@@ -532,6 +537,14 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   'one-chain-per-actor': {
     title: 'One chain each',
     body: 'Your chain is spent while it’s tied. Every chain job that must hold at once needs its own body: you or an echo.',
+  },
+  'enemy-tether': {
+    title: 'Tethering a beast',
+    body: 'Hook its collar ring while it glows, then tap by a ring to tie it. It can’t go farther than the chain: at the end it strains and its latch opens. Two leashes from both sides pin it.',
+  },
+  'escape-timer': {
+    title: 'Escape timer',
+    body: 'A tethered beast gnaws its chain: the ring around it fills, and then it’s free. Leave a knot with nobody at it and it bites that chain through in moments: whoever ties it stays by the ring.',
   },
   pendulum: {
     title: 'Pendulum blades',
@@ -1116,8 +1129,10 @@ export class GameUI {
                 ? orrerySealCount(lvl)
                 : lvl.stoneheart
                   ? stoneheartSealCount(lvl)
-                  : lvl.exit.requiredSwitchIds.length +
-                    (lvl.exit.requiresKey ? 1 : 0);
+                  : lvl.shacklejaw
+                    ? shacklejawSealCount(lvl)
+                    : lvl.exit.requiredSwitchIds.length +
+                      (lvl.exit.requiresKey ? 1 : 0);
       const portrait = bossPreviewDataUrls[boss.id];
       this.bossBarEl.title = `${boss.name}: ${boss.powerText}`;
       this.bossBarEl.innerHTML = `
@@ -1222,6 +1237,10 @@ export class GameUI {
       this.updateStoneheartBar(sim);
       return;
     }
+    if (sim.shacklejaw) {
+      this.updateShacklejawBar(sim);
+      return;
+    }
     const p = placement.boss.power;
     if (p.kind !== 'clone-freeze') return;
     const phase = bossPhaseAt(placement, sim.tick);
@@ -1280,6 +1299,21 @@ export class GameUI {
   private updateStoneheartBar(sim: SimulationState): void {
     const bar = stoneheartBar(sim);
     const intact = stoneheartSealsIntact(sim);
+    const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
+    if (key === this.bossBarState) return;
+    this.bossBarState = key;
+    this.bossBarEl.className = `rr-boss-bar state-${bar.state}`;
+    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
+    if (statusEl) statusEl.textContent = bar.status;
+    this.bossBarEl
+      .querySelectorAll('.rr-boss-bar-seals i')
+      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
+  }
+
+  /** Stage 41: 6 seals over three phases, and what Shacklejaw is doing. */
+  private updateShacklejawBar(sim: SimulationState): void {
+    const bar = shacklejawBar(sim);
+    const intact = shacklejawSealsIntact(sim);
     const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
     if (key === this.bossBarState) return;
     this.bossBarState = key;
