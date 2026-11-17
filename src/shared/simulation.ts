@@ -115,6 +115,7 @@ import {
   stepPendulums,
   type PendulumState,
 } from './pendulums';
+import { stepIronPushes } from './ironCrates';
 import { counterweightsOnSwitch } from './pulleys';
 import {
   bombCrates,
@@ -377,6 +378,8 @@ export type CrateState = {
   heavy?: boolean;
   /** x at the start of the tick (levers read which way it was pushed). */
   prevX?: number;
+  /** Ticks of its current shove (+) or too-weak push (−) (`ironCrates.ts`). */
+  push?: number;
 };
 
 export type SentinelState = {
@@ -718,7 +721,8 @@ export const createInitialSimulation = (
     y: c.y,
     vy: 0,
     size: c.size,
-    ...(c.hangFrom || c.rope ? { hung: true } : {}),
+    // A bolted crate never moves: like a hung one, it's Fixed and unshovable.
+    ...(c.hangFrom || c.rope || c.fixed ? { hung: true } : {}),
     ...(c.material && c.material !== 'wood' ? { heavy: true } : {}),
   }));
   // Clock-bomb barrels are Light crates too (`fire.ts`).
@@ -2621,6 +2625,9 @@ export const stepSimulation = (
     );
   }
   stepBow(state, state.player, playerInput);
+
+  // Two bodies pushing an iron crate together shove it (`ironCrates.ts`).
+  if (state.crates.some((c) => c.heavy)) stepIronPushes(state, cratePlatforms);
 
   // Step crates gravity (a crate on a rope hangs until the rope is cut).
   // A sprung crate rises through one-way ledges and stops under stone.

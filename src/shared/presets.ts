@@ -14,6 +14,11 @@ import {
 import { isChainWaypoint, runChainWaypoint, type ChainWaypoint } from './chain';
 import { CHAMBER_SOLUTIONS } from './chambers';
 import { sentinelWaitDone, type SentinelWait } from './enemyChain';
+import {
+  isIronWaypoint,
+  runIronWaypoint,
+  type IronWaypoint,
+} from './ironCrates';
 import { LEVELS, type LevelDef } from './levels';
 import { gateLiftById } from './pulleys';
 import { bombFuse, wallBroken } from './fire';
@@ -98,7 +103,9 @@ export type WaypointAction =
   /** Loose an arrow: level, or 45° up (hold then release). */
   | { kind: 'fire'; up?: boolean; arrow?: 'stun' | 'resonance' }
   /** The Gaol Chain: throw, reel, release, tie, pump, wait (`chain.ts`). */
-  | ChainWaypoint;
+  | ChainWaypoint
+  /** Idle until a storm cannon fires, or its bolts are gone (`ironCrates.ts`). */
+  | IronWaypoint;
 
 export type LevelSolutionScript = {
   clones: Array<{
@@ -165,6 +172,14 @@ const executeWaypointActions = (
 
     if (isChainWaypoint(action)) {
       const going = runChainWaypoint(sim, action, (inp) =>
+        advanceSim(sim, inp, stopOnEscape)
+      );
+      if (!going) return;
+      continue;
+    }
+
+    if (isIronWaypoint(action)) {
+      const going = runIronWaypoint(sim, action, (inp) =>
         advanceSim(sim, inp, stopOnEscape)
       );
       if (!going) return;

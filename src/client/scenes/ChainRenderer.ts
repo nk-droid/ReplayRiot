@@ -25,6 +25,7 @@ import {
 } from '../../shared/machines';
 import type { SimulationState } from '../../shared/simulation';
 import { soundManager } from '../audio/SoundManager';
+import { IronRenderer } from './IronRenderer';
 
 type ViewRect = { x: number; y: number; width: number; height: number };
 
@@ -127,6 +128,8 @@ export class ChainRenderer {
   private crusherImgs = new Map<string, Phaser.GameObjects.Image>();
   /** Each chain's angle last frame (a break burst lies along it). */
   private angles = new Map<number, number>();
+  /** Cannon tells, bolted crates and the two-pusher rule (`IronRenderer`). */
+  private readonly iron: IronRenderer;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -134,6 +137,7 @@ export class ChainRenderer {
   ) {
     this.back = scene.add.graphics().setDepth(12.5);
     this.front = scene.add.graphics().setDepth(17.5);
+    this.iron = new IronRenderer(scene, level);
     this.hasArt = scene.textures.exists(ATLAS);
     if (!this.hasArt) return;
     const prop = (
@@ -220,6 +224,7 @@ export class ChainRenderer {
 
   /** Effects and sounds for this tick's engine events. */
   public onEvent(ev: string, sim: SimulationState): void {
+    this.iron.onEvent(ev, sim);
     const parts = ev.split(':');
     const kind = parts[0];
     switch (kind) {
@@ -323,6 +328,7 @@ export class ChainRenderer {
     this.drawChains(sim, f);
     this.drawBursts(dtSec);
     this.drawSparks(f, dtSec);
+    this.iron.update(sim, dtSec, view);
   }
 
   private ownerChain(
@@ -875,6 +881,7 @@ export class ChainRenderer {
   public destroy(): void {
     this.back.destroy();
     this.front.destroy();
+    this.iron.destroy();
     for (const img of [
       ...this.links,
       ...this.hooks,

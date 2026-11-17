@@ -563,6 +563,22 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Stun, then reel',
     body: 'A sentinel is too heavy for one chain. Stunned, it’s light for 2 s: hook its collar and drag it off its ledge.',
   },
+  'iron-crate': {
+    title: 'Iron crates',
+    body: 'Too heavy for one. Reel it alone and it hauls you to it; hold your chain on it and it anchors you. Two bodies pushing it together slide it along.',
+  },
+  'combined-strength': {
+    title: 'Pulling together',
+    body: 'Chains reeling the same thing add up. You and an echo reeling iron at once drag it to you both.',
+  },
+  'brace-plate': {
+    title: 'Brace plates',
+    body: 'Stand on the riveted plate and your own chain never hauls you. Reel something too heavy from it and the chain just goes taut.',
+  },
+  'brass-cannon': {
+    title: 'Storm cannons',
+    body: 'A cannon glows, then fires a bolt that kills you and snaps on stone and crates. A bolt crossing a chain charges it for 2 s: a socket on that chain is powered.',
+  },
   pendulum: {
     title: 'Pendulum blades',
     body: 'The blade cuts down you and your echoes. It swings through stone, but a statue in its arc stops it dead.',

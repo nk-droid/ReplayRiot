@@ -110,9 +110,12 @@ export type CrateDef = {
   /**
    * Wood (default) is Light to a chain (weight 1). Iron is Medium (2) and
    * stone Heavy (4): one body can't shove either (it stops you like a wall),
-   * only chains of enough summed strength move them.
+   * only chains of enough summed strength move them, or two bodies pushing
+   * an iron one together (`ironCrates.ts`).
    */
   material?: 'wood' | 'iron' | 'stone';
+  /** Bolted to the floor: it never moves (Fixed to a chain, never shoved). */
+  fixed?: boolean;
 };
 
 /** A hanging crate's rope as a polyline (crate end first), or null. */
@@ -591,7 +594,11 @@ export type MechanicId =
   | 'clock-bomb'
   | 'breakable-wall'
   | 'brazier'
-  | 'hot-chain';
+  | 'hot-chain'
+  | 'iron-crate'
+  | 'combined-strength'
+  | 'brace-plate'
+  | 'brass-cannon';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;
