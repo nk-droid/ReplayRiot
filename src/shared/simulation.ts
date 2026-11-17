@@ -91,6 +91,13 @@ import {
   type LeechState,
 } from './hourglassLeech';
 import {
+  bishopExitOpen,
+  bishopPhaseLevel,
+  createBishopState,
+  stepBishop,
+  type BishopState,
+} from './graveboundBishop';
+import {
   createHollowTwinState,
   stepHollowTwin,
   twinExitOpen,
@@ -329,7 +336,8 @@ export type FailCause =
   | 'gaoler'
   | 'magnet'
   | 'twin'
-  | 'blast';
+  | 'blast'
+  | 'censer';
 
 /**
  * Corruption (`plans/mechanics/corrupted_clones.md`). Stall freezes a clone
@@ -569,6 +577,8 @@ export type SimulationState = {
   magnetPrior?: MagnetPriorState | null;
   /** Stage 58: the Hourglass Leech, its sucker, lurches and sac (`hourglassLeech.ts`). */
   leech?: LeechState | null;
+  /** Stage 66: the Gravebound Bishop, his censer, pin and smoke (`graveboundBishop.ts`). */
+  bishop?: BishopState | null;
   /** Stage 62: the Hollow Twin, its hunt, stomps, puddles and pin (`hollowTwin.ts`). */
   hollowTwin?: HollowTwinState | null;
   /** Boss shackle points the chain can hook this tick (`chain.ts`). */
@@ -719,6 +729,8 @@ export const createInitialSimulation = (
   level = magnetPriorPhaseLevel(level, segment);
   // Stage 58: and the Hourglass Leech's.
   level = leechPhaseLevel(level, segment);
+  // Stage 66: and the Gravebound Bishop's.
+  level = bishopPhaseLevel(level, segment);
   // Stage 62: and the Hollow Twin's.
   level = twinPhaseLevel(level, segment);
   const spawn = segmentSpawn(level, segment);
@@ -901,6 +913,7 @@ export const createInitialSimulation = (
     gaoler: createGaolerState(level, segment),
     magnetPrior: createMagnetPriorState(level, segment),
     leech: createLeechState(level, segment),
+    bishop: createBishopState(level, segment, ghostRuns.length),
     hollowTwin: createHollowTwinState(level, segment),
     rifts: createRiftStates(level),
     corruption: createCorruptionState(level, ghostRuns.length),
@@ -3375,6 +3388,21 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 66: the Gravebound Bishop censes the still, swings, pins and smokes.
+  if (state.bishop) {
+    stepBishop(state, {
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+      fracture: (idx, strain) => fractureClone(state, idx, strain),
+    });
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // Stage 62: the Hollow Twin hunts echoes, stomps, drips, burns and kneels.
   if (state.hollowTwin) {
     stepHollowTwin(state, {
@@ -3429,6 +3457,7 @@ export const stepSimulation = (
     (!state.gaoler || gaolerExitOpen(state.gaoler)) &&
     (!state.magnetPrior || magnetPriorExitOpen(state.magnetPrior)) &&
     (!state.leech || leechExitOpen(state.leech)) &&
+    (!state.bishop || bishopExitOpen(state.bishop)) &&
     (!state.hollowTwin || twinExitOpen(state.hollowTwin)) &&
     exitLive(state);
   if (!wasUnlocked && state.exitUnlocked) {

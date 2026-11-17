@@ -71,6 +71,7 @@ import { GaolerStage } from './GaolerStage';
 import { MagnetPriorStage } from './MagnetPriorStage';
 import { HourglassLeechStage } from './HourglassLeechStage';
 import { HollowTwinStage } from './HollowTwinStage';
+import { GraveboundBishopStage } from './GraveboundBishopStage';
 import { WorldExtras } from './WorldExtras';
 import { GlassRenderer } from './GlassRenderer';
 import { TimerRenderer } from './TimerRenderer';
@@ -342,6 +343,8 @@ export class Game extends Scene {
   private leechStage: HourglassLeechStage | null = null;
   /** Stage 62: the Hollow Twin, its hunt, stomps, puddles, burns and pin. */
   private hollowTwinStage: HollowTwinStage | null = null;
+  /** Stage 66: the Gravebound Bishop, his censer, pin, face and smoke. */
+  private bishopStage: GraveboundBishopStage | null = null;
   /** Glass, haste fields, rift wakes, bullseyes, ropes, lifts, beacons. */
   private worldExtras: WorldExtras | null = null;
   /** The Gaol Chain and its machines (`ChainRenderer`). */
@@ -689,6 +692,8 @@ export class Game extends Scene {
     this.leechStage = null;
     this.hollowTwinStage?.destroy();
     this.hollowTwinStage = null;
+    this.bishopStage?.destroy();
+    this.bishopStage = null;
     if (this.worldExtras) {
       this.worldExtras.destroy();
       this.worldExtras = null;
@@ -994,6 +999,7 @@ export class Game extends Scene {
       !level.magnetPrior &&
       !level.leech &&
       !level.hollowTwin &&
+      !level.bishop &&
       this.textures.exists(`boss-${boss.boss.id}-f0`)
     ) {
       this.bossStage = new BossStage(this, boss, () => this.worldTextScale());
@@ -1173,6 +1179,20 @@ export class Game extends Scene {
         !gameController.isWatchingReplay
       ) {
         this.hollowTwinStage.awaitEntrance();
+      }
+    }
+
+    // Stage 66: the Gravebound Bishop censes, swings, walks and smokes.
+    if (level.bishop) {
+      this.bishopStage = new GraveboundBishopStage(this, level, () =>
+        this.worldTextScale()
+      );
+      if (
+        this.bossIntroShownFor !== this.introKey() &&
+        gameController.mode === 'play' &&
+        !gameController.isWatchingReplay
+      ) {
+        this.bishopStage.awaitEntrance();
       }
     }
 
@@ -1504,6 +1524,7 @@ export class Game extends Scene {
           this.magnetPriorStage?.onEvent(ev, this.sim);
           this.leechStage?.onEvent(ev, this.sim);
           this.hollowTwinStage?.onEvent(ev, this.sim);
+          this.bishopStage?.onEvent(ev, this.sim);
           this.worldExtras?.onEvent(ev, this.sim);
           this.chainRenderer?.onEvent(ev, this.sim);
           this.glassRenderer?.onEvent(ev);
@@ -1617,6 +1638,7 @@ export class Game extends Scene {
     this.magnetPriorStage?.taunt();
     this.leechStage?.taunt();
     this.hollowTwinStage?.taunt();
+    this.bishopStage?.taunt();
     const attemptNumber = gameController.ghostRuns.length + 1;
     const recordedGhost = buildGhostRunFromState(
       this.sim,
@@ -2396,6 +2418,7 @@ export class Game extends Scene {
     this.magnetPriorStage?.update(this.sim, dtSec, this.viewRect);
     this.leechStage?.update(this.sim, dtSec, this.viewRect);
     this.hollowTwinStage?.update(this.sim, dtSec, this.viewRect);
+    this.bishopStage?.update(this.sim, dtSec, this.viewRect);
     this.drawEditorOverlay();
 
     // 10b. Clone-assist rings
@@ -3657,7 +3680,8 @@ export class Game extends Scene {
         Boolean(level.gaoler) ||
         Boolean(level.magnetPrior) ||
         Boolean(level.leech) ||
-        Boolean(level.hollowTwin)) &&
+        Boolean(level.hollowTwin) ||
+        Boolean(level.bishop)) &&
       layout.stageWidth / frameWidth >= ARENA_MIN_CSS_PER_WORLD;
     const screenWidth =
       editing || wholeArena ? frameWidth : Math.min(frameWidth, WORLD_WIDTH);
@@ -3827,7 +3851,8 @@ export class Game extends Scene {
       this.gaolerStage ||
       this.magnetPriorStage ||
       this.leechStage ||
-      this.hollowTwinStage
+      this.hollowTwinStage ||
+      this.bishopStage
     ) {
       return 1700;
     }
@@ -3852,6 +3877,7 @@ export class Game extends Scene {
       this.magnetPriorStage?.cancelEntrance();
       this.leechStage?.cancelEntrance();
       this.hollowTwinStage?.cancelEntrance();
+      this.bishopStage?.cancelEntrance();
       return;
     }
     if (
@@ -3983,6 +4009,20 @@ export class Game extends Scene {
         title: seg === 0 ? boss.boss.name : name,
         epithet: seg === 0 ? name : boss.boss.name,
         power: twin[seg]?.rule ?? boss.boss.powerText,
+      });
+      return;
+    }
+    const bishop = this.sim.level.bishop;
+    if (bishop) {
+      // Stage 66: he drops from the vault (or rises); each phase has a card.
+      this.bishopStage?.playEntrance();
+      const seg = this.sim.segment;
+      const name = this.sim.level.segments?.[seg]?.title ?? '';
+      sharedGameUiInstance?.showBossIntro(boss.boss, {
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${bishop.length}`,
+        title: seg === 0 ? boss.boss.name : name,
+        epithet: seg === 0 ? name : boss.boss.name,
+        power: bishop[seg]?.rule ?? boss.boss.powerText,
       });
       return;
     }
@@ -4119,6 +4159,7 @@ export class Game extends Scene {
     this.magnetPriorStage?.phaseBroken();
     this.leechStage?.phaseBroken();
     this.hollowTwinStage?.phaseBroken();
+    this.bishopStage?.phaseBroken();
     this.floatWorldLabel(
       sim.level.lastEcho ||
         sim.level.copycat ||
@@ -4129,7 +4170,8 @@ export class Game extends Scene {
         sim.level.gaoler ||
         sim.level.magnetPrior ||
         sim.level.leech ||
-        sim.level.hollowTwin
+        sim.level.hollowTwin ||
+        sim.level.bishop
         ? 'Phase broken'
         : 'Beacon lit',
       sim.player.x + ACTOR_WIDTH / 2,

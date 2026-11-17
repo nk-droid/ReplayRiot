@@ -23,6 +23,8 @@ export type BossPower =
   | MagnetPower
   /** Stage 58: the Hourglass Leech (`hourglassLeech.ts`). */
   | RecordingDrainPower
+  /** Stage 66: the Gravebound Bishop (`graveboundBishop.ts`). */
+  | CenserPower
   /** Stage 62: the Hollow Twin (`hollowTwin.ts`). */
   | RiftWalkerPower;
 
@@ -66,6 +68,37 @@ export type RiftWalkerPower = {
   ankle: { behind: number; up: number };
   /** The chest crack (kneeling): up from the floor. */
   crack: { up: number; radius: number };
+};
+
+/**
+ * Stage 66: an upside-down bishop who censes the stillest echo
+ * (`graveboundBishop.ts`). His brass censer slams where a still echo
+ * invites it and rests there, pouring Loop smoke; pinned by a chain, his
+ * face turns away from the pin.
+ */
+export type CenserPower = {
+  kind: 'censer';
+  /** An echo still this long is "the still" he blesses. */
+  stillThreshold: number;
+  /** The amber ring (slab glow, Sanctus ring) before every slam. */
+  telegraph: number;
+  /** The censer rests this long after a Low Mass or Sanctus slam. */
+  rest: number;
+  /** It hauls back up this long. */
+  haul: number;
+  /** A slam kills within this of its impact point. */
+  slamKillRadius: number;
+  /** Loop smoke round a resting censer: from `from` ticks, `linger` after. */
+  smoke: { radius: number; from: number; linger: number };
+  /** The censer: half its width, and its ring this far above its base. */
+  censer: { halfW: number; ringUp: number };
+  faceRadius: number;
+  /** The tied chain shows red for its last this-many ticks. */
+  strainShowTicks: number;
+  /** A pin that ends without a Phase Break leaves the face armoured this long. */
+  rimTicks: number;
+  /** Ticks in his smoke that Loop an echo. */
+  loopExposureTicks: number;
 };
 
 /**
@@ -559,6 +592,39 @@ export const IRONCHAIN_GAOLER: BossDef & { power: GaolerPower } = {
     staggerTicks: 120,
   },
   sheetUrl: 'assets/bosses/ironchain-gaoler.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
+};
+
+/**
+ * The Gravebound Bishop (stage 66): a skeletal bishop hanging head-down
+ * from the vault (P1–P2), upright once his chains snap (P3). Main sheet in
+ * the standard order (its row 3 sits on a 5-column grid and is re-packed in
+ * the client); `GraveboundBishopStage` also cuts the supplementary sheet
+ * (`gravebound-bishop-supp.jpg`) for his upright walk and Sanctus. Hanging
+ * frames hold a ~480 px figure (236 world px ≈ 0.49×), upright ~462 px
+ * (216 world px ≈ 0.47×).
+ */
+export const GRAVEBOUND_BISHOP: BossDef & { power: CenserPower } = {
+  id: 'gravebound-bishop',
+  name: 'The Gravebound Bishop',
+  epithet: 'Who Says the Mass Upside Down',
+  powerText:
+    'He blesses the still: his censer slams beside the stillest echo and rests there in Loop smoke. Pin it with a chain and his face turns away from the pin.',
+  power: {
+    kind: 'censer',
+    stillThreshold: 30,
+    telegraph: 60,
+    rest: 150,
+    haul: 40,
+    slamKillRadius: 60,
+    smoke: { radius: 100, from: 30, linger: 60 },
+    censer: { halfW: 22, ringUp: 40 },
+    faceRadius: 24,
+    strainShowTicks: 50,
+    rimTicks: 300,
+    loopExposureTicks: 60,
+  },
+  sheetUrl: 'assets/bosses/gravebound-bishop.jpg',
   sheetGrid: { cols: 4, rows: 4 },
 };
 

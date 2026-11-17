@@ -648,6 +648,49 @@ const cutLastEchoSheets = (scene: Phaser.Scene): void => {
   }
 };
 
+/**
+ * Stage 66 (`GraveboundBishopStage`): cuts boss cells from an image already
+ * loaded as texture `rawKey` into `boss-<id>-f<n>` frames, keyed and
+ * baseline-aligned like a boss sheet (no glows). Each source rect (a row on
+ * its own grid, or a supplementary sheet's cells) is re-packed into a
+ * square green cell of a 4-wide grid first (2048 px wide at most, which old
+ * WebViews can allocate). False until the image is loaded.
+ */
+export const cutBossCells = (
+  scene: Phaser.Scene,
+  rawKey: string,
+  id: string,
+  cells: ReadonlyArray<{ x: number; y: number; w: number; h: number }>,
+  cellSize = 512
+): boolean => {
+  if (bossFrameMeta[id]) return true;
+  const src = getSourceImageElement(scene, rawKey);
+  if (!src || cells.length === 0) return false;
+  const cols = Math.min(4, cells.length);
+  const rows = Math.ceil(cells.length / cols);
+  const packed = document.createElement('canvas');
+  packed.width = cellSize * cols;
+  packed.height = cellSize * rows;
+  const ctx = packed.getContext('2d');
+  if (!ctx) return false;
+  ctx.fillStyle = '#00ff00';
+  ctx.fillRect(0, 0, packed.width, packed.height);
+  cells.forEach((c, i) => {
+    const w = Math.min(c.w, cellSize);
+    const h = Math.min(c.h, cellSize);
+    const dx = (i % cols) * cellSize + Math.round((cellSize - w) / 2);
+    const dy = Math.floor(i / cols) * cellSize + cellSize - h;
+    ctx.drawImage(src, c.x, c.y, w, h, dx, dy, w, h);
+  });
+  const { frames, meta } = extractAnimationFrames(packed, cols, rows);
+  bossFrameMeta[id] = meta;
+  frames.forEach((frame, i) => {
+    const key = `boss-${id}-f${i}`;
+    if (!scene.textures.exists(key)) scene.textures.addCanvas(key, frame);
+  });
+  return true;
+};
+
 export type TextureStep = {
   label: string;
   run: () => void;

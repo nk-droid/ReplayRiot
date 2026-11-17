@@ -8,6 +8,7 @@ import type { ShacklejawPhaseDef } from './shacklejaw';
 import type { GaolerPhaseDef } from './gaoler';
 import type { LeechPhaseDef } from './hourglassLeech';
 import type { TwinPhaseDef } from './hollowTwin';
+import type { BishopPhaseDef } from './graveboundBishop';
 import type { GroundRodDef } from './magnetism';
 import type { MagnetPhaseDef } from './magnetPrior';
 import type { ConveyorDef, CrusherDef } from './machines';
@@ -569,6 +570,8 @@ export type LevelDef = {
   leech?: LeechPhaseDef[];
   /** Stage 62: the Hollow Twin's phases, one per segment (`hollowTwin.ts`). */
   hollowTwin?: TwinPhaseDef[];
+  /** Stage 66: the Gravebound Bishop's phases, one per segment (`graveboundBishop.ts`). */
+  bishop?: BishopPhaseDef[];
   /** Stage 51: the Magnet Prior's phases, one per segment (`magnetPrior.ts`). */
   magnetPrior?: MagnetPhaseDef[];
   /** Copper grounding rods (`magnetism.ts`). */
@@ -679,7 +682,10 @@ export type MechanicId =
   | 'rift-mote'
   | 'arrow-on-rift-node'
   | 'strain-feral'
-  | 'feral-spread';
+  | 'feral-spread'
+  | 'blessed-still'
+  | 'censer-pin'
+  | 'loop-smoke';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;

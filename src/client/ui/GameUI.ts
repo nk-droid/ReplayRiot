@@ -78,6 +78,11 @@ import {
   twinSealCount,
   twinSealsIntact,
 } from '../../shared/hollowTwin';
+import {
+  bishopBar,
+  bishopSealCount,
+  bishopSealsIntact,
+} from '../../shared/graveboundBishop';
 import { LEVELS, type LevelDef, type MechanicId } from '../../shared/levels';
 import {
   switchWeight,
@@ -785,6 +790,18 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Pin the ankle',
     body: 'Kneeling, it offers the brass ring on its ankle. Hook it and tie it to a post: the crack in its chest turns gold for 3 s. Arrows pass through everything else.',
   },
+  'blessed-still': {
+    title: 'He blesses the still',
+    body: 'The Bishop censes whoever has stood still longest, you included (a candle shows who). His censer lands beside them and rests. Keep moving yourself; with nobody still he swipes at the most restless.',
+  },
+  'censer-pin': {
+    title: 'Pin the censer',
+    body: 'Hook the resting censer’s brass ring and tie it to a post or ring. His face turns away from the pin and glows gold while his blessed echo stays still: shoot it from the far side.',
+  },
+  'loop-smoke': {
+    title: 'Loop smoke',
+    body: 'His censer pours amber smoke. An echo that stays in it for a second is Looped and repeats its last 2 s, chain presses too: a tying echo that lingers unties its own pin. You are immune.',
+  },
   'rift-mote': {
     title: 'Rift motes',
     body: 'Knots of static drift along their faint paths. One that touches an echo breaks it at once. An arrow scatters a mote for 4 s. It stings you, nothing more.',
@@ -1358,8 +1375,10 @@ export class GameUI {
                       ? gaolerSealCount(lvl) + magnetPriorSealCount(lvl)
                       : lvl.leech || lvl.hollowTwin
                         ? leechSealCount(lvl) + twinSealCount(lvl)
-                        : lvl.exit.requiredSwitchIds.length +
-                          (lvl.exit.requiresKey ? 1 : 0);
+                        : lvl.bishop
+                          ? bishopSealCount(lvl)
+                          : lvl.exit.requiredSwitchIds.length +
+                            (lvl.exit.requiresKey ? 1 : 0);
       const portrait = bossPreviewDataUrls[boss.id];
       this.bossBarEl.title = `${boss.name}: ${boss.powerText}`;
       this.bossBarEl.innerHTML = `
@@ -1485,6 +1504,10 @@ export class GameUI {
       this.updateTwinBar(sim);
       return;
     }
+    if (sim.bishop) {
+      this.updateBishopBar(sim);
+      return;
+    }
     const p = placement.boss.power;
     if (p.kind !== 'clone-freeze') return;
     const phase = bossPhaseAt(placement, sim.tick);
@@ -1543,6 +1566,21 @@ export class GameUI {
   private updateStoneheartBar(sim: SimulationState): void {
     const bar = stoneheartBar(sim);
     const intact = stoneheartSealsIntact(sim);
+    const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
+    if (key === this.bossBarState) return;
+    this.bossBarState = key;
+    this.bossBarEl.className = `rr-boss-bar state-${bar.state}`;
+    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
+    if (statusEl) statusEl.textContent = bar.status;
+    this.bossBarEl
+      .querySelectorAll('.rr-boss-bar-seals i')
+      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
+  }
+
+  /** Stage 66: 6 seals over three phases, and what the Bishop is doing. */
+  private updateBishopBar(sim: SimulationState): void {
+    const bar = bishopBar(sim);
+    const intact = bishopSealsIntact(sim);
     const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
     if (key === this.bossBarState) return;
     this.bossBarState = key;
