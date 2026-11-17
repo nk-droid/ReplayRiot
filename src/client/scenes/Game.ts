@@ -83,6 +83,7 @@ import { MirrorRenderer, levelShowsMirrors } from './MirrorRenderer';
 import { ResonanceRenderer, levelShowsResonance } from './ResonanceRenderer';
 import { HoistRenderer } from './HoistRenderer';
 import { FireRenderer } from './FireRenderer';
+import { HoundRenderer, houndFrame } from './HoundRenderer';
 import { isBomb, levelUsesFire } from '../../shared/fire';
 import { ChainRenderer } from './ChainRenderer';
 import { levelUsesChain } from '../../shared/chain';
@@ -373,6 +374,8 @@ export class Game extends Scene {
   private hoistRenderer: HoistRenderer | null = null;
   /** Braziers, hot chains, clock-bombs, cracked walls (`FireRenderer`). */
   private fireRenderer: FireRenderer | null = null;
+  /** Gear hounds' sight wedges, charges, dazes (`HoundRenderer`). */
+  private houndRenderer: HoundRenderer | null = null;
   /** The boss title card plays once per visit to a boss chamber (and once per phase). */
   private bossIntroShownFor: string | null = null;
   private bossIntroUntil = 0;
@@ -734,6 +737,8 @@ export class Game extends Scene {
     this.hoistRenderer = null;
     this.fireRenderer?.destroy();
     this.fireRenderer = null;
+    this.houndRenderer?.destroy();
+    this.houndRenderer = null;
 
     for (const img of this.panelSprites) img.destroy();
     this.panelSprites = [];
@@ -1097,6 +1102,9 @@ export class Game extends Scene {
       this.hoistRenderer = new HoistRenderer(this, level);
     }
     if (levelUsesFire(level)) this.fireRenderer = new FireRenderer(this, level);
+    if (HoundRenderer.wanted(level)) {
+      this.houndRenderer = new HoundRenderer(this, level);
+    }
     if (level.chainBridges?.length) {
       this.bridgeRenderer = new BridgeRenderer(this, level);
     }
@@ -1608,6 +1616,7 @@ export class Game extends Scene {
           this.markCloneStrain(ev);
           this.hoistRenderer?.onEvent(ev);
           this.fireRenderer?.onEvent(ev, this.sim);
+          this.houndRenderer?.onEvent(ev, this.sim);
           this.focusLastEchoAction(ev);
           if (ev.startsWith('seal-broken:')) {
             this.bossStage?.sealBroken('', this.sim.level);
@@ -2380,22 +2389,18 @@ export class Game extends Scene {
       const sen = this.sim.sentinels[i]!;
       const sp = this.sentinelSprites[i];
       if (sp && sp.texture.key.startsWith('hound-f')) {
-        // Walk while patrolling, growl when it has seen you, nap after a meal.
+        // Walk while patrolling, growl when it has seen you, nap after a meal
+        // (a charging hound runs, a dazed one hangs its head: `HoundRenderer`).
         const asleep = sen.stunTicks > 0;
-        const step = Math.floor(this.sim.tick / 8) % 4;
-        const frame = asleep
-          ? 15
-          : sen.alerted
-            ? 8 + step
-            : Math.abs(sen.vx) > 1
-              ? 4 + step
-              : step;
-        const key = `hound-f${frame}`;
+        const key = `hound-f${houndFrame(sen, this.sim.tick)}`;
         if (sp.texture.key !== key && this.textures.exists(key))
           sp.setTexture(key);
         sp.setPosition(sen.x, sen.y + sen.radius);
-        if (Math.abs(sen.vx) > 1) sp.setFlipX(sen.vx < 0);
-        if (asleep) this.drawSleepRing(fx, sen, sen.x, sen.y - 8);
+        if (sen.hound) sp.setFlipX(sen.hound.facing < 0);
+        else if (Math.abs(sen.vx) > 1) sp.setFlipX(sen.vx < 0);
+        if (asleep && !sen.hound?.dazed) {
+          this.drawSleepRing(fx, sen, sen.x, sen.y - 8);
+        }
       } else if (sp) {
         sp.setPosition(sen.x, sen.y);
         sp.setFlipX(sen.vx > 0);
@@ -2519,6 +2524,7 @@ export class Game extends Scene {
     );
     this.hoistRenderer?.update(this.sim, dtSec, this.viewRect);
     this.fireRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.houndRenderer?.update(this.sim, dtSec, this.viewRect);
     this.mirrorRenderer?.update(this.sim, dtSec, this.viewRect);
     this.resonanceRenderer?.update(this.sim, dtSec, this.viewRect);
     this.lastEchoStage?.update(

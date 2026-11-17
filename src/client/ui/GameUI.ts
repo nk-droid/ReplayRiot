@@ -891,6 +891,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Chain bridges',
     body: 'A span of chain between two brass rings: walk it, it sags. A lowered one swings level only while its pan is held. Cut its anchor chain (a press slamming on it) or tap CHAIN at its anchor ring and it drops for good.',
   },
+  'gear-hound': {
+    title: 'Gear hounds',
+    body: 'A hound sees along its red wedge. It growls for half a second, then charges: wood smashes, iron and stone daze it for 1.5 s. It leaps at anyone above and ahead of it, so stay behind its back. Tied to a post, it gnaws free only while it strains. It ignores corrupted echoes.',
+  },
 };
 
 /** How a clone died, for its HUD slot. */

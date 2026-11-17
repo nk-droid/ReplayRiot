@@ -21,6 +21,7 @@ import {
   dragSentinel,
   enemyEscapeEvent,
   enemyEscapeTicks,
+  enemyGnawing,
   enemyHookables,
   sentinelChainPoint,
   sentinelChainWeight,
@@ -2097,6 +2098,8 @@ const stepMiteChains = (state: SimulationState): void => {
     if (free === Infinity) continue;
     // A feral's 3 s starts when it first strains taut (`feralTether.ts`).
     if (!escapeClockRuns(state, c)) continue;
+    // A gear hound gnaws only while it strains at the chain (`hounds.ts`).
+    if (!enemyGnawing(state, c.target)) continue;
     c.chewTicks += 1;
     if (c.chewTicks >= free) {
       state.events.push(enemyEscapeEvent(state, c.target));

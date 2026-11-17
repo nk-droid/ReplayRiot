@@ -191,6 +191,8 @@ export const dragSentinel = (
   if (nx < sen.minX) sen.minX = nx;
   if (nx > sen.maxX) sen.maxX = nx;
   chainedOf(sen).displaced = true;
+  // A dragged gear hound turns to face whoever drags it (`hounds.ts`).
+  if (sen.hound) sen.hound.facing = dx > 0 ? 1 : -1;
 };
 
 /** A floor right under a sentinel's middle (within `FLOOR_SLACK` px). */
@@ -322,19 +324,55 @@ export const stepSentinelChains = (
  * there (stays put, still facing out) until it works free.
  */
 export const leashChainedSentinel = (sen: SentinelState, x0: number): void => {
+  if (sen.x === x0 || leashAllows(sen, x0, sen.x)) return;
+  sen.x = x0;
+  sen.chained!.straining = true;
+};
+
+/**
+ * Whether a step from x0 to nx keeps its collar within every chain on it
+ * (one already past a paid-out tie may only come closer).
+ */
+export const leashAllows = (
+  sen: SentinelState,
+  x0: number,
+  nx: number
+): boolean => {
   const leashes = sen.chained?.leashes;
-  if (!leashes?.length || sen.x === x0) return;
+  if (!leashes?.length || nx === x0) return true;
   const cy = sen.y - sen.radius - SENTINEL_COLLAR_RISE;
-  const ok = leashes.every((l) => {
-    const d1 = (sen.x - l.x) * (sen.x - l.x) + (cy - l.y) * (cy - l.y);
+  return leashes.every((l) => {
+    const d1 = (nx - l.x) * (nx - l.x) + (cy - l.y) * (cy - l.y);
     if (d1 <= l.length * l.length) return true;
-    // Already past it (a tie paid out): it may only come closer.
     return d1 <= (x0 - l.x) * (x0 - l.x) + (cy - l.y) * (cy - l.y);
   });
-  if (!ok) {
-    sen.x = x0;
-    sen.chained!.straining = true;
-  }
+};
+
+/** A leap may land only where its collar stays within every chain on it. */
+export const leapWithinLeash = (
+  sen: SentinelState,
+  x: number,
+  y: number
+): boolean =>
+  (sen.chained?.leashes ?? []).every((l) => {
+    const cy = y - sen.radius - SENTINEL_COLLAR_RISE;
+    const d2 = (x - l.x) * (x - l.x) + (cy - l.y) * (cy - l.y);
+    return d2 <= l.length * l.length;
+  });
+
+/**
+ * Whether a tied enemy's escape clock runs this tick. A gear hound with a
+ * charge (`SentinelDef.hound`) gnaws only while it strains at the chain:
+ * not dazed, stunned, growling or resting (stage 78).
+ */
+export const enemyGnawing = (
+  state: SimulationState,
+  t: ChainTarget
+): boolean => {
+  if (t.kind !== 'sentinel') return true;
+  const sen = findSentinel(state, t.id);
+  if (!sen?.hound) return true;
+  return sen.stunTicks === 0 && Boolean(sen.chained?.straining);
 };
 
 /** Ticks a tied enemy takes to work free (Infinity: not an enemy). */

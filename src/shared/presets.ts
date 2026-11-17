@@ -24,6 +24,7 @@ import { gateLiftById } from './pulleys';
 import { bombFuse, wallBroken } from './fire';
 import { crusherSlamming, crusherTelegraph } from './machines';
 import { timerWaitDone, type TimerWait } from './timers';
+import { houndWaitDone, type HoundWait } from './hounds';
 import { leechWaitDone, type LeechWait } from './hourglassLeech';
 import { bishopWaitDone, type BishopWait } from './graveboundBishop';
 import { matronWaitDone, type MatronWait } from './mirrorMatron';
@@ -117,6 +118,8 @@ export type WaypointAction =
     }
   /** Idle until an hourglass button runs (≤ `below` ticks left) or is out. */
   | ({ kind: 'waitForTimer'; maxTicks?: number } & TimerWait)
+  /** Idle until a gear hound growls, charges, is dazed, or passes an x. */
+  | ({ kind: 'waitForHound'; maxTicks?: number } & HoundWait)
   /**
    * Idle until the Hourglass Leech is in a state: telegraphing, its ring
    * hookable, swollen, exposed, muzzled, staggered, lurching or calm.
@@ -341,6 +344,17 @@ const executeWaypointActions = (
       const ok = idleUntil(
         sim,
         () => timerWaitDone(sim, action),
+        action.maxTicks ?? 900,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'waitForHound') {
+      const ok = idleUntil(
+        sim,
+        () => houndWaitDone(sim, action),
         action.maxTicks ?? 900,
         stopOnEscape
       );

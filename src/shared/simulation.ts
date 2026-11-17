@@ -140,12 +140,22 @@ import {
 } from './chain';
 import {
   enemyLoad,
+  leapWithinLeash,
   leashChainedSentinel,
   sentinelOffLane,
   stepChainedSentinel,
   stepEnemyTraps,
   type SentinelChainState,
 } from './enemyChain';
+import {
+  houndAhead,
+  houndIgnores,
+  houndLeapReady,
+  initHounds,
+  stepHound,
+  withBoltedCrates,
+  type HoundRun,
+} from './hounds';
 import {
   stepCrushers,
   stepMachines,
@@ -525,6 +535,8 @@ export type SentinelState = {
   throughGlass?: boolean;
   /** Once a chain has hooked it: leashes, dragged, falling, gone (`enemyChain.ts`). */
   chained?: SentinelChainState;
+  /** A gear hound's sight, growl and charge (`hounds.ts`). */
+  hound?: HoundRun;
 };
 
 /** A fixed arc from one surface to another (deterministic, no physics). */
@@ -958,6 +970,8 @@ export const createInitialSimulation = (
     wokeAt: -1_000_000,
     stunChain: 0,
   }));
+  // Gear hounds face their `dir` and start out patrolling (`hounds.ts`).
+  initHounds(level.sentinels, sentinels);
 
   const activeSwitches: Record<string, boolean> = {};
   const switchLoad: Record<string, number> = {};
@@ -1599,7 +1613,9 @@ const feralInput = (
   state: SimulationState,
   feral: ActorState,
   solidPlatforms: PlatformDef[]
-): InputBitmask => feralHuntInput(state, feral, solidPlatforms);
+): InputBitmask =>
+  // It hops a bolted iron desk like a step (`hounds.ts`, stage 79).
+  feralHuntInput(state, feral, withBoltedCrates(state, solidPlatforms));
 
 /** What a clone does this tick, given its recording and its strain. */
 const ghostInputFor = (
@@ -1899,7 +1915,8 @@ const stepHoundLeap = (
     return true;
   }
   const actors = [
-    ...state.ghosts.filter((g) => g.alive),
+    // A gear hound never hunts a corrupted echo (`hounds.ts`).
+    ...state.ghosts.filter((g) => g.alive && !houndIgnores(sen, g)),
     ...(state.player.alive ? [state.player] : []),
   ];
   const inBand = (a: ActorState): boolean => {
@@ -1930,7 +1947,8 @@ const stepHoundLeap = (
 
   if (sen.growlTicks > 0) {
     const perch = perches.find((p) => p.id === sen.growlPerchId);
-    const target = perch && actors.find((a) => upOn(a, perch));
+    const target =
+      perch && actors.find((a) => upOn(a, perch) && houndAhead(sen, a));
     if (!perch || !target) {
       sen.growlTicks = 0;
       return false;
@@ -1951,16 +1969,20 @@ const stepHoundLeap = (
   }
 
   // Someone on its own lane comes first (the ordinary chase).
+  // (A gear hound spots only what is ahead of it.)
   if (
     actors.some(
-      (a) => Math.abs(a.y + ACTOR_HEIGHT / 2 - sen.laneY) < 42 && inBand(a)
+      (a) =>
+        Math.abs(a.y + ACTOR_HEIGHT / 2 - sen.laneY) < 42 &&
+        inBand(a) &&
+        houndAhead(sen, a)
     )
   ) {
     return false;
   }
   const laneTop = sen.laneY + sen.radius;
   for (const a of actors) {
-    if (!a.onGround || !inBand(a)) continue;
+    if (!a.onGround || !inBand(a) || !houndAhead(sen, a)) continue;
     const perch = perches.find((p) => p.id === a.groundId);
     if (!perch) continue;
     const rise = laneTop - perch.y;
@@ -1968,6 +1990,8 @@ const stepHoundLeap = (
     const { lo, hi } = perchSpan(sen, perch);
     if (lo > hi) continue;
     const tx = Math.min(hi, Math.max(lo, a.x + ACTOR_WIDTH / 2));
+    // Tied short of the perch, it can't leap there.
+    if (!leapWithinLeash(sen, tx, perch.y - sen.radius)) continue;
     sen.alerted = true;
     if (Math.abs(tx - sen.x) <= sen.leapAcross) {
       sen.growlTicks = HOUND_GROWL_TICKS;
@@ -3433,8 +3457,13 @@ export const stepSimulation = (
 
     const x0 = sen.x;
     const leapt =
-      !classic && sen.leapUp > 0 && stepHoundLeap(state, sen, perches);
-    if (!leapt) stepSentinelChase(state, sen, classic);
+      !classic &&
+      sen.leapUp > 0 &&
+      houndLeapReady(state, sen) &&
+      stepHoundLeap(state, sen, perches);
+    // A gear hound looks, growls and charges instead (`hounds.ts`).
+    if (!leapt && sen.hound) stepHound(state, sen, perches);
+    else if (!leapt) stepSentinelChase(state, sen, classic);
     // Tethered or held on a chain, it strains at the chain's length.
     if (sen.chained) leashChainedSentinel(sen, x0);
     if (sen.perchId && !sen.leap) {
@@ -3449,7 +3478,7 @@ export const stepSimulation = (
     if (!classic) {
       let ate = false;
       for (const ghost of state.ghosts) {
-        if (!ghost.alive) continue;
+        if (!ghost.alive || houndIgnores(sen, ghost)) continue;
         const d = planarDistance(
           ghost.x + ACTOR_WIDTH / 2 - sen.x,
           ghost.y + ACTOR_HEIGHT / 2 - sen.y

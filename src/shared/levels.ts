@@ -20,6 +20,7 @@ import type { RiftZoneDef } from './corruption';
 import type { MirrorDef } from './mirrors';
 import type { PortalDef } from './portals';
 import type { MoteDef } from './motes';
+import type { HoundDef } from './hounds';
 import type { ResonanceShrineDef } from './resonance';
 import type { GateDef, PulleyDef } from './pulleys';
 import type { ChainBridgeDef } from './chainBridges';
@@ -185,6 +186,12 @@ export type SentinelDef = {
    * it, it keeps to its lane.
    */
   leap?: { up: number; across: number };
+  /**
+   * A gear hound's sight cone, growl and charge (`hounds.ts`, stage 78): it
+   * moves by `stepHound` instead of the sentinel's chase. Build one with
+   * `gearHound()`.
+   */
+  hound?: HoundDef;
 };
 
 export type KeyDef = {
@@ -798,7 +805,8 @@ export type MechanicId =
   | 'waltz'
   | 'looking-pool'
   | 'resonance-arrow'
-  | 'chain-bridge';
+  | 'chain-bridge'
+  | 'gear-hound';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;
