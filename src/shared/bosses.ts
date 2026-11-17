@@ -22,7 +22,51 @@ export type BossPower =
   /** Stage 51: the Magnet Prior (`magnetPrior.ts`, `magnetism.ts`). */
   | MagnetPower
   /** Stage 58: the Hourglass Leech (`hourglassLeech.ts`). */
-  | RecordingDrainPower;
+  | RecordingDrainPower
+  /** Stage 62: the Hollow Twin (`hollowTwin.ts`). */
+  | RiftWalkerPower;
+
+/**
+ * Stage 62: a giant hollow echo that hunts your echoes, stomps what it can
+ * reach and drips Stall puddles as it walks; lamplight burns it to its knees
+ * (`hollowTwin.ts`).
+ */
+export type RiftWalkerPower = {
+  kind: 'rift-walker';
+  /** Its body (presentation, and the stone that stops its walk). */
+  bodyW: number;
+  bodyH: number;
+  kneelH: number;
+  /**
+   * A stomp at a target within `radius` whose feet are ≤ `reachFeetPx`
+   * above the floor: `windup` ticks of ring, then impact, then `recover`.
+   */
+  stomp: {
+    radius: number;
+    reachFeetPx: number;
+    windup: number;
+    recover: number;
+  };
+  /** Its drips: Stall fields this big, living `ttl` ticks, at most `max`. */
+  puddle: { w: number; h: number; ttl: number; max: number };
+  /** Ticks in one lit cone that burn it. */
+  burnTicks: number;
+  kneelTicks: number;
+  flinchTicks: number;
+  /** P2: a scorch lasts this long (burn the other side within it). */
+  scorchTicks: number;
+  /** After a rise: no burns for this long (its white shell). */
+  lampProofTicks: number;
+  riseTicks: number;
+  /** A tied ankle holds it this long; red for the last `strainShowTicks`. */
+  tetherTicks: number;
+  strainShowTicks: number;
+  staggerTicks: number;
+  /** The ankle ring: behind its facing, up from the floor. */
+  ankle: { behind: number; up: number };
+  /** The chest crack (kneeling): up from the floor. */
+  crack: { up: number; radius: number };
+};
 
 /**
  * Stage 58: a slug that drinks the vault's time (`hourglassLeech.ts`). Each
@@ -515,6 +559,40 @@ export const IRONCHAIN_GAOLER: BossDef & { power: GaolerPower } = {
     staggerTicks: 120,
   },
   sheetUrl: 'assets/bosses/ironchain-gaoler.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
+};
+
+/**
+ * The Hollow Twin (stage 62): the first echo you ever overwrote, swollen
+ * with rift static. Standard 16-frame sheet; it faces right. Its 512 px
+ * cells hold a ≈ 410 px figure, so 176 world px is ≈ 0.43× (≤ 0.5×).
+ */
+export const HOLLOW_TWIN: BossDef & { power: RiftWalkerPower } = {
+  id: 'hollow-twin',
+  name: 'The Hollow Twin',
+  epithet: 'The First Overwritten',
+  powerText:
+    'It hunts your echoes first and stomps what it can reach, dripping grey static as it walks. Lamplight burns it to its knees.',
+  power: {
+    kind: 'rift-walker',
+    bodyW: 112,
+    bodyH: 176,
+    kneelH: 132,
+    stomp: { radius: 140, reachFeetPx: 60, windup: 48, recover: 40 },
+    puddle: { w: 120, h: 32, ttl: 600, max: 6 },
+    burnTicks: 30,
+    kneelTicks: 180,
+    flinchTicks: 60,
+    scorchTicks: 600,
+    lampProofTicks: 300,
+    riseTicks: 30,
+    tetherTicks: 180,
+    strainShowTicks: 50,
+    staggerTicks: 120,
+    ankle: { behind: 36, up: 24 },
+    crack: { up: 100, radius: 20 },
+  },
+  sheetUrl: 'assets/bosses/hollow-twin.jpg',
   sheetGrid: { cols: 4, rows: 4 },
 };
 

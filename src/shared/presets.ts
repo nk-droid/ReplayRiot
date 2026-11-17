@@ -24,6 +24,7 @@ import { gateLiftById } from './pulleys';
 import { bombFuse, wallBroken } from './fire';
 import { timerWaitDone, type TimerWait } from './timers';
 import { leechWaitDone, type LeechWait } from './hourglassLeech';
+import { twinWaitDone, type TwinWait } from './hollowTwin';
 import { cloneStrainIs } from './corruption';
 import {
   ACTOR_WIDTH,
@@ -103,6 +104,11 @@ export type WaypointAction =
    * hookable, swollen, exposed, muzzled, staggered, lurching or calm.
    */
   | ({ kind: 'waitForLeech'; maxTicks?: number } & LeechWait)
+  /**
+   * Idle until the Hollow Twin is in a mode (hunting, winding up a stomp,
+   * flinching, kneeling, pinned, rising) or carries a scorch.
+   */
+  | ({ kind: 'waitForTwin'; maxTicks?: number } & TwinWait)
   /** Idle until a clock-bomb is lit, or has blown. */
   | {
       kind: 'waitForBomb';
@@ -316,6 +322,17 @@ const executeWaypointActions = (
       const ok = idleUntil(
         sim,
         () => leechWaitDone(sim, action),
+        action.maxTicks ?? 900,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'waitForTwin') {
+      const ok = idleUntil(
+        sim,
+        () => twinWaitDone(sim, action),
         action.maxTicks ?? 900,
         stopOnEscape
       );

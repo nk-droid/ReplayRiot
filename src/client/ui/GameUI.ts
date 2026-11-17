@@ -73,6 +73,11 @@ import {
   leechSealCount,
   leechSealsIntact,
 } from '../../shared/hourglassLeech';
+import {
+  twinBar,
+  twinSealCount,
+  twinSealsIntact,
+} from '../../shared/hollowTwin';
 import { LEVELS, type LevelDef, type MechanicId } from '../../shared/levels';
 import {
   switchWeight,
@@ -764,6 +769,22 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Muzzle the sucker',
     body: 'Its sucker reaches for the nearest body. Hook its brass ring once it’s out and tie it to a ring: the drink is off and it chokes, sac open. Whoever holds that chain can’t shoot it.',
   },
+  'hunts-echoes': {
+    title: 'It hunts echoes first',
+    body: 'The Twin walks to your nearest clean echo, and only to you when none is left. It forgets an echo turned to stone. Where you park an echo decides where it walks.',
+  },
+  'rift-puddle': {
+    title: 'Rift puddles',
+    body: 'It drips grey static as it walks, and its stomp leaves a pool. An echo that stays in one for a second stops dead (Stall). You are immune. Lamplight dries them.',
+  },
+  'lamplight-burn': {
+    title: 'Lamplight burns it',
+    body: 'Half a second in a lit lamp’s pool burns the Twin to its knees, and it kneels only while that lamp shines. Its stomp can’t reach anything 60 px up: bait it from high plates.',
+  },
+  'ankle-pin': {
+    title: 'Pin the ankle',
+    body: 'Kneeling, it offers the brass ring on its ankle. Hook it and tie it to a post: the crack in its chest turns gold for 3 s. Arrows pass through everything else.',
+  },
   'rift-mote': {
     title: 'Rift motes',
     body: 'Knots of static drift along their faint paths. One that touches an echo breaks it at once. An arrow scatters a mote for 4 s. It stings you, nothing more.',
@@ -1335,8 +1356,8 @@ export class GameUI {
                     ? shacklejawSealCount(lvl)
                     : lvl.gaoler || lvl.magnetPrior
                       ? gaolerSealCount(lvl) + magnetPriorSealCount(lvl)
-                      : lvl.leech
-                        ? leechSealCount(lvl)
+                      : lvl.leech || lvl.hollowTwin
+                        ? leechSealCount(lvl) + twinSealCount(lvl)
                         : lvl.exit.requiredSwitchIds.length +
                           (lvl.exit.requiresKey ? 1 : 0);
       const portrait = bossPreviewDataUrls[boss.id];
@@ -1460,6 +1481,10 @@ export class GameUI {
       this.updateLeechBar(sim);
       return;
     }
+    if (sim.hollowTwin) {
+      this.updateTwinBar(sim);
+      return;
+    }
     const p = placement.boss.power;
     if (p.kind !== 'clone-freeze') return;
     const phase = bossPhaseAt(placement, sim.tick);
@@ -1533,6 +1558,21 @@ export class GameUI {
   private updateLeechBar(sim: SimulationState): void {
     const bar = leechBar(sim);
     const intact = leechSealsIntact(sim);
+    const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
+    if (key === this.bossBarState) return;
+    this.bossBarState = key;
+    this.bossBarEl.className = `rr-boss-bar state-${bar.state}`;
+    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
+    if (statusEl) statusEl.textContent = bar.status;
+    this.bossBarEl
+      .querySelectorAll('.rr-boss-bar-seals i')
+      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
+  }
+
+  /** Stage 62: 4 seals over two phases, and what the Hollow Twin is doing. */
+  private updateTwinBar(sim: SimulationState): void {
+    const bar = twinBar(sim);
+    const intact = twinSealsIntact(sim);
     const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
     if (key === this.bossBarState) return;
     this.bossBarState = key;

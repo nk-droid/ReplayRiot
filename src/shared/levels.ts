@@ -7,6 +7,7 @@ import type { StoneheartPhaseDef } from './stoneheart';
 import type { ShacklejawPhaseDef } from './shacklejaw';
 import type { GaolerPhaseDef } from './gaoler';
 import type { LeechPhaseDef } from './hourglassLeech';
+import type { TwinPhaseDef } from './hollowTwin';
 import type { GroundRodDef } from './magnetism';
 import type { MagnetPhaseDef } from './magnetPrior';
 import type { ConveyorDef, CrusherDef } from './machines';
@@ -566,6 +567,8 @@ export type LevelDef = {
   gaoler?: GaolerPhaseDef[];
   /** Stage 58: the Hourglass Leech's phases, one per segment (`hourglassLeech.ts`). */
   leech?: LeechPhaseDef[];
+  /** Stage 62: the Hollow Twin's phases, one per segment (`hollowTwin.ts`). */
+  hollowTwin?: TwinPhaseDef[];
   /** Stage 51: the Magnet Prior's phases, one per segment (`magnetPrior.ts`). */
   magnetPrior?: MagnetPhaseDef[];
   /** Copper grounding rods (`magnetism.ts`). */
@@ -669,6 +672,10 @@ export type MechanicId =
   | 'recording-drain'
   | 'lurch'
   | 'sucker-muzzle'
+  | 'rift-puddle'
+  | 'lamplight-burn'
+  | 'ankle-pin'
+  | 'hunts-echoes'
   | 'rift-mote'
   | 'arrow-on-rift-node'
   | 'strain-feral'

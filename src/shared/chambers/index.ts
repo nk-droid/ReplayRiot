@@ -61,6 +61,7 @@ import { STAGE_058, STAGE_058_SOLUTION } from './stage058';
 import { STAGE_059, STAGE_059_SOLUTION } from './stage059';
 import { STAGE_060, STAGE_060_SOLUTION } from './stage060';
 import { STAGE_061, STAGE_061_SOLUTION } from './stage061';
+import { STAGE_062, STAGE_062_SOLUTION } from './stage062';
 import { STAGE_063, STAGE_063_SOLUTION } from './stage063';
 import { STAGE_064, STAGE_064_SOLUTION } from './stage064';
 import { STAGE_065, STAGE_065_SOLUTION } from './stage065';
@@ -154,6 +155,7 @@ export const EARLY_CAMPAIGN: LevelDef[] = [
   STAGE_059,
   STAGE_060,
   STAGE_061,
+  STAGE_062,
   STAGE_063,
   STAGE_064,
   STAGE_065,
@@ -246,6 +248,7 @@ const ALL: Array<[LevelDef, LevelSolutionScript]> = [
   [STAGE_059, STAGE_059_SOLUTION],
   [STAGE_060, STAGE_060_SOLUTION],
   [STAGE_061, STAGE_061_SOLUTION],
+  [STAGE_062, STAGE_062_SOLUTION],
   [STAGE_063, STAGE_063_SOLUTION],
   [STAGE_064, STAGE_064_SOLUTION],
   [STAGE_065, STAGE_065_SOLUTION],

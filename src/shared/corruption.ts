@@ -69,7 +69,14 @@ export const createCorruptionState = (
   level: LevelDef,
   ghostCount: number
 ): CorruptionState | null => {
-  if (!level.riftFields?.length && !level.motes?.length) return null;
+  // Stage 62: the Hollow Twin's puddles are rift fields too (`hollowTwin.ts`).
+  if (
+    !level.riftFields?.length &&
+    !level.motes?.length &&
+    !level.hollowTwin?.length
+  ) {
+    return null;
+  }
   const smothered: Record<string, boolean> = {};
   for (const f of level.riftFields ?? []) smothered[f.id] = false;
   return {
@@ -112,9 +119,11 @@ export const liveFieldAt = (
   x: number,
   y: number
 ): RiftZoneDef | null =>
-  (state.level.riftFields ?? []).find(
-    (f) => riftFieldLive(state, f) && inRect(f, x, y)
-  ) ?? null;
+  [
+    ...(state.level.riftFields ?? []),
+    // Stage 62: the Hollow Twin's puddles (`hollowTwin.ts`).
+    ...(state.hollowTwin?.puddles ?? []),
+  ].find((f) => riftFieldLive(state, f) && inRect(f, x, y)) ?? null;
 
 const centreField = (
   state: SimulationState,

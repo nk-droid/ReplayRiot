@@ -91,6 +91,13 @@ import {
   type LeechState,
 } from './hourglassLeech';
 import {
+  createHollowTwinState,
+  stepHollowTwin,
+  twinExitOpen,
+  twinPhaseLevel,
+  type HollowTwinState,
+} from './hollowTwin';
+import {
   MITE_HEIGHT,
   MITE_HURT_HEIGHT,
   MITE_WIDTH,
@@ -321,6 +328,7 @@ export type FailCause =
   | 'shacklejaw'
   | 'gaoler'
   | 'magnet'
+  | 'twin'
   | 'blast';
 
 /**
@@ -561,6 +569,8 @@ export type SimulationState = {
   magnetPrior?: MagnetPriorState | null;
   /** Stage 58: the Hourglass Leech, its sucker, lurches and sac (`hourglassLeech.ts`). */
   leech?: LeechState | null;
+  /** Stage 62: the Hollow Twin, its hunt, stomps, puddles and pin (`hollowTwin.ts`). */
+  hollowTwin?: HollowTwinState | null;
   /** Boss shackle points the chain can hook this tick (`chain.ts`). */
   shackles?: ShacklePoint[];
   /** Drifting rift wakes, by id. */
@@ -709,6 +719,8 @@ export const createInitialSimulation = (
   level = magnetPriorPhaseLevel(level, segment);
   // Stage 58: and the Hourglass Leech's.
   level = leechPhaseLevel(level, segment);
+  // Stage 62: and the Hollow Twin's.
+  level = twinPhaseLevel(level, segment);
   const spawn = segmentSpawn(level, segment);
   const player = makeActor(
     {
@@ -889,6 +901,7 @@ export const createInitialSimulation = (
     gaoler: createGaolerState(level, segment),
     magnetPrior: createMagnetPriorState(level, segment),
     leech: createLeechState(level, segment),
+    hollowTwin: createHollowTwinState(level, segment),
     rifts: createRiftStates(level),
     corruption: createCorruptionState(level, ghostRuns.length),
     snag: createSnagState(level, ghostRuns, (prior, run) =>
@@ -3362,6 +3375,20 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 62: the Hollow Twin hunts echoes, stomps, drips, burns and kneels.
+  if (state.hollowTwin) {
+    stepHollowTwin(state, {
+      fracture: (idx, strain) => fractureClone(state, idx, strain),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+    });
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // A cut key or gold fragment drops to the floor (`vault.ts`).
   if (state.keyFall) stepKeyFall(state, solidPlatforms, levelHeight(level));
   // Check Key collection (player or ghost can grab it)
@@ -3402,6 +3429,7 @@ export const stepSimulation = (
     (!state.gaoler || gaolerExitOpen(state.gaoler)) &&
     (!state.magnetPrior || magnetPriorExitOpen(state.magnetPrior)) &&
     (!state.leech || leechExitOpen(state.leech)) &&
+    (!state.hollowTwin || twinExitOpen(state.hollowTwin)) &&
     exitLive(state);
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');
