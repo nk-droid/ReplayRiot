@@ -1,4 +1,5 @@
 import type { LampDef, LevelDef, PlatformDef, Point } from './levels';
+import { createMoteState, nodeSuppressed, type MoteState } from './motes';
 import type { ActorState, SimulationState, Strain } from './simulation';
 
 /**
@@ -41,7 +42,10 @@ export type RiftZoneDef = {
   nodeAt: Point;
   /** False: the node sits behind a grille and nothing can cover it. */
   nodeCoverable?: boolean;
-  /** Arrows can't reach the node (arrows on nodes are stage 64: not built). */
+  /**
+   * Arrows pass the node. Unshielded, an arrow on it darkens the field 4 s
+   * (`motes.ts`). Default: shielded only behind a grille (not coverable).
+   */
   nodeShielded?: boolean;
 };
 
@@ -57,20 +61,23 @@ export type CorruptionState = {
   runnerExposure: number;
   /** Fields whose node is covered this tick. */
   smothered: Record<string, boolean>;
+  /** Rift motes and arrow-darkened nodes (`motes.ts`). */
+  motes: MoteState;
 };
 
 export const createCorruptionState = (
   level: LevelDef,
   ghostCount: number
 ): CorruptionState | null => {
-  if (!level.riftFields?.length) return null;
+  if (!level.riftFields?.length && !level.motes?.length) return null;
   const smothered: Record<string, boolean> = {};
-  for (const f of level.riftFields) smothered[f.id] = false;
+  for (const f of level.riftFields ?? []) smothered[f.id] = false;
   return {
     exposure: Array.from({ length: ghostCount }, () => 0),
     exposureField: Array.from({ length: ghostCount }, () => ''),
     runnerExposure: 0,
     smothered,
+    motes: createMoteState(level),
   };
 };
 
@@ -81,12 +88,17 @@ export const riftPulseOn = (def: RiftZoneDef, tick: number): boolean => {
   return (tick + (def.pulse.offsetTicks ?? 0)) % period < def.pulse.onTicks;
 };
 
-/** Whether a field fractures echoes this tick (on, and its node uncovered). */
+/**
+ * Whether a field fractures echoes this tick: on, its node uncovered and
+ * not darkened by an arrow.
+ */
 export const riftFieldLive = (
   state: SimulationState,
   def: RiftZoneDef
 ): boolean =>
-  riftPulseOn(def, state.tick) && !state.corruption?.smothered[def.id];
+  riftPulseOn(def, state.tick) &&
+  !state.corruption?.smothered[def.id] &&
+  !nodeSuppressed(state, def);
 
 const inRect = (def: RiftZoneDef, x: number, y: number): boolean =>
   x >= def.rect.x &&

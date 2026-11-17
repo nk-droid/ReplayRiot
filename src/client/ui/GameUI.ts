@@ -444,6 +444,14 @@ const CHAMBER_MECHANICS: Array<{
     icon: mechIcon('<path d="M8 1.5v3M5.5 4.5h5l3 9h-11z"/>'),
     count: (l) => (l.lastEcho ? 0 : (l.lamps ?? []).length),
   },
+  {
+    id: 'mote',
+    label: 'Rift motes',
+    icon: mechIcon(
+      '<circle cx="8" cy="8" r="2.6"/><path d="M8 2v2.4M8 11.6V14M2 8h2.4M11.6 8H14M3.8 3.8l1.6 1.6M10.6 10.6l1.6 1.6"/>'
+    ),
+    count: (l) => (l.motes ?? []).length,
+  },
 ];
 
 /** The clone power or hazard a chamber introduces (briefing card). */
@@ -755,6 +763,22 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   'sucker-muzzle': {
     title: 'Muzzle the sucker',
     body: 'Its sucker reaches for the nearest body. Hook its brass ring once it’s out and tie it to a ring: the drink is off and it chokes, sac open. Whoever holds that chain can’t shoot it.',
+  },
+  'rift-mote': {
+    title: 'Rift motes',
+    body: 'Knots of static drift along their faint paths. One that touches an echo breaks it at once. An arrow scatters a mote for 4 s. It stings you, nothing more.',
+  },
+  'arrow-on-rift-node': {
+    title: 'Shoot the crystal',
+    body: 'An arrow in a field’s node crystal puts the field out for 4 s. Rings in it empty; when it relights they start again from zero.',
+  },
+  'strain-feral': {
+    title: 'Feral',
+    body: 'Crimson static turns an echo feral. It tears for a moment, then hunts the nearest of you and kills you on touch. It jumps as high as you; your chain goes higher. Stand above where you want it to wait.',
+  },
+  'feral-spread': {
+    title: 'Feral spread',
+    body: 'A feral that touches a clean echo turns it feral too. Its red thread shows who it hunts: stay nearer to it than your other echoes.',
   },
 };
 

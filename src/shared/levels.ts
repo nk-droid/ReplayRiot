@@ -14,6 +14,7 @@ import type { PendulumDef } from './pendulums';
 import type { RackDef } from './racks';
 import type { TimerSwitchDef } from './timers';
 import type { RiftZoneDef } from './corruption';
+import type { MoteDef } from './motes';
 import type { GateDef, PulleyDef } from './pulleys';
 import type { BombDef, BrazierDef, BreakableDef } from './fire';
 import type {
@@ -514,6 +515,8 @@ export type LevelDef = {
    * than 48 px off its recorded path for 60 ticks stalls (`strains.ts`).
    */
   corruption?: boolean;
+  /** Rift motes: drifting knots of static that break an echo (`motes.ts`). */
+  motes?: MoteDef[];
   lifts?: LiftDef[];
   levers?: LeverDef[];
   movers?: MoverDef[];
@@ -665,7 +668,11 @@ export type MechanicId =
   | 'strain-loop'
   | 'recording-drain'
   | 'lurch'
-  | 'sucker-muzzle';
+  | 'sucker-muzzle'
+  | 'rift-mote'
+  | 'arrow-on-rift-node'
+  | 'strain-feral'
+  | 'feral-spread';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;

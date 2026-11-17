@@ -16,6 +16,7 @@ import {
 } from '../../shared/simulation';
 import { soundManager } from '../audio/SoundManager';
 import { StrainRenderer } from './StrainRenderer';
+import { MoteFeralRenderer } from './MoteFeralRenderer';
 
 type ViewRect = { x: number; y: number; width: number; height: number };
 
@@ -49,6 +50,7 @@ const IRON = 0x2e2a44;
 export const levelShowsCorruption = (level: LevelDef): boolean =>
   Boolean(level.riftFields?.length) ||
   Boolean(level.rifts?.length) ||
+  Boolean(level.motes?.length) ||
   level.corruption === true ||
   (!level.lastEcho && Boolean(level.lamps?.length));
 
@@ -73,6 +75,8 @@ export class CorruptionRenderer {
   private clock = 0;
   /** Drift ghosts, Loop rings and trails, press plates (`StrainRenderer`). */
   private readonly strains: StrainRenderer;
+  /** Rift motes, arrow-darkened nodes, ferals (`MoteFeralRenderer`). */
+  private readonly hunt: MoteFeralRenderer;
 
   constructor(
     scene: Phaser.Scene,
@@ -82,11 +86,13 @@ export class CorruptionRenderer {
     this.mid = scene.add.graphics().setDepth(12);
     this.front = scene.add.graphics().setDepth(22);
     this.strains = new StrainRenderer(scene, level);
+    this.hunt = new MoteFeralRenderer(scene, level);
   }
 
   /** Sounds and bursts for this tick's corruption events. */
   public onEvent(ev: string, sim: SimulationState): void {
     this.strains.onEvent(ev);
+    this.hunt.onEvent(ev, sim);
     const [kind, a, b] = ev.split(':');
     switch (kind) {
       case 'clone-fractured': {
@@ -142,12 +148,14 @@ export class CorruptionRenderer {
     }
     this.drawEchoes(sim, ghostSprites);
     this.strains.update(sim, dtSec);
+    this.hunt.update(sim, dtSec, view);
     this.drawRunnerPreview(sim);
     this.drawMotes(dtSec);
   }
 
   public destroy(): void {
     this.strains.destroy();
+    this.hunt.destroy();
     this.back.destroy();
     this.mid.destroy();
     this.front.destroy();

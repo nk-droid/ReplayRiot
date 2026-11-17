@@ -197,6 +197,8 @@ import {
   stepSnags,
   type SnagState,
 } from './strains';
+import { moteShotHit, stepMotes } from './motes';
+import { feralHuntInput, feralTearing } from './feral';
 import {
   crateRope,
   levelHeight,
@@ -1404,81 +1406,16 @@ const mirrorInput = (input: InputBitmask): InputBitmask => {
   return out;
 };
 
-const boxHitsSolid = (
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  solidPlatforms: PlatformDef[]
-): boolean =>
-  solidPlatforms.some(
-    (p) =>
-      p.style !== 'ledge' &&
-      x + w > p.x &&
-      x < p.x + p.width &&
-      y + h > p.y &&
-      y < p.y + p.height
-  );
-
 /**
- * A feral clone hunts the nearest clean actor (you win ties): it runs at
- * them, hopping walls, gaps and anything it needs to climb.
+ * A feral clone hunts the nearest clean actor (you win ties): it tears for
+ * 0.75 s, then runs at them, hopping what it can clear and stopping at what
+ * it can't (`feral.ts`).
  */
 const feralInput = (
   state: SimulationState,
   feral: ActorState,
   solidPlatforms: PlatformDef[]
-): InputBitmask => {
-  const cx = feral.x + ACTOR_WIDTH / 2;
-  const cy = feral.y + ACTOR_HEIGHT / 2;
-  let target: ActorState | null = null;
-  let bestD = Infinity;
-  const candidates = [
-    state.player,
-    ...state.ghosts.filter((g) => g.strain === 'none'),
-  ];
-  for (const c of candidates) {
-    if (!c.alive || c === feral) continue;
-    const dx = c.x + ACTOR_WIDTH / 2 - cx;
-    const dy = c.y + ACTOR_HEIGHT / 2 - cy;
-    const d = dx * dx + dy * dy;
-    if (d < bestD) {
-      bestD = d;
-      target = c;
-    }
-  }
-  if (!target) return INPUT_NONE;
-  const dx = target.x + ACTOR_WIDTH / 2 - cx;
-  let input = INPUT_NONE;
-  let dir = 0;
-  if (dx > 6) {
-    input |= INPUT_RIGHT;
-    dir = 1;
-  } else if (dx < -6) {
-    input |= INPUT_LEFT;
-    dir = -1;
-  }
-  if (feral.onGround && dir !== 0) {
-    const wallAhead = boxHitsSolid(
-      feral.x + dir * 10,
-      feral.y + 4,
-      ACTOR_WIDTH,
-      ACTOR_HEIGHT - 8,
-      solidPlatforms
-    );
-    const feet = feral.y + ACTOR_HEIGHT;
-    const groundAhead = boxHitsSolid(
-      cx + dir * 24 - 2,
-      feet + 2,
-      4,
-      40,
-      solidPlatforms
-    );
-    const targetAbove = target.y < feral.y - 40 && Math.abs(dx) < 100;
-    if (wallAhead || !groundAhead || targetAbove) input |= INPUT_JUMP;
-  }
-  return input;
-};
+): InputBitmask => feralHuntInput(state, feral, solidPlatforms);
 
 /** What a clone does this tick, given its recording and its strain. */
 const ghostInputFor = (
@@ -1950,6 +1887,15 @@ const stepShots = (
       shot.travelled += (SHOT_SPEED * DT) / SHOT_SUBSTEPS;
       const { x, y } = shot;
       if (lastEchoShotHit(state, shot, x, y, ACTOR_BOX)) {
+        done = true;
+        break;
+      }
+      // A rift mote disperses; a rift node goes dark (`motes.ts`).
+      if (
+        moteShotHit(state, shot, x, y, (k, px, py) =>
+          dropPickup(state, k, px, py)
+        )
+      ) {
         done = true;
         break;
       }
@@ -3161,7 +3107,8 @@ export const stepSimulation = (
 
   // Feral clones kill you on touch and spread to clean clones they reach.
   for (const feral of ferals(state)) {
-    if (feral.stunTicks > 0) continue;
+    // Stunned or still tearing (its 0.75 s tell), it's harmless.
+    if (feral.stunTicks > 0 || feralTearing(feral)) continue;
     if (state.player.alive && overlapsActor(feral, state.player)) {
       failRun(state, 'feral', 'Caught by a feral echo!');
       return;
@@ -3173,6 +3120,7 @@ export const stepSimulation = (
         g.strain === 'none' &&
         overlapsActor(feral, g)
       ) {
+        state.events.push(`feral-spread:${feral.ghostIndex}:${g.ghostIndex}`);
         fractureClone(state, g.ghostIndex, 'feral');
       }
     }
@@ -3214,6 +3162,12 @@ export const stepSimulation = (
   );
   // Rift fields: nodes smother, exposure rings fill, full rings fracture.
   if (state.corruption) {
+    // Motes drift, reform and break echoes they touch; dark nodes relight.
+    stepMotes(
+      state,
+      (i, strain) => fractureClone(state, i, strain),
+      clonesFrozenAt(level.boss, state.tick)
+    );
     stepRiftFields(
       state,
       (i, strain) => fractureClone(state, i, strain),
