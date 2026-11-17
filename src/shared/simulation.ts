@@ -124,6 +124,11 @@ import {
   type HijackScript,
   type ThiefState,
 } from './echoThief';
+import {
+  createSluiceState,
+  stepSluices,
+  type SluiceWorldState,
+} from './sluices';
 import { extraQuiverArrows, hasAegisShield } from './satchel';
 import {
   MITE_HEIGHT,
@@ -712,6 +717,8 @@ export type SimulationState = {
   foldedBeams?: Record<string, Point[]>;
   /** Paradox snags: each echo's drift count (`strains.ts`). */
   snag?: SnagState | null;
+  /** Sluices: each ring's pull and open/shut (`sluices.ts`). */
+  sluices?: SluiceWorldState | null;
   /** Each lift's deck height, by id. */
   lifts: Record<string, number>;
   levers: Record<string, LeverState>;
@@ -1119,6 +1126,7 @@ export const createInitialSimulation = (
     chain: createChainState(level, ghostRuns.length),
     pendulums: createPendulumStates(level),
     waterLevels: createWaterLevels(level, crates),
+    sluices: createSluiceState(level, activeSwitches, levers),
     fire: createFireState(level),
     recordedInputs: [],
     recordedKeyframes: [{ tick: 0, x: spawn.x, y: spawn.y }],
@@ -3416,6 +3424,8 @@ export const stepSimulation = (
     }
     stepLevers(level.levers, state.levers, leverBodies, state.events, state.activeSwitches);
   }
+  // Sluices open or shut, publish their circuits, drive water (`sluices.ts`).
+  if (state.sluices) stepSluices(state);
 
   // Braziers heat chains (hot chains burn ropes) and light clock-bombs;
   // fuses run out and blasts break walls (`fire.ts`).

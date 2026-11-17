@@ -57,6 +57,7 @@ import {
   feralChainWeight,
   leashFeral,
 } from './feralTether';
+import { reelSluice, sluiceRingPoint, sluiceRings } from './sluices';
 import { actorInWater, floatPull } from './water';
 
 /**
@@ -287,7 +288,9 @@ export type ChainTargetKind =
   | 'pulley'
   | 'lever'
   /** A boss's shackle point (`ShacklePoint`, `SimulationState.shackles`). */
-  | 'shackle';
+  | 'shackle'
+  /** A sluice's handle ring, sliding in its slot (`sluices.ts`). */
+  | 'sluice';
 
 /** What a hook bit. `ox`/`oy`: the bite on a crate, from its top-left. */
 export type ChainTarget = {
@@ -718,6 +721,8 @@ export const chainTargetPoint = (
       const s = (state.shackles ?? []).find((x) => x.id === t.id);
       return s ? { x: s.x, y: s.y } : null;
     }
+    case 'sluice':
+      return sluiceRingPoint(state, t.id);
   }
 };
 
@@ -1492,6 +1497,7 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
       point('lever', lv.id, { x: lv.x, y: lv.y - LEVER_BALL_HEIGHT });
     }
     for (const pl of level.pulleys ?? []) point('pulley', pl.id, pl);
+    for (const r of sluiceRings(state)) point('sluice', r.id, r);
     // A boss's shackle points: its body (`catchBox`) bites the hook onto
     // the ring while exposed, and clanks it off while not.
     for (const s of state.shackles ?? []) {
@@ -1693,6 +1699,20 @@ const resolveReels = (state: SimulationState, ctx: ChainContext): void => {
         flipLever(lv, st, pullX > 0 ? 'right' : 'left', state.events);
         state.activeSwitches[lv.id] = st.state === 'right';
       }
+    }
+    // A sluice ring slides along its slot under a strong enough reel; at
+    // its stop (or too weak) it's Fixed and the reelers are hauled.
+    if (
+      t.kind === 'sluice' &&
+      reelSluice(
+        state,
+        t.id,
+        reelers.map((r) => ({ c: r.c, hand: chainHand(r.actor) })),
+        S,
+        w.kit.reelPx
+      )
+    ) {
+      continue;
     }
 
     // Reeled from no footing, a floating crate slides along the water (never

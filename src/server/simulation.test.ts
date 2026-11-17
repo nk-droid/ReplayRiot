@@ -296,6 +296,8 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
         ...(level.sockets ?? []).flatMap((so) => [so.id, ...(so.targets ?? [])]),
         // Hourglass timer switches hold circuits on their countdown.
         ...(level.timerSwitches ?? []).map((ts) => ts.id),
+        // An open sluice counts as a held switch (`sluices.ts`).
+        ...(level.sluices ?? []).map((sl) => sl.id),
         // A boss can turn a circuit on when it falls (Shacklejaw's kennel gate).
         ...(level.shacklejaw ?? []).flatMap((ph) =>
           ph.defeatSwitch ? [ph.defeatSwitch] : []

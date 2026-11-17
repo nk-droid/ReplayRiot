@@ -946,6 +946,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Hijack',
     body: 'The Echo Thief steals your newest echo he can see (slot 2 first) and walks it on a violet thread: its recording pauses. Stagger him and every thread snaps; his puppets stall where they stand. Out of his sight, an echo is safe.',
   },
+  'sluice-gate': {
+    title: 'Sluice gates',
+    body: 'Hook a sluice’s brass handle and reel it to the end of its slot: the sluice opens and the lock fills (or drains). It stays open only while a chain holds the handle: tie it off at the post. The lower gate is shut while the sluice is open, the upper gate only opens then, so nobody inside a lock can work its sluice.',
+  },
   water: {
     title: 'Water',
     body: 'Jump to swim a stroke, as often as you like. Under water you fall slowly and move slower, and you never drown. A stroke at the surface lifts you onto a ledge about a crate’s height up, no higher.',

@@ -16,6 +16,7 @@ import type { MagnetPhaseDef } from './magnetPrior';
 import type { ConveyorDef, CrusherDef } from './machines';
 import type { PendulumDef } from './pendulums';
 import type { CurrentDef, TideDef } from './water';
+import type { SluiceDef } from './sluices';
 import type { RackDef } from './racks';
 import type { TimerSwitchDef } from './timers';
 import type { RiftZoneDef } from './corruption';
@@ -650,6 +651,8 @@ export type LevelDef = {
   water?: WaterDef[];
   /** Currents push whatever swims inside them (`water.ts`). */
   currents?: CurrentDef[];
+  /** Sluices: chain, lever or switch driven water levels (`sluices.ts`). */
+  sluices?: SluiceDef[];
   hasteFields?: HasteFieldDef[];
   rifts?: RiftFieldDef[];
   /** Rift fields of static, with nodes and exposure rings (`corruption.ts`). */
@@ -871,6 +874,7 @@ export type MechanicId =
   | 'buoyancy'
   | 'chain-ii-strength'
   | 'water-current'
+  | 'sluice-gate'
   | 'anchor-arrow'
   | 'sweeping-lamp';
 
