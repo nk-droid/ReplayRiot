@@ -1543,6 +1543,8 @@ const stepActorPhysics = (
       actor.onGround = true;
       actor.rideIdx = body.ghostIndex;
       actor.groundId = '';
+      // A rising carrier can't lift its rider into a ceiling.
+      stopRiderAtCeiling(actor, body, bodies, solidPlatforms);
       // Grounded-mount rule: a mount in the air is no springboard. A
       // statue, a stalled or frozen echo is held still, so it counts.
       const held =
@@ -1582,6 +1584,53 @@ const stepActorPhysics = (
             : plat.x + plat.width;
       }
     }
+  }
+};
+
+/**
+ * A rider snapped onto a rising carrier (or a rising stack of them) whose
+ * head would enter a ceiling stops with its head on the ceiling, and the
+ * stack under it is stopped beneath it, as a head-bump stops a jump. Before,
+ * the rider was carried into the block and squeezed out of its nearer side
+ * with its Echo Vault intact. A standing stack keeps the old push-out (a
+ * rider stepping onto a head beside a wall).
+ */
+const stopRiderAtCeiling = (
+  actor: ActorState,
+  body: ActorState,
+  bodies: readonly ActorState[],
+  platforms: PlatformDef[]
+): void => {
+  let roof: number | null = null;
+  for (const p of platforms) {
+    if (p.style === 'ledge') continue;
+    if (actor.x + ACTOR_WIDTH <= p.x + 2 || actor.x >= p.x + p.width - 2) {
+      continue;
+    }
+    const bottom = p.y + p.height;
+    if (p.y < actor.y && bottom > actor.y && (roof === null || bottom > roof)) {
+      roof = bottom;
+    }
+  }
+  if (roof === null) return;
+  // The stack under the rider, top to bottom.
+  const stack: ActorState[] = [];
+  let carrier: ActorState | undefined = body;
+  while (carrier && stack.length < 4) {
+    stack.push(carrier);
+    const top: number = carrier.y + ACTOR_HEIGHT;
+    const under: number = carrier.rideIdx;
+    carrier =
+      under >= 0
+        ? bodies.find((b) => b.ghostIndex === under && Math.abs(b.y - top) < 1)
+        : undefined;
+  }
+  if (!stack.some((c) => c.vy < 0)) return;
+  const drop = roof - actor.y;
+  actor.y = roof;
+  for (const c of stack) {
+    c.y += drop;
+    if (c.vy < 0) c.vy = 0;
   }
 };
 
