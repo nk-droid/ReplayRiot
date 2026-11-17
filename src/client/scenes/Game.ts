@@ -1079,6 +1079,7 @@ export class Game extends Scene {
       level.crates.some((c) => c.hangFrom || c.rope) ||
       Boolean(level.movers?.length) ||
       Boolean(level.segments?.some((sg) => sg.beacon)) ||
+      Boolean(level.keyParts?.length) ||
       (!level.lastEcho && Boolean(level.targets?.length));
     if (hasMachines) this.worldExtras = new WorldExtras(this, level);
     if (level.platforms.some((p) => p.style === 'glass')) {

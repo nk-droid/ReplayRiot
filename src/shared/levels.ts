@@ -214,6 +214,19 @@ export type KeyDef = {
 };
 
 /**
+ * One shard of a split chrono-key (`keyParts.ts`, stage 85): any actor who
+ * touches it collects it for everyone, like the key.
+ */
+export type KeyPartDef = {
+  id: string;
+  /** Its centre. */
+  x: number;
+  y: number;
+  /** A crate (e.g. a hanging cage) it rides: it falls and sinks with it. */
+  attachedTo?: string;
+};
+
+/**
  * An ankle-height wire between two posts. A body walking through it fires
  * its traps; jumping over it doesn't.
  */
@@ -544,7 +557,12 @@ export type SegmentDef = {
    * The beacon lights only while these plates are held (and the key is
    * taken); its segment can't end at the exit door (`vault.ts`).
    */
-  requires?: { switchIds?: string[]; key?: boolean };
+  requires?: {
+    switchIds?: string[];
+    key?: boolean;
+    /** Key parts it needs held (`keyParts.ts`); later segments keep them. */
+    keyParts?: string[];
+  };
 };
 
 /** Arrows each actor (you and every clone) spawns with. */
@@ -572,6 +590,8 @@ export type ExitDoorDef = {
    * gone, `sentinelOffLane`) before the exit opens. Dozing doesn't count.
    */
   requiredSentinelGoneIds?: string[];
+  /** Key parts that must be held before it opens (`keyParts.ts`). */
+  requiresKeyParts?: number;
 };
 
 export type LevelDef = {
@@ -596,6 +616,8 @@ export type LevelDef = {
   crates: CrateDef[];
   sentinels: SentinelDef[];
   key: KeyDef | null;
+  /** A chrono-key split into parts (`keyParts.ts`, stage 85). */
+  keyParts?: KeyPartDef[];
   exit: ExitDoorDef;
   hints: string[];
   /** Boss chambers: who looms over the level and bends how clones replay. */

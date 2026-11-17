@@ -103,6 +103,7 @@ import {
 } from '../../shared/simulation';
 import { CHAIN_REFORGE_TICKS, chainOwner, heldChain } from '../../shared/chain';
 import { nextArrowKind } from '../../shared/anchorArrow';
+import { keyPartsNeeded, keyPartsTaken } from '../../shared/keyParts';
 import {
   playerSwitchId,
   TUTORIAL_COPY,
@@ -1032,6 +1033,8 @@ export class GameUI {
   // Live HUD elements
   private clonePillsEl: HTMLElement;
   private timerEl: HTMLElement;
+  /** Stage 85: key parts held / needed (`keyParts.ts`). */
+  private keyPartsEl: HTMLElement;
   private bossBarEl: HTMLElement;
   private recordToastTimer: number | null = null;
   /** Beacon stages: segment progress in the bar's centre slot. */
@@ -1132,6 +1135,12 @@ export class GameUI {
     this.timerEl.className = 'rr-timer-pill';
     this.timerEl.textContent = '00:00.0';
     rightGroup.appendChild(this.timerEl);
+
+    this.keyPartsEl = document.createElement('div');
+    this.keyPartsEl.className = 'rr-timer-pill hidden';
+    this.keyPartsEl.title = 'Key parts';
+    this.keyPartsEl.style.color = '#ffd166';
+    rightGroup.appendChild(this.keyPartsEl);
 
     // Navigation (chambers, ranks, create, collection, settings) lives on the
     // main screen; during a run the bar keeps only hints, sound and Home.
@@ -1594,6 +1603,14 @@ export class GameUI {
 
   public updateLiveFrame(sim: SimulationState, elapsedMs: number): void {
     this.timerEl.textContent = formatTimeMs(elapsedMs);
+    const partsNeeded = keyPartsNeeded(sim.level);
+    this.keyPartsEl.classList.toggle('hidden', partsNeeded === 0);
+    if (partsNeeded > 0) {
+      const text = `◆ ${keyPartsTaken(sim)}/${partsNeeded}`;
+      if (this.keyPartsEl.textContent !== text) {
+        this.keyPartsEl.textContent = text;
+      }
+    }
     this.updateBossBar(sim);
     if (sim.leech) this.updateSandBars(sim);
     this.updateBowButtons(sim);

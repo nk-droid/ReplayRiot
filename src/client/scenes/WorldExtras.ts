@@ -11,6 +11,8 @@ import { LATCHED_TICKS, type SimulationState } from '../../shared/simulation';
 import { RACK_PEGS, rackPegs } from '../../shared/racks';
 import { pathUpTo } from '../../shared/switchMovers';
 import { beaconReady, goldFragmentRope, keyRope } from '../../shared/vault';
+import { keyPartsBeaconReady } from '../../shared/keyParts';
+import { KeyPartRenderer } from './KeyPartRenderer';
 import { bossFrameMeta } from '../assets/AssetGenerator';
 import { soundManager } from '../audio/SoundManager';
 
@@ -52,6 +54,8 @@ export class WorldExtras {
   private clock = 0;
   private beaconFlash = -1;
   private tallyLabel: Phaser.GameObjects.Text | null = null;
+  /** Stage 85: chrono-key shards and the exit's sockets (`keyParts.ts`). */
+  private keyParts: KeyPartRenderer | null = null;
   /** Spring pads: sprite and the clock time it last fired. */
   private springs: Array<{
     def: SpringDef;
@@ -82,6 +86,9 @@ export class WorldExtras {
   ) {
     this.back = scene.add.graphics().setDepth(9.5);
     this.front = scene.add.graphics().setDepth(22);
+    if (KeyPartRenderer.wanted(level)) {
+      this.keyParts = new KeyPartRenderer(scene, level);
+    }
     for (const def of level.springs ?? []) {
       const w = def.width ?? 40;
       const img = scene.textures.exists('art-spring-0')
@@ -154,6 +161,7 @@ export class WorldExtras {
 
   /** Effects and sounds for this tick's engine events. */
   public onEvent(ev: string, sim: SimulationState): void {
+    this.keyParts?.onEvent(ev, sim);
     const [kind, a] = ev.split(':');
     switch (kind) {
       case 'target-lit': {
@@ -289,6 +297,7 @@ export class WorldExtras {
     this.drawRegionDressing(sim, g, inView);
     this.drawSecretsAndVault(sim, g, f, inView);
     this.drawSparks(f, dtSec);
+    this.keyParts?.update(sim, dtSec, view);
   }
 
   /**
@@ -716,7 +725,8 @@ export class WorldExtras {
       const { x, y } = seg.beacon;
       // Committed (behind you) cyan, this segment's goal amber, ahead grey.
       // A beacon whose plates or key aren't ready yet stays grey (`vault.ts`).
-      const ready = i !== sim.segment || beaconReady(sim);
+      const ready =
+        i !== sim.segment || (beaconReady(sim) && keyPartsBeaconReady(sim));
       const color =
         i < sim.segment ? CYAN : i === sim.segment && ready ? AMBER : GREY;
       const pulse = 0.5 + 0.5 * Math.sin(this.clock * 3 + i);
@@ -1073,6 +1083,7 @@ export class WorldExtras {
     this.back.destroy();
     this.front.destroy();
     this.tallyLabel?.destroy();
+    this.keyParts?.destroy();
     for (const lv of this.levers) lv.img?.destroy();
   }
 }

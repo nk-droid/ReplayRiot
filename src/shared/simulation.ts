@@ -228,6 +228,13 @@ import {
 } from './anchorArrow';
 import { stepTimers, timerShotHit, type TimerState } from './timers';
 import {
+  createKeyPartsState,
+  keyPartsBeaconReady,
+  keyPartsExitReady,
+  stepKeyParts,
+  type KeyPartsState,
+} from './keyParts';
+import {
   beaconReady,
   cutGoldFragmentRope,
   cutKeyRope,
@@ -757,6 +764,8 @@ export type SimulationState = {
   sentinels: SentinelState[];
   keyCollected: boolean;
   keyPosition: { x: number; y: number } | null;
+  /** Stage 85: the split chrono-key's parts (`keyParts.ts`). */
+  keyParts?: KeyPartsState | null;
   /** A hanging key whose rope was cut: falling, then landed (`vault.ts`). */
   keyFall?: { vy: number; landed: boolean };
   /** Secret Gold Fragment pickup state in this run. */
@@ -1129,6 +1138,8 @@ export const createInitialSimulation = (
     crates,
     sentinels,
     keyCollected: false,
+    // Stage 85: a chrono-key split into parts (`keyParts.ts`).
+    keyParts: createKeyPartsState(level, segment),
     keyPosition:
       level.key && !level.key.forgedBy
         ? { x: level.key.x, y: level.key.y }
@@ -4027,6 +4038,9 @@ export const stepSimulation = (
     }
   }
 
+  // Key parts: any body collects one for everyone (`keyParts.ts`).
+  if (state.keyParts) stepKeyParts(state, bodies);
+
   // Check Gold Fragment collection (carrier mite, cut rope, hidden wall, or floating).
   const gfDef = level.goldFragment;
   if (gfDef && !state.goldFragmentCollected) {
@@ -4107,7 +4121,9 @@ export const stepSimulation = (
   const switchesReady = level.exit.requiredSwitchIds.every((id) =>
     Boolean(state.activeSwitches[id])
   );
-  const keyReady = !level.exit.requiresKey || state.keyCollected;
+  const keyReady =
+    (!level.exit.requiresKey || state.keyCollected) &&
+    keyPartsExitReady(state);
   const sentinelsReady = (level.exit.requiredSentinelGoneIds ?? []).every(
     (id) => {
       const sen = state.sentinels.find((s) => s.id === id);
@@ -4157,7 +4173,8 @@ export const stepSimulation = (
     beacon &&
     state.status === 'running' &&
     state.player.alive &&
-    beaconReady(state)
+    beaconReady(state) &&
+    keyPartsBeaconReady(state)
   ) {
     const pCenterX = state.player.x + ACTOR_WIDTH / 2;
     const pBottom = state.player.y + ACTOR_HEIGHT;
