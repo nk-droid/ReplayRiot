@@ -491,6 +491,14 @@ const CHAMBER_MECHANICS: Array<{
     ),
     count: (l) => (l.motes ?? []).length,
   },
+  {
+    id: 'chain-bridge',
+    label: 'Chain bridges',
+    icon: mechIcon(
+      '<circle cx="2.5" cy="7" r="1.5"/><circle cx="13.5" cy="7" r="1.5"/><path d="M4 7.5q4 4.5 8 0M4 10q4 4.5 8 0"/>'
+    ),
+    count: (l) => (l.chainBridges ?? []).length,
+  },
 ];
 
 /** The clone power or hazard a chamber introduces (briefing card). */
@@ -878,6 +886,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   'resonance-arrow': {
     title: 'Resonance Arrow',
     body: 'Q swaps to the white arrow. It brings a corrupted echo back at once, wherever it stands, and it carries on its recording from there. It unmakes a rift mote for good. Racks refill it.',
+  },
+  'chain-bridge': {
+    title: 'Chain bridges',
+    body: 'A span of chain between two brass rings: walk it, it sags. A lowered one swings level only while its pan is held. Cut its anchor chain (a press slamming on it) or tap CHAIN at its anchor ring and it drops for good.',
   },
 };
 

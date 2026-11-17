@@ -36,6 +36,16 @@ import {
   stepPulleys,
   type PulleyState,
 } from './pulleys';
+import { unhookChainBridge } from './chainBridges';
+import {
+  FERAL_STOP_LENGTH,
+  bodyRanOntoHook,
+  chainedFeral,
+  dragFeral,
+  escapeClockRuns,
+  feralChainWeight,
+  leashFeral,
+} from './feralTether';
 
 /**
  * The Gaol Chain (`plans/mechanics/chain_system.md`, Chain I subset).
@@ -733,6 +743,8 @@ const targetWeight = (state: SimulationState, t: ChainTarget): number => {
   if (t.kind === 'mite') return 1;
   if (t.kind === 'sentinel') return sentinelChainWeight(state, t.id);
   if (t.kind === 'pulley') return pulleyWeight(state, t.id);
+  // A feral echo is Medium (Light stunned): `feralTether.ts`.
+  if (t.kind === 'echo') return feralChainWeight(state, t);
   return Infinity;
 };
 
@@ -935,6 +947,8 @@ const moveTarget = (
     if (dy < 0) m.y += dy;
   } else if (t.kind === 'sentinel') {
     dragSentinel(state, t.id, dx, platforms);
+  } else if (t.kind === 'echo') {
+    dragFeral(state, t, dx, platforms);
   }
 };
 
@@ -1208,6 +1222,8 @@ export const chainStepActor = (
           owner.chainId = 0;
         }
         state.events.push(`chain-untied:${knot.owner}:${ownerOf(actor)}`);
+      } else if (unhookChainBridge(state, h, ownerOf(actor))) {
+        // A press at a chain bridge's anchor ring unhooks it.
       } else if (o.status === 'ready') {
         const up = (input & INPUT_JUMP) !== 0;
         // Jump pressed on the same tick as the throw only aims it: you
@@ -1522,8 +1538,12 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
     for (let i = 0; i < limit; i += 1) {
       const g = state.ghosts[i]!;
       if (!g.alive && g.fate !== 'petrified') continue;
+      const box = { x: g.x, y: g.y, w: ACTOR_W, h: ACTOR_H };
       consider(
-        segBox(p0, p1, { x: g.x, y: g.y, w: ACTOR_W, h: ACTOR_H }),
+        // One that ran onto the flying hook is bitten (`feralTether.ts`).
+        bodyRanOntoHook(p0, box, { x: c.hx, y: c.hy })
+          ? 0
+          : segBox(p0, p1, box),
         { kind: 'echo', id: String(i), ox: 0, oy: 0 },
         { x: g.x + ACTOR_W / 2, y: g.y + ACTOR_H / 2 }
       );
@@ -1585,12 +1605,14 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
 const targetKey = (t: ChainTarget): string => `${t.kind}:${t.id}`;
 
 /** How short a reel can bring this target (it stops at the reeler's feet). */
-const stopLength = (t: ChainTarget): number =>
+const stopLength = (state: SimulationState, t: ChainTarget): number =>
   t.kind === 'mite'
     ? MITE_STOP_LENGTH
     : t.kind === 'sentinel'
       ? SENTINEL_STOP_LENGTH
-      : CHAIN_MIN_LENGTH;
+      : chainedFeral(state, t)
+        ? FERAL_STOP_LENGTH
+        : CHAIN_MIN_LENGTH;
 
 /** Chains on each target, in a fixed order (first chain id). */
 const groupsByTarget = (w: ChainWorldState): ChainState[][] => {
@@ -1622,7 +1644,7 @@ const resolveReels = (state: SimulationState, ctx: ChainContext): void => {
     const t = group[0]!.target!;
     const T0 = chainTargetPoint(state, t);
     if (!T0) continue;
-    const stop = stopLength(t);
+    const stop = stopLength(state, t);
     const reelers: Reeler[] = [];
     for (const c of group) {
       if (c.phase !== 'attached' || !c.reeling) continue;
@@ -1808,6 +1830,11 @@ const pullTargetTo = (
     );
     return;
   }
+  // A feral is pulled back along the floor (`feralTether.ts`).
+  if (t.kind === 'echo') {
+    leashFeral(state, t, H, length, ctx.platforms);
+    return;
+  }
   const d = dist(H, T);
   if (d <= length) return;
   const k = (d - length) / d;
@@ -1885,14 +1912,6 @@ const enforceLengths = (state: SimulationState, ctx: ChainContext): void => {
         // Carried off by a moving deck: the deck out-pulls the chain.
         const deck = actor?.groundId ?? '';
         if (deck && (state.level.movers ?? []).some((m) => m.id === deck)) {
-          c.strained = true;
-        }
-      } else if (c.phase === 'tied' && c.target.kind === 'echo') {
-        const g = state.ghosts[Number(c.target.id)];
-        if (g?.alive && g.strain === 'feral') {
-          moveActor(state, g, -nx * excess, -ny * excess, ctx.platforms);
-          g.vx = 0;
-        } else if (mT > 0.01) {
           c.strained = true;
         }
       } else if (mT > 0.01) {
@@ -2076,6 +2095,8 @@ const stepMiteChains = (state: SimulationState): void => {
     if (c.phase !== 'tied' || !c.target) continue;
     const free = enemyEscapeTicks(state, c.target);
     if (free === Infinity) continue;
+    // A feral's 3 s starts when it first strains taut (`feralTether.ts`).
+    if (!escapeClockRuns(state, c)) continue;
     c.chewTicks += 1;
     if (c.chewTicks >= free) {
       state.events.push(enemyEscapeEvent(state, c.target));

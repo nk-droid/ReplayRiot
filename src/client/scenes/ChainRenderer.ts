@@ -326,6 +326,7 @@ export class ChainRenderer {
     const inView = (x: number, w = 0): boolean =>
       x + w > view.x - 60 && x < view.x + view.width + 60;
     this.drawBraces(sim, g, inView);
+    this.drawTetherPlates(sim, g, inView);
     this.drawWeights(sim, g);
     this.drawSockets(sim, g);
     this.drawNodes(sim, g, inView);
@@ -349,6 +350,31 @@ export class ChainRenderer {
     return sim.chain?.chains.find(
       (c) => c.owner === owner && c.phase !== 'retract'
     );
+  }
+
+  /**
+   * Tether plates (`feralTether.ts`): a brass collar on a short chain over
+   * the plate, lit red while a restrained beast holds it.
+   */
+  private drawTetherPlates(
+    sim: SimulationState,
+    g: Phaser.GameObjects.Graphics,
+    inView: (x: number, w?: number) => boolean
+  ): void {
+    for (const sw of sim.level.switches) {
+      if (!sw.tetherPlate || !inView(sw.x, sw.width)) continue;
+      const on = Boolean(sim.activeSwitches[sw.id]);
+      const cx = sw.x + sw.width / 2;
+      const y = sw.y - 30;
+      g.lineStyle(1.5, IRON_MID, 0.8);
+      for (let i = 0; i < 3; i += 1) {
+        g.strokeEllipse(cx - 12 + i * 8, y + 10, 7, 4);
+      }
+      g.lineStyle(2.5, on ? RED : BRASS, on ? 0.95 : 0.6);
+      g.strokeCircle(cx + 14, y + 4, 6);
+      g.fillStyle(on ? RED : BRASS, on ? 0.9 : 0.5);
+      g.fillCircle(cx + 14, y - 3, 2);
+    }
   }
 
   /** Riveted iron floor plates; lit amber while someone stands braced. */
@@ -847,12 +873,14 @@ export class ChainRenderer {
       if (free !== Infinity) {
         const left = Math.max(0, 1 - c.chewTicks / free);
         const big = c.target?.kind === 'sentinel';
-        f.lineStyle(2.5, RED, 0.9);
+        // A feral's wrench ring sits at its neck, faint until it strains.
+        const neck = c.target?.kind === 'echo';
+        f.lineStyle(2.5, RED, neck && c.chewTicks === 0 ? 0.35 : 0.9);
         f.beginPath();
         f.arc(
           b.x,
-          big ? b.y + 26 : b.y - 4,
-          big ? 32 : 16,
+          big ? b.y + 26 : neck ? b.y - 12 : b.y - 4,
+          big ? 32 : neck ? 12 : 16,
           -Math.PI / 2,
           -Math.PI / 2 + left * Math.PI * 2
         );

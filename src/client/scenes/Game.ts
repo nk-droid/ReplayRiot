@@ -77,6 +77,7 @@ import { WorldExtras } from './WorldExtras';
 import { GlassRenderer } from './GlassRenderer';
 import { TimerRenderer } from './TimerRenderer';
 import { PendulumRenderer } from './PendulumRenderer';
+import { BridgeRenderer } from './BridgeRenderer';
 import { CorruptionRenderer, levelShowsCorruption } from './CorruptionRenderer';
 import { MirrorRenderer, levelShowsMirrors } from './MirrorRenderer';
 import { ResonanceRenderer, levelShowsResonance } from './ResonanceRenderer';
@@ -360,6 +361,8 @@ export class Game extends Scene {
   private timerRenderer: TimerRenderer | null = null;
   /** Pendulum blades (`PendulumRenderer`). */
   private pendulumRenderer: PendulumRenderer | null = null;
+  /** Chain bridges (`BridgeRenderer`). */
+  private bridgeRenderer: BridgeRenderer | null = null;
   /** Rift fields, exposure rings, stalls and lamps (`CorruptionRenderer`). */
   private corruptionRenderer: CorruptionRenderer | null = null;
   /** Mirrors, folded beams, portal rings, glass cases (`MirrorRenderer`). */
@@ -719,6 +722,8 @@ export class Game extends Scene {
     this.timerRenderer = null;
     this.pendulumRenderer?.destroy();
     this.pendulumRenderer = null;
+    this.bridgeRenderer?.destroy();
+    this.bridgeRenderer = null;
     this.corruptionRenderer?.destroy();
     this.corruptionRenderer = null;
     this.mirrorRenderer?.destroy();
@@ -1092,6 +1097,9 @@ export class Game extends Scene {
       this.hoistRenderer = new HoistRenderer(this, level);
     }
     if (levelUsesFire(level)) this.fireRenderer = new FireRenderer(this, level);
+    if (level.chainBridges?.length) {
+      this.bridgeRenderer = new BridgeRenderer(this, level);
+    }
     if (levelUsesChain(level) || levelHasMachines(level)) {
       this.chainRenderer = new ChainRenderer(this, level);
     }
@@ -1593,6 +1601,7 @@ export class Game extends Scene {
           this.glassRenderer?.onEvent(ev);
           this.timerRenderer?.onEvent(ev);
           this.pendulumRenderer?.onEvent(ev, this.sim);
+          this.bridgeRenderer?.onEvent(ev);
           this.corruptionRenderer?.onEvent(ev, this.sim);
           this.mirrorRenderer?.onEvent(ev, this.sim);
           this.resonanceRenderer?.onEvent(ev, this.sim);
@@ -2501,6 +2510,7 @@ export class Game extends Scene {
     this.glassRenderer?.update(this.sim, dtSec, this.viewRect);
     this.timerRenderer?.update(this.sim, dtSec, this.viewRect);
     this.pendulumRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.bridgeRenderer?.update(this.sim, dtSec, this.viewRect);
     this.corruptionRenderer?.update(
       this.sim,
       dtSec,

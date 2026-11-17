@@ -22,6 +22,7 @@ import type { PortalDef } from './portals';
 import type { MoteDef } from './motes';
 import type { ResonanceShrineDef } from './resonance';
 import type { GateDef, PulleyDef } from './pulleys';
+import type { ChainBridgeDef } from './chainBridges';
 import type { BombDef, BrazierDef, BreakableDef } from './fire';
 import type {
   ArcNodeDef,
@@ -94,6 +95,12 @@ export type SwitchDef = {
    * holds it down (a statue, a stalled echo, an iron or stone crate).
    */
   stoneOnly?: boolean;
+  /**
+   * A tether plate (stage 76, `feralTether.ts`): you and clean echoes don't
+   * weigh it, nor does a feral running loose. Only a restrained beast does
+   * (a feral echo tethered to a post or stunned), and crates.
+   */
+  tetherPlate?: boolean;
 };
 
 export type LaserDef = {
@@ -621,6 +628,8 @@ export type LevelDef = {
   /** Pulley wheels and the portcullises they lift (`pulleys.ts`). */
   pulleys?: PulleyDef[];
   gates?: GateDef[];
+  /** Walkable sagging chain spans between rings (`chainBridges.ts`). */
+  chainBridges?: ChainBridgeDef[];
   /** Braziers, clock-bomb barrels and breakable walls (`fire.ts`). */
   braziers?: BrazierDef[];
   bombs?: BombDef[];
@@ -788,7 +797,8 @@ export type MechanicId =
   | 'shard-volley'
   | 'waltz'
   | 'looking-pool'
-  | 'resonance-arrow';
+  | 'resonance-arrow'
+  | 'chain-bridge';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;

@@ -159,6 +159,12 @@ import {
 import { stepIronPushes } from './ironCrates';
 import { counterweightsOnSwitch } from './pulleys';
 import {
+  chainBridgePlatforms,
+  snapToChainBridge,
+  stepChainBridges,
+  type ChainBridgeState,
+} from './chainBridges';
+import {
   bombCrates,
   breakablePlatforms,
   createFireState,
@@ -246,6 +252,7 @@ import {
 } from './strains';
 import { moteShotHit, stepMotes } from './motes';
 import { feralHuntInput, feralTearing } from './feral';
+import { feralRestrained } from './feralTether';
 import {
   crateRope,
   levelHeight,
@@ -637,6 +644,8 @@ export type SimulationState = {
   corruption?: CorruptionState | null;
   /** Portal rings: where each body was last tick (`portals.ts`). */
   portals?: PortalState | null;
+  /** Chain bridges: collapsed, and lowered ones' lift (`chainBridges.ts`). */
+  chainBridges?: Record<string, ChainBridgeState>;
   /** Each reflecting laser's folded path this tick (`mirrors.ts`). */
   foldedBeams?: Record<string, Point[]>;
   /** Paradox snags: each echo's drift count (`strains.ts`). */
@@ -1422,6 +1431,7 @@ const stepActorPhysics = (
 
   // Vertical movement & landing
   const prevBottom = actor.y + ACTOR_HEIGHT;
+  const wasGrounded = actor.onGround;
   actor.y += actor.vy * DT;
   actor.onGround = false;
   actor.rideIdx = -1;
@@ -1517,6 +1527,9 @@ const stepActorPhysics = (
       }
     }
   }
+
+  // Walking down a sagging chain bridge keeps your feet on it.
+  if (wasGrounded && !actor.onGround) snapToChainBridge(actor, solidPlatforms);
 
   // Snapped up onto a head beside a wall, a rider can end up inside it; push
   // it out to the nearer side now (otherwise the next step resolves it by
@@ -2553,6 +2566,8 @@ const dynamicPlatforms = (state: SimulationState): PlatformDef[] => {
   out.push(...batSteps(state.bats));
   out.push(...mitePlatforms(state.mites));
   out.push(...chainPlatforms(state));
+  // Chain bridges: a sagging walkway while intact and level.
+  if (state.level.chainBridges) out.push(...chainBridgePlatforms(state));
   // Stalled echoes are world geometry: solid on every side (`corruption.ts`).
   out.push(...stallPlatforms(state));
   // Breakable walls still standing (`fire.ts`).
@@ -3164,6 +3179,8 @@ export const stepSimulation = (
     });
     if (state.status !== 'running') return;
   }
+  // Chain bridges rise with their pans, and fall when an anchor chain is cut.
+  if (level.chainBridges) stepChainBridges(state);
 
   stepCrumbles(state);
   // Cracking glass counts its weight, cracks, breaks and regrows; a fed
@@ -3179,6 +3196,8 @@ export const stepSimulation = (
     const stoneOnly = plateTakesOnlyStone(sw);
     for (const actor of bodies) {
       if (stoneOnly && !actorIsStone(actor)) continue;
+      // A tether plate feels only a tethered or stunned feral.
+      if (sw.tetherPlate && !feralRestrained(state, actor)) continue;
       // A bellows pedal is worked standing on it, not by jumping past.
       const treads = actor.onGround || actor.fate === 'petrified';
       if (pressesSwitch(actor, sw) && (!sw.bellows || treads)) load += 1;

@@ -21,9 +21,15 @@ export const MEDIUM = 2;
 
 /**
  * A tethered enemy works free this long after the tie: a mite chews (6 s),
- * a sentinel spins (5 s), a gear hound gnaws (4 s).
+ * a sentinel spins (5 s), a gear hound gnaws (4 s), a feral echo wrenches
+ * (3 s, counted from when it first strains taut: `feralTether.ts`).
  */
-export const ESCAPE_TICKS = { mite: 360, sentinel: 300, hound: 240 } as const;
+export const ESCAPE_TICKS = {
+  mite: 360,
+  sentinel: 300,
+  hound: 240,
+  feral: 180,
+} as const;
 
 /** A sentinel's brass collar ring sits on its top spike, this far above it. */
 export const SENTINEL_COLLAR_RISE = 2;
@@ -341,7 +347,7 @@ export const enemyEscapeTicks = (
     return isHound(state, t.id) ? ESCAPE_TICKS.hound : ESCAPE_TICKS.sentinel;
   }
   if (t.kind === 'echo' && state.ghosts[Number(t.id)]?.strain === 'feral') {
-    return ESCAPE_TICKS.hound;
+    return ESCAPE_TICKS.feral;
   }
   return Infinity;
 };
