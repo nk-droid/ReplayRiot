@@ -9,6 +9,8 @@ export type BossPower =
   | { kind: 'last-echo' }
   /** Stage 8: the Copycat Automaton's rules live in `copycat.ts`. */
   | { kind: 'mirror-puppet' }
+  /** Stage 30: the Rewind Wraith (`wraith.ts`). */
+  | WorldRewindPower
   /** Stage 23: the Orrery Archer (`orrery.ts`). */
   | OrreryPower;
 
@@ -32,6 +34,41 @@ export type OrreryPower = {
   swingTicks: number;
   /** The Meridian Bow lands on the empty deck this long after it falls. */
   bowDelayTicks: number;
+};
+
+/**
+ * Stage 30: every `cycleTicks` (from `firstRewind`) the world goes back
+ * `rewindTicks`; actors, quivers and seals don't. Rules in `wraith.ts`.
+ */
+export type WorldRewindPower = {
+  kind: 'world-rewind';
+  cycleTicks: number;
+  firstRewind: number;
+  /** The warning before each rewind (presentation only). */
+  windupTicks: number;
+  rewindTicks: number;
+  /** The chest clasp stays open this long after each rewind. */
+  exposeTicks: number;
+  /** The hourglass in its clasp: arrows aimed within this radius hit it. */
+  hourglassRadius: number;
+  staggerTicks: number;
+  /** The white rim after a stagger: arrows snap off it. */
+  staggerCooldownTicks: number;
+  /** Two actors' hits within this many ticks: a coordinated strike. */
+  coordinatedWindowTicks: number;
+  /**
+   * The Hand-Spear: thrown at `first`, then every `every` ticks, at whoever
+   * is nearest when it locks (`lock` ticks before the throw).
+   */
+  spear: {
+    first: number;
+    every: number;
+    telegraph: number;
+    lock: number;
+    pxPerSec: number;
+    woodStepPx: number;
+    woodTicks: number;
+  };
 };
 
 export type CloneFreezePower = {
@@ -113,6 +150,41 @@ export const COPYCAT_AUTOMATON: BossDef = {
     'Copies whoever leads it, mirrored across the fence. Walk it into its own gear hatches.',
   power: { kind: 'mirror-puppet' },
   sheetUrl: 'assets/bosses/copycat-automaton.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
+};
+
+/**
+ * The Rewind Wraith (stage 30): a hovering wraith of indigo ribbons with a
+ * minute hand through its chest. Standard 16-frame sheet; it faces right.
+ */
+export const REWIND_WRAITH: BossDef & { power: WorldRewindPower } = {
+  id: 'rewind-wraith',
+  name: 'The Rewind Wraith',
+  epithet: 'Unwinder of Nights',
+  powerText:
+    'Every 6 s it pulls the world back 3 s. You and your echoes stay; its clasp opens for 1 s after.',
+  power: {
+    kind: 'world-rewind',
+    cycleTicks: 360,
+    firstRewind: 300,
+    windupTicks: 45,
+    rewindTicks: 180,
+    exposeTicks: 60,
+    hourglassRadius: 18,
+    staggerTicks: 120,
+    staggerCooldownTicks: 240,
+    coordinatedWindowTicks: 30,
+    spear: {
+      first: 120,
+      every: 360,
+      telegraph: 48,
+      lock: 24,
+      pxPerSec: 480,
+      woodStepPx: 80,
+      woodTicks: 300,
+    },
+  },
+  sheetUrl: 'assets/bosses/rewind-wraith.jpg',
   sheetGrid: { cols: 4, rows: 4 },
 };
 

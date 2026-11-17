@@ -1,6 +1,7 @@
 import type { SkinId, RelicId } from './api';
 import type { BossDef, BossPlacement } from './bosses';
 import type { LagwardenPhaseDef } from './lagwarden';
+import type { WraithPhaseDef } from './wraith';
 import type { OrreryPhaseDef } from './orrery';
 import type { ConveyorDef, CrusherDef } from './machines';
 import type { RackDef } from './racks';
@@ -473,6 +474,8 @@ export type LevelDef = {
   copycat?: boolean;
   /** Stage 16: the Lagwarden's phases, one per segment (`lagwarden.ts`). */
   lagwarden?: LagwardenPhaseDef[];
+  /** Stage 30: the Rewind Wraith's phases, one per segment (`wraith.ts`). */
+  wraith?: WraithPhaseDef[];
   /** Stage 23: the Orrery Archer's phases, one per segment (`orrery.ts`). */
   orrery?: OrreryPhaseDef[];
   /**

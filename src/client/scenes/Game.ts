@@ -63,6 +63,7 @@ import { BossStage } from './BossStage';
 import { LastEchoStage } from './LastEchoStage';
 import { CopycatStage } from './CopycatStage';
 import { LagwardenStage } from './LagwardenStage';
+import { WraithStage } from './WraithStage';
 import { OrreryStage } from './OrreryStage';
 import { WorldExtras } from './WorldExtras';
 import { GlassRenderer } from './GlassRenderer';
@@ -312,6 +313,8 @@ export class Game extends Scene {
   private copycatStage: CopycatStage | null = null;
   /** Stage 16: the Lagwarden's seal chains, Lever Reset and transitions. */
   private lagwardenStage: LagwardenStage | null = null;
+  /** Stage 30: the Rewind Wraith, its rewinds, clasp and Hand-Spear. */
+  private wraithStage: WraithStage | null = null;
   /** Stage 23: the Orrery Archer, its arm, aim lines and arrows. */
   private orreryStage: OrreryStage | null = null;
   /** Glass, haste fields, rift wakes, bullseyes, ropes, lifts, beacons. */
@@ -635,6 +638,8 @@ export class Game extends Scene {
     this.copycatStage = null;
     this.lagwardenStage?.destroy();
     this.lagwardenStage = null;
+    this.wraithStage?.destroy();
+    this.wraithStage = null;
     this.orreryStage?.destroy();
     this.orreryStage = null;
     if (this.worldExtras) {
@@ -769,7 +774,7 @@ export class Game extends Scene {
     // 2. Create Painted Ornate Gothic Archway Exit Door (depth 12). The
     // Last Echo has no door: breaking its seals ends each phase. The
     // Copycat's exit is its cog-hatch (drawn by CopycatStage).
-    if (!level.lastEcho && !level.copycat) {
+    if (!level.lastEcho && !level.copycat && !level.wraith) {
       this.exitDoorSprite = this.add
         .image(level.exit.x, level.exit.y + 3, 'prop-door-locked')
         .setOrigin(0.5, 1)
@@ -916,6 +921,7 @@ export class Game extends Scene {
       boss &&
       !choirGone &&
       !level.copycat &&
+      !level.wraith &&
       !level.orrery &&
       this.textures.exists(`boss-${boss.boss.id}-f0`)
     ) {
@@ -971,6 +977,20 @@ export class Game extends Scene {
         !gameController.isWatchingReplay
       ) {
         this.copycatStage.awaitEntrance();
+      }
+    }
+
+    // Stage 30: the Rewind Wraith hovers and drifts itself (WraithStage).
+    if (level.wraith) {
+      this.wraithStage = new WraithStage(this, level, () =>
+        this.worldTextScale()
+      );
+      if (
+        this.bossIntroShownFor !== this.introKey() &&
+        gameController.mode === 'play' &&
+        !gameController.isWatchingReplay
+      ) {
+        this.wraithStage.awaitEntrance();
       }
     }
 
@@ -1308,6 +1328,7 @@ export class Game extends Scene {
           this.lastEchoStage?.onEvent(ev, this.sim);
           this.copycatStage?.onEvent(ev, this.sim);
           this.lagwardenStage?.onEvent(ev, this.sim);
+          this.wraithStage?.onEvent(ev, this.sim);
           this.orreryStage?.onEvent(ev, this.sim);
           this.worldExtras?.onEvent(ev, this.sim);
           this.chainRenderer?.onEvent(ev, this.sim);
@@ -1408,6 +1429,7 @@ export class Game extends Scene {
 
     this.bossStage?.taunt();
     this.copycatStage?.taunt();
+    this.wraithStage?.taunt();
     this.orreryStage?.taunt();
     const attemptNumber = gameController.ghostRuns.length + 1;
     const recordedGhost = buildGhostRunFromState(
@@ -2162,6 +2184,7 @@ export class Game extends Scene {
     );
     this.copycatStage?.update(this.sim, dtSec, this.viewRect);
     this.lagwardenStage?.update(this.sim, dtSec, this.viewRect);
+    this.wraithStage?.update(this.sim, dtSec, this.viewRect);
     this.orreryStage?.update(this.sim, dtSec, this.viewRect);
     this.drawEditorOverlay();
 
@@ -3374,6 +3397,7 @@ export class Game extends Scene {
     const wholeArena =
       (Boolean(level.copycat) ||
         Boolean(level.lagwarden) ||
+        Boolean(level.wraith) ||
         Boolean(level.orrery)) &&
       layout.stageWidth / frameWidth >= ARENA_MIN_CSS_PER_WORLD;
     const screenWidth =
@@ -3537,6 +3561,7 @@ export class Game extends Scene {
     if (
       this.bossStage ||
       this.copycatStage ||
+      this.wraithStage ||
       this.orreryStage
     ) {
       return 1700;
@@ -3554,6 +3579,7 @@ export class Game extends Scene {
     if (gameController.isWatchingReplay || gameController.mode !== 'play') {
       this.bossStage?.cancelEntrance();
       this.copycatStage?.cancelEntrance();
+      this.wraithStage?.cancelEntrance();
       this.orreryStage?.cancelEntrance();
       return;
     }
@@ -3588,6 +3614,20 @@ export class Game extends Scene {
         title: seg === 0 ? boss.boss.name : (COPYCAT_PHASE_NAMES[seg] ?? ''),
         epithet: seg === 0 ? (COPYCAT_PHASE_NAMES[0] ?? '') : boss.boss.name,
         power: COPYCAT_PHASE_RULES[seg] ?? boss.boss.powerText,
+      });
+      return;
+    }
+    const wraith = this.sim.level.wraith;
+    if (wraith) {
+      // Stage 30: its ribbons gather; each phase has its own card.
+      this.wraithStage?.playEntrance();
+      const seg = this.sim.segment;
+      const name = this.sim.level.segments?.[seg]?.title ?? '';
+      sharedGameUiInstance?.showBossIntro(boss.boss, {
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${wraith.length}`,
+        title: seg === 0 ? boss.boss.name : name,
+        epithet: seg === 0 ? name : boss.boss.name,
+        power: wraith[seg]?.rule ?? boss.boss.powerText,
       });
       return;
     }

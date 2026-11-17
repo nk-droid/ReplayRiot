@@ -37,6 +37,15 @@ import {
   type LagwardenState,
 } from './lagwarden';
 import {
+  createWraithState,
+  stepWraith,
+  wraithExitOpen,
+  wraithPhaseLevel,
+  wraithPlatforms,
+  wraithTickStart,
+  type WraithState,
+} from './wraith';
+import {
   createOrreryState,
   orreryExitOpen,
   orreryPhaseLevel,
@@ -436,6 +445,8 @@ export type SimulationState = {
   copycat: CopycatState | null;
   /** Stage 16: the Lagwarden's seals and phase (`lagwarden.ts`). */
   lagwarden: LagwardenState | null;
+  /** Stage 30: the Rewind Wraith, its spears and rewind frames (`wraith.ts`). */
+  wraith?: WraithState | null;
   /** Stage 23: the Orrery Archer's arm, draws and seals (`orrery.ts`). */
   orrery?: OrreryState | null;
   /** Drifting rift wakes, by id. */
@@ -550,6 +561,8 @@ export const createInitialSimulation = (
   const segment = options.segment ?? 0;
   // Stage 16: each of the Lagwarden's phases has its own floor layer.
   level = lagwardenPhaseLevel(level, segment);
+  // Stage 30: so do the Rewind Wraith's (and their quivers).
+  level = wraithPhaseLevel(level, segment);
   // Stage 23: and the Orrery Archer's.
   level = orreryPhaseLevel(level, segment);
   const spawn = segmentSpawn(level, segment);
@@ -722,6 +735,7 @@ export const createInitialSimulation = (
     lastEcho,
     copycat,
     lagwarden: createLagwardenState(level, segment),
+    wraith: createWraithState(level, segment),
     orrery: createOrreryState(level, segment),
     rifts: createRiftStates(level),
     lifts: createLiftStates(level),
@@ -2121,6 +2135,8 @@ const dynamicPlatforms = (state: SimulationState): PlatformDef[] => {
   out.push(...batSteps(state.bats));
   out.push(...mitePlatforms(state.mites));
   out.push(...chainPlatforms(state));
+  // Stage 30: Hand-Spears stuck in wood.
+  if (state.wraith) out.push(...wraithPlatforms(state));
   // Stage 23: the Orrery Archer's perch deck.
   if (state.orrery) out.push(...orreryPlatforms(state));
   return out;
@@ -2393,6 +2409,9 @@ export const stepSimulation = (
 
   // Record player input
   state.recordedInputs.push(playerInput);
+
+  // Stage 30: the Rewind Wraith pulls the world back 3 s (and keeps 3 s of it).
+  if (state.wraith) wraithTickStart(state);
 
   const worldWidth = levelWidth(level);
 
@@ -2965,6 +2984,25 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 30: the Rewind Wraith's spears, staggers and Phase Breaks.
+  if (state.wraith) {
+    stepWraith(state, {
+      actorWidth: ACTOR_WIDTH,
+      actorHeight: ACTOR_HEIGHT,
+      worldWidth,
+      worldHeight: levelHeight(level),
+      solidPlatforms,
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+    });
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // Stage 23: the Orrery Archer's draws, planets, takedowns and fall.
   if (state.orrery) {
     stepOrrery(state, {
@@ -3015,6 +3053,7 @@ export const stepSimulation = (
     keyReady &&
     (!state.copycat || copycatExitOpen(state.copycat)) &&
     (!state.lagwarden || lagwardenExitOpen(state.lagwarden)) &&
+    (!state.wraith || wraithExitOpen(state.wraith)) &&
     (!state.orrery || orreryExitOpen(state.orrery));
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');
