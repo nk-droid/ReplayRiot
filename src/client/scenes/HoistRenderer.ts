@@ -33,6 +33,13 @@ const IRON_LIGHT = 0x7c76a0;
 const BRASS = 0xe3b85a;
 const BRASS_DARK = 0x9c7430;
 const CYAN = 0x38e0ff;
+/** The drowned bell (stage 87): dark bronze, verdigris, barnacles. */
+const BELL_DARK = 0x3b2a1a;
+const BELL = 0x6b4a2b;
+const BELL_LIGHT = 0x9a7446;
+const BELL_CRACK = 0x140d07;
+const VERDIGRIS = 0x4f8a72;
+const BARNACLE = 0xd8cfb2;
 
 /**
  * Pulleys and the loads they lift (`shared/pulleys.ts`), drawn: brass
@@ -67,6 +74,19 @@ export class HoistRenderer {
     this.hasArt = scene.textures.exists(ATLAS);
     if (!this.hasArt) return;
     for (const p of this.pulleys) {
+      // A Heavy load's handle is a ring; the wheels are on its own chain.
+      if (p.load.kind === 'heavy') {
+        (p.load.via ?? []).forEach((v, i) => {
+          this.wheels.set(
+            `${p.id}:via${i}`,
+            scene.add
+              .image(v.x, v.y, ATLAS, PULLEY_FRAME)
+              .setScale(WHEEL_W / PULLEY_ART_W)
+              .setDepth(17.3)
+          );
+        });
+        continue;
+      }
       this.wheels.set(
         p.id,
         scene.add
@@ -101,6 +121,7 @@ export class HoistRenderer {
       x + w > view.x - 80 && x < view.x + view.width + 80;
     this.drawMarks(sim, g, inView);
     this.drawGates(sim, g, inView);
+    this.drawHeavy(sim, g, f, inView);
     this.drawWheels(sim, g, f);
     this.drawFarRuns(sim);
     if (this.level.id === 'the-lightning-organ') {
@@ -182,6 +203,8 @@ export class HoistRenderer {
     for (const gate of this.gates) {
       const p = plats.find((x) => x.id === gate.id);
       if (!p || !inView(p.x, p.width)) continue;
+      // A Heavy load is a bell, not a portcullis (`drawHeavy`).
+      if (this.isHeavy(gate.liftedBy)) continue;
       g.fillStyle(IRON_DARK, 0.9);
       g.fillRect(p.x, p.y, p.width, p.height);
       g.lineStyle(3, IRON, 1);
@@ -226,6 +249,204 @@ export class HoistRenderer {
     }
   }
 
+  /** Whether a gate is a Heavy load's (drawn as a bell). */
+  private isHeavy(liftedBy: string): boolean {
+    return this.pulleys.some(
+      (p) => p.id === liftedBy && p.load.kind === 'heavy'
+    );
+  }
+
+  /**
+   * Heavy loads (stage 87): the drowned bell, its own rust chain from the
+   * handle over its wheels down to the bell's crown, the wheels turning as
+   * it moves, the brass handle ring where it has travelled, and the stop
+   * collar at the end of its travel.
+   */
+  private drawHeavy(
+    sim: SimulationState,
+    g: Phaser.GameObjects.Graphics,
+    f: Phaser.GameObjects.Graphics,
+    inView: (x: number, w?: number) => boolean
+  ): void {
+    const plats = gatePlatforms(sim);
+    const p = sim.player;
+    const tier = this.level.chain?.tier;
+    const reach = tier ? CHAIN_TIER_LENGTH[tier] + 40 : 0;
+    const pulse = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(this.clock * 6.3));
+    for (const pl of this.pulleys) {
+      const load = pl.load;
+      if (load.kind !== 'heavy') continue;
+      const bell = plats.find((x) => x.id === load.id);
+      const handle = pulleyRingPoint(sim, pl.id);
+      if (!bell || !handle) continue;
+      const via = load.via ?? [];
+      // The bell's own chain: handle → wheels → the ring on its crown.
+      const run = [handle, ...via, { x: bell.x + bell.width / 2, y: bell.y }];
+      for (let i = 0; i + 1 < run.length; i += 1) {
+        this.rustLine(g, run[i]!, run[i + 1]!);
+      }
+      // Its wheels turn as the chain runs.
+      const far = sim.chain?.pulleys?.[pl.id]?.far ?? 0;
+      const was = this.lastFar.get(pl.id) ?? far;
+      this.lastFar.set(pl.id, far);
+      const turn = (this.spin.get(pl.id) ?? 0) + (was - far) / (WHEEL_W / 2);
+      this.spin.set(pl.id, turn);
+      via.forEach((v, i) => {
+        g.fillStyle(IRON, 1);
+        g.fillRect(v.x - 2, v.y - 22, 4, 22);
+        g.fillStyle(IRON_LIGHT, 1);
+        g.fillRect(v.x - 7, v.y - 24, 14, 4);
+        const img = this.wheels.get(`${pl.id}:via${i}`);
+        if (img) {
+          img.setRotation(turn);
+        } else {
+          g.fillStyle(BRASS_DARK, 1);
+          g.fillCircle(v.x, v.y, WHEEL_W / 2);
+          g.fillStyle(BRASS, 1);
+          g.fillCircle(v.x, v.y, WHEEL_W / 2 - 3);
+          g.fillStyle(IRON_DARK, 1);
+          g.fillCircle(v.x, v.y, 3);
+        }
+      });
+      // The handle's travel, and the brass stop collar at its end.
+      const t = load.toward;
+      g.lineStyle(1, BRASS_DARK, 0.45);
+      for (let k = 0; k < 1; k += 0.1) {
+        g.lineBetween(
+          pl.x + (t.x - pl.x) * k,
+          pl.y + (t.y - pl.y) * k,
+          pl.x + (t.x - pl.x) * (k + 0.05),
+          pl.y + (t.y - pl.y) * (k + 0.05)
+        );
+      }
+      f.fillStyle(BRASS_DARK, 1);
+      f.fillRect(t.x - 4, t.y - 8, 8, 16);
+      f.fillStyle(BRASS, 1);
+      f.fillRect(t.x - 2, t.y - 7, 2, 14);
+      // The handle ring (it glints while your chain can reach its hook).
+      f.lineStyle(3, BRASS_DARK, 1);
+      f.strokeCircle(handle.x, handle.y, 7);
+      f.lineStyle(1.5, BRASS, 1);
+      f.strokeCircle(handle.x, handle.y, 7);
+      if (
+        reach > 0 &&
+        p.alive &&
+        Math.hypot(pl.x - p.x - 14, pl.y - p.y - 19) <= reach
+      ) {
+        f.lineStyle(2, CYAN, 0.55 * pulse);
+        f.strokeCircle(pl.x, pl.y, 11);
+      }
+      if (inView(bell.x, bell.width)) {
+        this.drawBell(g, bell.x, bell.y, bell.width, bell.height);
+      }
+    }
+  }
+
+  /**
+   * A cracked, barnacled bronze bell under a flat iron headstock (its top is
+   * what you stand on), with its weight painted on the collar: four links.
+   */
+  private drawBell(
+    g: Phaser.GameObjects.Graphics,
+    x: number,
+    y: number,
+    w: number,
+    h: number
+  ): void {
+    const cx = x + w / 2;
+    const top = y + 8;
+    // Half-width down the body: waist at the shoulder, flaring to the lip.
+    const half = (k: number): number => w * (0.3 + 0.06 * k + 0.14 * k ** 4);
+    const side = (
+      dir: -1 | 1,
+      from: number,
+      to: number,
+      out: Phaser.Math.Vector2[]
+    ): void => {
+      const n = 10;
+      for (let i = 0; i <= n; i += 1) {
+        const k =
+          dir < 0 ? from + ((to - from) * i) / n : to - ((to - from) * i) / n;
+        out.push(
+          new Phaser.Math.Vector2(cx + dir * half(k), top + 6 + (h - 14) * k)
+        );
+      }
+    };
+    const outline: Phaser.Math.Vector2[] = [
+      new Phaser.Math.Vector2(cx - w * 0.24, top),
+    ];
+    side(-1, 0, 1, outline);
+    outline.push(
+      new Phaser.Math.Vector2(x, y + h),
+      new Phaser.Math.Vector2(x + w, y + h)
+    );
+    side(1, 0, 1, outline);
+    outline.push(new Phaser.Math.Vector2(cx + w * 0.24, top));
+    g.fillStyle(BELL_DARK, 1);
+    g.fillPoints(outline, true);
+    // Light down its left flank.
+    const sheen: Phaser.Math.Vector2[] = [
+      new Phaser.Math.Vector2(cx - w * 0.2, top + 2),
+    ];
+    for (let i = 0; i <= 8; i += 1) {
+      const k = i / 8;
+      sheen.push(
+        new Phaser.Math.Vector2(cx - half(k) + 5, top + 6 + (h - 20) * k)
+      );
+    }
+    sheen.push(new Phaser.Math.Vector2(cx - w * 0.12, y + h - 14));
+    g.fillStyle(BELL, 1);
+    g.fillPoints(sheen, true);
+    // Verdigris where the tide has had it.
+    const low: Phaser.Math.Vector2[] = [];
+    side(-1, 0.55, 1, low);
+    side(1, 0.55, 1, low);
+    g.fillStyle(VERDIGRIS, 0.4);
+    g.fillPoints(low, true);
+    // The lip, crusted with barnacles.
+    g.fillStyle(BELL_LIGHT, 1);
+    g.fillRect(x + 1, y + h - 6, w - 2, 4);
+    g.fillStyle(BARNACLE, 1);
+    for (let bx = x + 4; bx < x + w - 2; bx += 7) {
+      const r = (bx - x) % 3 === 0 ? 2.4 : 1.6;
+      g.fillCircle(bx, y + h - 5 - ((bx - x) % 2), r);
+    }
+    for (const [dx, dy] of [
+      [-22, -18],
+      [-18, -14],
+      [16, -20],
+      [24, -13],
+      [-6, -11],
+    ] as const) {
+      g.fillCircle(cx + dx, y + h + dy, 1.5);
+    }
+    // The crack, from the lip up into the waist.
+    g.lineStyle(1.5, BELL_CRACK, 1);
+    g.beginPath();
+    g.moveTo(cx + 12, y + h - 2);
+    g.lineTo(cx + 7, y + h - 16);
+    g.lineTo(cx + 11, y + h - 26);
+    g.lineTo(cx + 4, y + h - 40);
+    g.strokePath();
+    // The collar band and its four painted links: Heavy, two chains.
+    const band = top + 16;
+    g.lineStyle(2, BRASS_DARK, 1);
+    g.lineBetween(cx - half(0.12), band + 6, cx + half(0.12), band + 6);
+    g.lineStyle(2, BRASS, 1);
+    for (let i = 0; i < 4; i += 1) {
+      const lx = cx - 15 + i * 10;
+      if (i % 2 === 0) g.strokeEllipse(lx, band, 9, 6);
+      else g.strokeEllipse(lx, band, 6, 9);
+    }
+    // The headstock (a flat iron yoke) and the ring its chain hangs from.
+    g.fillStyle(IRON_DARK, 1);
+    g.fillRect(x + 6, y, w - 12, 9);
+    g.fillStyle(IRON_LIGHT, 1);
+    g.fillRect(x + 6, y, w - 12, 2);
+    g.lineStyle(2.5, BRASS, 1);
+    g.strokeCircle(cx, y - 3, 3.5);
+  }
+
   /** A dull rust-iron chain line (scenery, as in ChainRenderer). */
   private rustLine(
     g: Phaser.GameObjects.Graphics,
@@ -260,6 +481,7 @@ export class HoistRenderer {
     const reach = tier ? CHAIN_TIER_LENGTH[tier] + 40 : 0;
     const pulse = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(this.clock * 6.3));
     for (const pl of this.pulleys) {
+      if (pl.load.kind === 'heavy') continue;
       // Bracket arm up to the stone above.
       g.fillStyle(IRON, 1);
       g.fillRect(pl.x - 2, pl.y - 22, 4, 22);
@@ -302,6 +524,7 @@ export class HoistRenderer {
   private drawFarRuns(sim: SimulationState): void {
     let n = 0;
     for (const pl of this.pulleys) {
+      if (pl.load.kind === 'heavy') continue;
       const c = pulleyChainOn(sim, pl.id);
       const ring = c ? pulleyRingPoint(sim, pl.id) : null;
       if (!c || !ring) continue;
