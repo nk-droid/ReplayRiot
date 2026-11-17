@@ -83,6 +83,11 @@ import {
   bishopSealCount,
   bishopSealsIntact,
 } from '../../shared/graveboundBishop';
+import {
+  matronBar,
+  matronSealCount,
+  matronSealsIntact,
+} from '../../shared/mirrorMatron';
 import { LEVELS, type LevelDef, type MechanicId } from '../../shared/levels';
 import { regionGoldCount, vaultOpenFor } from '../../shared/campaign';
 import {
@@ -826,6 +831,22 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Loop smoke',
     body: 'His censer pours amber smoke. An echo that stays in it for a second is Looped and repeats its last 2 s, chain presses too: a tying echo that lingers unties its own pin. You are immune.',
   },
+  reflections: {
+    title: 'Reflections',
+    body: 'Every body in her hall, you too, has a glass Reflection across the room that copies each step. Touching anyone else’s kills you (an echo shatters); your own never hurts you. An arrow shatters one for 4 s.',
+  },
+  'shard-volley': {
+    title: 'Shard Volley',
+    body: 'She watches your oldest echo (one on a balcony first) and throws a fan of mirror shards at it: it turns Mirror; a shard kills you. While she winds up, her screaming back face glows gold: a Stun Arrow from behind staggers her.',
+  },
+  waltz: {
+    title: 'The Waltz',
+    body: 'On her beat every body, you included, swaps places with its Reflection. Dotted lines show it a second ahead. Whoever stands on the west balcony lands on the east one.',
+  },
+  'looking-pool': {
+    title: 'Looking Pools',
+    body: 'Her liquid mirrors cloud while she reels after a stagger. A beam folded into a clouded pool, or an arrow banked down into one, shatters it. Clear, they swallow what hits them.',
+  },
   'rift-mote': {
     title: 'Rift motes',
     body: 'Knots of static drift along their faint paths. One that touches an echo breaks it at once. An arrow scatters a mote for 4 s. It stings you, nothing more.',
@@ -1415,8 +1436,8 @@ export class GameUI {
                       ? gaolerSealCount(lvl) + magnetPriorSealCount(lvl)
                       : lvl.leech || lvl.hollowTwin
                         ? leechSealCount(lvl) + twinSealCount(lvl)
-                        : lvl.bishop
-                          ? bishopSealCount(lvl)
+                        : lvl.bishop || lvl.matron
+                          ? bishopSealCount(lvl) + matronSealCount(lvl)
                           : lvl.exit.requiredSwitchIds.length +
                             (lvl.exit.requiresKey ? 1 : 0);
       const portrait = bossPreviewDataUrls[boss.id];
@@ -1552,6 +1573,10 @@ export class GameUI {
       this.updateBishopBar(sim);
       return;
     }
+    if (sim.matron) {
+      this.updateMatronBar(sim);
+      return;
+    }
     const p = placement.boss.power;
     if (p.kind !== 'clone-freeze') return;
     const phase = bossPhaseAt(placement, sim.tick);
@@ -1610,6 +1635,21 @@ export class GameUI {
   private updateStoneheartBar(sim: SimulationState): void {
     const bar = stoneheartBar(sim);
     const intact = stoneheartSealsIntact(sim);
+    const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
+    if (key === this.bossBarState) return;
+    this.bossBarState = key;
+    this.bossBarEl.className = `rr-boss-bar state-${bar.state}`;
+    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
+    if (statusEl) statusEl.textContent = bar.status;
+    this.bossBarEl
+      .querySelectorAll('.rr-boss-bar-seals i')
+      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
+  }
+
+  /** Stage 73: 9 seals over three phases, and what the Matron is doing. */
+  private updateMatronBar(sim: SimulationState): void {
+    const bar = matronBar(sim);
+    const intact = matronSealsIntact(sim);
     const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
     if (key === this.bossBarState) return;
     this.bossBarState = key;

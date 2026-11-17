@@ -9,6 +9,7 @@ import type { GaolerPhaseDef } from './gaoler';
 import type { LeechPhaseDef } from './hourglassLeech';
 import type { TwinPhaseDef } from './hollowTwin';
 import type { BishopPhaseDef } from './graveboundBishop';
+import type { MatronPhaseDef } from './mirrorMatron';
 import type { GroundRodDef } from './magnetism';
 import type { MagnetPhaseDef } from './magnetPrior';
 import type { ConveyorDef, CrusherDef } from './machines';
@@ -103,6 +104,8 @@ export type LaserDef = {
   y2: number;
   /** Held switches that cut the beam. With none, only a short circuit stops it. */
   controlledBySwitchIds: string[];
+  /** Inverted: the beam is on only while its switches are on (stage 73's lever). */
+  onWhileHeld?: boolean;
   /** The beam cycles on and off by itself (world ticks). */
   pulse?: { onTicks: number; offTicks: number; offsetTicks?: number };
   /**
@@ -646,6 +649,8 @@ export type LevelDef = {
   hollowTwin?: TwinPhaseDef[];
   /** Stage 66: the Gravebound Bishop's phases, one per segment (`graveboundBishop.ts`). */
   bishop?: BishopPhaseDef[];
+  /** Stage 73: the Mirror Matron's phases, one per segment (`mirrorMatron.ts`). */
+  matron?: MatronPhaseDef[];
   /** Stage 51: the Magnet Prior's phases, one per segment (`magnetPrior.ts`). */
   magnetPrior?: MagnetPhaseDef[];
   /** Copper grounding rods (`magnetism.ts`). */
@@ -779,6 +784,10 @@ export type MechanicId =
   | 'blessed-still'
   | 'censer-pin'
   | 'loop-smoke'
+  | 'reflections'
+  | 'shard-volley'
+  | 'waltz'
+  | 'looking-pool'
   | 'resonance-arrow';
 
 export const WORLD_WIDTH = 960;

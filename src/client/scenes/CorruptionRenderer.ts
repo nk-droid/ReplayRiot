@@ -55,6 +55,8 @@ export const levelShowsCorruption = (level: LevelDef): boolean =>
   level.corruption === true ||
   // Stage 66: the Bishop's Loop smoke (no snags in his arena).
   Boolean(level.bishop?.length) ||
+  // Stage 73: the Matron's shards hex echoes Mirror (no snags in her hall).
+  Boolean(level.matron?.length) ||
   (!level.lastEcho && Boolean(level.lamps?.length));
 
 /**

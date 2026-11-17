@@ -105,6 +105,15 @@ import {
   twinPhaseLevel,
   type HollowTwinState,
 } from './hollowTwin';
+import {
+  createMatronState,
+  matronExitOpen,
+  matronHoldsMount,
+  matronPhaseLevel,
+  matronShotHit,
+  stepMatron,
+  type MatronState,
+} from './mirrorMatron';
 import { extraQuiverArrows, hasAegisShield } from './satchel';
 import {
   MITE_HEIGHT,
@@ -361,7 +370,8 @@ export type FailCause =
   | 'magnet'
   | 'twin'
   | 'blast'
-  | 'censer';
+  | 'censer'
+  | 'matron';
 
 /**
  * Corruption (`plans/mechanics/corrupted_clones.md`). Stall freezes a clone
@@ -617,6 +627,8 @@ export type SimulationState = {
   bishop?: BishopState | null;
   /** Stage 62: the Hollow Twin, its hunt, stomps, puddles and pin (`hollowTwin.ts`). */
   hollowTwin?: HollowTwinState | null;
+  /** Stage 73: the Mirror Matron, her gaze, shards, Waltz and pools (`mirrorMatron.ts`). */
+  matron?: MatronState | null;
   /** Boss shackle points the chain can hook this tick (`chain.ts`). */
   shackles?: ShacklePoint[];
   /** Drifting rift wakes, by id. */
@@ -787,6 +799,8 @@ export const createInitialSimulation = (
   level = bishopPhaseLevel(level, segment);
   // Stage 62: and the Hollow Twin's.
   level = twinPhaseLevel(level, segment);
+  // Stage 73: and the Mirror Matron's.
+  level = matronPhaseLevel(level, segment);
   const spawn = segmentSpawn(level, segment);
   const player = makeActor(
     {
@@ -1010,6 +1024,7 @@ export const createInitialSimulation = (
     leech: createLeechState(level, segment),
     bishop: createBishopState(level, segment, ghostRuns.length),
     hollowTwin: createHollowTwinState(level, segment),
+    matron: createMatronState(level, segment, ghostRuns.length),
     rifts: createRiftStates(level),
     corruption: createCorruptionState(level, ghostRuns.length),
     snag: createSnagState(level, ghostRuns, (prior, run) =>
@@ -1240,7 +1255,14 @@ const mountRuleFor = (state: SimulationState): MountRule =>
           frozen: clonesFrozenAt(state.level.boss, state.tick),
           lockIf: (b: ActorState) => mountInRift(state, b),
         }
-      : FREE_MOUNTS;
+      : state.matron
+        ? // Stage 73: the echo she watches is no launch pad.
+          {
+            grounded: false,
+            frozen: false,
+            lockIf: (b: ActorState) => matronHoldsMount(state, b),
+          }
+        : FREE_MOUNTS;
 
 const stepActorPhysics = (
   actor: ActorState,
@@ -2050,6 +2072,11 @@ const stepShots = (
       if (bend === 'none') portalShot(state, shot, px);
       const { x, y } = shot;
       if (lastEchoShotHit(state, shot, x, y, ACTOR_BOX)) {
+        done = true;
+        break;
+      }
+      // Stage 73: her back face, heartglass, gown, Reflections and pools.
+      if (state.matron && matronShotHit(state, shot, x, y)) {
         done = true;
         break;
       }
@@ -3220,7 +3247,8 @@ export const stepSimulation = (
     );
     const cut = classic
       ? platesHeld
-      : ls.controlledBySwitchIds.length > 0 && platesHeld;
+      : ls.controlledBySwitchIds.length > 0 &&
+        (ls.onWhileHeld ? !platesHeld : platesHeld);
     state.activeLasers[ls.id] =
       !cut &&
       laserPulseOn(ls, state.tick) &&
@@ -3743,6 +3771,23 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 73: the Mirror Matron watches, hexes, waltzes and guards her pools.
+  if (state.matron) {
+    stepMatron(state, {
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+      fracture: (idx, strain) => fractureClone(state, idx, strain),
+      purify: (idx) => purifyClone(state, idx),
+      solidPlatforms,
+    });
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // A cut key or gold fragment drops to the floor (`vault.ts`).
   if (state.keyFall) stepKeyFall(state, solidPlatforms, levelHeight(level));
   if (state.goldFragmentFall) {
@@ -3871,6 +3916,7 @@ export const stepSimulation = (
     (!state.leech || leechExitOpen(state.leech)) &&
     (!state.bishop || bishopExitOpen(state.bishop)) &&
     (!state.hollowTwin || twinExitOpen(state.hollowTwin)) &&
+    (!state.matron || matronExitOpen(state.matron)) &&
     exitLive(state);
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');

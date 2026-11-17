@@ -26,6 +26,7 @@ import { crusherSlamming, crusherTelegraph } from './machines';
 import { timerWaitDone, type TimerWait } from './timers';
 import { leechWaitDone, type LeechWait } from './hourglassLeech';
 import { bishopWaitDone, type BishopWait } from './graveboundBishop';
+import { matronWaitDone, type MatronWait } from './mirrorMatron';
 import { twinWaitDone, type TwinWait } from './hollowTwin';
 import { cloneStrainIs } from './corruption';
 import {
@@ -126,6 +127,11 @@ export type WaypointAction =
    * censer resting or hookable, pinned, his face exposed, at an apex.
    */
   | ({ kind: 'waitForBishop'; maxTicks?: number } & BishopWait)
+  /**
+   * Idle until the Mirror Matron winds up a volley, shows her back face,
+   * reels (her damage window), telegraphs or has danced a Waltz, or is calm.
+   */
+  | ({ kind: 'waitForMatron'; maxTicks?: number } & MatronWait)
   /**
    * Idle until the Hollow Twin is in a mode (hunting, winding up a stomp,
    * flinching, kneeling, pinned, rising) or carries a scorch.
@@ -368,6 +374,17 @@ const executeWaypointActions = (
       const ok = idleUntil(
         sim,
         () => bishopWaitDone(sim, action),
+        action.maxTicks ?? 900,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'waitForMatron') {
+      const ok = idleUntil(
+        sim,
+        () => matronWaitDone(sim, action),
         action.maxTicks ?? 900,
         stopOnEscape
       );

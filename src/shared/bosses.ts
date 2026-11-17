@@ -26,7 +26,50 @@ export type BossPower =
   /** Stage 66: the Gravebound Bishop (`graveboundBishop.ts`). */
   | CenserPower
   /** Stage 62: the Hollow Twin (`hollowTwin.ts`). */
-  | RiftWalkerPower;
+  | RiftWalkerPower
+  /** Stage 73: the Mirror Matron (`mirrorMatron.ts`). */
+  | MirrorPower;
+
+/**
+ * Stage 73: a two-faced dowager who gives every body a lethal glass
+ * Reflection, hexes the one she watches with Mirror shards and, on her
+ * Waltz, swaps everyone with their Reflections (`mirrorMatron.ts`). Only
+ * her screaming back face, her Looking Pools and her heartglass hurt her.
+ */
+export type MirrorPower = {
+  kind: 'mirror';
+  /** The hall's mirror line: a Reflection stands at 2·axisX − x. */
+  axisX: number;
+  /** She turns to a new watched side over this long. */
+  turnTicks: number;
+  /** An arrow or a beam shatters a Reflection for this long. */
+  reflectionShatterTicks: number;
+  /** Bodies overlapping a Reflection by more than this inset die. */
+  reflectionInset: number;
+  /** The Shard Volley: wind-up, cast (released at its end), recover. */
+  volley: {
+    windup: number;
+    cast: number;
+    recover: number;
+    shards: number;
+    spreadDeg: number;
+    pxPerTick: number;
+    /** Her hand: ahead of her along her facing, up from her feet. */
+    hand: { ahead: number; up: number };
+  };
+  /** The Waltz's dotted lines show this long before the swap. */
+  waltzTelegraph: number;
+  /** A stagger opens this window (pools cloud, the heartglass shows). */
+  damageWindowTicks: number;
+  /** The back face is armoured (white) this long after a stagger. */
+  staggerCooldownTicks: number;
+  /** Weak points from her feet (back face behind her facing, heart ahead). */
+  backFace: { behind: number; up: number; radius: number };
+  heart: { ahead: number; up: number; radius: number };
+  /** Arrows snap on her head and on her body's core. */
+  head: { up: number; radius: number };
+  core: { halfW: number; top: number };
+};
 
 /**
  * Stage 62: a giant hollow echo that hunts your echoes, stomps what it can
@@ -625,6 +668,45 @@ export const GRAVEBOUND_BISHOP: BossDef & { power: CenserPower } = {
     loopExposureTicks: 60,
   },
   sheetUrl: 'assets/bosses/gravebound-bishop.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
+};
+
+/**
+ * The Mirror Matron (stage 73): a Janus-headed dowager in a gown of mirror
+ * shards. Standard 16-frame sheet; she faces right. Its 512 px cells hold a
+ * ≈ 467 px figure, so 220 world px is ≈ 0.47× (≤ 0.5×). The back face
+ * (the weak point) sits 195 px above her feet, the heartglass 120.
+ */
+export const MIRROR_MATRON: BossDef & { power: MirrorPower } = {
+  id: 'mirror-matron',
+  name: 'The Mirror Matron',
+  epithet: 'Hostess of the Hall of Mirrors',
+  powerText:
+    'Every body gets a glass Reflection that kills on touch. She watches your oldest echo and hexes it Mirror; only her back face, her pools and her heartglass feel anything.',
+  power: {
+    kind: 'mirror',
+    axisX: 960,
+    turnTicks: 30,
+    reflectionShatterTicks: 240,
+    reflectionInset: 4,
+    volley: {
+      windup: 54,
+      cast: 30,
+      recover: 40,
+      shards: 3,
+      spreadDeg: 8,
+      pxPerTick: 8,
+      hand: { ahead: 30, up: 130 },
+    },
+    waltzTelegraph: 60,
+    damageWindowTicks: 180,
+    staggerCooldownTicks: 300,
+    backFace: { behind: 15, up: 195, radius: 22 },
+    heart: { ahead: 8, up: 120, radius: 24 },
+    head: { up: 195, radius: 20 },
+    core: { halfW: 16, top: 175 },
+  },
+  sheetUrl: 'assets/bosses/mirror-matron.jpg',
   sheetGrid: { cols: 4, rows: 4 },
 };
 

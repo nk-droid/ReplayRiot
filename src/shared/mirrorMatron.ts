@@ -1,0 +1,1100 @@
+import type { MirrorPower } from './bosses';
+import { snapChain } from './chain';
+import { turnCos, turnSin } from './fields';
+import type { LevelDef, PlatformDef, Point, QuiverDef } from './levels';
+import { MIRROR_SIZE, isMirrorBlock, reflectDir } from './mirrors';
+import type {
+  ActorState,
+  CloneFate,
+  FailCause,
+  ShotState,
+  SimulationState,
+  Strain,
+} from './simulation';
+
+/**
+ * Stage 73 · The Mirror Matron (the Hall of Mirrors' finale). Her power is
+ * `mirror` (`bosses.ts`); this module holds her rules, one phase per
+ * segment. Spec: plans/campaign/bosses/mirror-matron.md and
+ * stages/stage_073.md.
+ *
+ * Bodies are your echoes (oldest first) and you, the newest body. Every
+ * rule treats you exactly like an echo, so what you see while recording
+ * an echo is what it does in replay:
+ * - **Reflections.** Every body has one: a glass copy at 2·axis − x, the
+ *   same height, mirroring every step. A body that touches someone else's
+ *   Reflection dies (you fail the run; an echo shatters); its own never
+ *   hurts it. Touching is mutual (A on B's copy is B on A's), so a meeting
+ *   kills both, unless either copy is shattered: an arrow or a beam
+ *   shatters a Reflection for 240 ticks (the arrow is lost). Reflections
+ *   are never bodies: nothing stands on them, weighs a plate or hooks them.
+ * - **Her gaze.** She faces the side of the oldest clean body standing on a
+ *   balcony (her eye level), else of the oldest clean body. A turn takes 30
+ *   ticks; she keeps still while staggered.
+ * - **The Shard Volley** (a Mirror hex). A wind-up (54) and a cast (30) at
+ *   the body she watches (P3: and the next one), then 3 shards in a ±8°
+ *   fan. A shard turns an echo Mirror and kills you; stone and stalled
+ *   echoes stop shards, mirror blocks turn them.
+ * - **The back face** glows gold through the wind-up and cast. A Stun
+ *   Arrow there from behind staggers her: the volley is cancelled, seal 1,
+ *   and a 180-tick damage window opens (the Looking Pools cloud, the P3
+ *   heartglass shows). The face is armoured for 300 ticks after.
+ * - **The Waltz** (P2, P3): on a fixed beat every body, you included, swaps
+ *   places with its Reflection (60 ticks of dotted lines first).
+ * - **Phase Breaks:** a phase's Looking Pool hit while clouded (by a beam
+ *   folded into it, or an arrow banked down into it), or the heartglass hit
+ *   by a Resonance Arrow from the front while she reels.
+ * Every rule is a pure function of the phase clock and positions, so the
+ * server replays a clear exactly.
+ */
+
+const ACTOR_W = 28;
+const ACTOR_H = 38;
+/** Shards move in this many sub-steps a tick. */
+const SHARD_SUBSTEPS = 4;
+/** A shard flies this far, then falls away. */
+const SHARD_RANGE = 1600;
+
+export type MatronPoolDef = {
+  id: string;
+  /** Its glass lid, flush with the floor: x from `x` to `x + w`. */
+  x: number;
+  w: number;
+};
+
+export type MatronPhaseDef = {
+  /** What the phase asks of you (its title card). */
+  rule: string;
+  /** Seals this phase breaks: the stagger, then the Phase Break (2). */
+  seals: number;
+  /** A Looking Pool shattered while clouded, or the heartglass cracked. */
+  phaseBreak: { kind: 'pool'; pool: string } | { kind: 'heart' };
+  /** The ballroom floor (top y). */
+  floorY: number;
+  /** She rises out of the dais inlay; no volley. */
+  openingTicks: number;
+  /** A Shard Volley every this many ticks, the first wind-up at `firstWindup`. */
+  cycleTicks: number;
+  firstWindup: number;
+  /** P3: a second fan at the next clean body. */
+  doubleFan?: boolean;
+  /** The Waltz: the first swap, then one every `every` ticks. */
+  waltz?: { first: number; every: number };
+  /** Her Looking Pools (the same in every phase; earlier breaks stay broken). */
+  pools: MatronPoolDef[];
+  /** Platforms at her eye level: a clean body standing on one draws her gaze. */
+  balconies: string[];
+  /** Pieces only in this phase. */
+  layer?: string[];
+  /** This phase's quiver (else the chamber's). */
+  quiver?: QuiverDef;
+};
+
+export type MatronMode =
+  'opening' | 'idle' | 'windup' | 'cast' | 'recover' | 'staggered';
+
+/** A mirror shard in flight (a point; it turns at mirror blocks). */
+export type ShardState = {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  travelled: number;
+};
+
+export type MatronState = {
+  phase: number;
+  /** Ticks this phase. */
+  clock: number;
+  /** Which way she faces (-1 west, 1 east). */
+  facing: -1 | 1;
+  /** The body she watches: an echo's index, -1 you, -2 nobody. */
+  watched: number;
+  /** Since when she has wanted to face the other way (-1: she doesn't). */
+  turnSince: number;
+  /** This cycle's wind-up. */
+  cycleAt: number;
+  /** The volley of this cycle was cancelled by a stagger. */
+  cancelled: boolean;
+  /** Bodies the volley is aimed at (locked at the wind-up). */
+  targets: number[];
+  shards: ShardState[];
+  nextShard: number;
+  /** The damage window runs until this clock; the back face is armoured until this one. */
+  windowUntil: number;
+  armouredUntil: number;
+  staggerAt: number;
+  /** Each pool's lid. */
+  pools: Record<string, 'intact' | 'shattered'>;
+  /** Each body's Reflection is shattered until this clock (echoes, then you). */
+  shatteredUntil: number[];
+  runnerShatteredUntil: number;
+  /** The next Waltz (-1: none in this phase). */
+  waltzAt: number;
+  waltzes: number;
+  sealsBroken: number;
+  /** A Phase Break landed this tick (settled at the end of her turn). */
+  breakPending: boolean;
+  broken: boolean;
+  defeated: boolean;
+  defeatedAt: number;
+};
+
+export type MatronContext = {
+  endClone: (ghost: ActorState, fate: Exclude<CloneFate, 'active'>) => void;
+  failRun: (cause: Exclude<FailCause, ''>, reason: string) => void;
+  /** Corrupts echo `idx` (`fractureClone`): shards use 'mirror'. */
+  fracture: (idx: number, strain: Exclude<Strain, 'none'>) => void;
+  /** Purifies echo `idx` (her defeat frees Mirror-struck echoes). */
+  purify: (idx: number) => void;
+  /** This tick's solid platforms (shards snap on stone and stalled echoes). */
+  solidPlatforms: readonly PlatformDef[];
+};
+
+// ── Definitions ───────────────────────────────────────────────────────────
+
+/** The chamber's mirror power, if the Mirror Matron runs it. */
+export const matronPower = (level: LevelDef): MirrorPower | null => {
+  const p = level.boss?.boss.power;
+  return p && p.kind === 'mirror' && level.matron?.length ? p : null;
+};
+
+export const matronPhase = (
+  level: LevelDef,
+  phase: number
+): MatronPhaseDef | null => level.matron?.[phase] ?? null;
+
+export const isFinalMatronPhase = (level: LevelDef, phase: number): boolean =>
+  phase >= (level.matron?.length ?? 1) - 1;
+
+/** Her feet (the dais top) and her axis. */
+export const matronFeet = (level: LevelDef, power: MirrorPower): Point => ({
+  x: power.axisX,
+  y: level.boss?.y ?? 380,
+});
+
+const phaseLevels = new WeakMap<LevelDef, Map<number, LevelDef>>();
+
+/**
+ * The chamber as one phase sees it: only that phase's layer of platforms,
+ * rings and posts (plus what belongs to no layer), and the phase's quiver.
+ * Other chambers come back unchanged.
+ */
+export const matronPhaseLevel = (
+  level: LevelDef,
+  segment: number
+): LevelDef => {
+  const phases = level.matron;
+  if (!phases || phases.length === 0) return level;
+  let cache = phaseLevels.get(level);
+  if (!cache) {
+    cache = new Map();
+    phaseLevels.set(level, cache);
+  }
+  const hit = cache.get(segment);
+  if (hit) return hit;
+  const layered = new Set(phases.flatMap((p) => p.layer ?? []));
+  const mine = new Set(phases[segment]?.layer ?? []);
+  const keep = (item: { id: string }): boolean =>
+    !layered.has(item.id) || mine.has(item.id);
+  const quiver = phases[segment]?.quiver;
+  const out: LevelDef = {
+    ...level,
+    platforms: level.platforms.filter(keep),
+    ...(level.rings ? { rings: level.rings.filter(keep) } : {}),
+    ...(level.posts ? { posts: level.posts.filter(keep) } : {}),
+    ...(quiver ? { quiver } : {}),
+  };
+  cache.set(segment, out);
+  return out;
+};
+
+/** A pool is shattered at a phase's start if an earlier phase broke it. */
+const poolBrokenBefore = (
+  level: LevelDef,
+  phase: number,
+  pool: string
+): boolean =>
+  (level.matron ?? [])
+    .slice(0, phase)
+    .some((p) => p.phaseBreak.kind === 'pool' && p.phaseBreak.pool === pool);
+
+export const createMatronState = (
+  level: LevelDef,
+  segment: number,
+  ghostCount: number
+): MatronState | null => {
+  const def = matronPhase(level, segment);
+  const power = matronPower(level);
+  if (!power || !def) return null;
+  const spawn = level.segments?.[segment]?.spawn ?? level.spawn;
+  const pools: Record<string, 'intact' | 'shattered'> = {};
+  for (const p of def.pools) {
+    pools[p.id] = poolBrokenBefore(level, segment, p.id)
+      ? 'shattered'
+      : 'intact';
+  }
+  return {
+    phase: segment,
+    clock: 0,
+    facing: spawn.x + ACTOR_W / 2 > power.axisX ? 1 : -1,
+    watched: -2,
+    turnSince: -1,
+    cycleAt: def.firstWindup,
+    cancelled: false,
+    targets: [],
+    shards: [],
+    nextShard: 1,
+    windowUntil: -1,
+    armouredUntil: -1,
+    staggerAt: -1000,
+    pools,
+    shatteredUntil: Array.from({ length: ghostCount }, () => -1),
+    runnerShatteredUntil: -1,
+    waltzAt: def.waltz ? def.waltz.first : -1,
+    waltzes: 0,
+    sealsBroken: 0,
+    breakPending: false,
+    broken: false,
+    defeated: false,
+    defeatedAt: -1,
+  };
+};
+
+// ── Bodies and their Reflections ──────────────────────────────────────────
+
+/** An echo's index, or -1 for you. */
+export const matronBody = (
+  state: SimulationState,
+  idx: number
+): ActorState | undefined => (idx === -1 ? state.player : state.ghosts[idx]);
+
+/** Live bodies, oldest first: the echoes as recorded, then you. */
+const liveBodies = (state: SimulationState): number[] =>
+  [...state.ghosts.map((_, i) => i), -1].filter(
+    (i) => matronBody(state, i)?.alive
+  );
+
+/** A clean body (you, or an echo with no strain). */
+const clean = (a: ActorState): boolean => a.alive && a.strain === 'none';
+
+/** Where a body's Reflection stands (top-left), mirrored about her axis. */
+export const reflectionOf = (
+  a: { x: number; y: number },
+  power: MirrorPower
+): Point => ({ x: 2 * power.axisX - a.x - ACTOR_W, y: a.y });
+
+/** Whether this body's Reflection is whole (it shatters for a while). */
+export const reflectionLive = (
+  state: SimulationState,
+  g: MatronState,
+  idx: number
+): boolean => {
+  const a = matronBody(state, idx);
+  if (!a?.alive || g.defeated || g.broken) return false;
+  const until =
+    idx === -1 ? g.runnerShatteredUntil : (g.shatteredUntil[idx] ?? -1);
+  return g.clock >= until;
+};
+
+const shatterReflection = (
+  state: SimulationState,
+  g: MatronState,
+  idx: number,
+  ticks: number,
+  by: string
+): void => {
+  if (idx === -1) g.runnerShatteredUntil = g.clock + ticks;
+  else g.shatteredUntil[idx] = g.clock + ticks;
+  state.events.push(`matron-reflection-shattered:${idx}:${by}`);
+};
+
+const inside = (
+  px: number,
+  py: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+): boolean => px >= x && px <= x + w && py >= y && py <= y + h;
+
+// ── Her gaze ──────────────────────────────────────────────────────────────
+
+const onBalcony = (a: ActorState, def: MatronPhaseDef): boolean =>
+  a.onGround && def.balconies.includes(a.groundId);
+
+/**
+ * The body she watches: the oldest clean body on a balcony (her eye level),
+ * else the oldest clean body. You are the newest body, exactly as the echo
+ * you are recording will be the newest when it replays alone.
+ */
+export const watchedBody = (
+  state: SimulationState,
+  def: MatronPhaseDef
+): number => {
+  const live = liveBodies(state).filter((i) => {
+    const a = matronBody(state, i);
+    return a !== undefined && clean(a);
+  });
+  const up = live.find((i) => {
+    const a = matronBody(state, i);
+    return a !== undefined && onBalcony(a, def);
+  });
+  return up ?? live[0] ?? -2;
+};
+
+/** The volley's targets: the watched body (and, P3, the next clean body). */
+const volleyTargets = (
+  state: SimulationState,
+  def: MatronPhaseDef,
+  watched: number
+): number[] => {
+  if (watched === -2) return [];
+  if (!def.doubleFan) return [watched];
+  const next = liveBodies(state).find((i) => {
+    const a = matronBody(state, i);
+    return i !== watched && a !== undefined && clean(a);
+  });
+  return next === undefined ? [watched] : [watched, next];
+};
+
+const stepGaze = (
+  state: SimulationState,
+  g: MatronState,
+  def: MatronPhaseDef,
+  power: MirrorPower
+): void => {
+  g.watched = watchedBody(state, def);
+  if (matronMode(g, def, power) === 'staggered') {
+    g.turnSince = -1;
+    return;
+  }
+  const a = g.watched === -2 ? undefined : matronBody(state, g.watched);
+  if (!a) return;
+  const cx = a.x + ACTOR_W / 2;
+  const want: -1 | 1 | 0 = cx < power.axisX ? -1 : cx > power.axisX ? 1 : 0;
+  if (want === 0 || want === g.facing) {
+    g.turnSince = -1;
+    return;
+  }
+  if (g.turnSince < 0) g.turnSince = g.clock;
+  if (g.clock - g.turnSince >= power.turnTicks) {
+    g.facing = want;
+    g.turnSince = -1;
+    state.events.push(`matron-turn:${want}`);
+  }
+};
+
+// ── Her cycle ─────────────────────────────────────────────────────────────
+
+/** What she is doing on this clock (a pure function of her state). */
+export const matronMode = (
+  g: MatronState,
+  def: MatronPhaseDef,
+  power: MirrorPower
+): MatronMode => {
+  if (g.clock < def.openingTicks) return 'opening';
+  if (g.clock < g.windowUntil) return 'staggered';
+  const t = g.clock - g.cycleAt;
+  if (t < 0 || g.cancelled) return 'idle';
+  const v = power.volley;
+  if (t < v.windup) return 'windup';
+  if (t < v.windup + v.cast) return 'cast';
+  if (t < v.windup + v.cast + v.recover) return 'recover';
+  return 'idle';
+};
+
+/** Her back face takes a Stun Arrow now (gold): wind-up or cast, not armoured. */
+export const backFaceExposed = (
+  g: MatronState,
+  def: MatronPhaseDef,
+  power: MirrorPower
+): boolean => {
+  if (g.broken || g.defeated || g.clock < g.armouredUntil) return false;
+  const m = matronMode(g, def, power);
+  return m === 'windup' || m === 'cast';
+};
+
+/** The damage window: her pools cloud and (P3) the heartglass shows. */
+export const matronReeling = (g: MatronState): boolean =>
+  !g.broken && !g.defeated && g.clock < g.windowUntil;
+
+/** A Looking Pool is clouded (it breaks if hit): intact, in her damage window. */
+export const poolClouded = (g: MatronState, pool: string): boolean =>
+  g.pools[pool] === 'intact' && matronReeling(g);
+
+/** The Waltz's dotted lines are up (the swap is this many ticks away, or -1). */
+export const waltzTelegraph = (g: MatronState, power: MirrorPower): number => {
+  if (g.waltzAt < 0 || g.broken || g.defeated) return -1;
+  const left = g.waltzAt - g.clock;
+  return left > 0 && left <= power.waltzTelegraph ? left : -1;
+};
+
+/** Her weak points and head this tick (world px). */
+export const matronPoints = (
+  level: LevelDef,
+  g: MatronState,
+  power: MirrorPower
+): { back: Point; heart: Point; head: Point } => {
+  const feet = matronFeet(level, power);
+  return {
+    back: {
+      x: feet.x - g.facing * power.backFace.behind,
+      y: feet.y - power.backFace.up,
+    },
+    heart: {
+      x: feet.x + g.facing * power.heart.ahead,
+      y: feet.y - power.heart.up,
+    },
+    head: { x: feet.x, y: feet.y - power.head.up },
+  };
+};
+
+/** Her hand, where shards leave from. */
+const handPoint = (
+  level: LevelDef,
+  g: MatronState,
+  power: MirrorPower
+): Point => {
+  const feet = matronFeet(level, power);
+  return {
+    x: feet.x + g.facing * power.volley.hand.ahead,
+    y: feet.y - power.volley.hand.up,
+  };
+};
+
+/** The fan: shards aimed at a body's centre, spread ±spreadDeg. */
+const fireFan = (
+  g: MatronState,
+  power: MirrorPower,
+  from: Point,
+  at: Point
+): void => {
+  const v = power.volley;
+  const dx = at.x - from.x;
+  const dy = at.y - from.y;
+  const len = Math.sqrt(dx * dx + dy * dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  const n = Math.max(1, v.shards);
+  for (let k = 0; k < n; k += 1) {
+    const turns = (n === 1 ? 0 : (k / (n - 1)) * 2 - 1) * (v.spreadDeg / 360);
+    const c = turnCos(turns);
+    const s = turnSin(turns);
+    g.shards.push({
+      id: g.nextShard,
+      x: from.x,
+      y: from.y,
+      vx: (ux * c - uy * s) * v.pxPerTick,
+      vy: (ux * s + uy * c) * v.pxPerTick,
+      travelled: 0,
+    });
+    g.nextShard += 1;
+  }
+};
+
+const stepCycle = (
+  state: SimulationState,
+  g: MatronState,
+  def: MatronPhaseDef,
+  power: MirrorPower
+): void => {
+  const v = power.volley;
+  // The next cycle starts once this one has run its course.
+  if (g.clock >= g.cycleAt + def.cycleTicks) {
+    g.cycleAt += def.cycleTicks;
+    g.cancelled = false;
+    g.targets = [];
+  }
+  const t = g.clock - g.cycleAt;
+  if (t === 0) {
+    g.cancelled = g.clock < g.windowUntil;
+    if (!g.cancelled) {
+      g.targets = volleyTargets(state, def, g.watched);
+      state.events.push(`matron-windup:${g.targets.join(',')}`);
+    }
+  }
+  if (t === v.windup + v.cast && !g.cancelled) {
+    const from = handPoint(state.level, g, power);
+    for (const idx of g.targets) {
+      const a = matronBody(state, idx);
+      if (!a?.alive) continue;
+      fireFan(g, power, from, {
+        x: a.x + ACTOR_W / 2,
+        y: a.y + ACTOR_H / 2,
+      });
+    }
+    state.events.push(`matron-volley:${g.targets.join(',')}`);
+  }
+};
+
+// ── Shards ────────────────────────────────────────────────────────────────
+
+const stepShards = (
+  state: SimulationState,
+  g: MatronState,
+  ctx: MatronContext
+): void => {
+  const mirrors = state.level.mirrors ?? [];
+  const stone = ctx.solidPlatforms.filter(
+    (p) => p.style !== 'ledge' && !isMirrorBlock(p)
+  );
+  const worldW = Math.max(960, state.level.width ?? 960);
+  const worldH = Math.max(540, state.level.height ?? 540);
+  const kept: ShardState[] = [];
+  for (const sh of g.shards) {
+    let done = false;
+    for (let k = 0; k < SHARD_SUBSTEPS && !done; k += 1) {
+      const px = sh.x;
+      const py = sh.y;
+      sh.x += sh.vx / SHARD_SUBSTEPS;
+      sh.y += sh.vy / SHARD_SUBSTEPS;
+      sh.travelled += Math.sqrt(sh.vx * sh.vx + sh.vy * sh.vy) / SHARD_SUBSTEPS;
+      // Mirror blocks turn it (any heading, about the block's diagonal).
+      const m = mirrors.find(
+        (mm) =>
+          sh.x > mm.x &&
+          sh.x < mm.x + MIRROR_SIZE &&
+          sh.y > mm.y &&
+          sh.y < mm.y + MIRROR_SIZE
+      );
+      if (m) {
+        const turned = reflectDir(sh.vx, sh.vy, m.angle);
+        sh.vx = turned.vx;
+        sh.vy = turned.vy;
+        sh.x = px;
+        sh.y = py;
+        state.events.push(`matron-shard-bounce:${m.id}`);
+        continue;
+      }
+      // You: struck dead. An echo: Mirror (a stalled one is stone, below).
+      const p = state.player;
+      if (p.alive && inside(sh.x, sh.y, p.x, p.y, ACTOR_W, ACTOR_H)) {
+        state.events.push(`matron-shard-hit:-1`);
+        ctx.failRun('matron', 'Struck by a mirror shard!');
+        done = true;
+        break;
+      }
+      const echo = state.ghosts.find(
+        (gh) =>
+          gh.alive &&
+          gh.strain !== 'stall' &&
+          inside(sh.x, sh.y, gh.x, gh.y, ACTOR_W, ACTOR_H)
+      );
+      if (echo) {
+        state.events.push(`matron-shard-hit:${echo.ghostIndex}`);
+        if (echo.strain === 'none') {
+          state.events.push(`matron-hex:${echo.ghostIndex}`);
+          ctx.fracture(echo.ghostIndex, 'mirror');
+        }
+        done = true;
+        break;
+      }
+      if (stone.some((s) => inside(sh.x, sh.y, s.x, s.y, s.width, s.height))) {
+        state.events.push(
+          `matron-shard-snap:${Math.round(sh.x)}:${Math.round(sh.y)}`
+        );
+        done = true;
+        break;
+      }
+      if (
+        sh.travelled >= SHARD_RANGE ||
+        sh.x < -40 ||
+        sh.x > worldW + 40 ||
+        sh.y < -40 ||
+        sh.y > worldH + 40
+      ) {
+        done = true;
+        break;
+      }
+    }
+    if (!done) kept.push(sh);
+  }
+  g.shards = kept;
+};
+
+// ── The Waltz ─────────────────────────────────────────────────────────────
+
+/**
+ * Every live body (you too, corrupted echoes too) swaps places with its
+ * Reflection. A body whose mirrored spot is inside stone stays put. Chains
+ * in play snap (they can't stretch across the hall).
+ */
+const waltz = (
+  state: SimulationState,
+  g: MatronState,
+  power: MirrorPower
+): void => {
+  const stone = [
+    ...state.level.platforms.filter((p) => p.style !== 'ledge'),
+    ...(state.level.mirrors ?? []).map((m) => ({
+      x: m.x,
+      y: m.y,
+      width: MIRROR_SIZE,
+      height: MIRROR_SIZE,
+    })),
+  ];
+  const blocked = (x: number, y: number): boolean =>
+    stone.some(
+      (s) =>
+        x + ACTOR_W > s.x &&
+        x < s.x + s.width &&
+        y + ACTOR_H > s.y &&
+        y < s.y + s.height
+    );
+  for (const c of [...(state.chain?.chains ?? [])]) {
+    if (c.phase !== 'retract') snapChain(state, c, 'cut');
+  }
+  for (const idx of liveBodies(state)) {
+    const a = matronBody(state, idx);
+    if (!a) continue;
+    const to = reflectionOf(a, power);
+    if (blocked(to.x, to.y)) {
+      state.events.push(`matron-waltz-stumble:${idx}`);
+      continue;
+    }
+    const dx = to.x - a.x;
+    a.x = to.x;
+    a.prevX += dx;
+    a.onGround = false;
+    a.groundId = '';
+    a.rideIdx = -1;
+  }
+  g.waltzes += 1;
+  state.events.push(`matron-waltz:${g.waltzes}`);
+};
+
+// ── Reflections, beams and pools ──────────────────────────────────────────
+
+const boxTouchesSegment = (
+  box: { x: number; y: number },
+  p: Point,
+  q: Point
+): boolean => {
+  const minX = Math.min(p.x, q.x) - 5;
+  const maxX = Math.max(p.x, q.x) + 5;
+  const minY = Math.min(p.y, q.y) - 4;
+  const maxY = Math.max(p.y, q.y) + 4;
+  return (
+    box.x + ACTOR_W > minX + 2 &&
+    box.x < maxX - 2 &&
+    box.y + ACTOR_H > minY + 2 &&
+    box.y < maxY - 2
+  );
+};
+
+/** Each live beam's path this tick (folded or straight). */
+const liveBeams = (state: SimulationState): Point[][] =>
+  state.level.lasers
+    .filter((ls) => state.activeLasers[ls.id])
+    .map((ls) =>
+      ls.reflect
+        ? (state.foldedBeams?.[ls.id] ?? [])
+        : [
+            { x: ls.x1, y: ls.y1 },
+            { x: ls.x2, y: ls.y2 },
+          ]
+    );
+
+/** Beams shatter Reflections; a body touching another's Reflection dies. */
+const stepReflections = (
+  state: SimulationState,
+  g: MatronState,
+  power: MirrorPower,
+  ctx: MatronContext
+): void => {
+  const bodies = liveBodies(state);
+  const beams = liveBeams(state);
+  for (const idx of bodies) {
+    if (!reflectionLive(state, g, idx)) continue;
+    const a = matronBody(state, idx);
+    if (!a) continue;
+    const r = reflectionOf(a, power);
+    const hit = beams.some((path) =>
+      path.some((p, k) => k > 0 && boxTouchesSegment(r, path[k - 1]!, p))
+    );
+    if (hit)
+      shatterReflection(state, g, idx, power.reflectionShatterTicks, 'beam');
+  }
+  const inset = power.reflectionInset;
+  const touches = (a: ActorState, r: Point): boolean =>
+    a.x + inset < r.x + ACTOR_W - inset &&
+    a.x + ACTOR_W - inset > r.x + inset &&
+    a.y + inset < r.y + ACTOR_H - inset &&
+    a.y + ACTOR_H - inset > r.y + inset;
+  // Touching is mutual (A on B's Reflection is B on A's), so a meeting is
+  // settled as a pair: both die while both Reflections are whole; with
+  // either one shattered the pair passes safely.
+  const dying = new Map<number, number>();
+  bodies.forEach((ia, k) => {
+    const a = matronBody(state, ia);
+    if (!a) return;
+    for (const ib of bodies.slice(k + 1)) {
+      const b = matronBody(state, ib);
+      if (!b || !touches(a, reflectionOf(b, power))) continue;
+      if (!reflectionLive(state, g, ia) || !reflectionLive(state, g, ib)) {
+        continue;
+      }
+      if (!dying.has(ia)) dying.set(ia, ib);
+      if (!dying.has(ib)) dying.set(ib, ia);
+    }
+  });
+  // Echoes first (in order), then you.
+  const order = [...dying.keys()].sort(
+    (x, y) => (x === -1 ? 1e9 : x) - (y === -1 ? 1e9 : y)
+  );
+  for (const victim of order) {
+    const owner = dying.get(victim) ?? -2;
+    if (victim === -1) {
+      state.events.push(`matron-reflected:-1:${owner}`);
+      ctx.failRun('matron', 'Touched a Reflection!');
+      if (state.status !== 'running') return;
+      continue;
+    }
+    const echo = state.ghosts[victim];
+    if (!echo?.alive) continue;
+    ctx.endClone(echo, 'shattered');
+    // An Aegis may take it: then the echo lives on.
+    if (!echo.alive) {
+      state.events.push(`matron-reflected:${victim}:${owner}`);
+      state.events.push(`clone-shattered:${victim}:reflection`);
+    }
+  }
+};
+
+const breakPool = (
+  state: SimulationState,
+  g: MatronState,
+  def: MatronPhaseDef,
+  pool: string,
+  by: string
+): void => {
+  g.pools[pool] = 'shattered';
+  state.events.push(`matron-pool-shattered:${pool}:${by}`);
+  if (def.phaseBreak.kind === 'pool' && def.phaseBreak.pool === pool) {
+    g.breakPending = true;
+  }
+};
+
+/** The phase's own pool is the only one that breaks; others ripple. */
+const poolTakes = (
+  g: MatronState,
+  def: MatronPhaseDef,
+  pool: string
+): boolean =>
+  def.phaseBreak.kind === 'pool' &&
+  def.phaseBreak.pool === pool &&
+  poolClouded(g, pool);
+
+/** A beam folded down into a Looking Pool: it breaks if clouded. */
+const stepPoolBeams = (
+  state: SimulationState,
+  g: MatronState,
+  def: MatronPhaseDef
+): void => {
+  for (const path of liveBeams(state)) {
+    const end = path[path.length - 1];
+    if (!end || end.y < def.floorY - 2) continue;
+    const pool = def.pools.find(
+      (p) => end.x >= p.x && end.x <= p.x + p.w && g.pools[p.id] === 'intact'
+    );
+    if (pool && poolTakes(g, def, pool.id)) {
+      breakPool(state, g, def, pool.id, 'beam');
+    }
+  }
+};
+
+// ── Arrows (called for every sub-step of a bow arrow: `stepShots`) ────────
+
+const snap = (
+  state: SimulationState,
+  shot: ShotState,
+  x: number,
+  y: number,
+  reason: string
+): true => {
+  state.events.push(`matron-snap:${reason}:${shot.owner}`);
+  state.events.push(`arrow-snap:${Math.round(x)}:${Math.round(y)}`);
+  return true;
+};
+
+/**
+ * One sub-step of a bow arrow at (x, y): her back face (a stagger from
+ * behind with a Stun Arrow while it glows), the heartglass (a Resonance
+ * Arrow from the front while she reels), her head and body (it snaps),
+ * a Reflection (it shatters; the arrow is lost) and the Looking Pools (an
+ * arrow coming down into one). True if the arrow is spent.
+ */
+export const matronShotHit = (
+  state: SimulationState,
+  shot: ShotState,
+  x: number,
+  y: number
+): boolean => {
+  const g = state.matron;
+  const power = matronPower(state.level);
+  if (!g || !power || g.broken || g.defeated) return false;
+  const def = matronPhase(state.level, g.phase);
+  if (!def) return false;
+  const pts = matronPoints(state.level, g, power);
+  const d2 = (p: Point): number =>
+    (x - p.x) * (x - p.x) + (y - p.y) * (y - p.y);
+  const behind = shot.vx * g.facing > 0;
+  // The back face (gold through the wind-up and cast).
+  if (d2(pts.back) <= power.backFace.radius * power.backFace.radius) {
+    if (shot.kind !== 'stun') return snap(state, shot, x, y, 'kind');
+    if (!behind) return snap(state, shot, x, y, 'front');
+    // Her gaze follows the body she watches: it never takes her from behind
+    // (crossing her axis mid-turn, or swapped by the Waltz).
+    if (shot.owner === g.watched) return snap(state, shot, x, y, 'watched');
+    if (g.clock < g.armouredUntil) return snap(state, shot, x, y, 'armoured');
+    if (!backFaceExposed(g, def, power)) return snap(state, shot, x, y, 'shut');
+    g.staggerAt = g.clock;
+    g.windowUntil = g.clock + power.damageWindowTicks;
+    g.armouredUntil = g.clock + power.staggerCooldownTicks;
+    g.cancelled = true;
+    g.targets = [];
+    g.turnSince = -1;
+    if (g.sealsBroken < 1) g.sealsBroken = 1;
+    state.events.push(`matron-stagger:${shot.owner}`);
+    return true;
+  }
+  // The heartglass (P3): Resonance, from the front, while she reels.
+  if (
+    def.phaseBreak.kind === 'heart' &&
+    d2(pts.heart) <= power.heart.radius * power.heart.radius
+  ) {
+    if (shot.kind !== 'resonance') return snap(state, shot, x, y, 'heart-kind');
+    if (behind) return snap(state, shot, x, y, 'heart-back');
+    if (!matronReeling(g)) return snap(state, shot, x, y, 'heart-shut');
+    g.breakPending = true;
+    state.events.push(`matron-heart:${shot.owner}`);
+    return true;
+  }
+  // Her head and body's core: the arrow snaps.
+  const core = power.core;
+  const feet = matronFeet(state.level, power);
+  if (
+    d2(pts.head) <= power.head.radius * power.head.radius ||
+    (Math.abs(x - feet.x) <= core.halfW &&
+      y >= feet.y - core.top &&
+      y <= feet.y)
+  ) {
+    return snap(state, shot, x, y, 'gown');
+  }
+  // A Reflection: it shatters, and the arrow is lost.
+  for (const idx of liveBodies(state)) {
+    if (!reflectionLive(state, g, idx)) continue;
+    const a = matronBody(state, idx);
+    if (!a) continue;
+    const r = reflectionOf(a, power);
+    if (inside(x, y, r.x, r.y, ACTOR_W, ACTOR_H)) {
+      shatterReflection(state, g, idx, power.reflectionShatterTicks, 'arrow');
+      return true;
+    }
+  }
+  // A Looking Pool: an arrow coming down into its glass.
+  if (shot.vy > 0 && y >= def.floorY - 3 && y <= def.floorY + 6) {
+    const pool = def.pools.find(
+      (p) => x >= p.x && x <= p.x + p.w && g.pools[p.id] === 'intact'
+    );
+    if (pool) {
+      if (poolTakes(g, def, pool.id)) {
+        breakPool(state, g, def, pool.id, `arrow:${shot.owner}`);
+      } else {
+        state.events.push(`matron-pool-ripple:${pool.id}`);
+      }
+      return true;
+    }
+  }
+  return false;
+};
+
+// ── Her turn ──────────────────────────────────────────────────────────────
+
+const phaseBreak = (
+  state: SimulationState,
+  g: MatronState,
+  def: MatronPhaseDef,
+  ctx: MatronContext
+): void => {
+  g.breakPending = false;
+  g.sealsBroken = def.seals;
+  g.shards = [];
+  if (!isFinalMatronPhase(state.level, g.phase)) {
+    g.broken = true;
+    state.status = 'escaped';
+    state.events.push(`phase-cleared:${g.phase}`);
+    state.events.push('level-escaped');
+    return;
+  }
+  g.defeated = true;
+  g.defeatedAt = state.tick;
+  g.waltzAt = -1;
+  state.events.push('matron-defeated');
+  // Every Reflection shatters; Mirror-struck echoes are freed.
+  state.ghosts.forEach((gh, i) => {
+    if (gh.alive && gh.strain === 'mirror') ctx.purify(i);
+  });
+};
+
+/**
+ * The Matron's turn, after every body, beam and arrow moved this tick: her
+ * gaze, the volley, the shards, the Waltz, the Reflections, the beams into
+ * her pools, and a Phase Break that landed this tick.
+ */
+export const stepMatron = (
+  state: SimulationState,
+  ctx: MatronContext
+): void => {
+  const g = state.matron;
+  const power = matronPower(state.level);
+  if (!g || !power || state.status !== 'running') return;
+  const def = matronPhase(state.level, g.phase);
+  if (!def) return;
+  if (g.broken || g.defeated) {
+    g.clock += 1;
+    return;
+  }
+  stepGaze(state, g, def, power);
+  if (g.clock >= def.openingTicks) stepCycle(state, g, def, power);
+  stepShards(state, g, ctx);
+  if (state.status !== 'running') return;
+  if (g.waltzAt >= 0) {
+    const left = g.waltzAt - g.clock;
+    if (left === power.waltzTelegraph)
+      state.events.push('matron-waltz-telegraph');
+    if (left <= 0) {
+      waltz(state, g, power);
+      g.waltzAt = def.waltz ? g.waltzAt + def.waltz.every : -1;
+    }
+  }
+  stepReflections(state, g, power, ctx);
+  if (state.status !== 'running') return;
+  stepPoolBeams(state, g, def);
+  if (g.breakPending) phaseBreak(state, g, def, ctx);
+  g.clock += 1;
+};
+
+/**
+ * The Echo Vault in her hall: the echo she watches is held in her gaze, so
+ * its head is no launch pad while it is in the air (a grounded one is still
+ * a step). Without this one echo could stand west for her gaze, then run
+ * east as your mount and you'd bank the P2 shot mid-vault, skipping the
+ * Waltz. Read by `mountRuleFor` (simulation.ts) for every rider alike.
+ */
+export const matronHoldsMount = (
+  state: SimulationState,
+  body: ActorState
+): boolean => {
+  const g = state.matron;
+  if (!g || g.broken || g.defeated) return false;
+  return body.isGhost && body.ghostIndex === g.watched;
+};
+
+/** The mirror door on the dais opens once she shatters (last phase). */
+export const matronExitOpen = (g: MatronState): boolean => g.defeated;
+
+// ── Scripted solutions (`presets.ts`) ─────────────────────────────────────
+
+export type MatronWait = {
+  until:
+    | 'windup'
+    | 'exposed'
+    | 'staggered'
+    | 'telegraph'
+    | 'waltzed'
+    | 'calm'
+    | 'defeated';
+};
+
+/** Whether a `waitForMatron` waypoint is done. */
+export const matronWaitDone = (
+  sim: SimulationState,
+  w: MatronWait
+): boolean => {
+  const g = sim.matron;
+  const def = g ? matronPhase(sim.level, g.phase) : null;
+  const power = matronPower(sim.level);
+  if (!g || !def || !power) return true;
+  switch (w.until) {
+    case 'windup':
+      return matronMode(g, def, power) === 'windup';
+    case 'exposed':
+      return backFaceExposed(g, def, power);
+    case 'staggered':
+      return matronReeling(g);
+    case 'telegraph':
+      return waltzTelegraph(g, power) > 0;
+    case 'waltzed':
+      return g.waltzes > 0;
+    case 'calm':
+      return matronMode(g, def, power) === 'idle';
+    case 'defeated':
+      return g.defeated;
+  }
+};
+
+// ── The boss bar ──────────────────────────────────────────────────────────
+
+/** Seals across the whole fight. */
+export const matronSealCount = (level: LevelDef): number =>
+  (level.matron ?? []).reduce((n, p) => n + p.seals, 0);
+
+/** The boss bar's pips (true = still standing). */
+export const matronSealsIntact = (state: SimulationState): boolean[] => {
+  const g = state.matron;
+  if (!g) return [];
+  return (state.level.matron ?? []).flatMap((p, i) =>
+    Array.from({ length: p.seals }, (_, k) => {
+      if (i < g.phase) return false;
+      if (i > g.phase) return true;
+      if (g.broken || g.defeated) return false;
+      return k >= g.sealsBroken;
+    })
+  );
+};
+
+/** What the boss bar says: its state class and status line. */
+export const matronBar = (
+  state: SimulationState
+): { state: string; status: string } => {
+  const g = state.matron;
+  const def = g ? matronPhase(state.level, g.phase) : null;
+  const power = matronPower(state.level);
+  const name = state.level.segments?.[state.segment]?.title ?? '';
+  const secs = (ticks: number): string => (Math.max(0, ticks) / 60).toFixed(1);
+  const say = (kind: string, text: string) => ({
+    state: kind,
+    status: name ? `${name} · ${text}` : text,
+  });
+  if (!g || !def || !power) return say('calm', '');
+  if (g.defeated) {
+    return state.status === 'escaped'
+      ? say('defeated', 'Shattered')
+      : say('vulnerable', 'The mirror door opens · onto the dais!');
+  }
+  if (state.status === 'escaped') return say('defeated', 'Phase broken');
+  const mode = matronMode(g, def, power);
+  if (mode === 'staggered') {
+    const left = secs(g.windowUntil - g.clock);
+    return say(
+      'vulnerable',
+      def.phaseBreak.kind === 'heart'
+        ? `Reeling · ${left}s · Resonance into the heartglass`
+        : `Reeling · ${left}s · the pools are clouded`
+    );
+  }
+  const waltzIn = waltzTelegraph(g, power);
+  if (waltzIn > 0) return say('windup', `The Waltz in ${secs(waltzIn)}s`);
+  if (mode === 'windup' || mode === 'cast') {
+    return g.clock < g.armouredUntil
+      ? say('windup', 'Shard Volley · back face armoured')
+      : say('windup', 'Shard Volley · her back face glows');
+  }
+  if (mode === 'opening') return say('calm', 'She rises from the dais');
+  const who =
+    g.watched === -1 ? 'you' : g.watched >= 0 ? `echo ${g.watched + 1}` : '';
+  return say('calm', who ? `Watching ${who}` : 'Watching the hall');
+};
