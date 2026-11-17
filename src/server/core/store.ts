@@ -60,6 +60,8 @@ export const createDefaultProfile = (username: string): PlayerProfile => ({
   totalClears: 0,
   flairOptOut: false,
   flairText: '',
+  goldFragments: [],
+  collectedInkCaches: [],
 });
 
 export const getProfile = async (username: string): Promise<PlayerProfile> => {

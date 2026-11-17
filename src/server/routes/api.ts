@@ -25,6 +25,8 @@ import type {
   UpvoteGhostRequest,
   UpvoteGhostResponse,
 } from '../../shared/api';
+import { vaultOpenFor } from '../../shared/campaign';
+import { awardRunSecrets } from '../../shared/satchel';
 import {
   getDailyLevelIdForDate,
   previousUtcDate,
@@ -193,12 +195,29 @@ api.post('/submit-run', async (c) => {
     const level = await resolveLevel(sanitizeText(body.levelId, 60));
     if (!level) return c.json(fail('Unknown chamber'), 400);
 
+    const runner = await getRunner();
+    const profile = await getProfile(runner.name);
+    // Vaults need Gold Fragments from their own region (server-enforced).
+    if (!vaultOpenFor(level, profile)) {
+      return c.json(
+        fail(
+          `Vault locked: collect ${level.vaultUnlock?.goldFragments ?? 0} Gold Fragments in Region ${level.vaultUnlock?.region ?? 1} first.`
+        ),
+        403
+      );
+    }
+
     // Multi-phase chambers (stage 150) send every committed phase; each is
     // replayed from its own spawn. Attempts and time come from the replays.
     let segments: SegmentRun[] | null = null;
     let ghostRuns: GhostRun[] | null;
     let winningInputs: number[] | null;
-    let verified: { escaped: boolean; ticks: number };
+    let verified: {
+      escaped: boolean;
+      ticks: number;
+      goldFragmentCollected?: boolean;
+      collectedInkCaches?: string[];
+    };
     let verifiedAttempts: number;
     if (level.segments) {
       segments = parseSegmentRuns(
@@ -231,7 +250,6 @@ api.post('/submit-run', async (c) => {
       return c.json(fail('That run could not be verified on replay.'), 400);
     }
 
-    const runner = await getRunner();
     const attempts = verifiedAttempts;
     const timeMs = ticksToMs(verified.ticks);
     const stars = calculateStars(level, attempts, timeMs);
@@ -240,7 +258,6 @@ api.post('/submit-run', async (c) => {
         ? Math.max(1, Math.min(9999, Math.round(body.moves)))
         : 1;
 
-    const profile = await getProfile(runner.name);
     const prevStars = profile.starsByLevel[level.id] ?? 0;
     const isFirstClear = prevStars === 0;
     profile.starsByLevel[level.id] = Math.max(prevStars, stars);
@@ -289,6 +306,13 @@ api.post('/submit-run', async (c) => {
       profile.unlockedSkins.push(level.rewardSkinId);
       newlyUnlockedSkin = level.rewardSkinId;
     }
+
+    // Secrets come from the server's replay, never from the client.
+    const { goldFragmentEarned, inkCachesEarned } = awardRunSecrets(
+      profile,
+      level,
+      verified
+    );
 
     const entry: LeaderboardEntry = {
       rank: 1,
@@ -368,6 +392,8 @@ api.post('/submit-run', async (c) => {
       fragmentEarned,
       newlyUnlockedRelic,
       newlyUnlockedSkin,
+      goldFragmentEarned,
+      inkCachesEarned,
       attempts,
       timeMs,
       stars,

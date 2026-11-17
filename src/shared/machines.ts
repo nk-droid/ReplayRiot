@@ -357,6 +357,22 @@ export const stepCrushers = (
       c.vy = 0;
       c.hung = true;
       state.events.push(`crate-crushed:${c.id}:${def.id}`);
+      // Secret strongbox: crushing it frees its hidden gold fragment.
+      const gf = state.level.goldFragment;
+      if (gf?.insideCrateId === c.id && !state.goldFragmentCrushed) {
+        state.goldFragmentCrushed = true;
+        state.goldFragmentPosition = {
+          x: Math.max(
+            def.x + 12,
+            Math.min(
+              def.x + (def.width ?? CRUSHER_WIDTH) - 12,
+              c.x + c.size / 2
+            )
+          ),
+          y: def.bottomY - 16,
+        };
+        state.events.push('gold-fragment-freed');
+      }
       // A forge: the key (stage 37's Gaol Chain) appears where it's cast.
       const key = state.level.key;
       if (

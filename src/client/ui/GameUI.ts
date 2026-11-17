@@ -84,6 +84,7 @@ import {
   bishopSealsIntact,
 } from '../../shared/graveboundBishop';
 import { LEVELS, type LevelDef, type MechanicId } from '../../shared/levels';
+import { regionGoldCount, vaultOpenFor } from '../../shared/campaign';
 import {
   switchWeight,
   ticksToMs,
@@ -2419,7 +2420,10 @@ export class GameUI {
       });
       actions.appendChild(buildBtn);
     } else {
-      const nextLevel = LEVELS[campaignIdx + 1];
+      // Skips Vaults that are still sealed.
+      const nextLevel = LEVELS.slice(campaignIdx + 1).find((lvl) =>
+        vaultOpenFor(lvl, gameController.profile)
+      );
       const nextBtn = document.createElement('button');
       nextBtn.type = 'button';
       nextBtn.className = 'rr-btn-gold';
@@ -2477,15 +2481,22 @@ export class GameUI {
     const tier = difficultyTier(level);
 
     const boss = level.boss?.boss ?? null;
+    const vaultReq = level.vaultUnlock;
+    const goldCount = vaultReq
+      ? regionGoldCount(profile.goldFragments, vaultReq.region)
+      : 0;
+    const vaultLocked = !vaultOpenFor(level, profile);
     const status = item.badge
       ? `<span class="rr-car-badge ${item.tone}">${escapeHtml(item.badge)}</span>`
-      : boss
-        ? cleared
-          ? '<span class="rr-car-badge cleared">✓ Defeated</span>'
-          : `<span class="rr-car-badge boss">${SVG_ICONS.skull}Boss</span>`
-        : cleared
-          ? '<span class="rr-car-badge cleared">✓ Cleared</span>'
-          : '<span class="rr-car-badge new">New</span>';
+      : vaultLocked && vaultReq
+        ? `<span class="rr-car-badge new" title="Collect ${vaultReq.goldFragments} Gold Fragments in Region ${vaultReq.region} to unseal">Vault · ${goldCount}/${vaultReq.goldFragments} Gold</span>`
+        : boss
+          ? cleared
+            ? '<span class="rr-car-badge cleared">✓ Defeated</span>'
+            : `<span class="rr-car-badge boss">${SVG_ICONS.skull}Boss</span>`
+          : cleared
+            ? '<span class="rr-car-badge cleared">✓ Cleared</span>'
+            : '<span class="rr-car-badge new">New</span>';
     const bossPortrait = boss ? bossPreviewDataUrls[boss.id] : undefined;
     const bossArt = bossPortrait
       ? `<img class="rr-car-boss" src="${bossPortrait}" alt="" />`
@@ -2690,6 +2701,12 @@ export class GameUI {
 
     const play = (item: ChamberItem): void => {
       const id = item.level.id;
+      // A sealed Vault can't be cleared (the server refuses the run).
+      if (!vaultOpenFor(item.level, gameController.profile)) {
+        soundManager.playUiClick();
+        showToast('Vault sealed: find more Gold Fragments in this region');
+        return;
+      }
       const alreadyLoaded =
         gameController.currentLevel.id === id &&
         !gameController.isWatchingReplay &&

@@ -169,9 +169,11 @@ import { stepRacks, type RackPegs } from './racks';
 import { stepTimers, timerShotHit, type TimerState } from './timers';
 import {
   beaconReady,
+  cutGoldFragmentRope,
   cutKeyRope,
   exitLive,
   fedLoad,
+  stepGoldFragmentFall,
   stepKeyFall,
   stepVaultGlass,
 } from './vault';
@@ -668,6 +670,13 @@ export type SimulationState = {
   keyPosition: { x: number; y: number } | null;
   /** A hanging key whose rope was cut: falling, then landed (`vault.ts`). */
   keyFall?: { vy: number; landed: boolean };
+  /** Secret Gold Fragment pickup state in this run. */
+  goldFragmentPosition?: Point | null;
+  goldFragmentFall?: { vy: number; landed: boolean };
+  goldFragmentCollected?: boolean;
+  goldFragmentCrushed?: boolean;
+  /** In-chamber Spirit Ink caches collected during this run. */
+  collectedInkCaches?: string[];
   exitUnlocked: boolean;
   events: string[];
 };
@@ -978,6 +987,12 @@ export const createInitialSimulation = (
       level.key && !level.key.forgedBy
         ? { x: level.key.x, y: level.key.y }
         : null,
+    goldFragmentPosition: level.goldFragment
+      ? { x: level.goldFragment.x, y: level.goldFragment.y }
+      : null,
+    goldFragmentCollected: false,
+    goldFragmentCrushed: false,
+    collectedInkCaches: [],
     exitUnlocked: false,
     events: [],
   };
@@ -2013,6 +2028,7 @@ const stepShots = (
       if (state.chain) chainShotCuts(state, x, y);
       // ...and through a hanging key's or gold fragment's rope (`vault.ts`).
       cutKeyRope(state, x, y);
+      cutGoldFragmentRope(state, x, y);
       const bell = (level.bells ?? []).find((b) => {
         const dx = x - b.x;
         const dy = y - b.y;
@@ -2773,11 +2789,28 @@ export const stepSimulation = (
 
   const worldWidth = levelWidth(level);
 
+  const gfMoverId = level.goldFragment?.moverId;
+  const gfPrev = gfMoverId ? state.movers[gfMoverId] : undefined;
+
   // Lifts and movers move first, carrying whoever stands on them.
   stepLifts(state);
   stepMovers(state);
   // Powered lifts run only while their circuit is on (`belfry.ts`).
   if (level.movers?.length) stepPoweredMovers(state);
+  if (
+    gfMoverId &&
+    gfPrev &&
+    state.goldFragmentPosition &&
+    !state.goldFragmentCollected
+  ) {
+    const gfNext = state.movers[gfMoverId];
+    if (gfNext) {
+      state.goldFragmentPosition = {
+        x: state.goldFragmentPosition.x + (gfNext.x - gfPrev.x),
+        y: state.goldFragmentPosition.y + (gfNext.y - gfPrev.y),
+      };
+    }
+  }
   // Stage 23: the orrery's arm turns (unless braked).
   if (state.orrery) stepOrreryArm(state);
 
@@ -3595,6 +3628,10 @@ export const stepSimulation = (
 
   // A cut key or gold fragment drops to the floor (`vault.ts`).
   if (state.keyFall) stepKeyFall(state, solidPlatforms, levelHeight(level));
+  if (state.goldFragmentFall) {
+    stepGoldFragmentFall(state, solidPlatforms, levelHeight(level));
+  }
+
   // Check Key collection (player or ghost can grab it)
   if (level.key && !state.keyCollected && state.keyPosition) {
     for (const actor of bodies) {
@@ -3609,6 +3646,67 @@ export const stepSimulation = (
         state.keyCollected = true;
         state.events.push('key-collected');
         break;
+      }
+    }
+  }
+
+  // Check Gold Fragment collection (carrier mite, cut rope, hidden wall, or floating).
+  const gfDef = level.goldFragment;
+  if (gfDef && !state.goldFragmentCollected) {
+    if (gfDef.carriedByMiteId) {
+      const gm = state.mites.find((m) => m.id === gfDef.carriedByMiteId);
+      if (!gm) {
+        state.goldFragmentPosition = null;
+      } else {
+        state.goldFragmentPosition = { x: gm.x, y: gm.y - 18 };
+        for (const actor of bodies) {
+          if (!actor.alive) continue;
+          const cx = actor.x + ACTOR_WIDTH / 2;
+          const cy = actor.y + ACTOR_HEIGHT / 2;
+          const reach = gm.mode === 'stunned' ? 32 : 24;
+          if (planarDistance(cx - state.goldFragmentPosition.x, cy - state.goldFragmentPosition.y) <= reach) {
+            state.goldFragmentCollected = true;
+            state.goldFragmentPosition = null;
+            state.events.push('gold-fragment-collected');
+            break;
+          }
+        }
+      }
+    } else if (
+      state.goldFragmentPosition &&
+      (!gfDef.insideBreakableId || state.fire?.broken[gfDef.insideBreakableId]) &&
+      (!gfDef.insideCrateId || state.goldFragmentCrushed)
+    ) {
+      const reach = gfDef.radius ?? 30;
+      for (const actor of bodies) {
+        if (!actor.alive) continue;
+        const cx = actor.x + ACTOR_WIDTH / 2;
+        const cy = actor.y + ACTOR_HEIGHT / 2;
+        if (
+          planarDistance(
+            cx - state.goldFragmentPosition.x,
+            cy - state.goldFragmentPosition.y
+          ) <= reach
+        ) {
+          state.goldFragmentCollected = true;
+          state.goldFragmentPosition = null;
+          state.events.push('gold-fragment-collected');
+          break;
+        }
+      }
+    }
+  }
+
+  // Check Spirit Ink cache collection (live player).
+  if (level.inkCaches?.length && state.player.alive) {
+    const px = state.player.x + ACTOR_WIDTH / 2;
+    const py = state.player.y + ACTOR_HEIGHT / 2;
+    const collected = (state.collectedInkCaches ??= []);
+    for (const cache of level.inkCaches) {
+      if (collected.includes(cache.id)) continue;
+      if (planarDistance(px - cache.x, py - cache.y) <= 28) {
+        collected.push(cache.id);
+        state.events.push(`ink-cache-collected:${cache.id}`);
       }
     }
   }
@@ -3764,6 +3862,8 @@ export type RunVerification = {
   escaped: boolean;
   ticks: number;
   failReason: string;
+  goldFragmentCollected?: boolean;
+  collectedInkCaches?: string[];
 };
 
 /**
@@ -3794,6 +3894,10 @@ export const verifyRun = (
       sim.status === 'escaped'
         ? ''
         : sim.failReason || 'Run ended before reaching the exit',
+    ...(sim.goldFragmentCollected ? { goldFragmentCollected: true } : {}),
+    ...(sim.collectedInkCaches?.length
+      ? { collectedInkCaches: [...sim.collectedInkCaches] }
+      : {}),
   };
 };
 
@@ -3816,6 +3920,8 @@ export const verifySegmentedRun = (
   }
   let ticks = 0;
   let attempts = 0;
+  let goldFragmentCollected = false;
+  const inkCaches = new Set<string>();
   for (let segment = 0; segment < segments.length; segment += 1) {
     const part = segments[segment]!;
     if (part.ghostRuns.length > segmentMaxClones(level, segment)) {
@@ -3832,6 +3938,8 @@ export const verifySegmentedRun = (
     });
     ticks += result.ticks;
     attempts += part.ghostRuns.length + 1;
+    if (result.goldFragmentCollected) goldFragmentCollected = true;
+    for (const id of result.collectedInkCaches ?? []) inkCaches.add(id);
     if (!result.escaped) {
       return {
         escaped: false,
@@ -3841,7 +3949,14 @@ export const verifySegmentedRun = (
       };
     }
   }
-  return { escaped: true, ticks, attempts, failReason: '' };
+  return {
+    escaped: true,
+    ticks,
+    attempts,
+    failReason: '',
+    ...(goldFragmentCollected ? { goldFragmentCollected: true } : {}),
+    ...(inkCaches.size > 0 ? { collectedInkCaches: [...inkCaches] } : {}),
+  };
 };
 
 /**

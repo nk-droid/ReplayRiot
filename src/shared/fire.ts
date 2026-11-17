@@ -14,6 +14,7 @@ import {
 } from './levels';
 import { MITE_HURT_HEIGHT, MITE_WIDTH } from './mites';
 import type { ActorState, CrateState, SimulationState } from './simulation';
+import { cutGoldFragmentRopeByLine } from './vault';
 
 /**
  * Fire (`plans/mechanics/chain_system.md` §6, `environment_objects.md`;
@@ -275,6 +276,7 @@ const burnRopes = (
     state.events.push(`lash-cut:${def.id}`);
     state.events.push(`rope-burnt:lash:${def.id}`);
   }
+  cutGoldFragmentRopeByLine(state, crosses);
 };
 
 /** Chains in a lit flame heat up; hot ones are dropped, burn ropes, or stun enemies. */

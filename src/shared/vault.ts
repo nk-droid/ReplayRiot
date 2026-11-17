@@ -122,6 +122,17 @@ export const keyRope = (state: SimulationState): [Point, Point] | null =>
     state.keyCollected
   );
 
+/** The hanging gold fragment's rope, or null once cut or taken. */
+export const goldFragmentRope = (
+  state: SimulationState
+): [Point, Point] | null =>
+  hangingRope(
+    state.level.goldFragment?.hangFrom,
+    state.goldFragmentPosition,
+    state.goldFragmentFall,
+    state.goldFragmentCollected
+  );
+
 const nearSegment = (x: number, y: number, a: Point, b: Point): boolean => {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
@@ -145,6 +156,29 @@ export const cutKeyRope = (
   state.events.push(`key-rope-cut:${state.level.key?.id ?? ''}`);
 };
 
+/** An arrow at (x, y) parts a hanging gold fragment's rope. */
+export const cutGoldFragmentRope = (
+  state: SimulationState,
+  x: number,
+  y: number
+): void => {
+  const rope = goldFragmentRope(state);
+  if (!rope || !nearSegment(x, y, rope[0], rope[1])) return;
+  state.goldFragmentFall = { vy: 0, landed: false };
+  state.events.push('gold-fragment-rope-cut');
+};
+
+/** Burn a hanging gold fragment's rope when a hot chain crosses it. */
+export const cutGoldFragmentRopeByLine = (
+  state: SimulationState,
+  crosses: (a: Point, b: Point) => boolean
+): void => {
+  const rope = goldFragmentRope(state);
+  if (!rope || !crosses(rope[0], rope[1])) return;
+  state.goldFragmentFall = { vy: 0, landed: false };
+  state.events.push('gold-fragment-rope-cut');
+};
+
 /** A cut key falls straight down onto the first solid top under it. */
 export const stepKeyFall = (
   state: SimulationState,
@@ -161,6 +195,26 @@ export const stepKeyFall = (
     () => {
       state.keyPosition = null;
       state.events.push(`key-lost:${state.level.key?.id ?? ''}`);
+    }
+  );
+};
+
+/** A cut gold fragment falls onto the first solid platform below it. */
+export const stepGoldFragmentFall = (
+  state: SimulationState,
+  platforms: readonly PlatformDef[],
+  worldHeight: number
+): void => {
+  stepHangingFall(
+    state.goldFragmentFall,
+    state.goldFragmentPosition,
+    state.goldFragmentCollected,
+    platforms,
+    worldHeight,
+    () => state.events.push('gold-fragment-landed'),
+    () => {
+      state.goldFragmentPosition = null;
+      state.events.push('gold-fragment-lost');
     }
   );
 };

@@ -296,6 +296,41 @@ export type MiteDef = {
   x: number;
   y: number;
   dir?: 1 | -1;
+  /** Carries this chamber's Gold Fragment: stuns or tethers drop/award it. */
+  gilded?: boolean;
+};
+
+/** Optional Gold Fragment secret pickup inside a chamber (`vault.ts` / `simulation.ts`). */
+export type GoldFragmentDef = {
+  id?: string;
+  region?: number;
+  x: number;
+  y: number;
+  radius?: number;
+  /** Hangs on a rope from this anchor until an arrow or hot chain cuts it. */
+  hangFrom?: Point;
+  /** Rides a moving platform (`movers`) by its id. */
+  moverId?: string;
+  /** Carried on the back of a gilded tick mite (`mites`). */
+  carriedByMiteId?: string;
+  /** Hidden inside a breakable wall until shattered open. */
+  insideBreakableId?: string;
+  /** Hidden inside a wooden crate until crushed open by a crusher. */
+  insideCrateId?: string;
+};
+
+/** In-chamber Spirit Ink cache (25 ink by default), granted once on escape. */
+export type InkCacheDef = {
+  id: string;
+  x: number;
+  y: number;
+  amount: number;
+};
+
+/** Vault lock requirement (region Gold Fragments needed to enter). */
+export type VaultUnlockDef = {
+  region: number;
+  goldFragments: number;
 };
 
 /**
@@ -595,6 +630,12 @@ export type LevelDef = {
   magnetPrior?: MagnetPhaseDef[];
   /** Copper grounding rods (`magnetism.ts`). */
   groundRods?: GroundRodDef[];
+  /** Optional Gold Fragment secret pickup. */
+  goldFragment?: GoldFragmentDef;
+  /** Optional in-chamber Spirit Ink caches. */
+  inkCaches?: InkCacheDef[];
+  /** Vault region gold-fragment requirement (e.g. stages 29, 50). */
+  vaultUnlock?: VaultUnlockDef;
   /**
    * Echo Vault (jumping off an echo at the top of its own jump). Campaign
    * stages 1–58 and the dailies set it false: a rider can jump off a mount

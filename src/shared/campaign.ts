@@ -1,3 +1,4 @@
+import type { PlayerProfile } from './api';
 import { THE_LAST_ECHO } from './bosses';
 import type { LevelDef, PlatformDef } from './levels';
 import { block, ledge, spawnOn } from './chambers/build';
@@ -409,3 +410,41 @@ export const CAMPAIGN_CHAMBERS: LevelDef[] = [
   THE_LONG_WAY_ROUND,
   THE_LAST_ECHO_CHAMBER,
 ];
+
+/** Last stage number of each Atlas region, 1–7 (`unlock_progression.md`). */
+const REGION_LAST_STAGE = [16, 36, 58, 80, 102, 126, 150];
+
+/** Atlas region (1–7) of a campaign chamber, or null if it isn't one. */
+export const campaignRegionOf = (levelId: string): number | null => {
+  const idx = CAMPAIGN_CHAMBERS.findIndex((lvl) => lvl.id === levelId);
+  const level = CAMPAIGN_CHAMBERS[idx];
+  if (!level) return null;
+  if (level.goldFragment?.region) return level.goldFragment.region;
+  const stage = Number(/^Lv (\d+)/.exec(level.dayLabel)?.[1] ?? idx + 1);
+  const region = REGION_LAST_STAGE.findIndex((last) => stage <= last);
+  return region === -1 ? null : region + 1;
+};
+
+/** Gold Fragments (stored by chamber id) a player found in one region. */
+export const regionGoldCount = (
+  gold: readonly string[] | undefined,
+  region: number
+): number =>
+  (gold ?? []).filter((id) => campaignRegionOf(id) === region).length;
+
+/**
+ * Whether a Vault is open to a player: enough Gold Fragments from its own
+ * region (`unlock_progression.md` §3), or already cleared (players who beat
+ * it before vaults were sealed keep it).
+ */
+export const vaultOpenFor = (
+  level: Pick<LevelDef, 'id' | 'vaultUnlock'>,
+  profile: Pick<PlayerProfile, 'goldFragments' | 'starsByLevel'>
+): boolean => {
+  const req = level.vaultUnlock;
+  if (!req) return true;
+  if ((profile.starsByLevel[level.id] ?? 0) > 0) return true;
+  return (
+    regionGoldCount(profile.goldFragments, req.region) >= req.goldFragments
+  );
+};

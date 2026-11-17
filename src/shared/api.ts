@@ -86,6 +86,10 @@ export type PlayerProfile = {
   flairOptOut: boolean;
   /** Last flair text this app applied ('' if none). */
   flairText: string;
+  /** Gold fragment ids collected across chambers (unlocks Vaults). */
+  goldFragments?: string[];
+  /** In-chamber Spirit Ink cache ids collected (granted once each). */
+  collectedInkCaches?: string[];
 };
 
 export type LeaderboardEntry = {
@@ -201,6 +205,8 @@ export type SubmitRunResponse = {
   fragmentEarned: number;
   newlyUnlockedRelic: RelicId | null;
   newlyUnlockedSkin: SkinId | null;
+  goldFragmentEarned?: string | null;
+  inkCachesEarned?: string[];
   /** Server-verified stats from replaying the run (authoritative). */
   attempts: number;
   timeMs: number;
