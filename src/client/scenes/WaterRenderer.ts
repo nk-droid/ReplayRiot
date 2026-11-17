@@ -7,6 +7,7 @@ import {
   waterSurfaceY,
   type CurrentDef,
 } from '../../shared/water';
+import { isElectricWater, waterLive } from '../../shared/electricWater';
 
 type ViewRect = { x: number; y: number; width: number; height: number };
 
@@ -101,6 +102,7 @@ export class WaterRenderer {
       this.drawCurrents(g, w, surface, bed);
       this.drawBubbles(g, w, surface, bed, dtSec);
       this.drawSurface(g, w, surface);
+      if (isElectricWater(w)) drawCharge(g, sim, w, surface, bed, this.clock);
     }
     this.splashes(sim);
     this.drawDrops(g, dtSec);
@@ -295,3 +297,52 @@ export class WaterRenderer {
     this.wasIn.clear();
   }
 }
+
+/**
+ * Electric water (`electricWater.ts`): live, it glows and crackles cyan;
+ * cut, it goes dark and still. A pure function of the clock.
+ */
+const drawCharge = (
+  g: Phaser.GameObjects.Graphics,
+  sim: SimulationState,
+  w: WaterDef,
+  surface: number,
+  bed: number,
+  clock: number
+): void => {
+  const h = bed - surface;
+  if (!waterLive(sim, w)) {
+    g.fillStyle(0x040b14, 0.34);
+    g.fillRect(w.x, surface, w.width, h);
+    return;
+  }
+  g.fillStyle(0x5ff0ff, 0.1 + 0.05 * Math.sin(clock * 9));
+  g.fillRect(w.x, surface, w.width, h);
+  g.lineStyle(2.5, 0x8ff8ff, 0.8);
+  g.lineBetween(w.x, surface, w.x + w.width, surface);
+  // Forks of current that jump every 3 frames.
+  const frame = Math.floor(clock * 20);
+  const rnd = (k: number): number => {
+    const v = Math.sin(frame * 7.13 + w.x * 0.37 + k * 12.9898) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  g.lineStyle(1.5, 0xe8fdff, 0.9);
+  for (let i = 0; i < Math.max(2, Math.round(w.width / 110)); i += 1) {
+    if (rnd(i * 10) < 0.3) continue;
+    let x = w.x + rnd(i * 10 + 1) * w.width;
+    let y = surface + rnd(i * 10 + 2) * Math.min(h, 50);
+    for (let s = 0; s < 4; s += 1) {
+      const nx = Math.min(
+        w.x + w.width,
+        Math.max(w.x, x + (rnd(i * 10 + 3 + s) - 0.5) * 34)
+      );
+      const ny = Math.min(
+        bed,
+        Math.max(surface, y + (rnd(i * 10 + 7 + s) - 0.3) * 20)
+      );
+      g.lineBetween(x, y, nx, ny);
+      x = nx;
+      y = ny;
+    }
+  }
+};

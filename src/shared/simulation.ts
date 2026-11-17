@@ -190,6 +190,7 @@ import {
   type SwimInfo,
   type WaterLevel,
 } from './water';
+import { hasElectricWater, stepElectricWater } from './electricWater';
 import { counterweightsOnSwitch } from './pulleys';
 import {
   chainBridgePlatforms,
@@ -3699,7 +3700,7 @@ export const stepSimulation = (
 
   // Lethal water (time-sand): you die, clones shatter, the shade drowns.
   for (const w of level.water ?? []) {
-    if (!w.lethal) continue;
+    if (w.lethal !== 'timesand') continue;
     for (const g of state.ghosts) {
       if (g.alive && inWater(g, w)) {
         endClone(state, g, 'lost');
@@ -3715,6 +3716,14 @@ export const stepSimulation = (
       failRun(state, 'timesand', 'Swallowed by the undertime sea!');
       if (state.status !== 'running') return;
     }
+  }
+  // Live water kills, shatters echoes and fizzes enemies (`electricWater.ts`).
+  if (hasElectricWater(state)) {
+    stepElectricWater(state, {
+      failRun: (cause, reason) => failRun(state, cause, reason),
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+    });
+    if (state.status !== 'running') return;
   }
 
   stepLampsAndTargets(state);

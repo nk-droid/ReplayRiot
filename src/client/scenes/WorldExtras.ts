@@ -218,9 +218,17 @@ export class WorldExtras {
         break;
       case 'mite-destroyed': {
         // Dropped into spikes (`enemyChain.ts`): its brass shell bursts.
+        // In live water (`electricWater.ts`) it fizzes cyan.
         soundManager.playCloneShatter();
         const img = this.miteImgs.get(a ?? '');
-        if (img) this.burst(img.x, img.y - 8, 12, AMBER, 120);
+        const fizz = ev.endsWith(':water');
+        if (img) this.burst(img.x, img.y - 8, 12, fizz ? CYAN : AMBER, 120);
+        break;
+      }
+      case 'bat-destroyed': {
+        soundManager.playCloneShatter();
+        const bat = sim.bats.find((b) => b.id === a);
+        if (bat) this.burst(bat.x, bat.y, 14, CYAN, 130);
         break;
       }
       case 'bat-stunned':

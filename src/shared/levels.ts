@@ -511,7 +511,13 @@ export type WaterDef = {
   y: number;
   width: number;
   height: number;
-  lethal?: 'timesand';
+  /**
+   * Time-sand kills on touch. Electric water (`electricWater.ts`) swims
+   * like any water, but kills on touch while its `chargedBy` node is live.
+   */
+  lethal?: 'timesand' | 'electric';
+  /** Electric water: the arc node that charges it (always live without). */
+  chargedBy?: string;
   /** The surface follows a tide (`water.ts`); y is its high water. */
   tide?: TideDef;
   /** The surface at the start (default y, full). Sluices: their first level. */
@@ -786,6 +792,7 @@ export type MechanicId =
   | 'arc-node'
   | 'chain-socket'
   | 'conduction'
+  | 'electrified-water'
   | 'chain-swing'
   | 'iron-crate'
   | 'combined-strength'

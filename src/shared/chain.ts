@@ -14,7 +14,12 @@ import {
   miteOnSwitch,
 } from './mites';
 import type { ActorState, SimulationState } from './simulation';
-import { nodeBodyRadius, nodeHookPoint, shockEnemies } from './belfry';
+import {
+  arcNodeLive,
+  nodeBodyRadius,
+  nodeHookPoint,
+  shockEnemies,
+} from './belfry';
 import {
   ESCAPE_TICKS,
   SENTINEL_STOP_LENGTH,
@@ -226,6 +231,8 @@ export type ArcNodeDef = {
   y: number;
   /** Live only while this circuit is on. */
   switchId?: string;
+  /** Dead (cut) while any of these switches is held (`belfry.ts`). */
+  cutBySwitchIds?: string[];
   /** Its body kills within this of (x, y) (default 16; `belfry.ts`). */
   r?: number;
   /**
@@ -2282,6 +2289,8 @@ const stepCannons = (state: SimulationState, ctx: ChainContext): void => {
 const nodeLive = (state: SimulationState, id: string): boolean => {
   const n = (state.level.arcNodes ?? []).find((x) => x.id === id);
   if (!n) return false;
+  // A held cut plate kills it (stage 84, `belfry.ts`).
+  if (!arcNodeLive(state, id)) return false;
   return !n.switchId || Boolean(state.activeSwitches[n.switchId]);
 };
 

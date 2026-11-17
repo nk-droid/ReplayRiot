@@ -529,6 +529,14 @@ const CHAMBER_MECHANICS: Array<{
     icon: mechIcon('<path d="M1.5 8h11M9.5 4.5L13 8l-3.5 3.5"/>'),
     count: (l) => (l.currents ?? []).length,
   },
+  {
+    id: 'live-water',
+    label: 'Live water',
+    icon: mechIcon(
+      '<path d="M9 1.5L5 8h4l-2 5"/><path d="M1.5 13.5q2-1.5 4 0t4 0 5 0"/>'
+    ),
+    count: (l) => (l.water ?? []).filter((w) => w.lethal === 'electric').length,
+  },
 ];
 
 /** The clone power or hazard a chamber introduces (briefing card). */
@@ -768,6 +776,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   conduction: {
     title: 'Live chains',
     body: 'A live chain glows cyan. It never hurts you or your echoes, but any enemy touching it is stunned for as long as it touches, and 2 s after.',
+  },
+  'electrified-water': {
+    title: 'Live water',
+    body: 'Water crackling cyan is live: it kills you, shatters echoes and fizzes mites and bats. Hold the plate wired to its node and it goes dark: swim.',
   },
   'chain-swing': {
     title: 'Swinging',

@@ -87,6 +87,8 @@ export type BatState = {
   swoopTicks?: number;
   /** Shift accumulated when teleported through portal rings (`portals.ts`). */
   portalOffset?: Point;
+  /** Fizzed in live water (`electricWater.ts`): gone for the run. */
+  destroyed?: boolean;
 };
 
 /** Where a bat's flight puts it at a tick, and which way it's flying. */
@@ -247,7 +249,7 @@ export const stepBats = (
   const defs = level.bats ?? [];
   for (const b of bats) {
     const def = defs.find((d) => d.id === b.id);
-    if (!def) continue;
+    if (!def || b.destroyed) continue;
     // A swooping bat that's flying (or climbing back) sees someone in the
     // air in its zone: it flares its wings (still flying its way), then dives.
     if (def.swoop && (b.mode === 'fly' || b.mode === 'climb')) {

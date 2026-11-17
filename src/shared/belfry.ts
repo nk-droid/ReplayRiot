@@ -44,6 +44,19 @@ export const nodeHookPoint = (n: NodeShape): Point | null =>
 export const nodeBodyRadius = (n: NodeShape): number =>
   n.r ?? ARC_NODE_BODY_RADIUS;
 
+/**
+ * Whether an arc node is live: its `switchId` circuit (if any) is on, and
+ * none of its `cutBySwitchIds` is held (stage 84: a plate wired to a node
+ * cuts it). A pure function of this tick's switches; chains, sockets, the
+ * node's own body and electrified water (`electricWater.ts`) all read it.
+ */
+export const arcNodeLive = (state: SimulationState, id: string): boolean => {
+  const n = (state.level.arcNodes ?? []).find((x) => x.id === id);
+  if (!n) return false;
+  if (n.switchId && !state.activeSwitches[n.switchId]) return false;
+  return !(n.cutBySwitchIds ?? []).some((s) => state.activeSwitches[s]);
+};
+
 // ---------------------------------------------------------------------------
 // Powered lifts
 // ---------------------------------------------------------------------------
