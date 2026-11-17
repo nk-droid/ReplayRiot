@@ -485,6 +485,54 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Spring pads',
     body: 'Anything that stands on a spring pad is thrown straight up: you, echoes, crates. Steer in the air.',
   },
+  conveyor: {
+    title: 'Conveyor belts',
+    body: 'A belt carries whoever stands on it, and crates, until it runs out. Some run only while their plate is held, and run back when it lets go.',
+  },
+  crusher: {
+    title: 'Crushers',
+    body: 'A crusher glows, then slams: it kills you, shatters echoes and flattens wooden crates. A drop-hammer strikes once each time its lever flips.',
+  },
+  'chain-acquired': {
+    title: 'The Gaol Chain',
+    body: 'It reaches, it pulls, it holds. Tap the chain button (E) to throw the hook; hold it to reel in what you caught.',
+  },
+  'chain-hook': {
+    title: 'Throwing the hook',
+    body: 'The hook flies level, or 45° up if you hold Jump as you throw. It bites brass rings, lever balls and crates within 200 px, and clanks off stone.',
+  },
+  'chain-reel': {
+    title: 'Reeling in',
+    body: 'Hold the chain to reel: a crate slides to you along the chain. Tap to let go and it drops where it is.',
+  },
+  'chain-lever': {
+    title: 'Levers at range',
+    body: 'Reeling a lever pulls it toward you, so it flips a lever armed your way. Echoes reel their own chains.',
+  },
+  'chain-ring': {
+    title: 'Chain rings',
+    body: 'A brass ring doesn’t move. Any number of chains can hook the same ring.',
+  },
+  haul: {
+    title: 'Hauling',
+    body: 'Reel something that can’t move and it pulls you instead, across gaps and up to it.',
+  },
+  hang: {
+    title: 'Hanging',
+    body: 'Stop reeling and you hang where you are. Tap to let go. A hanging echo is solid: once it’s still, you can stand and jump on it.',
+  },
+  'chain-post': {
+    title: 'Chain posts',
+    body: 'An iron bollard you can tie a chain to. Throw from beside it, then tap again to tie off.',
+  },
+  'tie-off': {
+    title: 'Tie-off and untie',
+    body: 'A tied chain holds its length on its own: a belt slides under a tied crate. Anyone tapping at the knot unties it, and the chain goes home.',
+  },
+  'one-chain-per-actor': {
+    title: 'One chain each',
+    body: 'Your chain is spent while it’s tied. Every chain job that must hold at once needs its own body: you or an echo.',
+  },
   pendulum: {
     title: 'Pendulum blades',
     body: 'The blade cuts down you and your echoes. It swings through stone, but a statue in its arc stops it dead.',
@@ -954,6 +1002,8 @@ export class GameUI {
     const owner = chainOwner(sim, sim.player);
     const show =
       Boolean(sim.level.chain) &&
+      // Stage 37: the chain is the key; no button until it's picked up.
+      (!sim.level.chain?.fromKey || sim.keyCollected) &&
       owner !== null &&
       gameController.mode !== 'edit';
     this.chainBtnEl.classList.toggle('hidden', !show);

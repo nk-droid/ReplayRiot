@@ -921,7 +921,9 @@ export class Game extends Scene {
       this.keySprite = this.add
         .image(this.sim.level.key.x, this.sim.level.key.y, 'prop-key')
         .setDisplaySize(46, 46)
-        .setDepth(18);
+        .setDepth(18)
+        // A forged key (stage 37) appears only once it's cast.
+        .setVisible(!this.sim.level.key.forgedBy);
     }
 
     // 11. Boss (depth 8–9): on stage behind the platforms, never in the way
@@ -2126,6 +2128,9 @@ export class Game extends Scene {
       }
     }
 
+    if (this.keySprite && !this.sim.keyPosition && !this.sim.keyCollected) {
+      this.keySprite.setVisible(false);
+    }
     if (this.keySprite && this.sim.keyPosition) {
       if (!this.sim.keyCollected) {
         const bobY = Math.sin(this.sim.tick * 0.08) * 5;

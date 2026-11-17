@@ -133,6 +133,8 @@ export type KeyDef = {
   id: string;
   x: number;
   y: number;
+  /** Hidden until this crusher flattens this crate (`machines.ts`). */
+  forgedBy?: { crateId: string; crusherId: string };
 };
 
 /**
@@ -535,6 +537,18 @@ export type MechanicId =
   | 'crate-push'
   | 'pendulum'
   | 'spring-pad'
+  | 'conveyor'
+  | 'crusher'
+  | 'chain-acquired'
+  | 'chain-hook'
+  | 'chain-reel'
+  | 'chain-lever'
+  | 'chain-ring'
+  | 'haul'
+  | 'hang'
+  | 'chain-post'
+  | 'tie-off'
+  | 'one-chain-per-actor'
   | 'bow'
   | 'quiver-rack'
   | 'chime-bat'

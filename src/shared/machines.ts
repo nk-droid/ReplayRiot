@@ -37,7 +37,21 @@ export type ConveyorDef = {
   width: number;
   /** px/s, + carries east. */
   speed: number;
+  /** Runs at +speed while this circuit is on and -speed while it's off. */
+  switchId?: string;
+  /**
+   * A weigh belt: it slides under a crate that a chain holds (tied or
+   * held) instead of out-pulling the chain, so it never strains it.
+   */
+  slip?: boolean;
 };
+
+/** A belt's speed this tick (a switch-driven belt reverses while its circuit is off). */
+export const conveyorSpeed = (
+  cv: ConveyorDef,
+  activeSwitches: Record<string, boolean>
+): number =>
+  cv.switchId && !activeSwitches[cv.switchId] ? -cv.speed : cv.speed;
 
 export type CrusherDef = {
   id: string;
@@ -52,7 +66,16 @@ export type CrusherDef = {
   firstSlamTick: number;
   slamTicks?: number;
   telegraphTicks?: number;
+  /**
+   * A drop-hammer: instead of its cycle (`periodTicks` and `firstSlamTick`
+   * are ignored) it strikes once (telegraph, then slam) each time this
+   * lever or plate changes state; a change during a stroke queues one more.
+   */
+  triggerSwitchId?: string;
 };
+
+/** A triggered crusher's stroke: when its next slam starts (-1: none). */
+export type CrusherStroke = { last: boolean; slamAt: number; queued: boolean };
 
 const ACTOR_W = 28;
 const ACTOR_H = 38;
@@ -69,29 +92,56 @@ export const levelHasMachines = (level: LevelDef): boolean =>
     level.movers?.some((m) => m.carriesCrates)
   );
 
-/** Ticks into the crusher's cycle (negative before its first slam). */
-const crusherPhase = (def: CrusherDef, tick: number): number => {
+/** A drop-hammer with no stroke under way is this far from its next slam. */
+const IDLE_PHASE = -1e9;
+
+/**
+ * Ticks into the crusher's cycle (negative before its first slam). A
+ * drop-hammer (`triggerSwitchId`) counts from its current stroke's slam
+ * (`SimulationState.crusherStrokes`) and idles between strokes.
+ */
+const crusherPhase = (
+  def: CrusherDef,
+  tick: number,
+  stroke?: CrusherStroke
+): number => {
+  if (def.triggerSwitchId) {
+    return stroke && stroke.slamAt >= 0 ? tick - stroke.slamAt : IDLE_PHASE;
+  }
   if (tick < def.firstSlamTick) return tick - def.firstSlamTick;
   return (tick - def.firstSlamTick) % Math.max(1, def.periodTicks);
 };
 
 /** Whether a crusher is down (slamming) this tick, jams aside. */
-export const crusherSlamming = (def: CrusherDef, tick: number): boolean => {
-  const p = crusherPhase(def, tick);
+export const crusherSlamming = (
+  def: CrusherDef,
+  tick: number,
+  stroke?: CrusherStroke
+): boolean => {
+  const p = crusherPhase(def, tick, stroke);
   return p >= 0 && p < (def.slamTicks ?? CRUSHER_SLAM_TICKS);
 };
 
 /** Ticks until its next slam (0 while slamming). */
-export const crusherTicksToSlam = (def: CrusherDef, tick: number): number => {
-  const p = crusherPhase(def, tick);
+export const crusherTicksToSlam = (
+  def: CrusherDef,
+  tick: number,
+  stroke?: CrusherStroke
+): number => {
+  const p = crusherPhase(def, tick, stroke);
   if (p < 0) return -p;
   if (p < (def.slamTicks ?? CRUSHER_SLAM_TICKS)) return 0;
+  if (def.triggerSwitchId) return -IDLE_PHASE;
   return Math.max(1, def.periodTicks) - p;
 };
 
 /** Its glowing tell: the last `telegraphTicks` before a slam. */
-export const crusherTelegraph = (def: CrusherDef, tick: number): boolean => {
-  const left = crusherTicksToSlam(def, tick);
+export const crusherTelegraph = (
+  def: CrusherDef,
+  tick: number,
+  stroke?: CrusherStroke
+): boolean => {
+  const left = crusherTicksToSlam(def, tick, stroke);
   return left > 0 && left <= (def.telegraphTicks ?? CRUSHER_TELEGRAPH_TICKS);
 };
 
@@ -212,7 +262,7 @@ export const stepMachines = (
     }
   }
   for (const cv of level.conveyors ?? []) {
-    const step = cv.speed / 60;
+    const step = conveyorSpeed(cv, state.activeSwitches) / 60;
     if (step === 0) continue;
     for (const a of [state.player, ...state.ghosts]) {
       if (!a.alive || !a.onGround) continue;
@@ -248,7 +298,29 @@ export const stepCrushers = (
   ctx: CrusherContext
 ): void => {
   for (const def of state.level.crushers ?? []) {
-    const p = crusherPhase(def, state.tick);
+    let p = crusherPhase(def, state.tick);
+    if (def.triggerSwitchId) {
+      // A drop-hammer: one stroke per change of its lever or plate.
+      state.crusherStrokes ??= {};
+      const now = Boolean(state.activeSwitches[def.triggerSwitchId]);
+      const st = (state.crusherStrokes[def.id] ??= {
+        last: now,
+        slamAt: -1,
+        queued: false,
+      });
+      const slam = def.slamTicks ?? CRUSHER_SLAM_TICKS;
+      const tell = def.telegraphTicks ?? CRUSHER_TELEGRAPH_TICKS;
+      if (now !== st.last) {
+        st.last = now;
+        if (st.slamAt < 0) st.slamAt = state.tick + tell;
+        else st.queued = true;
+      }
+      if (st.slamAt >= 0 && state.tick >= st.slamAt + slam) {
+        st.slamAt = st.queued ? state.tick + tell : -1;
+        st.queued = false;
+      }
+      p = crusherPhase(def, state.tick, st);
+    }
     if (p < 0 || p >= (def.slamTicks ?? CRUSHER_SLAM_TICKS)) continue;
     const box = crusherBox(def);
     const jammer = (): boolean =>
@@ -284,6 +356,16 @@ export const stepCrushers = (
       c.vy = 0;
       c.hung = true;
       state.events.push(`crate-crushed:${c.id}:${def.id}`);
+      // A forge: the key (stage 37's Gaol Chain) appears where it's cast.
+      const key = state.level.key;
+      if (
+        key?.forgedBy?.crateId === c.id &&
+        key.forgedBy.crusherId === def.id &&
+        !state.keyPosition
+      ) {
+        state.keyPosition = { x: key.x, y: key.y };
+        state.events.push(`key-forged:${key.id}`);
+      }
     }
     const body = (a: ActorState): Box => ({
       x: a.x + 3,

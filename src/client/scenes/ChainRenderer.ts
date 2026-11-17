@@ -13,8 +13,10 @@ import {
 import type { LevelDef } from '../../shared/levels';
 import {
   CRUSHER_WIDTH,
+  conveyorSpeed,
   crusherSlamming,
   crusherTelegraph,
+  type ConveyorDef,
 } from '../../shared/machines';
 import type { SimulationState } from '../../shared/simulation';
 import { soundManager } from '../audio/SoundManager';
@@ -116,7 +118,7 @@ export class ChainRenderer {
   private sparks: Spark[] = [];
   private labels: Phaser.GameObjects.Text[] = [];
   private beltTiles: Phaser.GameObjects.Image[] = [];
-  private beltOf: Array<{ speed: number }> = [];
+  private beltOf: ConveyorDef[] = [];
   private crusherImgs = new Map<string, Phaser.GameObjects.Image>();
   /** Each chain's angle last frame (a break burst lies along it). */
   private angles = new Map<number, number>();
@@ -491,7 +493,8 @@ export class ChainRenderer {
       const cv = this.beltOf[i];
       if (!cv) continue;
       img.setFrame(CELL[key].frame);
-      img.setFlipX(cv.speed < 0);
+      // A switch-driven belt runs back while its circuit is off.
+      img.setFlipX(conveyorSpeed(cv, sim.activeSwitches) < 0);
     }
   }
 
@@ -503,9 +506,11 @@ export class ChainRenderer {
     for (const def of this.level.crushers ?? []) {
       const img = this.crusherImgs.get(def.id);
       const w = def.width ?? CRUSHER_WIDTH;
+      // A drop-hammer reads its current stroke (it has no cycle).
+      const stroke = sim.crusherStrokes?.[def.id];
       const down =
-        crusherSlamming(def, sim.tick) && !sim.jammedCrushers?.[def.id];
-      const glow = crusherTelegraph(def, sim.tick);
+        crusherSlamming(def, sim.tick, stroke) && !sim.jammedCrushers?.[def.id];
+      const glow = crusherTelegraph(def, sim.tick, stroke);
       const bottom = down ? def.bottomY : def.topY;
       const key: CellKey = down
         ? 'crusher-slam'
@@ -574,6 +579,8 @@ export class ChainRenderer {
     const tier = this.level.chain?.tier;
     const p = sim.player;
     if (!tier || !p.alive) return;
+    // Stage 37: no chain until it's forged and picked up.
+    if (this.level.chain?.fromKey && !sim.keyCollected) return;
     const reach = CHAIN_TIER_LENGTH[tier] + 40;
     const hx = p.x + 14;
     const hy = p.y + 19;

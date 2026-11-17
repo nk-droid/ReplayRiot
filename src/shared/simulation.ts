@@ -84,7 +84,11 @@ import {
   stepChains,
   type ChainWorldState,
 } from './chain';
-import { stepCrushers, stepMachines } from './machines';
+import {
+  stepCrushers,
+  stepMachines,
+  type CrusherStroke,
+} from './machines';
 import {
   createPendulumStates,
   stepPendulums,
@@ -480,6 +484,8 @@ export type SimulationState = {
   chain: ChainWorldState | null;
   /** Crushers whose current slam is jammed (`machines.ts`). */
   jammedCrushers?: Record<string, boolean>;
+  /** Drop-hammers' pending strokes (`machines.ts`). */
+  crusherStrokes?: Record<string, CrusherStroke>;
   /** Pendulum blades: angle, and the stopper holding each (`pendulums.ts`). */
   pendulums: PendulumState[];
   /** Quiver racks' pegs, once someone has used one (`racks.ts`). */
@@ -787,7 +793,10 @@ export const createInitialSimulation = (
     crates,
     sentinels,
     keyCollected: false,
-    keyPosition: level.key ? { x: level.key.x, y: level.key.y } : null,
+    keyPosition:
+      level.key && !level.key.forgedBy
+        ? { x: level.key.x, y: level.key.y }
+        : null,
     exitUnlocked: false,
     events: [],
   };

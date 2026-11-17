@@ -26,6 +26,7 @@ import {
 } from '../shared/chain';
 import type { LevelDef, MoverDef } from '../shared/levels';
 import { moverCenter } from '../shared/fields';
+import { crusherTelegraph } from '../shared/machines';
 import { solveLevelWithScript } from '../shared/presets';
 import {
   buildGhostRunFromState,
@@ -1017,5 +1018,176 @@ void describe('Foundry machines · carts, belts and crushers (daily 020)', () =>
     );
     assert.equal(chainOf(cut), undefined);
     assert.equal(chainOwner(cut, cut.player)?.status, 'broken');
+  });
+});
+
+void describe('Foundry hooks · switch belts, weigh belts, drop-hammers, the forged chain (stages 37 and 40)', () => {
+  void it('a switch-driven belt runs forward while its plate is held and back while it isn’t', () => {
+    const level = lab({
+      switches: [
+        {
+          id: 'p',
+          x: 80,
+          y: 500,
+          width: 70,
+          color: 'amber',
+          label: 'P',
+          wirePoints: [],
+        },
+      ],
+      conveyors: [
+        { id: 'cv', x: 300, y: 500, width: 400, speed: 60, switchId: 'p' },
+      ],
+      crates: [{ id: 'k', x: 450, y: 460, size: 40 }],
+    });
+    // You spawn on the plate: the belt carries the crate east at 1 px a tick.
+    const sim = play(level, [[INPUT_NONE, 41]]);
+    assert.ok(
+      Math.abs(crate(sim, 'k').x - 490) < 1.5,
+      `east ${crate(sim, 'k').x}`
+    );
+    // Walk off it (stop short of the belt): the belt runs back west.
+    run(sim, [[INPUT_RIGHT, 20]]);
+    const x0 = crate(sim, 'k').x;
+    run(sim, [[INPUT_NONE, 40]]);
+    assert.ok(
+      Math.abs(crate(sim, 'k').x - (x0 - 40)) < 1.5,
+      `west ${crate(sim, 'k').x}`
+    );
+  });
+
+  void it('a weigh belt slides under a tied crate: the chain never strains (other belts still snap it)', () => {
+    const tied = (slip: boolean) =>
+      lab({
+        conveyors: [{ id: 'cv', x: 200, y: 500, width: 400, speed: 60, slip }],
+        crates: [{ id: 'k', x: 240, y: 460, size: 40 }],
+        posts: [{ id: 'p', x: 114, y: 500 }],
+      });
+    let red = 0;
+    const events: string[] = [];
+    const sim = play(
+      tied(true),
+      [...THROW, ...TAP, [INPUT_NONE, 300]],
+      [],
+      (s) => {
+        if (chainOf(s)?.tension === 'over') red += 1;
+        events.push(...s.events);
+      }
+    );
+    assert.equal(red, 0, 'never red');
+    assert.equal(chainOf(sim)?.phase, 'tied');
+    assert.ok(crate(sim, 'k').x < 262, `held at L: ${crate(sim, 'k').x}`);
+    assert.ok(!events.some((e) => e.startsWith('chain-break:')));
+    // Daily 020's belts (no slip) still out-pull a tied chain.
+    const snapped: string[] = [];
+    play(tied(false), [...THROW, ...TAP, [INPUT_NONE, 120]], [], (s) =>
+      snapped.push(...s.events)
+    );
+    assert.ok(
+      snapped.some(
+        (e) => e.startsWith('chain-break:') && e.endsWith(':tension')
+      )
+    );
+  });
+
+  void it('a drop-hammer strikes once per lever change (telegraph, then slam); a change mid-stroke queues one more', () => {
+    const hammer = {
+      id: 'h',
+      x: 600,
+      width: 80,
+      topY: 300,
+      bottomY: 500,
+      periodTicks: 240,
+      firstSlamTick: 0,
+      triggerSwitchId: 'lv',
+    };
+    const level = lab({
+      levers: [{ id: 'lv', x: 300, y: 500, state: 'right' }],
+      crushers: [hammer],
+      crates: [
+        { id: 'a', x: 620, y: 460, size: 40 },
+        { id: 'b', x: 760, y: 460, size: 40 },
+      ],
+    });
+    const slams: number[] = [];
+    let glowed = false;
+    const onTick = (s: SimulationState) => {
+      for (const e of s.events) if (e === 'crusher-slam:h') slams.push(s.tick);
+      if (crusherTelegraph(hammer, s.tick, s.crusherStrokes?.h)) glowed = true;
+    };
+    // Idle: its cycle is ignored.
+    const sim = play(level, [[INPUT_NONE, 300]], [], onTick);
+    assert.deepEqual(slams, []);
+    assert.equal(glowed, false);
+    // Walk east through the lever: one stroke, 30 ticks of glow first.
+    run(
+      sim,
+      [
+        [INPUT_RIGHT, 60],
+        [INPUT_NONE, 40],
+      ],
+      onTick
+    );
+    assert.equal(slams.length, 1);
+    assert.ok(glowed, 'it glowed first');
+    assert.ok(crate(sim, 'a').y > 540, 'flattened in its column');
+    assert.equal(crate(sim, 'b').y, 460, 'outside it, untouched');
+    // Back west through it and east again within one stroke: two more.
+    run(
+      sim,
+      [
+        [INPUT_LEFT, 40],
+        [INPUT_RIGHT, 50],
+        [INPUT_NONE, 150],
+      ],
+      onTick
+    );
+    assert.equal(slams.length, 3);
+    assert.ok(slams[2]! - slams[1]! >= 60, 'the queued one waits its turn');
+  });
+
+  void it('a forged key appears when its crusher flattens its crate; a fromKey chain works only once it’s held', () => {
+    const level = lab({
+      chain: { tier: 1, fromKey: true },
+      crates: [{ id: 'c', x: 200, y: 460, size: 40 }],
+      crushers: [
+        {
+          id: 'h',
+          x: 190,
+          width: 60,
+          topY: 400,
+          bottomY: 500,
+          periodTicks: 2000,
+          firstSlamTick: 20,
+        },
+      ],
+      key: {
+        id: 'gaol-chain',
+        x: 300,
+        y: 480,
+        forgedBy: { crateId: 'c', crusherId: 'h' },
+      },
+    });
+    const events: string[] = [];
+    const sim = play(level, [...THROW, [INPUT_NONE, 40]], [], (s) =>
+      events.push(...s.events)
+    );
+    assert.ok(
+      !events.some((e) => e.startsWith('chain-fired:-1:')),
+      'no chain before the key'
+    );
+    assert.ok(events.includes('key-forged:gaol-chain'));
+    assert.deepEqual(sim.keyPosition, { x: 300, y: 480 });
+    run(sim, [[INPUT_RIGHT, 50]], (s) => events.push(...s.events));
+    assert.ok(sim.keyCollected);
+    run(sim, THROW, (s) => events.push(...s.events));
+    assert.ok(
+      events.some((e) => e.startsWith('chain-fired:-1:')),
+      'the chain works once held'
+    );
+    // Without its forge the key never appears.
+    const unforged = play(lab({ ...level, crushers: [] }), [[INPUT_RIGHT, 80]]);
+    assert.equal(unforged.keyPosition, null);
+    assert.equal(unforged.keyCollected, false);
   });
 });

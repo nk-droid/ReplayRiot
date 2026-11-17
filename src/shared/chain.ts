@@ -110,6 +110,8 @@ export type ChainKitDef = {
   tempered?: boolean;
   /** Daily Rift rule: a held chain always draws its length arc. */
   showArc?: boolean;
+  /** Stage 37: the chain is the chamber's key; it works once picked up. */
+  fromKey?: boolean;
 };
 
 /** A brass chain ring: Fixed hook point and tie point. */
@@ -1041,6 +1043,7 @@ export const chainStepActor = (
 ): boolean => {
   const w = state.chain;
   if (!w?.kit.armed) return false;
+  if (state.level.chain?.fromKey && !state.keyCollected) return false;
   const o = w.owners[slotOf(actor)];
   if (!o || !actor.alive) return false;
   o.steppedTick = state.tick;
@@ -1666,6 +1669,7 @@ const crateOnMovingSupport = (state: SimulationState, id: string): boolean => {
   const onBelt = (state.level.conveyors ?? []).some(
     (cv) =>
       cv.speed !== 0 &&
+      !cv.slip &&
       Math.abs(bottom - cv.y) <= 1 &&
       crate.x + crate.size > cv.x &&
       crate.x < cv.x + cv.width
