@@ -511,6 +511,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Crushers',
     body: 'A crusher glows, then slams: it kills you, shatters echoes and flattens wooden crates. A drop-hammer strikes once each time its lever flips.',
   },
+  'crusher-jam': {
+    title: 'Jamming a crusher',
+    body: 'A statue, or an iron or stone crate, under a crusher’s head stops its slam for as long as it stays there. A slam cuts every chain under the head.',
+  },
   'chain-acquired': {
     title: 'The Gaol Chain',
     body: 'It reaches, it pulls, it holds. Tap the chain button (E) to throw the hook; hold it to reel in what you caught.',

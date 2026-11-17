@@ -10,6 +10,7 @@ import {
 import { LATCHED_TICKS, type SimulationState } from '../../shared/simulation';
 import { RACK_PEGS, rackPegs } from '../../shared/racks';
 import { pathUpTo } from '../../shared/switchMovers';
+import { beaconReady, keyRope } from '../../shared/vault';
 import { bossFrameMeta } from '../assets/AssetGenerator';
 import { soundManager } from '../audio/SoundManager';
 
@@ -436,6 +437,17 @@ export class WorldExtras {
         g.lineBetween(rope[k - 1]!.x, rope[k - 1]!.y, rope[k]!.x, rope[k]!.y);
       }
     }
+    // A hanging chrono-key's rope (`vault.ts`), with its ceiling hook.
+    const hook = this.level.key?.hangFrom;
+    if (hook) {
+      g.fillStyle(0x4a3f63, 1);
+      g.fillRect(hook.x - 6, hook.y, 12, 6);
+      const rope = keyRope(sim);
+      if (rope) {
+        g.lineStyle(2, 0xc9a66b, 1);
+        g.lineBetween(rope[0].x, rope[0].y, rope[1].x, rope[1].y);
+      }
+    }
   }
 
   private drawLifts(
@@ -480,7 +492,10 @@ export class WorldExtras {
       if (!seg.beacon) return;
       const { x, y } = seg.beacon;
       // Committed (behind you) cyan, this segment's goal amber, ahead grey.
-      const color = i < sim.segment ? CYAN : i === sim.segment ? AMBER : GREY;
+      // A beacon whose plates or key aren't ready yet stays grey (`vault.ts`).
+      const ready = i !== sim.segment || beaconReady(sim);
+      const color =
+        i < sim.segment ? CYAN : i === sim.segment && ready ? AMBER : GREY;
       const pulse = 0.5 + 0.5 * Math.sin(this.clock * 3 + i);
       g.fillStyle(0x1d1830, 1);
       g.fillRect(x - 12, y - 8, 24, 8);

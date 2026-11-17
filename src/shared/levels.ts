@@ -64,8 +64,9 @@ export type SwitchDef = {
    * Which enemies weigh it (`enemyChain.ts`). Default: any tick mite on it,
    * and a sentinel asleep or tethered on it. 'restrained': only a stunned or
    * tethered enemy (a patrolling mite just walks over it). 'none': no enemy.
+   * 'fed': only a sentinel dozing after it ate an echo (`vault.ts`).
    */
-  enemyWeight?: 'restrained' | 'none';
+  enemyWeight?: 'restrained' | 'none' | 'fed';
   /**
    * A bellows pedal (`fire.ts` braziers): only a body standing on it works
    * it (you, echoes, statues, enemies), not one jumping past. Crates,
@@ -155,6 +156,8 @@ export type KeyDef = {
   y: number;
   /** Hidden until this crusher flattens this crate (`machines.ts`). */
   forgedBy?: { crateId: string; crusherId: string };
+  /** Hangs on a rope from this anchor until an arrow cuts it (`vault.ts`). */
+  hangFrom?: Point;
 };
 
 /**
@@ -413,6 +416,11 @@ export type SegmentDef = {
    * one the segment ends the chamber's own way (the exit, or a boss).
    */
   beacon?: Point;
+  /**
+   * The beacon lights only while these plates are held (and the key is
+   * taken); its segment can't end at the exit door (`vault.ts`).
+   */
+  requires?: { switchIds?: string[]; key?: boolean };
 };
 
 /** Arrows each actor (you and every clone) spawns with. */
@@ -433,6 +441,8 @@ export type ExitDoorDef = {
   height: number;
   requiredSwitchIds: string[];
   requiresKey: boolean;
+  /** Sentinels that must be neutralized (dozing / tossed into pit) before exit opens. */
+  requiredSentinelGoneIds?: string[];
 };
 
 export type LevelDef = {
@@ -576,6 +586,7 @@ export type MechanicId =
   | 'spring-pad'
   | 'conveyor'
   | 'crusher'
+  | 'crusher-jam'
   | 'chain-acquired'
   | 'chain-hook'
   | 'chain-reel'

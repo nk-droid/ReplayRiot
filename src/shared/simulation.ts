@@ -125,12 +125,7 @@ import {
   type FireState,
 } from './fire';
 import { stepPoweredMovers } from './belfry';
-import {
-  createGlassStates,
-  glassSolid,
-  stepGlass,
-  type GlassState,
-} from './glass';
+import { createGlassStates, glassSolid, type GlassState } from './glass';
 import {
   BAT_HIT_RADIUS,
   batHittable,
@@ -143,6 +138,14 @@ import {
 } from './bats';
 import { stepRacks, type RackPegs } from './racks';
 import { stepTimers, timerShotHit, type TimerState } from './timers';
+import {
+  beaconReady,
+  cutKeyRope,
+  exitLive,
+  fedLoad,
+  stepKeyFall,
+  stepVaultGlass,
+} from './vault';
 import {
   createLeverStates,
   createLiftStates,
@@ -412,6 +415,10 @@ export type SentinelState = {
   /** When it last woke, and how many arrow stuns chained on that wake. */
   wokeAt: number;
   stunChain: number;
+  /** Asleep after a meal, not an arrow (`'fed'` plates, `vault.ts`). */
+  dozing?: boolean;
+  /** Dropped through a broken pane: it keeps to the floor it landed on. */
+  throughGlass?: boolean;
   /** Once a chain has hooked it: leashes, dragged, falling, gone (`enemyChain.ts`). */
   chained?: SentinelChainState;
 };
@@ -567,6 +574,8 @@ export type SimulationState = {
   sentinels: SentinelState[];
   keyCollected: boolean;
   keyPosition: { x: number; y: number } | null;
+  /** A hanging key whose rope was cut: falling, then landed (`vault.ts`). */
+  keyFall?: { vy: number; landed: boolean };
   exitUnlocked: boolean;
   events: string[];
 };
@@ -1862,6 +1871,8 @@ const stepShots = (
       }
       // ...and through a counterweight's lashing (`chain.ts`).
       if (state.chain) chainShotCuts(state, x, y);
+      // ...and through a hanging key's or gold fragment's rope (`vault.ts`).
+      cutKeyRope(state, x, y);
       const bell = (level.bells ?? []).find((b) => {
         const dx = x - b.x;
         const dy = y - b.y;
@@ -2716,8 +2727,9 @@ export const stepSimulation = (
   }
 
   stepCrumbles(state);
-  // Cracking glass counts its weight, cracks, breaks and regrows.
-  stepGlass(state);
+  // Cracking glass counts its weight, cracks, breaks and regrows; a fed
+  // sentinel weighs it and drops through (`vault.ts`).
+  stepVaultGlass(state);
 
   // Evaluate switches: a plate switches on once enough bodies weigh it down.
   const bodies = [state.player, ...state.ghosts];
@@ -2734,7 +2746,8 @@ export const stepSimulation = (
       if (!sw.bellows && crateOnSwitch(crate, sw)) load += 1;
     }
     // A sleeping or tethered sentinel, a tick mite (`enemyChain.ts`).
-    load += enemyLoad(state, sw);
+    load +=
+      sw.enemyWeight === 'fed' ? fedLoad(state, sw) : enemyLoad(state, sw);
     // A counterweight pulled down onto a plate weighs it (`pulleys.ts`).
     if (!sw.bellows) load += counterweightsOnSwitch(state, sw);
     const nowActive = load >= switchWeight(sw);
@@ -2933,6 +2946,7 @@ export const stepSimulation = (
       if (sen.stunTicks === 0) {
         sen.vx = -sen.speed;
         sen.wokeAt = state.tick;
+        sen.dozing = false;
         state.events.push(`sentinel-woke:${sen.id}`);
       }
       continue;
@@ -2964,6 +2978,7 @@ export const stepSimulation = (
         if (d < sen.radius + 12) {
           endClone(state, ghost, 'devoured');
           sen.stunTicks = SENTINEL_STUN_TICKS;
+          sen.dozing = true;
           sen.vx = 0;
           sen.alerted = false;
           sen.distractedByGhost = false;
@@ -3210,6 +3225,8 @@ export const stepSimulation = (
     }
   }
 
+  // A cut key or gold fragment drops to the floor (`vault.ts`).
+  if (state.keyFall) stepKeyFall(state, solidPlatforms, levelHeight(level));
   // Check Key collection (player or ghost can grab it)
   if (level.key && !state.keyCollected && state.keyPosition) {
     for (const actor of bodies) {
@@ -3245,7 +3262,8 @@ export const stepSimulation = (
     (!state.orrery || orreryExitOpen(state.orrery)) &&
     (!state.stoneheart || stoneheartExitOpen(state.stoneheart)) &&
     (!state.shacklejaw || shacklejawExitOpen(state.shacklejaw)) &&
-    (!state.gaoler || gaolerExitOpen(state.gaoler));
+    (!state.gaoler || gaolerExitOpen(state.gaoler)) &&
+    exitLive(state);
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');
   }
@@ -3265,7 +3283,12 @@ export const stepSimulation = (
 
   // Beacon stages: reaching this segment's beacon commits it.
   const beacon = level.segments?.[state.segment]?.beacon;
-  if (beacon && state.status === 'running' && state.player.alive) {
+  if (
+    beacon &&
+    state.status === 'running' &&
+    state.player.alive &&
+    beaconReady(state)
+  ) {
     const pCenterX = state.player.x + ACTOR_WIDTH / 2;
     const pBottom = state.player.y + ACTOR_HEIGHT;
     if (
