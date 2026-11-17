@@ -5,6 +5,7 @@ import type { WraithPhaseDef } from './wraith';
 import type { OrreryPhaseDef } from './orrery';
 import type { StoneheartPhaseDef } from './stoneheart';
 import type { ShacklejawPhaseDef } from './shacklejaw';
+import type { GaolerPhaseDef } from './gaoler';
 import type { ConveyorDef, CrusherDef } from './machines';
 import type { PendulumDef } from './pendulums';
 import type { RackDef } from './racks';
@@ -515,6 +516,8 @@ export type LevelDef = {
   stoneheart?: StoneheartPhaseDef[];
   /** Stage 41: Shacklejaw's phases, one per segment (`shacklejaw.ts`). */
   shacklejaw?: ShacklejawPhaseDef[];
+  /** Stage 44: the Ironchain Gaoler's phases, one per segment (`gaoler.ts`). */
+  gaoler?: GaolerPhaseDef[];
   /**
    * Echo Vault (jumping off an echo at the top of its own jump). Campaign
    * stages 1–58 and the dailies set it false: a rider can jump off a mount

@@ -69,6 +69,13 @@ import {
   type ShacklejawState,
 } from './shacklejaw';
 import {
+  createGaolerState,
+  gaolerExitOpen,
+  gaolerPhaseLevel,
+  stepGaoler,
+  type GaolerState,
+} from './gaoler';
+import {
   MITE_HEIGHT,
   MITE_HURT_HEIGHT,
   MITE_WIDTH,
@@ -269,6 +276,7 @@ export type FailCause =
   | 'crusher'
   | 'knight'
   | 'shacklejaw'
+  | 'gaoler'
   | 'blast';
 
 /**
@@ -497,6 +505,8 @@ export type SimulationState = {
   stoneheart?: StoneheartState | null;
   /** Stage 41: Shacklejaw, its charges, tethers and latch (`shacklejaw.ts`). */
   shacklejaw?: ShacklejawState | null;
+  /** Stage 44: the Ironchain Gaoler, his flails, shears and keyhole (`gaoler.ts`). */
+  gaoler?: GaolerState | null;
   /** Boss shackle points the chain can hook this tick (`chain.ts`). */
   shackles?: ShacklePoint[];
   /** Drifting rift wakes, by id. */
@@ -627,6 +637,8 @@ export const createInitialSimulation = (
   level = stoneheartPhaseLevel(level, segment);
   // Stage 41: and Shacklejaw's.
   level = shacklejawPhaseLevel(level, segment);
+  // Stage 44: and the Ironchain Gaoler's.
+  level = gaolerPhaseLevel(level, segment);
   const spawn = segmentSpawn(level, segment);
   const player = makeActor(
     {
@@ -803,6 +815,7 @@ export const createInitialSimulation = (
     orrery: createOrreryState(level, segment),
     stoneheart: createStoneheartState(level, segment),
     shacklejaw: createShacklejawState(level, segment),
+    gaoler: createGaolerState(level, segment),
     rifts: createRiftStates(level),
     lifts: createLiftStates(level),
     levers,
@@ -3158,6 +3171,22 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 44: the Ironchain Gaoler's flails, shears and keyhole.
+  if (state.gaoler) {
+    stepGaoler(state, {
+      actorWidth: ACTOR_WIDTH,
+      actorHeight: ACTOR_HEIGHT,
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+    });
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // Check Key collection (player or ghost can grab it)
   if (level.key && !state.keyCollected && state.keyPosition) {
     for (const actor of bodies) {
@@ -3192,7 +3221,8 @@ export const stepSimulation = (
     (!state.wraith || wraithExitOpen(state.wraith)) &&
     (!state.orrery || orreryExitOpen(state.orrery)) &&
     (!state.stoneheart || stoneheartExitOpen(state.stoneheart)) &&
-    (!state.shacklejaw || shacklejawExitOpen(state.shacklejaw));
+    (!state.shacklejaw || shacklejawExitOpen(state.shacklejaw)) &&
+    (!state.gaoler || gaolerExitOpen(state.gaoler));
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');
   }

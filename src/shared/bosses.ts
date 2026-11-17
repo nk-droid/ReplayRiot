@@ -16,7 +16,54 @@ export type BossPower =
   /** Stage 36: the Stoneheart Knight (`stoneheart.ts`). */
   | StoneSentinelPower
   /** Stage 41: Shacklejaw (`shacklejaw.ts`). */
-  | HoundPower;
+  | HoundPower
+  /** Stage 44: the Ironchain Gaoler (`gaoler.ts`). */
+  | GaolerPower;
+
+/**
+ * Stage 44: a jailer who throws two flails at the nearest actor and whose
+ * padlock head opens only while both his weapons are tied down
+ * (`gaoler.ts`). P3 trades a flail for shears that cut chains.
+ */
+export type GaolerPower = {
+  kind: 'gaoler';
+  /** His hitbox: lethal to touch; arrows snap on it, hooks clank off it. */
+  bodyW: number;
+  bodyH: number;
+  /** The keyhole: this far above his feet, on his centre line. */
+  keyhole: { up: number; radius: number };
+  flail: {
+    telegraph: number;
+    /** It lands at the target's distance, clamped to this range. */
+    reachMin: number;
+    reachMax: number;
+    embedTicks: number;
+    reelTicks: number;
+    /** A sweep kills along the floor up to this high; a slam on its marker. */
+    bandH: number;
+    slamHalf: number;
+    slamH: number;
+    ballR: number;
+    /** Its shackle ring sits this high above the floor. */
+    ringUp: number;
+    /** A sweep stops this far short of a ball already in its path. */
+    stackPx: number;
+  };
+  /** A tied flail (or gauntlet) is ripped free this long after the tie. */
+  tetherTicks: number;
+  /** The tied chain shows red for its last this-many ticks. */
+  strainShowTicks: number;
+  shears: {
+    reachPx: number;
+    telegraph: number;
+    walkPxPerTick: number;
+    /** The gauntlet ring on his reaching hand, ahead of and above his feet. */
+    ahead: number;
+    up: number;
+    recoverTicks: number;
+  };
+  staggerTicks: number;
+};
 
 /**
  * Stage 41: a clockwork hound that charges whoever is nearest and never
@@ -346,6 +393,53 @@ export const SHACKLEJAW: BossDef & { power: HoundPower } = {
     crusherAware: true,
   },
   sheetUrl: 'assets/bosses/shacklejaw.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
+};
+
+/**
+ * The Ironchain Gaoler (stage 44): a jailer in black iron with a padlock
+ * for a head and two spiked flails. Standard 16-frame sheet, drawn facing
+ * the camera; `GaolerStage` picks its frames. Its 512 px cells hold a
+ * 448 px figure, so he stands 220 world px tall (≤ 0.5×) and his keyhole
+ * sits 170 px above his feet.
+ */
+export const IRONCHAIN_GAOLER: BossDef & { power: GaolerPower } = {
+  id: 'ironchain-gaoler',
+  name: 'The Ironchain Gaoler',
+  epithet: 'Master of the Cell-Forge',
+  powerText:
+    'His flails land short of whoever is nearest. Tie down both his weapons and his keyhole opens, but only to an archer whose chain isn’t on him.',
+  power: {
+    kind: 'gaoler',
+    bodyW: 120,
+    bodyH: 215,
+    keyhole: { up: 170, radius: 16 },
+    flail: {
+      telegraph: 48,
+      reachMin: 120,
+      reachMax: 240,
+      embedTicks: 90,
+      reelTicks: 30,
+      bandH: 80,
+      slamHalf: 20,
+      slamH: 120,
+      ballR: 14,
+      ringUp: 20,
+      stackPx: 40,
+    },
+    tetherTicks: 180,
+    strainShowTicks: 50,
+    shears: {
+      reachPx: 160,
+      telegraph: 36,
+      walkPxPerTick: 1,
+      ahead: 110,
+      up: 150,
+      recoverTicks: 30,
+    },
+    staggerTicks: 120,
+  },
+  sheetUrl: 'assets/bosses/ironchain-gaoler.jpg',
   sheetGrid: { cols: 4, rows: 4 },
 };
 
