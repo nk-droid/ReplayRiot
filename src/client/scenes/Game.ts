@@ -409,6 +409,8 @@ export class Game extends Scene {
   private panelSprites: Phaser.GameObjects.Image[] = [];
   private gargoyleSprites = new Map<string, Phaser.GameObjects.Image>();
   private arrowSprites = new Map<number, Phaser.GameObjects.Image>();
+  /** Your and your echoes' bow arrows in flight, by shot id. */
+  private shotSprites = new Map<number, Phaser.GameObjects.Image>();
   private stuckArrowSprites = new Map<number, Phaser.GameObjects.Image>();
   /** Loose bow arrows lying where they fell (pickups), by id. */
   private pickupSprites = new Map<number, Phaser.GameObjects.Image>();
@@ -723,6 +725,7 @@ export class Game extends Scene {
     const spriteMaps: Array<Map<unknown, Phaser.GameObjects.Image>> = [
       this.gargoyleSprites,
       this.arrowSprites,
+      this.shotSprites,
       this.stuckArrowSprites,
       this.drawbridgeSprites,
       this.pickupSprites,
@@ -2714,6 +2717,42 @@ export class Game extends Scene {
       if (liveArrows.has(id)) continue;
       img.destroy();
       this.arrowSprites.delete(id);
+    }
+
+    // Your and your echoes' bow arrows in flight ((x, y) is the tip). Boss
+    // arenas that draw their own shots skip this, and Resonance Arrows are
+    // drawn by ResonanceRenderer.
+    const lvl = this.sim.level;
+    const bossDrawsShots = Boolean(
+      lvl.wraith?.length || lvl.magnetPrior?.length || lvl.lastEcho
+    );
+    const liveShots = new Set<number>();
+    if (!bossDrawsShots) {
+      for (const shot of this.sim.shots) {
+        if (shot.kind === 'resonance') continue;
+        liveShots.add(shot.id);
+        let img = this.shotSprites.get(shot.id) ?? null;
+        if (!img) {
+          img = this.addArt(
+            'art-arrow',
+            shot.x,
+            shot.y,
+            { width: ARROW_SPRITE_WIDTH },
+            17
+          );
+          if (img) this.shotSprites.set(shot.id, img);
+        }
+        img
+          ?.setFlipX(false)
+          .setOrigin(1, 0.5)
+          .setRotation(Math.atan2(shot.vy, shot.vx))
+          .setPosition(shot.x, shot.y);
+      }
+    }
+    for (const [id, img] of this.shotSprites) {
+      if (liveShots.has(id)) continue;
+      img.destroy();
+      this.shotSprites.delete(id);
     }
 
     // Stuck arrows: one-way steps out of the panel face, blinking before
