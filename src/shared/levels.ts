@@ -24,6 +24,7 @@ import type { PortalDef } from './portals';
 import type { MoteDef } from './motes';
 import type { HoundDef } from './hounds';
 import type { ResonanceShrineDef } from './resonance';
+import type { PlatformMaterial } from './anchorArrow';
 import type { GateDef, PulleyDef } from './pulleys';
 import type { ChainBridgeDef } from './chainBridges';
 import type { BombDef, BrazierDef, BreakableDef } from './fire';
@@ -68,6 +69,12 @@ export type PlatformDef = {
    * solid stone that is drawn as clear glass (it never cracks).
    */
   skin?: 'portcullis' | 'glass-case';
+  /**
+   * What it is made of (`anchorArrow.ts`): Anchor Arrows embed in wood and
+   * stone and snap on metal and glass. Default stone (glass style: glass;
+   * a portcullis: metal).
+   */
+  material?: PlatformMaterial;
 };
 
 export type SwitchDef = {
@@ -538,6 +545,8 @@ export type SegmentDef = {
 export type QuiverDef = {
   stun: number;
   resonance: number;
+  /** Anchor Arrows (stage 83, `anchorArrow.ts`): never recovered or refilled. */
+  anchor?: number;
   /**
    * Whether spent arrows come back as pickups (default true). A chamber that
    * counts arrows (every shot is a body's job) turns it off.
@@ -824,7 +833,8 @@ export type MechanicId =
   | 'tide'
   | 'buoyancy'
   | 'chain-ii-strength'
-  | 'water-current';
+  | 'water-current'
+  | 'anchor-arrow';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;

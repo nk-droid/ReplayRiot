@@ -83,6 +83,7 @@ import { BridgeRenderer } from './BridgeRenderer';
 import { CorruptionRenderer, levelShowsCorruption } from './CorruptionRenderer';
 import { MirrorRenderer, levelShowsMirrors } from './MirrorRenderer';
 import { ResonanceRenderer, levelShowsResonance } from './ResonanceRenderer';
+import { AnchorRenderer, levelShowsAnchors } from './AnchorRenderer';
 import { HoistRenderer } from './HoistRenderer';
 import { FireRenderer } from './FireRenderer';
 import { HoundRenderer, houndFrame } from './HoundRenderer';
@@ -376,6 +377,8 @@ export class Game extends Scene {
   private mirrorRenderer: MirrorRenderer | null = null;
   /** The tuning-fork shrine and Resonance Arrows (`ResonanceRenderer`). */
   private resonanceRenderer: ResonanceRenderer | null = null;
+  /** Anchor Arrows, their rings, timber and steel (`AnchorRenderer`). */
+  private anchorRenderer: AnchorRenderer | null = null;
   /** Pulley wheels and portcullises (`HoistRenderer`). */
   private hoistRenderer: HoistRenderer | null = null;
   /** Braziers, hot chains, clock-bombs, cracked walls (`FireRenderer`). */
@@ -743,6 +746,8 @@ export class Game extends Scene {
     this.mirrorRenderer = null;
     this.resonanceRenderer?.destroy();
     this.resonanceRenderer = null;
+    this.anchorRenderer?.destroy();
+    this.anchorRenderer = null;
     this.hoistRenderer?.destroy();
     this.hoistRenderer = null;
     this.fireRenderer?.destroy();
@@ -1093,6 +1098,9 @@ export class Game extends Scene {
     }
     if (levelShowsMirrors(level)) {
       this.mirrorRenderer = new MirrorRenderer(this, level);
+    }
+    if (levelShowsAnchors(level)) {
+      this.anchorRenderer = new AnchorRenderer(this, level);
     }
     if (levelShowsResonance(level)) {
       this.resonanceRenderer = new ResonanceRenderer(this, level, () => {
@@ -1642,6 +1650,7 @@ export class Game extends Scene {
           this.corruptionRenderer?.onEvent(ev, this.sim);
           this.mirrorRenderer?.onEvent(ev, this.sim);
           this.resonanceRenderer?.onEvent(ev, this.sim);
+          this.anchorRenderer?.onEvent(ev, this.sim);
           this.markCloneStrain(ev);
           this.hoistRenderer?.onEvent(ev);
           this.fireRenderer?.onEvent(ev, this.sim);
@@ -2558,6 +2567,7 @@ export class Game extends Scene {
     this.houndRenderer?.update(this.sim, dtSec, this.viewRect);
     this.mirrorRenderer?.update(this.sim, dtSec, this.viewRect);
     this.resonanceRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.anchorRenderer?.update(this.sim, dtSec, this.viewRect);
     this.lastEchoStage?.update(
       this.sim,
       dtSec,
@@ -2822,8 +2832,8 @@ export class Game extends Scene {
     }
 
     // Your and your echoes' bow arrows in flight ((x, y) is the tip). Boss
-    // arenas that draw their own shots skip this, and Resonance Arrows are
-    // drawn by ResonanceRenderer.
+    // arenas that draw their own shots skip this, and Resonance and Anchor
+    // Arrows are drawn by ResonanceRenderer and AnchorRenderer.
     const lvl = this.sim.level;
     const bossDrawsShots = Boolean(
       lvl.wraith?.length || lvl.magnetPrior?.length || lvl.lastEcho
@@ -2831,7 +2841,7 @@ export class Game extends Scene {
     const liveShots = new Set<number>();
     if (!bossDrawsShots) {
       for (const shot of this.sim.shots) {
-        if (shot.kind === 'resonance') continue;
+        if (shot.kind === 'resonance' || shot.kind === 'anchor') continue;
         liveShots.add(shot.id);
         let img = this.shotSprites.get(shot.id) ?? null;
         if (!img) {

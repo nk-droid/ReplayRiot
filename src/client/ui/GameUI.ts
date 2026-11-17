@@ -102,6 +102,7 @@ import {
   type SimulationState,
 } from '../../shared/simulation';
 import { CHAIN_REFORGE_TICKS, chainOwner, heldChain } from '../../shared/chain';
+import { nextArrowKind } from '../../shared/anchorArrow';
 import {
   playerSwitchId,
   TUTORIAL_COPY,
@@ -495,6 +496,14 @@ const CHAMBER_MECHANICS: Array<{
       '<circle cx="8" cy="8" r="2.6"/><path d="M8 2v2.4M8 11.6V14M2 8h2.4M11.6 8H14M3.8 3.8l1.6 1.6M10.6 10.6l1.6 1.6"/>'
     ),
     count: (l) => (l.motes ?? []).length,
+  },
+  {
+    id: 'anchor',
+    label: 'Anchor Arrows',
+    icon: mechIcon(
+      '<circle cx="8" cy="3.5" r="2"/><path d="M8 5.5v8.5M4.5 8h7M2.5 10.5q1.5 3.5 5.5 3.5t5.5-3.5"/>'
+    ),
+    count: (l) => l.quiver?.anchor ?? 0,
   },
   {
     id: 'chain-bridge',
@@ -907,6 +916,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   'resonance-arrow': {
     title: 'Resonance Arrow',
     body: 'Q swaps to the white arrow. It brings a corrupted echo back at once, wherever it stands, and it carries on its recording from there. It unmakes a rift mote for good. Racks refill it.',
+  },
+  'anchor-arrow': {
+    title: 'Anchor Arrow',
+    body: 'Q swaps to the brass arrow. Where it strikes wood or stone it becomes a chain ring: hook it, haul, swing, tie off. Anyone can use it, but it rusts away after six seconds, and metal and glass snap it. You never get it back.',
   },
   'chain-bridge': {
     title: 'Chain bridges',
@@ -1416,9 +1429,16 @@ export class GameUI {
     this.fireBtnEl.classList.toggle('hidden', !show);
     this.swapBtnEl.classList.toggle('hidden', !show);
     if (!show || !bow) return;
-    const other = bow.nocked === 'stun' ? 'resonance' : 'stun';
-    const fireHtml = `${SVG_ICONS.bow}<span class="rr-bow-count">${bow[bow.nocked]}</span>`;
-    const swapHtml = `${SVG_ICONS.swap}<span class="rr-bow-count">${other === 'stun' ? 'S' : 'R'}${bow[other]}</span>`;
+    // SWAP shows what it nocks next (Stun → Resonance → Anchor).
+    const next = nextArrowKind(bow);
+    const other =
+      next !== bow.nocked ? next : bow.nocked === 'stun' ? 'resonance' : 'stun';
+    const letter = { stun: 'S', resonance: 'R', anchor: 'A' }[other];
+    // Anchors: a brass count chip.
+    const brass = (kind: string): string =>
+      kind === 'anchor' ? ' style="background:#e3b85a"' : '';
+    const fireHtml = `${SVG_ICONS.bow}<span class="rr-bow-count"${brass(bow.nocked)}>${bow[bow.nocked]}</span>`;
+    const swapHtml = `${SVG_ICONS.swap}<span class="rr-bow-count"${brass(other)}>${letter}${bow[other]}</span>`;
     if (this.fireBtnEl.dataset.html !== fireHtml) {
       this.fireBtnEl.innerHTML = fireHtml;
       this.fireBtnEl.dataset.html = fireHtml;
@@ -1428,6 +1448,7 @@ export class GameUI {
       this.swapBtnEl.dataset.html = swapHtml;
     }
     this.fireBtnEl.classList.toggle('resonance', bow.nocked === 'resonance');
+    this.fireBtnEl.classList.toggle('anchor', bow.nocked === 'anchor');
     this.fireBtnEl.classList.toggle('drawn', bow.heldTicks >= 15);
   }
 

@@ -169,7 +169,7 @@ export type WaypointAction =
   /** Hold left or right for a number of ticks (e.g. through a portal ring). */
   | { kind: 'walk'; dir: -1 | 1; ticks: number }
   /** Loose an arrow: level, or 45° up (hold then release). */
-  | { kind: 'fire'; up?: boolean; arrow?: 'stun' | 'resonance' }
+  | { kind: 'fire'; up?: boolean; arrow?: 'stun' | 'resonance' | 'anchor' }
   /** The Gaol Chain: throw, reel, release, tie, pump, wait (`chain.ts`). */
   | ChainWaypoint
   /** Idle until a storm cannon fires, or its bolts are gone (`ironCrates.ts`). */
@@ -592,7 +592,12 @@ const executeWaypointActions = (
     if (action.kind === 'fire') {
       const want = action.arrow ?? 'stun';
       const bow = sim.player.bow;
-      if (bow && bow.nocked !== want && bow[want] > 0) {
+      // SWAP cycles Stun → Resonance → Anchor: up to two presses.
+      for (
+        let k = 0;
+        k < 2 && bow && bow.nocked !== want && bow[want] > 0;
+        k += 1
+      ) {
         if (!advanceSim(sim, INPUT_SWAP, stopOnEscape)) return;
         if (!advanceSim(sim, INPUT_NONE, stopOnEscape)) return;
       }

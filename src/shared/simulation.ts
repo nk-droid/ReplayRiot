@@ -218,6 +218,13 @@ import {
 } from './bats';
 import { stepRacks, type RackPegs } from './racks';
 import { stepResonanceRacks } from './resonance';
+import {
+  anchorPanelHit,
+  anchorPlatformHit,
+  nextArrowKind,
+  stepAnchors,
+  type AnchorState,
+} from './anchorArrow';
 import { stepTimers, timerShotHit, type TimerState } from './timers';
 import {
   beaconReady,
@@ -422,12 +429,14 @@ export type FailCause =
  */
 export type Strain = 'none' | 'stall' | 'loop' | 'mirror' | 'feral';
 
-export type ArrowKind = 'stun' | 'resonance';
+export type ArrowKind = 'stun' | 'resonance' | 'anchor';
 
 /** What an actor carries for the Meridian Bow. */
 export type BowState = {
   stun: number;
   resonance: number;
+  /** Anchor Arrows (`anchorArrow.ts`). */
+  anchor: number;
   nocked: ArrowKind;
   heldTicks: number;
   cooldown: number;
@@ -680,6 +689,8 @@ export type SimulationState = {
   thief?: ThiefState | null;
   /** Boss shackle points the chain can hook this tick (`chain.ts`). */
   shackles?: ShacklePoint[];
+  /** Anchor Arrows' live rings (`anchorArrow.ts`); unset until one bites. */
+  anchors?: AnchorState | null;
   /** Drifting rift wakes, by id. */
   rifts: Record<string, RiftState>;
   /** Rift fields' exposure rings and smothered nodes (`corruption.ts`). */
@@ -804,6 +815,7 @@ const freshBow = (level: LevelDef, loadout?: Loadout): BowState | null =>
     ? {
         stun: level.quiver.stun + extraQuiverArrows(loadout),
         resonance: level.quiver.resonance,
+        anchor: level.quiver.anchor ?? 0,
         nocked: 'stun',
         heldTicks: 0,
         cooldown: 0,
@@ -1750,10 +1762,8 @@ const stepBow = (
   if (!bow || !actor.alive) return;
   const fire = (input & INPUT_FIRE) !== 0;
   const swap = (input & INPUT_SWAP) !== 0;
-  if (swap && !bow.prevSwap) {
-    const other: ArrowKind = bow.nocked === 'stun' ? 'resonance' : 'stun';
-    if (bow[other] > 0) bow.nocked = other;
-  }
+  // SWAP cycles Stun → Resonance → Anchor through what you hold.
+  if (swap && !bow.prevSwap) bow.nocked = nextArrowKind(bow);
   if (bow.cooldown > 0) bow.cooldown -= 1;
   if (fire) {
     bow.heldTicks += 1;
@@ -1856,7 +1866,8 @@ const PICKUP_REACH = 6;
 
 /** Drops a bow arrow as a pickup at (x, y); it falls to what's below. */
 const dropPickup = (state: SimulationState, kind: ArrowKind, x: number, y: number): void => {
-  if (state.level.quiver?.recover === false) return;
+  // Anchor Arrows are never recovered (`anchorArrow.ts`).
+  if (state.level.quiver?.recover === false || kind === 'anchor') return;
   const id = state.nextArrowId;
   state.nextArrowId += 1;
   state.pickups.push({ id, kind, x, y, vy: 0, ticksLeft: PICKUP_TICKS });
@@ -2338,6 +2349,11 @@ const stepShots = (
           break;
         }
       }
+      // An Anchor Arrow bites a panel as a ring, not a step (`anchorArrow.ts`).
+      if (anchorPanelHit(state, shot, px, py)) {
+        done = true;
+        break;
+      }
       // A wooden panel catches it: a one-way step until it drops out.
       const panel = (level.panels ?? []).find(
         (pn) => x > pn.x && x < pn.x + pn.width && y > pn.y && y < pn.y + pn.height
@@ -2377,7 +2393,7 @@ const stepShots = (
         ) {
           if (shot.kind === 'resonance') {
             purifyClone(state, i);
-          } else if (g.strain === 'feral') {
+          } else if (g.strain === 'feral' && shot.kind === 'stun') {
             g.stunTicks = FERAL_STUN_TICKS;
             state.events.push(`clone-stunned:${i}`);
           }
@@ -2403,6 +2419,11 @@ const stepShots = (
           done = true;
           break;
         }
+      }
+      // Wood or stone takes an Anchor Arrow as a 6 s ring (`anchorArrow.ts`).
+      if (anchorPlatformHit(state, shot, px, py, solidPlatforms)) {
+        done = true;
+        break;
       }
       if (
         solidPlatforms.some(
@@ -3304,6 +3325,8 @@ export const stepSimulation = (
     if (fired) state.events.push(`spring-fired:${pad.id}`);
   }
 
+  // Anchor rings rust out or fall with their wood (`anchorArrow.ts`).
+  if (state.anchors) stepAnchors(state, solidPlatforms);
   // The Gaol Chain's turn: hooks, reels, lengths, swings, weights, cannons.
   if (state.chain) {
     stepChains(state, {

@@ -39,6 +39,11 @@ import {
 } from './pulleys';
 import { unhookChainBridge } from './chainBridges';
 import {
+  anchorRingPoint,
+  chainOnLostAnchor,
+  liveAnchorRings,
+} from './anchorArrow';
+import {
   FERAL_STOP_LENGTH,
   bodyRanOntoHook,
   chainedFeral,
@@ -661,7 +666,8 @@ export const chainTargetPoint = (
   switch (t.kind) {
     case 'ring': {
       const r = (level.rings ?? []).find((x) => x.id === t.id);
-      return r ? { x: r.x, y: r.y } : null;
+      // Anchor Arrow rings are rings too (`anchorArrow.ts`).
+      return r ? { x: r.x, y: r.y } : anchorRingPoint(state, t.id);
     }
     case 'post': {
       const p = (level.posts ?? []).find((x) => x.id === t.id);
@@ -1040,7 +1046,7 @@ const tiePointNear = (
       return { kind: 'post', id: post.id, x: k.x, y: k.y };
     }
   }
-  for (const r of level.rings ?? []) {
+  for (const r of [...(level.rings ?? []), ...liveAnchorRings(state)]) {
     if (near(r.x, r.y) && !same('ring', r.id)) {
       return { kind: 'ring', id: r.id, x: r.x, y: r.y };
     }
@@ -1468,6 +1474,7 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
         q
       );
     for (const r of level.rings ?? []) point('ring', r.id, r);
+    for (const r of liveAnchorRings(state)) point('ring', r.id, r);
     for (const p of level.posts ?? []) point('post', p.id, postKnot(p));
     for (const s of level.sockets ?? []) point('socket', s.id, s);
     for (const n of level.arcNodes ?? []) {
@@ -2390,6 +2397,13 @@ export const stepChains = (state: SimulationState, ctx: ChainContext): void => {
         o.reforge = 0;
         state.events.push(`chain-reforged:${slot - 1}`);
       }
+    }
+  }
+  // An Anchor Arrow ring that rusted or fell: chains on it, or tied at
+  // it, zip back to their owners (`anchorArrow.ts`).
+  for (const c of w.chains) {
+    if (c.phase !== 'retract' && chainOnLostAnchor(state, c)) {
+      startRetract(w, c, false);
     }
   }
   for (const c of w.chains) {

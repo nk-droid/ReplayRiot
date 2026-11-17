@@ -10,6 +10,7 @@ import {
   type ChainState,
 } from '../../shared/chain';
 import { nodeBodyRadius } from '../../shared/belfry';
+import { liveAnchorRings } from '../../shared/anchorArrow';
 import {
   enemyEscapeTicks,
   sentinelCollar,
@@ -711,6 +712,8 @@ export class ChainRenderer {
       f.strokeCircle(x, y, r);
     };
     for (const r of this.level.rings ?? []) glint(r.x, r.y, 12);
+    // Anchor Arrow rings (`AnchorRenderer` draws them).
+    for (const r of liveAnchorRings(sim)) glint(r.x, r.y, 12);
     for (const post of this.level.posts ?? []) {
       const k = postKnot(post);
       glint(k.x, k.y, 9);
