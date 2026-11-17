@@ -13,6 +13,7 @@ import {
 } from './api';
 import { isChainWaypoint, runChainWaypoint, type ChainWaypoint } from './chain';
 import { CHAMBER_SOLUTIONS } from './chambers';
+import { sentinelWaitDone, type SentinelWait } from './enemyChain';
 import { LEVELS, type LevelDef } from './levels';
 import {
   ACTOR_WIDTH,
@@ -31,13 +32,15 @@ export type WaypointAction =
   | { kind: 'waitUntil'; tick: number }
   /** Idle until a laser is on (or off): pulses and short circuits. */
   | { kind: 'waitForLaser'; laserId: string; on: boolean; maxTicks?: number }
-  /** Idle until a sentinel is asleep (or awake). */
-  | {
+  /**
+   * Idle until a sentinel is asleep (or awake), at or past `x` heading
+   * `dir`, and/or gone off its floor: every condition given (`enemyChain.ts`).
+   */
+  | ({
       kind: 'waitForSentinel';
       sentinelId: string;
-      asleep: boolean;
       maxTicks?: number;
-    }
+    } & SentinelWait)
   /** Idle until a crumbling ledge reaches a phase. */
   | {
       kind: 'waitForCrumble';
@@ -202,10 +205,7 @@ const executeWaypointActions = (
     if (action.kind === 'waitForSentinel') {
       const ok = idleUntil(
         sim,
-        () => {
-          const sen = sim.sentinels.find((s) => s.id === action.sentinelId);
-          return sen !== undefined && sen.stunTicks > 0 === action.asleep;
-        },
+        () => sentinelWaitDone(sim, action.sentinelId, action),
         action.maxTicks ?? 600,
         stopOnEscape
       );

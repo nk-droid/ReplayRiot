@@ -14,6 +14,17 @@ import {
   miteOnSwitch,
 } from './mites';
 import type { ActorState, SimulationState } from './simulation';
+import {
+  ESCAPE_TICKS,
+  SENTINEL_STOP_LENGTH,
+  dragSentinel,
+  enemyEscapeEvent,
+  enemyEscapeTicks,
+  enemyHookables,
+  sentinelChainPoint,
+  sentinelChainWeight,
+  stepSentinelChains,
+} from './enemyChain';
 
 /**
  * The Gaol Chain (`plans/mechanics/chain_system.md`, Chain I subset).
@@ -59,7 +70,7 @@ export const CHAIN_RETRACT_TICKS = 18;
 /** A cannon bolt charges every chain it crosses for 2 s. */
 export const CHAIN_CHARGE_TICKS = 120;
 /** A tethered tick mite chews free 6 s after the tie. */
-export const MITE_CHEW_TICKS = 360;
+export const MITE_CHEW_TICKS = ESCAPE_TICKS.mite;
 /** A reeled-in Light enemy arrives stunned for 0.5 s. */
 export const CHAIN_REEL_STUN_TICKS = 30;
 /** An enemy touching a live (charged) chain is stunned 2 s. */
@@ -228,6 +239,8 @@ export type ChainTargetKind =
   | 'weight'
   | 'echo'
   | 'mite'
+  /** A sentinel's collar ring (`enemyChain.ts`). */
+  | 'sentinel'
   | 'lever'
   /** A boss's shackle point (`ShacklePoint`, `SimulationState.shackles`). */
   | 'shackle';
@@ -604,6 +617,8 @@ export const chainTargetPoint = (
       const m = state.mites.find((x) => x.id === t.id);
       return m ? { x: m.x, y: m.y - MITE_COLLAR } : null;
     }
+    case 'sentinel':
+      return sentinelChainPoint(state, t.id);
     case 'lever': {
       const lv = (level.levers ?? []).find((x) => x.id === t.id);
       return lv ? { x: lv.x, y: lv.y - LEVER_BALL_HEIGHT } : null;
@@ -650,6 +665,7 @@ const targetWeight = (state: SimulationState, t: ChainTarget): number => {
     return state.chain?.weights[t.id]?.lashed ? Infinity : 1;
   }
   if (t.kind === 'mite') return 1;
+  if (t.kind === 'sentinel') return sentinelChainWeight(state, t.id);
   return Infinity;
 };
 
@@ -828,6 +844,8 @@ const moveTarget = (
     if (!walled) m.x = nx;
     // Lifted only by a steep pull; it falls again by itself.
     if (dy < 0) m.y += dy;
+  } else if (t.kind === 'sentinel') {
+    dragSentinel(state, t.id, dx, platforms);
   }
 };
 
@@ -1397,6 +1415,14 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
         { x: m.x, y: m.y - MITE_COLLAR }
       );
     }
+    // Sentinels: anywhere on the body, it closes on the collar ring.
+    for (const e of enemyHookables(state)) {
+      consider(
+        segCircle(p0, p1, e.center, e.radius),
+        { kind: e.kind, id: e.id, ox: 0, oy: 0 },
+        e.bite
+      );
+    }
     // Older echoes are moving anchors (an echo never hooks a newer actor).
     const limit = c.owner < 0 ? state.ghosts.length : c.owner;
     for (let i = 0; i < limit; i += 1) {
@@ -1463,7 +1489,11 @@ const targetKey = (t: ChainTarget): string => `${t.kind}:${t.id}`;
 
 /** How short a reel can bring this target (it stops at the reeler's feet). */
 const stopLength = (t: ChainTarget): number =>
-  t.kind === 'mite' ? MITE_STOP_LENGTH : CHAIN_MIN_LENGTH;
+  t.kind === 'mite'
+    ? MITE_STOP_LENGTH
+    : t.kind === 'sentinel'
+      ? SENTINEL_STOP_LENGTH
+      : CHAIN_MIN_LENGTH;
 
 /** Chains on each target, in a fixed order (first chain id). */
 const groupsByTarget = (w: ChainWorldState): ChainState[][] => {
@@ -1875,7 +1905,7 @@ const stepCounterweights = (state: SimulationState): void => {
 /** Mites on a chain: leashes for their walk, reel-in stuns and chewing free. */
 const stepMiteChains = (state: SimulationState): void => {
   const w = state.chain!;
-  if (state.mites.length === 0) return;
+  if (state.mites.length === 0 && state.sentinels.length === 0) return;
   for (const m of state.mites) {
     const leashes: Array<{ x: number; y: number; length: number }> = [];
     for (const c of w.chains) {
@@ -1904,11 +1934,14 @@ const stepMiteChains = (state: SimulationState): void => {
     }
     m.leashes = leashes;
   }
+  // Tethered enemies work free (mites chew 6 s, sentinels spin 5 s).
   for (const c of [...w.chains]) {
-    if (c.phase !== 'tied' || c.target?.kind !== 'mite') continue;
+    if (c.phase !== 'tied' || !c.target) continue;
+    const free = enemyEscapeTicks(state, c.target);
+    if (free === Infinity) continue;
     c.chewTicks += 1;
-    if (c.chewTicks >= MITE_CHEW_TICKS) {
-      state.events.push(`mite-chewed-free:${c.target.id}`);
+    if (c.chewTicks >= free) {
+      state.events.push(enemyEscapeEvent(state, c.target));
       breakChain(state, c, 'chew');
     }
   }
@@ -2150,6 +2183,7 @@ export const stepChains = (state: SimulationState, ctx: ChainContext): void => {
   enterSwings(state);
   stepCounterweights(state);
   stepMiteChains(state);
+  stepSentinelChains(state, (c) => chainHolderPoint(state, c));
   stepCannons(state, ctx);
   if (state.status !== 'running') return;
   stepElectricity(state);

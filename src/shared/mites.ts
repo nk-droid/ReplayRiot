@@ -51,7 +51,7 @@ export type MiteState = {
    * `length` from a chain's holder end; it strains there instead.
    */
   leashes?: Array<{ x: number; y: number; length: number }>;
-  /** A chain reeled it in this tick: it is dragged, not walking. */
+  /** A chain reeled it in this tick: it is dragged, not walking or falling. */
   reeled?: boolean;
 };
 
@@ -159,7 +159,9 @@ export const stepMites = (
       (m.mode === 'stunned' && !groundAt(platforms, m.x, m.y))
     ) {
       const prevY = m.y;
-      m.vy = Math.min(m.vy + GRAVITY * DT, MAX_FALL);
+      // Being reeled, it travels the chain's line (like a crate); let go,
+      // it falls.
+      m.vy = m.reeled ? 0 : Math.min(m.vy + GRAVITY * DT, MAX_FALL);
       m.y += m.vy * DT;
       m.x += m.airVx * DT;
       if (m.vy >= 0) {

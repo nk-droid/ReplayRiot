@@ -202,6 +202,13 @@ export class WorldExtras {
       case 'mite-windup':
         soundManager.playClockTick();
         break;
+      case 'mite-destroyed': {
+        // Dropped into spikes (`enemyChain.ts`): its brass shell bursts.
+        soundManager.playCloneShatter();
+        const img = this.miteImgs.get(a ?? '');
+        if (img) this.burst(img.x, img.y - 8, 12, AMBER, 120);
+        break;
+      }
       case 'bat-stunned':
         soundManager.playStunHit();
         break;
@@ -590,6 +597,10 @@ export class WorldExtras {
     sim: SimulationState,
     g: Phaser.GameObjects.Graphics
   ): void {
+    // Destroyed mites leave the run (`enemyChain.ts`).
+    for (const [id, img] of this.miteImgs) {
+      img.setVisible(sim.mites.some((m) => m.id === id));
+    }
     for (const m of sim.mites) {
       const img = this.miteImgs.get(m.id);
       let frame = Math.floor(this.clock * 12) % 6;

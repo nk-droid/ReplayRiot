@@ -546,6 +546,18 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Escape timer',
     body: 'A tethered beast gnaws its chain: the ring around it fills, and then it’s free. Leave a knot with nobody at it and it bites that chain through in moments: whoever ties it stays by the ring.',
   },
+  'chain-enemy-pull': {
+    title: 'Enemies are cargo',
+    body: 'Hook a mite and reel: it flies to you along the chain. Let go over spikes and it’s gone. Reel it all the way and it lands dazed at your feet.',
+  },
+  'enemy-weight': {
+    title: 'Tethered weight',
+    body: 'Reel a mite onto a plate beside a post and tie off: tethered, it holds the plate until it chews free in 6 s (the ring counts down). Stunned enemies weigh plates too.',
+  },
+  'stun-then-reel': {
+    title: 'Stun, then reel',
+    body: 'A sentinel is too heavy for one chain. Stunned, it’s light for 2 s: hook its collar and drag it off its ledge.',
+  },
   pendulum: {
     title: 'Pendulum blades',
     body: 'The blade cuts down you and your echoes. It swings through stone, but a statue in its arc stops it dead.',

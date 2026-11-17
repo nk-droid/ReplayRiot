@@ -2148,6 +2148,11 @@ export class Game extends Scene {
           fx.fillCircle(sen.x + 8, sen.y - 27, 2);
         }
       }
+      // Dragged off its floor by a chain it tumbles, then it's gone.
+      if (sp && sen.chained) {
+        sp.setVisible(!sen.chained.gone);
+        if (sen.chained.falling) sp.setAngle((this.sim.tick * 14) % 360);
+      }
     }
 
     if (this.keySprite && !this.sim.keyPosition && !this.sim.keyCollected) {
@@ -3101,6 +3106,23 @@ export class Game extends Scene {
           sen.x,
           sen.y - 44,
           kind === 'sentinel-stunned' ? 0x9fd8ff : 0xffffff
+        );
+      }
+    } else if (
+      kind === 'sentinel-fell' ||
+      kind === 'sentinel-spun-free' ||
+      kind === 'hound-gnawed-free'
+    ) {
+      // `enemyChain.ts`: reeled off a ledge, or worked free of a tether.
+      const sen = this.sim.sentinels.find((s) => s.id === a);
+      if (kind === 'sentinel-fell') soundManager.playCrumbleFall();
+      else soundManager.playRopeSnap();
+      if (sen) {
+        this.floatWorldLabel(
+          kind === 'sentinel-fell' ? 'OVER THE EDGE' : 'WORKED FREE',
+          sen.x,
+          sen.y - 44,
+          0xffb347
         );
       }
     } else if (kind === 'pickup-taken') {

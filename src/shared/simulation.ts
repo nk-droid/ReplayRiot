@@ -75,7 +75,6 @@ import {
   createMiteStates,
   miteBox,
   miteHurtHit,
-  miteOnSwitch,
   mitePlatforms,
   miteStings,
   stepMites,
@@ -92,6 +91,13 @@ import {
   type ChainWorldState,
   type ShacklePoint,
 } from './chain';
+import {
+  enemyLoad,
+  leashChainedSentinel,
+  stepChainedSentinel,
+  stepEnemyTraps,
+  type SentinelChainState,
+} from './enemyChain';
 import {
   stepCrushers,
   stepMachines,
@@ -384,6 +390,8 @@ export type SentinelState = {
   /** When it last woke, and how many arrow stuns chained on that wake. */
   wokeAt: number;
   stunChain: number;
+  /** Once a chain has hooked it: leashes, dragged, falling, gone (`enemyChain.ts`). */
+  chained?: SentinelChainState;
 };
 
 /** A fixed arc from one surface to another (deterministic, no physics). */
@@ -853,17 +861,6 @@ const crateOnSwitch = (crate: CrateState, sw: SwitchDef): boolean => {
     Math.abs(crateBottom - sw.y) <= 16
   );
 };
-
-/**
- * A sentinel or hound asleep on a plate (dozing after a meal, or stunned)
- * weighs it down like one body; awake, it never stays put long enough.
- */
-const sentinelOnSwitch = (sen: SentinelState, sw: SwitchDef): boolean =>
-  sen.stunTicks > 0 &&
-  !sen.leap &&
-  sen.x >= sw.x - 8 &&
-  sen.x <= sw.x + sw.width + 8 &&
-  Math.abs(sen.y + sen.radius - sw.y) <= 16;
 
 /** Bodies a plate needs at once to switch on. */
 export const switchWeight = (sw: SwitchDef): number =>
@@ -2684,12 +2681,8 @@ export const stepSimulation = (
     for (const crate of state.crates) {
       if (crateOnSwitch(crate, sw)) load += 1;
     }
-    for (const sen of state.sentinels) {
-      if (sentinelOnSwitch(sen, sw)) load += 1;
-    }
-    for (const m of state.mites) {
-      if (miteOnSwitch(m, sw)) load += 1;
-    }
+    // A sleeping or tethered sentinel, a tick mite (`enemyChain.ts`).
+    load += enemyLoad(state, sw);
     const nowActive = load >= switchWeight(sw);
     state.switchLoad[sw.id] = load;
     state.activeSwitches[sw.id] = nowActive;
@@ -2837,6 +2830,9 @@ export const stepSimulation = (
       return;
     }
   }
+  // Mites pulled or dropped into spikes die; enemies leave the world.
+  stepEnemyTraps(state, levelHeight(level));
+
   // Pendulum blades swing, halt against stone and cut down whoever they
   // touch (`pendulums.ts`).
   if (state.pendulums.length > 0) {
@@ -2856,6 +2852,13 @@ export const stepSimulation = (
   for (const sen of state.sentinels) {
     sen.alerted = false;
     sen.distractedByGhost = false;
+    // Dragged off its floor by a chain it falls; gone, it's out of play.
+    if (
+      sen.chained &&
+      stepChainedSentinel(state, sen, perches, levelHeight(level))
+    ) {
+      continue;
+    }
 
     if (sen.stunTicks > 0) {
       sen.stunTicks -= 1;
@@ -2868,9 +2871,12 @@ export const stepSimulation = (
       continue;
     }
 
+    const x0 = sen.x;
     const leapt =
       !classic && sen.leapUp > 0 && stepHoundLeap(state, sen, perches);
     if (!leapt) stepSentinelChase(state, sen, classic);
+    // Tethered or held on a chain, it strains at the chain's length.
+    if (sen.chained) leashChainedSentinel(sen, x0);
     if (sen.perchId && !sen.leap) {
       // Up on a perch it keeps to the part inside its band.
       const perch = perches.find((p) => p.id === sen.perchId);

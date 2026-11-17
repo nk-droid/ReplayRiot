@@ -3,13 +3,17 @@ import {
   CHAIN_CHARGE_TICKS,
   CHAIN_TIER_LENGTH,
   COUNTERWEIGHT_SIZE,
-  MITE_CHEW_TICKS,
   chainEnds,
   chainLive,
   chainPlatforms,
   postKnot,
   type ChainState,
 } from '../../shared/chain';
+import {
+  enemyEscapeTicks,
+  sentinelCollar,
+  sentinelOffLane,
+} from '../../shared/enemyChain';
 import type { LevelDef } from '../../shared/levels';
 import {
   CRUSHER_WIDTH,
@@ -314,6 +318,7 @@ export class ChainRenderer {
     this.drawCrushers(sim, g);
     this.drawIronCrates(sim);
     this.drawReach(sim, f);
+    this.drawCollars(sim, f);
     this.drawChains(sim, f);
     this.drawBursts(dtSec);
     this.drawSparks(f, dtSec);
@@ -602,6 +607,33 @@ export class ChainRenderer {
     }
   }
 
+  /**
+   * A sentinel's brass collar ring on its top spike (`enemyChain.ts`): it
+   * glints cyan within your reach, and goes pale while the sentinel sleeps
+   * (Light: one chain can reel it).
+   */
+  private drawCollars(
+    sim: SimulationState,
+    f: Phaser.GameObjects.Graphics
+  ): void {
+    const tier = this.level.chain?.tier;
+    if (!tier) return;
+    const p = sim.player;
+    const reach = CHAIN_TIER_LENGTH[tier] + 40;
+    const pulse = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(this.clock * 6.3));
+    for (const sen of sim.sentinels) {
+      if (sentinelOffLane(sen)) continue;
+      const c = sentinelCollar(sen);
+      const light = sen.stunTicks > 0;
+      f.lineStyle(2.5, light ? 0xfff1c4 : BRASS, 0.95);
+      f.strokeCircle(c.x, c.y + 1, 5);
+      if (p.alive && Math.hypot(c.x - p.x - 14, c.y - p.y - 19) <= reach) {
+        f.lineStyle(2, CYAN, 0.55 * pulse);
+        f.strokeCircle(c.x, c.y + 1, 10);
+      }
+    }
+  }
+
   private drawChains(
     sim: SimulationState,
     f: Phaser.GameObjects.Graphics
@@ -711,15 +743,21 @@ export class ChainRenderer {
           );
         }
       }
-      // A tethered enemy's chew ring: time left before it works free.
-      if (c.phase === 'tied' && c.target?.kind === 'mite') {
-        const left = 1 - c.chewTicks / MITE_CHEW_TICKS;
+      // A tethered enemy's escape ring: time left before it works free
+      // (mites chew 6 s, sentinels spin 5 s: `enemyChain.ts`).
+      const free =
+        c.phase === 'tied' && c.target
+          ? enemyEscapeTicks(sim, c.target)
+          : Infinity;
+      if (free !== Infinity) {
+        const left = Math.max(0, 1 - c.chewTicks / free);
+        const big = c.target?.kind === 'sentinel';
         f.lineStyle(2.5, RED, 0.9);
         f.beginPath();
         f.arc(
           b.x,
-          b.y - 4,
-          16,
+          big ? b.y + 26 : b.y - 4,
+          big ? 32 : 16,
           -Math.PI / 2,
           -Math.PI / 2 + left * Math.PI * 2
         );

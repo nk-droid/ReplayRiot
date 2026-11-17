@@ -56,6 +56,12 @@ export type SwitchDef = {
   wirePoints: Point[];
   /** Bodies needed on the plate at once (you, clones, statues, crates). Default 1. */
   weight?: number;
+  /**
+   * Which enemies weigh it (`enemyChain.ts`). Default: any tick mite on it,
+   * and a sentinel asleep or tethered on it. 'restrained': only a stunned or
+   * tethered enemy (a patrolling mite just walks over it). 'none': no enemy.
+   */
+  enemyWeight?: 'restrained' | 'none';
 };
 
 export type LaserDef = {
@@ -554,6 +560,9 @@ export type MechanicId =
   | 'one-chain-per-actor'
   | 'enemy-tether'
   | 'escape-timer'
+  | 'chain-enemy-pull'
+  | 'enemy-weight'
+  | 'stun-then-reel'
   | 'bow'
   | 'quiver-rack'
   | 'chime-bat'
