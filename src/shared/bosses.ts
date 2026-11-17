@@ -20,7 +20,40 @@ export type BossPower =
   /** Stage 44: the Ironchain Gaoler (`gaoler.ts`). */
   | GaolerPower
   /** Stage 51: the Magnet Prior (`magnetPrior.ts`, `magnetism.ts`). */
-  | MagnetPower;
+  | MagnetPower
+  /** Stage 58: the Hourglass Leech (`hourglassLeech.ts`). */
+  | RecordingDrainPower;
+
+/**
+ * Stage 58: a slug that drinks the vault's time (`hourglassLeech.ts`). Each
+ * drink lurches every body with a recording (each echo, and you) a second
+ * ahead of the world, which stands still for it; a spent echo is drained to
+ * sand. Its sac swells a gulp per body it drank from.
+ */
+export type RecordingDrainPower = {
+  kind: 'recording-drain';
+  /** The sucker reaches for the nearest body this long before each drink. */
+  telegraph: number;
+  /** It takes this long to stretch out; its ring takes a hook after that. */
+  extendTicks: number;
+  /** How far the sucker reaches, and how far short of its target it stops. */
+  suckerReachPx: number;
+  suckerStopPx: number;
+  /** The lurch: ticks the world stands still while recordings play on. */
+  lurchTicks: number;
+  /** The sac stays swollen (its gulps exposed) this long after a drink. */
+  bloatTicks: number;
+  sacRadius: number;
+  /** Muzzled (its ring tied), it chokes this long, then rips free. */
+  tetherTicks: number;
+  /** The tied chain shows red for its last this-many ticks. */
+  strainShowTicks: number;
+  staggerTicks: number;
+  /** The white rim after a stagger: arrows snap off it. */
+  staggerCooldownTicks: number;
+  /** Two actors' hits within this many ticks: a coordinated strike. */
+  coordinatedWindowTicks: number;
+};
 
 /**
  * Stage 51: a monk whose halo magnet breathes in (attract) and out (repel)
@@ -482,6 +515,38 @@ export const IRONCHAIN_GAOLER: BossDef & { power: GaolerPower } = {
     staggerTicks: 120,
   },
   sheetUrl: 'assets/bosses/ironchain-gaoler.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
+};
+
+/**
+ * The Hourglass Leech (stage 58): a violet slug with a lamprey mouth that
+ * wears a stolen hourglass as a shell. In the vault it is drawn from its
+ * supplementary sheet (`hourglass-leech-supp.jpg`, not in the standard
+ * order; `HourglassLeechStage` picks its cells): its 512 px cells hold a
+ * ~440 px figure, so 200 world px is ≈ 0.45×.
+ */
+export const HOURGLASS_LEECH: BossDef & { power: RecordingDrainPower } = {
+  id: 'hourglass-leech',
+  name: 'The Hourglass Leech',
+  epithet: 'Drinker of Seconds',
+  powerText:
+    'It drinks a second from every recording: the world stands still while you and your echoes lurch on. A spent echo is drained to sand.',
+  power: {
+    kind: 'recording-drain',
+    telegraph: 60,
+    extendTicks: 20,
+    suckerReachPx: 160,
+    suckerStopPx: 28,
+    lurchTicks: 60,
+    bloatTicks: 90,
+    sacRadius: 24,
+    tetherTicks: 180,
+    strainShowTicks: 50,
+    staggerTicks: 120,
+    staggerCooldownTicks: 240,
+    coordinatedWindowTicks: 30,
+  },
+  sheetUrl: 'assets/bosses/hourglass-leech-supp.jpg',
   sheetGrid: { cols: 4, rows: 4 },
 };
 

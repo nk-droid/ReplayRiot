@@ -6,6 +6,7 @@ import type { OrreryPhaseDef } from './orrery';
 import type { StoneheartPhaseDef } from './stoneheart';
 import type { ShacklejawPhaseDef } from './shacklejaw';
 import type { GaolerPhaseDef } from './gaoler';
+import type { LeechPhaseDef } from './hourglassLeech';
 import type { GroundRodDef } from './magnetism';
 import type { MagnetPhaseDef } from './magnetPrior';
 import type { ConveyorDef, CrusherDef } from './machines';
@@ -540,6 +541,8 @@ export type LevelDef = {
   shacklejaw?: ShacklejawPhaseDef[];
   /** Stage 44: the Ironchain Gaoler's phases, one per segment (`gaoler.ts`). */
   gaoler?: GaolerPhaseDef[];
+  /** Stage 58: the Hourglass Leech's phases, one per segment (`hourglassLeech.ts`). */
+  leech?: LeechPhaseDef[];
   /** Stage 51: the Magnet Prior's phases, one per segment (`magnetPrior.ts`). */
   magnetPrior?: MagnetPhaseDef[];
   /** Copper grounding rods (`magnetism.ts`). */
@@ -629,7 +632,10 @@ export type MechanicId =
   | 'brass-cannon'
   | 'magnetism'
   | 'grounding-rod'
-  | 'timer-switch';
+  | 'timer-switch'
+  | 'recording-drain'
+  | 'lurch'
+  | 'sucker-muzzle';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;

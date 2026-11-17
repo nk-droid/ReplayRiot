@@ -23,6 +23,7 @@ import { LEVELS, type LevelDef } from './levels';
 import { gateLiftById } from './pulleys';
 import { bombFuse, wallBroken } from './fire';
 import { timerWaitDone, type TimerWait } from './timers';
+import { leechWaitDone, type LeechWait } from './hourglassLeech';
 import {
   ACTOR_WIDTH,
   buildGhostRunFromState,
@@ -85,6 +86,11 @@ export type WaypointAction =
   | { kind: 'waitForBreakable'; id: string; maxTicks?: number }
   /** Idle until an hourglass button runs (≤ `below` ticks left) or is out. */
   | ({ kind: 'waitForTimer'; maxTicks?: number } & TimerWait)
+  /**
+   * Idle until the Hourglass Leech is in a state: telegraphing, its ring
+   * hookable, swollen, exposed, muzzled, staggered, lurching or calm.
+   */
+  | ({ kind: 'waitForLeech'; maxTicks?: number } & LeechWait)
   /** Idle until a clock-bomb is lit, or has blown. */
   | {
       kind: 'waitForBomb';
@@ -287,6 +293,17 @@ const executeWaypointActions = (
       const ok = idleUntil(
         sim,
         () => timerWaitDone(sim, action),
+        action.maxTicks ?? 900,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'waitForLeech') {
+      const ok = idleUntil(
+        sim,
+        () => leechWaitDone(sim, action),
         action.maxTicks ?? 900,
         stopOnEscape
       );

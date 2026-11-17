@@ -67,6 +67,12 @@ import {
   magnetPriorSealCount,
   magnetPriorSealsIntact,
 } from '../../shared/magnetPrior';
+import {
+  leechBar,
+  leechSandLeft,
+  leechSealCount,
+  leechSealsIntact,
+} from '../../shared/hourglassLeech';
 import { LEVELS, type LevelDef, type MechanicId } from '../../shared/levels';
 import {
   switchWeight,
@@ -684,6 +690,18 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'The purifying echo',
     body: 'One echo, clean, at the core during a breath. A stall is a pause button: purify it to resume late.',
   },
+  'recording-drain': {
+    title: 'Recording drain',
+    body: 'The Leech drinks a second from every recording. An echo whose recording has run out is drained to sand: keep it recording through the drink. The bar over each echo is its sand.',
+  },
+  lurch: {
+    title: 'Time lurch',
+    body: 'At a drink the world stands still for 1 s (plates, bridges, arrows, the Leech) while you and your echoes move on. It lurches you while you record too, so your echo does just what you did.',
+  },
+  'sucker-muzzle': {
+    title: 'Muzzle the sucker',
+    body: 'Its sucker reaches for the nearest body. Hook its brass ring once it’s out and tie it to a ring: the drink is off and it chokes, sac open. Whoever holds that chain can’t shoot it.',
+  },
 };
 
 /** How a clone died, for its HUD slot. */
@@ -720,6 +738,10 @@ const FATE_SLOTS: Record<
     icon: mechIcon(
       '<path d="M2 14L13 3M13 3H8.5M13 3v4.5M2 14l2.5-.5L2.5 12z"/>'
     ),
+  },
+  drained: {
+    title: 'Drained to sand by the Hourglass Leech',
+    icon: mechIcon('<path d="M4 2h8M4 14h8M5 2c0 4 6 4 6 6s-6 2-6 6M11 2c0 4-6 4-6 6s6 2 6 6"/>'),
   },
 };
 
@@ -1235,8 +1257,10 @@ export class GameUI {
                     ? shacklejawSealCount(lvl)
                     : lvl.gaoler || lvl.magnetPrior
                       ? gaolerSealCount(lvl) + magnetPriorSealCount(lvl)
-                      : lvl.exit.requiredSwitchIds.length +
-                        (lvl.exit.requiresKey ? 1 : 0);
+                      : lvl.leech
+                        ? leechSealCount(lvl)
+                        : lvl.exit.requiredSwitchIds.length +
+                          (lvl.exit.requiresKey ? 1 : 0);
       const portrait = bossPreviewDataUrls[boss.id];
       this.bossBarEl.title = `${boss.name}: ${boss.powerText}`;
       this.bossBarEl.innerHTML = `
@@ -1296,6 +1320,7 @@ export class GameUI {
   public updateLiveFrame(sim: SimulationState, elapsedMs: number): void {
     this.timerEl.textContent = formatTimeMs(elapsedMs);
     this.updateBossBar(sim);
+    if (sim.leech) this.updateSandBars(sim);
     this.updateBowButtons(sim);
     this.updateChainButton(sim);
 
@@ -1351,6 +1376,10 @@ export class GameUI {
     }
     if (sim.magnetPrior) {
       this.updateMagnetPriorBar(sim);
+      return;
+    }
+    if (sim.leech) {
+      this.updateLeechBar(sim);
       return;
     }
     const p = placement.boss.power;
@@ -1420,6 +1449,36 @@ export class GameUI {
     this.bossBarEl
       .querySelectorAll('.rr-boss-bar-seals i')
       .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
+  }
+
+  /** Stage 58: 7 seals over three phases, and what the Leech is doing. */
+  private updateLeechBar(sim: SimulationState): void {
+    const bar = leechBar(sim);
+    const intact = leechSealsIntact(sim);
+    const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
+    if (key === this.bossBarState) return;
+    this.bossBarState = key;
+    this.bossBarEl.className = `rr-boss-bar state-${bar.state}`;
+    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
+    if (statusEl) statusEl.textContent = bar.status;
+    this.bossBarEl
+      .querySelectorAll('.rr-boss-bar-seals i')
+      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
+  }
+
+  /** Stage 58: each echo's HUD slot drains like sand as its recording plays. */
+  private updateSandBars(sim: SimulationState): void {
+    sim.ghosts.forEach((ghost, i) => {
+      const slot = this.clonePillsEl.querySelector<HTMLElement>(
+        `.rr-runner-slot[data-slot="${i}"]`
+      );
+      if (!slot) return;
+      const pct = ghost.alive ? Math.round(leechSandLeft(sim, i) * 100) : 0;
+      const fill = `linear-gradient(to top, rgba(227, 184, 90, 0.55) ${pct}%, transparent ${pct}%)`;
+      if (slot.dataset.sand === String(pct)) return;
+      slot.dataset.sand = String(pct);
+      slot.style.backgroundImage = fill;
+    });
   }
 
   /** Stage 51: 7 seals over three phases, and what the Prior's breath is doing. */

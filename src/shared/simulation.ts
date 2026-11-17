@@ -83,6 +83,14 @@ import {
   type MagnetPriorState,
 } from './magnetPrior';
 import {
+  createLeechState,
+  leechExitOpen,
+  leechLurchTick,
+  leechPhaseLevel,
+  stepLeech,
+  type LeechState,
+} from './hourglassLeech';
+import {
   MITE_HEIGHT,
   MITE_HURT_HEIGHT,
   MITE_WIDTH,
@@ -265,7 +273,8 @@ export type CloneFate =
   | 'devoured'
   | 'lost'
   | 'shot'
-  | 'absorbed';
+  | 'absorbed'
+  | 'drained';
 
 export type FailCause =
   | ''
@@ -529,6 +538,8 @@ export type SimulationState = {
   gaoler?: GaolerState | null;
   /** Stage 51: the Magnet Prior, his pulses, nails, keeper and rods (`magnetPrior.ts`). */
   magnetPrior?: MagnetPriorState | null;
+  /** Stage 58: the Hourglass Leech, its sucker, lurches and sac (`hourglassLeech.ts`). */
+  leech?: LeechState | null;
   /** Boss shackle points the chain can hook this tick (`chain.ts`). */
   shackles?: ShacklePoint[];
   /** Drifting rift wakes, by id. */
@@ -669,6 +680,8 @@ export const createInitialSimulation = (
   level = gaolerPhaseLevel(level, segment);
   // Stage 51: and the Magnet Prior's.
   level = magnetPriorPhaseLevel(level, segment);
+  // Stage 58: and the Hourglass Leech's.
+  level = leechPhaseLevel(level, segment);
   const spawn = segmentSpawn(level, segment);
   const player = makeActor(
     {
@@ -848,6 +861,7 @@ export const createInitialSimulation = (
     shacklejaw: createShacklejawState(level, segment),
     gaoler: createGaolerState(level, segment),
     magnetPrior: createMagnetPriorState(level, segment),
+    leech: createLeechState(level, segment),
     rifts: createRiftStates(level),
     lifts: createLiftStates(level),
     levers,
@@ -2663,6 +2677,9 @@ export const stepSimulation = (
   }
   stepBow(state, state.player, playerInput);
 
+  // Stage 58: during a drink lurch, only bodies advance while the world freezes.
+  if (state.leech && leechLurchTick(state)) return;
+
   // Two bodies pushing an iron crate together shove it (`ironCrates.ts`).
   if (state.crates.some((c) => c.heavy)) stepIronPushes(state, cratePlatforms);
 
@@ -3255,6 +3272,19 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 58: the Hourglass Leech drinks recordings, lurches the world, and opens its sac.
+  if (state.leech) {
+    stepLeech(state, {
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+    });
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // A cut key or gold fragment drops to the floor (`vault.ts`).
   if (state.keyFall) stepKeyFall(state, solidPlatforms, levelHeight(level));
   // Check Key collection (player or ghost can grab it)
@@ -3294,6 +3324,7 @@ export const stepSimulation = (
     (!state.shacklejaw || shacklejawExitOpen(state.shacklejaw)) &&
     (!state.gaoler || gaolerExitOpen(state.gaoler)) &&
     (!state.magnetPrior || magnetPriorExitOpen(state.magnetPrior)) &&
+    (!state.leech || leechExitOpen(state.leech)) &&
     exitLive(state);
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');
