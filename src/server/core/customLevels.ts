@@ -7,7 +7,7 @@ import {
   type ChamberRules,
   type CustomLevelSpec,
 } from '../../shared/editor';
-import { LEVELS, type LevelDef } from '../../shared/levels';
+import { getLevelById, type LevelDef } from '../../shared/levels';
 
 export type StoredCustomLevel = {
   id: string;
@@ -61,12 +61,15 @@ export const compileStoredLevel = (stored: StoredCustomLevel): LevelDef =>
     classicClones: stored.rules !== 'echo',
   });
 
-/** Campaign chamber or published player-made chamber; null if unknown. */
+/**
+ * Campaign chamber, daily challenge or published player-made chamber; null
+ * if unknown.
+ */
 export const resolveLevel = async (
   levelId: string
 ): Promise<LevelDef | null> => {
-  const campaign = LEVELS.find((lvl) => lvl.id === levelId);
-  if (campaign) return campaign;
+  const builtIn = getLevelById(levelId);
+  if (builtIn) return builtIn;
   const stored = await loadCustomLevel(levelId);
   return stored ? compileStoredLevel(stored) : null;
 };

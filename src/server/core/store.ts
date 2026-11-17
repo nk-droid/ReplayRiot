@@ -10,7 +10,7 @@ import {
   LEADERBOARD_ENGINE_VERSION,
   reverifyLeaderboard,
 } from '../../shared/leaderboard';
-import type { LevelDef } from '../../shared/levels';
+import { DAILY_LEVELS, type LevelDef } from '../../shared/levels';
 import { resolveLevel } from './customLevels';
 import {
   buildSeedCommunityGhosts,
@@ -94,10 +94,17 @@ export const saveProfile = async (profile: PlayerProfile): Promise<void> => {
 const isCustomLevelId = (levelId: string): boolean =>
   levelId.startsWith(CUSTOM_LEVEL_PREFIX);
 
-const leaderboardKeyFor = (levelId: string): string =>
+/**
+ * The board a chamber's runs are ranked on: its own for a player-made
+ * chamber, the campaign board otherwise. Daily challenges have none here;
+ * they rank only on their day's board (`core/daily.ts`).
+ */
+export const leaderboardKeyFor = (levelId: string): string | null =>
   isCustomLevelId(levelId)
     ? `leaderboard:custom:${levelId}`
-    : 'leaderboard:global';
+    : DAILY_LEVELS.some((lvl) => lvl.id === levelId)
+      ? null
+      : 'leaderboard:global';
 
 const engineKey = (key: string): string => `${key}:engine`;
 
@@ -147,9 +154,9 @@ export const getLeaderboard = async (
 ): Promise<LeaderboardEntry[]> => {
   const global = (await readLeaderboard('leaderboard:global')) ?? [];
   const campaign = global.length > 0 ? global : buildSeedLeaderboard();
-  if (!customLevelId) return campaign;
-  const custom =
-    (await readLeaderboard(leaderboardKeyFor(customLevelId))) ?? [];
+  const key = customLevelId ? leaderboardKeyFor(customLevelId) : null;
+  if (!key) return campaign;
+  const custom = (await readLeaderboard(key)) ?? [];
   return [...custom, ...campaign];
 };
 
@@ -182,6 +189,7 @@ export const saveLeaderboardEntry = async (
   entry: LeaderboardEntry
 ): Promise<LeaderboardEntry[]> => {
   const key = leaderboardKeyFor(entry.levelId);
+  if (!key) return getLeaderboard();
   const existing =
     (await readLeaderboard(key)) ??
     (isCustomLevelId(entry.levelId) ? [] : buildSeedLeaderboard());

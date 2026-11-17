@@ -2282,7 +2282,8 @@ export class GameUI {
       .join('');
 
     const relicId = victory.level.rewardRelicId;
-    const relicInfo = relicId ? RELIC_META[relicId] : null;
+    // A refused run (sealed vault, failed replay) earned nothing.
+    const relicInfo = relicId && !victory.rejected ? RELIC_META[relicId] : null;
     // Reward skins (stage 150's Crowned Sovereign) are announced here too.
     const newSkin = victory.newlyUnlockedSkin
       ? SKIN_META.find((sk) => sk.id === victory.newlyUnlockedSkin)
@@ -2305,12 +2306,15 @@ export class GameUI {
     const flairLine = victory.flair
       ? `<div class="rr-result-chip flair">${SVG_ICONS.tag}New flair on r/${escapeHtml(subredditName())}: <strong>${escapeHtml(victory.flair)}</strong></div>`
       : '';
+    const rejectedLine = victory.rejected
+      ? `<div class="rr-result-chip muted">Not saved: ${escapeHtml(victory.rejected)}</div>`
+      : '';
 
     card.innerHTML = `
       <div class="rr-modal-badge">Run Complete • ${escapeHtml(victory.level.title)}</div>
       <h2 class="rr-victory-title">ESCAPED!</h2>
       <div class="rr-stars-row">${starsHtml}</div>
-      ${bossLine}${dailyLine}${flairLine}
+      ${rejectedLine}${bossLine}${dailyLine}${flairLine}
 
       <div class="rr-victory-metrics">
         <div class="rr-metric-box">

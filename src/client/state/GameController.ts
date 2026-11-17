@@ -45,7 +45,7 @@ import {
   type EditorColor,
   type EditorTile,
 } from '../../shared/editor';
-import { isRecord } from '../../shared/guards';
+import { postJson } from '../../shared/http';
 import {
   getLevelById,
   LEVELS,
@@ -89,6 +89,8 @@ export type VictorySummary = {
   daily: SubmitRunResponse['daily'];
   flair: string | null;
   verified: boolean;
+  /** Why the server refused this run (nothing was saved or granted). */
+  rejected?: string;
 };
 
 export type AttemptSummary = {
@@ -184,32 +186,6 @@ const loadDraftSpec = (): CustomLevelSpec => {
     }
   }
   return createStarterSpec();
-};
-
-const postJson = async <T>(
-  url: string,
-  body: unknown
-): Promise<{ ok: true; data: T } | { ok: false; message: string }> => {
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    if (response.ok) {
-      const data: T = await response.json();
-      return { ok: true, data };
-    }
-    const err: unknown = await response.json().catch(() => null);
-    const message =
-      isRecord(err) && typeof err.message === 'string'
-        ? err.message
-        : 'Request failed';
-    return { ok: false, message };
-  } catch (err) {
-    console.error(`Request to ${url} failed:`, err);
-    return { ok: false, message: 'Could not reach the server' };
-  }
 };
 
 export class GameController {
@@ -835,6 +811,29 @@ export class GameController {
         daily: data.daily,
         flair: data.flair,
         verified: true,
+      };
+    }
+
+    // The server answered and refused the run (sealed vault, failed replay):
+    // nothing is granted, locally or on the server.
+    if (!result.offline) {
+      return {
+        level: this.currentLevel,
+        attempts,
+        timeMs,
+        moves,
+        stars: 0,
+        inkEarned: 0,
+        fragmentEarned: 0,
+        newlyUnlockedRelic: null,
+        newlyUnlockedSkin: null,
+        ghostRuns: [...this.ghostRuns],
+        winningInputs,
+        ...(shade ? { shadeInputs: shade } : {}),
+        daily: null,
+        flair: null,
+        verified: false,
+        rejected: result.message,
       };
     }
 
