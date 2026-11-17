@@ -22,6 +22,7 @@ import {
   type ActorState,
   type SimulationState,
 } from '../../shared/simulation';
+import { actorInWater } from '../../shared/water';
 import { soundManager } from '../audio/SoundManager';
 
 type ViewRect = { x: number; y: number; width: number; height: number };
@@ -379,6 +380,15 @@ export class MoteFeralRenderer {
     g.fillStyle(0xffd0d6, glow);
     g.fillCircle(cx - 4 + look, top + 10, 1.6);
     g.fillCircle(cx + 4 + look, top + 10, 1.6);
+    // Stage 90: it swims like a stone; ember bubbles stream off its hood.
+    if (actorInWater(sim, ghost)) {
+      for (let i = 0; i < 4; i += 1) {
+        const t = (this.clock * 0.9 + i / 4) % 1;
+        const bx = cx + Math.sin((t + i) * 7) * 5;
+        g.lineStyle(1.2, i % 2 ? EMBER : red, 0.8 * (1 - t));
+        g.strokeCircle(bx, top - 2 - t * 34, 1.5 + t * 2.5);
+      }
+    }
     if (ghost.stunTicks > 0) return;
     // The thread: who it hunts is never hidden.
     const target = feralTarget(sim, ghost);

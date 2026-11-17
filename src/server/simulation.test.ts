@@ -329,13 +329,16 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
 
       // Verify every switch rests cleanly on a non-bridge platform
       for (const sw of level.switches) {
-        const support = level.platforms.find(
-          (p) =>
-            p.style !== 'bridge' &&
-            p.y === sw.y &&
-            sw.x >= p.x &&
-            sw.x + sw.width <= p.x + p.width
-        );
+        // Fully supported, possibly across touching platforms at one height
+        // (stage 90's plate sits on the grate's end and the walkway).
+        const tops = level.platforms
+          .filter((p) => p.style !== 'bridge' && p.y === sw.y)
+          .sort((a, b) => a.x - b.x);
+        let reach = sw.x;
+        for (const p of tops) {
+          if (p.x <= reach && p.x + p.width > reach) reach = p.x + p.width;
+        }
+        const support = reach >= sw.x + sw.width;
         assert.ok(
           support,
           `${level.id}: switch ${sw.id} must rest cleanly on a platform`

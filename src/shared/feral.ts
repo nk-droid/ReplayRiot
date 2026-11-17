@@ -8,6 +8,7 @@ import {
 import type { PlatformDef, Point } from './levels';
 import { PORTAL_RADIUS } from './portals';
 import type { ActorState, SimulationState } from './simulation';
+import { swimInfo, waterBedY, waterSurfaceY, waterSwims } from './water';
 
 /**
  * The Feral strain's hunt (stage 70, `plans/mechanics/corrupted_clones.md`
@@ -27,6 +28,10 @@ import type { ActorState, SimulationState } from './simulation';
  * - It follows its target through a portal ring (stage 71): for 3 s after
  *   the target goes in by a ring it makes for that ring instead, hopping
  *   into a hanging one, until it has been through the pair itself.
+ * - In water (stage 90) it swims like any body (`water.ts`: 180 × 0.65 =
+ *   117 px/s, pushed by currents): it walks off a bank into water wider
+ *   than its gap, and strokes only to climb out where you could or up to
+ *   a target right above it (`feralSwimInput`).
  *
  * Every rule reads positions only, so the server replays it exactly.
  */
@@ -150,6 +155,9 @@ export const feralHuntInput = (
   if (feralTearing(feral)) return INPUT_NONE;
   const target = feralTarget(state, feral);
   if (!target) return INPUT_NONE;
+  // Stage 90: swimming, it heads for its target and strokes only to get out.
+  const swim = feralSwimInput(state, feral, target, platforms);
+  if (swim !== null) return swim;
   // Its target went through a ring a moment ago: after it.
   const trail = feralTrailRing(state, feral, target);
   if (trail) return followInput(state, feral, trail.ring, platforms);
@@ -193,6 +201,9 @@ const stride = (
   }
   const cx = feral.x + ACTOR_W / 2;
   if (!surfaceIn(platforms, cx + dir * 24, feet - 2, feet + 40)) {
+    // Stage 90: water below. It walks in, unless the far bank is a jump.
+    const wade = feralWadesIn(state, feral, dir, platforms);
+    if (wade !== null) return wade ? run : run | INPUT_JUMP;
     return brinkCrossable(state, feral, dir, platforms)
       ? run | INPUT_JUMP
       : INPUT_NONE;
@@ -268,4 +279,85 @@ const followInput = (
     if (gap <= lead) return run | INPUT_JUMP;
   }
   return stride(state, feral, dir, platforms);
+};
+
+/** A feral climbs out onto a bank at most this high over the surface. */
+export const FERAL_EXIT = 36;
+/** In water it strokes up to a target whose x is within this of its own. */
+export const FERAL_SWIM_REACH = 40;
+
+/**
+ * At a brink (stage 90): null when no swim water lies below the lip. Else
+ * true when it walks in (the far bank is more than 120 px off) and false
+ * when it jumps the channel, as it would a pit.
+ */
+const feralWadesIn = (
+  state: SimulationState,
+  feral: ActorState,
+  dir: -1 | 1,
+  platforms: readonly PlatformDef[]
+): boolean | null => {
+  if (!state.waterLevels) return null;
+  const cx = feral.x + ACTOR_W / 2;
+  const feet = feral.y + ACTOR_H;
+  let lip = cx + dir * 24;
+  for (let d = 0; d <= 24; d += 2) {
+    if (!surfaceIn(platforms, cx + dir * d, feet - 2, feet + 40)) {
+      lip = cx + dir * d;
+      break;
+    }
+  }
+  const px = lip + dir * 16;
+  let surface: number | null = null;
+  for (const def of state.level.water ?? []) {
+    if (!waterSwims(def) || px < def.x || px >= def.x + def.width) continue;
+    const y = waterSurfaceY(state, def.id);
+    if (y === null || y >= waterBedY(def) || y < feet - 2) continue;
+    if (surfaceIn(platforms, px, feet - 2, y - 1)) continue;
+    surface = y;
+    break;
+  }
+  if (surface === null) return null;
+  for (let d = 8; d <= FERAL_GAP; d += 4) {
+    if (surfaceIn(platforms, lip + dir * d, feet - FERAL_CLIMB, surface)) {
+      return false;
+    }
+  }
+  return true;
+};
+
+/**
+ * Swimming (stage 90, `corrupted_clones.md` §4.4); null when it's dry or
+ * stands on dry footing. It holds toward its target's x (stopping within
+ * 8 px) and, like every body, sinks and walks the bed. It strokes (a fresh
+ * press each time it stops rising) only to climb out onto a bank right
+ * ahead that you could climb (top ≤ 36 px over the surface, room to stand)
+ * or up to a target right above it. So a current faster than its 117 px/s
+ * holds it, and it never bobs upstream at its land pace.
+ */
+const feralSwimInput = (
+  state: SimulationState,
+  feral: ActorState,
+  target: ActorState,
+  platforms: readonly PlatformDef[]
+): InputBitmask | null => {
+  const swim = swimInfo(state, feral);
+  if (!swim || (!swim.swimming && feral.onGround)) return null;
+  const surface = waterSurfaceY(state, swim.waterId);
+  if (surface === null) return null;
+  const dx = target.x - feral.x;
+  const dir: -1 | 0 | 1 = dx > FERAL_STOP_DX ? 1 : dx < -FERAL_STOP_DX ? -1 : 0;
+  const run =
+    dir > 0 ? INPUT_RIGHT : dir < 0 ? INPUT_LEFT : (INPUT_NONE as number);
+  // Rising on a stroke: Jump stays held (no fresh press in the air).
+  if (feral.vy < 0) return run | INPUT_JUMP;
+  const above = target.y < feral.y - 24 && Math.abs(dx) <= FERAL_SWIM_REACH;
+  const ahead = feral.x + dir * 6;
+  const exit =
+    dir !== 0 &&
+    wallIn(platforms, ahead, feral.y + 4, ACTOR_W, ACTOR_H - 8) &&
+    !wallIn(platforms, ahead, surface - FERAL_EXIT - ACTOR_H, ACTOR_W, ACTOR_H);
+  if (!above && !exit) return run;
+  // A fresh press: Jump is let go for a tick after each stroke.
+  return feral.prevJumpPressed ? run : run | INPUT_JUMP;
 };
