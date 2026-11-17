@@ -1,6 +1,7 @@
 import type { SkinId, RelicId } from './api';
 import type { BossDef, BossPlacement } from './bosses';
 import type { LagwardenPhaseDef } from './lagwarden';
+import type { OrreryPhaseDef } from './orrery';
 import type { ConveyorDef, CrusherDef } from './machines';
 import type {
   ArcNodeDef,
@@ -463,6 +464,8 @@ export type LevelDef = {
   copycat?: boolean;
   /** Stage 16: the Lagwarden's phases, one per segment (`lagwarden.ts`). */
   lagwarden?: LagwardenPhaseDef[];
+  /** Stage 23: the Orrery Archer's phases, one per segment (`orrery.ts`). */
+  orrery?: OrreryPhaseDef[];
   /**
    * Echo Vault (jumping off an echo at the top of its own jump). Campaign
    * stages 1–58 and the dailies set it false: a rider can jump off a mount

@@ -63,6 +63,7 @@ import { BossStage } from './BossStage';
 import { LastEchoStage } from './LastEchoStage';
 import { CopycatStage } from './CopycatStage';
 import { LagwardenStage } from './LagwardenStage';
+import { OrreryStage } from './OrreryStage';
 import { WorldExtras } from './WorldExtras';
 import { GlassRenderer } from './GlassRenderer';
 import { ChainRenderer } from './ChainRenderer';
@@ -149,7 +150,8 @@ const levelBand = (
   level: LevelDef,
   segment: number
 ): { top: number; bottom: number } | null => {
-  if (!level.segments) return null;
+  // Stage 23's phases share one 1440 x 810 arena (no bands).
+  if (!level.segments || level.orrery) return null;
   const top =
     Math.floor(segmentSpawn(level, segment).y / WORLD_HEIGHT) * WORLD_HEIGHT;
   return { top, bottom: top + WORLD_HEIGHT };
@@ -310,6 +312,8 @@ export class Game extends Scene {
   private copycatStage: CopycatStage | null = null;
   /** Stage 16: the Lagwarden's seal chains, Lever Reset and transitions. */
   private lagwardenStage: LagwardenStage | null = null;
+  /** Stage 23: the Orrery Archer, its arm, aim lines and arrows. */
+  private orreryStage: OrreryStage | null = null;
   /** Glass, haste fields, rift wakes, bullseyes, ropes, lifts, beacons. */
   private worldExtras: WorldExtras | null = null;
   /** The Gaol Chain and its machines (`ChainRenderer`). */
@@ -631,6 +635,8 @@ export class Game extends Scene {
     this.copycatStage = null;
     this.lagwardenStage?.destroy();
     this.lagwardenStage = null;
+    this.orreryStage?.destroy();
+    this.orreryStage = null;
     if (this.worldExtras) {
       this.worldExtras.destroy();
       this.worldExtras = null;
@@ -807,6 +813,8 @@ export class Game extends Scene {
         .setOrigin(0.5, 1)
         .setDisplaySize(c.size + 4, c.size + 4)
         .setDepth(14)
+        // Stage 23: the planets are drawn by OrreryStage.
+        .setVisible(!level.orrery?.some((p) => p.planets?.includes(c.id)))
     );
 
     // 6. Create Mechanical Laser Turret, Floor Receiver & Plasma Beam Sprites (depth 14–15)
@@ -908,6 +916,7 @@ export class Game extends Scene {
       boss &&
       !choirGone &&
       !level.copycat &&
+      !level.orrery &&
       this.textures.exists(`boss-${boss.boss.id}-f0`)
     ) {
       this.bossStage = new BossStage(this, boss, () => this.worldTextScale());
@@ -961,6 +970,20 @@ export class Game extends Scene {
         !gameController.isWatchingReplay
       ) {
         this.copycatStage.awaitEntrance();
+      }
+    }
+
+    // Stage 23: the Orrery Archer rides its arm (OrreryStage).
+    if (level.orrery) {
+      this.orreryStage = new OrreryStage(this, this.sim, () =>
+        this.worldTextScale()
+      );
+      if (
+        this.bossIntroShownFor !== this.introKey() &&
+        gameController.mode === 'play' &&
+        !gameController.isWatchingReplay
+      ) {
+        this.orreryStage.awaitEntrance();
       }
     }
 
@@ -1284,6 +1307,7 @@ export class Game extends Scene {
           this.lastEchoStage?.onEvent(ev, this.sim);
           this.copycatStage?.onEvent(ev, this.sim);
           this.lagwardenStage?.onEvent(ev, this.sim);
+          this.orreryStage?.onEvent(ev, this.sim);
           this.worldExtras?.onEvent(ev, this.sim);
           this.chainRenderer?.onEvent(ev, this.sim);
           this.glassRenderer?.onEvent(ev);
@@ -1383,6 +1407,7 @@ export class Game extends Scene {
 
     this.bossStage?.taunt();
     this.copycatStage?.taunt();
+    this.orreryStage?.taunt();
     const attemptNumber = gameController.ghostRuns.length + 1;
     const recordedGhost = buildGhostRunFromState(
       this.sim,
@@ -2136,6 +2161,7 @@ export class Game extends Scene {
     );
     this.copycatStage?.update(this.sim, dtSec, this.viewRect);
     this.lagwardenStage?.update(this.sim, dtSec, this.viewRect);
+    this.orreryStage?.update(this.sim, dtSec, this.viewRect);
     this.drawEditorOverlay();
 
     // 10b. Clone-assist rings
@@ -3345,11 +3371,16 @@ export class Game extends Scene {
       levelHeight(level) > WORLD_HEIGHT &&
       !levelBand(level, this.sim?.segment ?? 0);
     const wholeArena =
-      (Boolean(level.copycat) || Boolean(level.lagwarden)) &&
+      (Boolean(level.copycat) ||
+        Boolean(level.lagwarden) ||
+        Boolean(level.orrery)) &&
       layout.stageWidth / frameWidth >= ARENA_MIN_CSS_PER_WORLD;
     const screenWidth =
       editing || wholeArena ? frameWidth : Math.min(frameWidth, WORLD_WIDTH);
-    const cssPerWorld = editing
+    // Stage 23: the Archer rides the top of its arena, so (like the editor)
+    // the whole arena is framed below the HUD, on phones too.
+    const belowHud = editing || Boolean(level.orrery);
+    const cssPerWorld = belowHud
       ? Math.min(
           layout.stageWidth / frameWidth,
           Math.max(1, layout.stageHeight - layout.safeTop) / frame.bottom
@@ -3502,7 +3533,13 @@ export class Game extends Scene {
   private escapeHoldMs(): number {
     // The Last Echo's core shatters before the ending plates.
     if (this.lastEchoStage) return 2000;
-    if (this.bossStage || this.copycatStage) return 1700;
+    if (
+      this.bossStage ||
+      this.copycatStage ||
+      this.orreryStage
+    ) {
+      return 1700;
+    }
     return performance.now() - this.lastAssistAtMs < 1200 ? 1100 : 450;
   }
 
@@ -3516,6 +3553,7 @@ export class Game extends Scene {
     if (gameController.isWatchingReplay || gameController.mode !== 'play') {
       this.bossStage?.cancelEntrance();
       this.copycatStage?.cancelEntrance();
+      this.orreryStage?.cancelEntrance();
       return;
     }
     if (
@@ -3549,6 +3587,20 @@ export class Game extends Scene {
         title: seg === 0 ? boss.boss.name : (COPYCAT_PHASE_NAMES[seg] ?? ''),
         epithet: seg === 0 ? (COPYCAT_PHASE_NAMES[0] ?? '') : boss.boss.name,
         power: COPYCAT_PHASE_RULES[seg] ?? boss.boss.powerText,
+      });
+      return;
+    }
+    const orrery = this.sim.level.orrery;
+    if (orrery) {
+      // Stage 23: it wakes on its perch; each phase has its own card.
+      this.orreryStage?.playEntrance();
+      const seg = this.sim.segment;
+      const name = orrery[seg]?.name ?? '';
+      sharedGameUiInstance?.showBossIntro(boss.boss, {
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${orrery.length}`,
+        title: seg === 0 ? boss.boss.name : name,
+        epithet: seg === 0 ? name : boss.boss.name,
+        power: orrery[seg]?.rule ?? boss.boss.powerText,
       });
       return;
     }
@@ -3664,8 +3716,12 @@ export class Game extends Scene {
     this.lastEchoStage?.phaseBroken();
     this.copycatStage?.phaseBroken();
     this.lagwardenStage?.phaseBroken();
+    this.orreryStage?.phaseBroken();
     this.floatWorldLabel(
-      sim.level.lastEcho || sim.level.copycat || sim.level.lagwarden
+      sim.level.lastEcho ||
+        sim.level.copycat ||
+        sim.level.lagwarden ||
+        sim.level.orrery
         ? 'Phase broken'
         : 'Beacon lit',
       sim.player.x + ACTOR_WIDTH / 2,

@@ -37,6 +37,15 @@ import {
   type LagwardenState,
 } from './lagwarden';
 import {
+  createOrreryState,
+  orreryExitOpen,
+  orreryPhaseLevel,
+  orreryPlatforms,
+  stepOrrery,
+  stepOrreryArm,
+  type OrreryState,
+} from './orrery';
+import {
   MITE_HEIGHT,
   MITE_HURT_HEIGHT,
   MITE_WIDTH,
@@ -426,6 +435,8 @@ export type SimulationState = {
   copycat: CopycatState | null;
   /** Stage 16: the Lagwarden's seals and phase (`lagwarden.ts`). */
   lagwarden: LagwardenState | null;
+  /** Stage 23: the Orrery Archer's arm, draws and seals (`orrery.ts`). */
+  orrery?: OrreryState | null;
   /** Drifting rift wakes, by id. */
   rifts: Record<string, RiftState>;
   /** Each lift's deck height, by id. */
@@ -536,6 +547,8 @@ export const createInitialSimulation = (
   const segment = options.segment ?? 0;
   // Stage 16: each of the Lagwarden's phases has its own floor layer.
   level = lagwardenPhaseLevel(level, segment);
+  // Stage 23: and the Orrery Archer's.
+  level = orreryPhaseLevel(level, segment);
   const spawn = segmentSpawn(level, segment);
   const player = makeActor(
     {
@@ -706,6 +719,7 @@ export const createInitialSimulation = (
     lastEcho,
     copycat,
     lagwarden: createLagwardenState(level, segment),
+    orrery: createOrreryState(level, segment),
     rifts: createRiftStates(level),
     lifts: createLiftStates(level),
     levers,
@@ -2104,6 +2118,8 @@ const dynamicPlatforms = (state: SimulationState): PlatformDef[] => {
   out.push(...batSteps(state.bats));
   out.push(...mitePlatforms(state.mites));
   out.push(...chainPlatforms(state));
+  // Stage 23: the Orrery Archer's perch deck.
+  if (state.orrery) out.push(...orreryPlatforms(state));
   return out;
 };
 
@@ -2380,6 +2396,8 @@ export const stepSimulation = (
   // Lifts and movers move first, carrying whoever stands on them.
   stepLifts(state);
   stepMovers(state);
+  // Stage 23: the orrery's arm turns (unless braked).
+  if (state.orrery) stepOrreryArm(state);
 
   // Determine currently solid platforms (plus stuck-arrow steps, fallen
   // drawbridges and lifts). Glass holds only some bodies: echo glass only
@@ -2934,6 +2952,25 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 23: the Orrery Archer's draws, planets, takedowns and fall.
+  if (state.orrery) {
+    stepOrrery(state, {
+      actorWidth: ACTOR_WIDTH,
+      actorHeight: ACTOR_HEIGHT,
+      worldWidth,
+      worldHeight: levelHeight(level),
+      solidPlatforms,
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+    });
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // Check Key collection (player or ghost can grab it)
   if (level.key && !state.keyCollected && state.keyPosition) {
     for (const actor of bodies) {
@@ -2964,7 +3001,8 @@ export const stepSimulation = (
     switchesReady &&
     keyReady &&
     (!state.copycat || copycatExitOpen(state.copycat)) &&
-    (!state.lagwarden || lagwardenExitOpen(state.lagwarden));
+    (!state.lagwarden || lagwardenExitOpen(state.lagwarden)) &&
+    (!state.orrery || orreryExitOpen(state.orrery));
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');
   }

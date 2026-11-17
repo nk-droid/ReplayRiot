@@ -37,6 +37,11 @@ import {
   lagwardenSealCount,
   lagwardenSealsIntact,
 } from '../../shared/lagwarden';
+import {
+  orreryBar,
+  orrerySealCount,
+  orrerySealsIntact,
+} from '../../shared/orrery';
 import { LEVELS, type LevelDef, type MechanicId } from '../../shared/levels';
 import {
   switchWeight,
@@ -1005,8 +1010,10 @@ export class GameUI {
           ? COPYCAT_TOTAL_SEALS
           : lvl.lagwarden
             ? lagwardenSealCount(lvl)
-            : lvl.exit.requiredSwitchIds.length +
-              (lvl.exit.requiresKey ? 1 : 0);
+            : lvl.orrery
+              ? orrerySealCount(lvl)
+              : lvl.exit.requiredSwitchIds.length +
+                (lvl.exit.requiresKey ? 1 : 0);
       const portrait = bossPreviewDataUrls[boss.id];
       this.bossBarEl.title = `${boss.name}: ${boss.powerText}`;
       this.bossBarEl.innerHTML = `
@@ -1099,6 +1106,10 @@ export class GameUI {
       this.updateCopycatBar(sim, sim.copycat);
       return;
     }
+    if (sim.orrery) {
+      this.updateOrreryBar(sim);
+      return;
+    }
     const p = placement.boss.power;
     if (p.kind !== 'clone-freeze') return;
     const phase = bossPhaseAt(placement, sim.tick);
@@ -1148,6 +1159,21 @@ export class GameUI {
     this.bossBarEl.className = `rr-boss-bar state-${state}`;
     const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
     if (statusEl) statusEl.textContent = status;
+    this.bossBarEl
+      .querySelectorAll('.rr-boss-bar-seals i')
+      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
+  }
+
+  /** Stage 23: 6 seals over three phases, and what the Archer is doing. */
+  private updateOrreryBar(sim: SimulationState): void {
+    const bar = orreryBar(sim);
+    const intact = orrerySealsIntact(sim);
+    const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
+    if (key === this.bossBarState) return;
+    this.bossBarState = key;
+    this.bossBarEl.className = `rr-boss-bar state-${bar.state}`;
+    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
+    if (statusEl) statusEl.textContent = bar.status;
     this.bossBarEl
       .querySelectorAll('.rr-boss-bar-seals i')
       .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));

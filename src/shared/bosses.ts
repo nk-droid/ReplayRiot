@@ -8,7 +8,31 @@ export type BossPower =
   /** Stage 150: the Last Echo's rules live in `lastEcho.ts`, not here. */
   | { kind: 'last-echo' }
   /** Stage 8: the Copycat Automaton's rules live in `copycat.ts`. */
-  | { kind: 'mirror-puppet' };
+  | { kind: 'mirror-puppet' }
+  /** Stage 23: the Orrery Archer (`orrery.ts`). */
+  | OrreryPower;
+
+/**
+ * Stage 23: an archer on the end of the orrery's arm (rules in `orrery.ts`).
+ * The arm carries its perch deck on a circle round `hub`.
+ */
+export type OrreryPower = {
+  kind: 'orrery-archer';
+  hub: { x: number; y: number };
+  radius: number;
+  /** The perch deck (its top is the perch point). */
+  deck: { w: number; h: number };
+  /** Each draw: tracking, then locked on its target for the last `lockTicks`. */
+  drawTicks: number;
+  lockTicks: number;
+  /** How fast its arrows are drawn flying (presentation; a shot lands at once). */
+  arrowPxPerSec: number;
+  /** After the kick: the brake screams this long, then the arm swings down. */
+  slipTicks: number;
+  swingTicks: number;
+  /** The Meridian Bow lands on the empty deck this long after it falls. */
+  bowDelayTicks: number;
+};
 
 export type CloneFreezePower = {
   /**
@@ -89,6 +113,33 @@ export const COPYCAT_AUTOMATON: BossDef = {
     'Copies whoever leads it, mirrored across the fence. Walk it into its own gear hatches.',
   power: { kind: 'mirror-puppet' },
   sheetUrl: 'assets/bosses/copycat-automaton.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
+};
+
+/**
+ * The Orrery Archer (stage 23): a porcelain-and-brass archer bolted to the
+ * perch deck on the end of the observatory's orrery arm. Standard 16-frame
+ * sheet (plus a props sheet drawn by OrreryStage); it faces right.
+ */
+export const ORRERY_ARCHER: BossDef & { power: OrreryPower } = {
+  id: 'orrery-archer',
+  name: 'The Orrery Archer',
+  epithet: 'Keeper of the Falling Stars',
+  powerText:
+    'Shoots the nearest thing it can see that stands still. Stone hides you; wood catches its arrows as steps.',
+  power: {
+    kind: 'orrery-archer',
+    hub: { x: 720, y: 380 },
+    radius: 260,
+    deck: { w: 80, h: 16 },
+    drawTicks: 45,
+    lockTicks: 24,
+    arrowPxPerSec: 480,
+    slipTicks: 60,
+    swingTicks: 40,
+    bowDelayTicks: 40,
+  },
+  sheetUrl: 'assets/bosses/orrery-archer.jpg',
   sheetGrid: { cols: 4, rows: 4 },
 };
 
