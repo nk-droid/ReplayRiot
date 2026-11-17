@@ -3,6 +3,7 @@ import type { BossDef, BossPlacement } from './bosses';
 import type { LagwardenPhaseDef } from './lagwarden';
 import type { WraithPhaseDef } from './wraith';
 import type { OrreryPhaseDef } from './orrery';
+import type { StoneheartPhaseDef } from './stoneheart';
 import type { ConveyorDef, CrusherDef } from './machines';
 import type { PendulumDef } from './pendulums';
 import type { RackDef } from './racks';
@@ -486,6 +487,8 @@ export type LevelDef = {
   wraith?: WraithPhaseDef[];
   /** Stage 23: the Orrery Archer's phases, one per segment (`orrery.ts`). */
   orrery?: OrreryPhaseDef[];
+  /** Stage 36: the Stoneheart Knight's phases, one per segment (`stoneheart.ts`). */
+  stoneheart?: StoneheartPhaseDef[];
   /**
    * Echo Vault (jumping off an echo at the top of its own jump). Campaign
    * stages 1–58 and the dailies set it false: a rider can jump off a mount

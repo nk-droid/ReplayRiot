@@ -12,7 +12,33 @@ export type BossPower =
   /** Stage 30: the Rewind Wraith (`wraith.ts`). */
   | WorldRewindPower
   /** Stage 23: the Orrery Archer (`orrery.ts`). */
-  | OrreryPower;
+  | OrreryPower
+  /** Stage 36: the Stoneheart Knight (`stoneheart.ts`). */
+  | StoneSentinelPower;
+
+/**
+ * Stage 36: a stone knight whose gaze makes statues and whose charge stops
+ * on them; its heart is exposed after each stop or slam (`stoneheart.ts`).
+ */
+export type StoneSentinelPower = {
+  kind: 'stone-sentinel';
+  gazeTelegraph: number;
+  chargeTelegraph: number;
+  slamTelegraph: number;
+  chargePxPerSec: number;
+  walkPxPerSec: number;
+  /** Charges a statue takes: it cracks, then shatters on this one. */
+  statueHits: number;
+  bodyW: number;
+  bodyH: number;
+  /** The heart: this high above its feet, this far behind its front face. */
+  heartHeight: number;
+  heartBehindFront: number;
+  heartRadius: number;
+  staggerTicks: number;
+  /** The white rim after a stagger: arrows snap off it. */
+  staggerCooldownTicks: number;
+};
 
 /**
  * Stage 23: an archer on the end of the orrery's arm (rules in `orrery.ts`).
@@ -212,6 +238,37 @@ export const ORRERY_ARCHER: BossDef & { power: OrreryPower } = {
     bowDelayTicks: 40,
   },
   sheetUrl: 'assets/bosses/orrery-archer.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
+};
+
+/**
+ * The Stoneheart Knight (stage 36): a slate knight with a heart of blue
+ * starlight, curator of the Pendulum Gallery. Standard 16-frame sheet; it
+ * faces right.
+ */
+export const STONEHEART_KNIGHT: BossDef & { power: StoneSentinelPower } = {
+  id: 'stoneheart-knight',
+  name: 'The Stoneheart Knight',
+  epithet: 'Curator of the Pendulum Gallery',
+  powerText:
+    'Its gaze turns echoes to stone and its charge stops on statues. Only its heart is soft, and only when it roars.',
+  power: {
+    kind: 'stone-sentinel',
+    gazeTelegraph: 45,
+    chargeTelegraph: 48,
+    slamTelegraph: 48,
+    chargePxPerSec: 360,
+    walkPxPerSec: 120,
+    statueHits: 2,
+    bodyW: 100,
+    bodyH: 220,
+    heartHeight: 140,
+    heartBehindFront: 44,
+    heartRadius: 12,
+    staggerTicks: 120,
+    staggerCooldownTicks: 240,
+  },
+  sheetUrl: 'assets/bosses/stoneheart-knight.jpg',
   sheetGrid: { cols: 4, rows: 4 },
 };
 

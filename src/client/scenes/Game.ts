@@ -65,6 +65,7 @@ import { CopycatStage } from './CopycatStage';
 import { LagwardenStage } from './LagwardenStage';
 import { WraithStage } from './WraithStage';
 import { OrreryStage } from './OrreryStage';
+import { StoneheartStage } from './StoneheartStage';
 import { WorldExtras } from './WorldExtras';
 import { GlassRenderer } from './GlassRenderer';
 import { PendulumRenderer } from './PendulumRenderer';
@@ -82,6 +83,7 @@ import {
   COPYCAT_PHASE_RULES,
   COPYCAT_PROP_IDS,
 } from '../../shared/copycat';
+import { stoneheartDrawsPlatform } from '../../shared/stoneheart';
 import { gameController } from '../state/GameController';
 import type { GameUI } from '../ui/GameUI';
 
@@ -318,6 +320,8 @@ export class Game extends Scene {
   private wraithStage: WraithStage | null = null;
   /** Stage 23: the Orrery Archer, its arm, aim lines and arrows. */
   private orreryStage: OrreryStage | null = null;
+  /** Stage 36: the Stoneheart Knight, its gaze, charges, slams and heart. */
+  private stoneheartStage: StoneheartStage | null = null;
   /** Glass, haste fields, rift wakes, bullseyes, ropes, lifts, beacons. */
   private worldExtras: WorldExtras | null = null;
   /** The Gaol Chain and its machines (`ChainRenderer`). */
@@ -645,6 +649,8 @@ export class Game extends Scene {
     this.wraithStage = null;
     this.orreryStage?.destroy();
     this.orreryStage = null;
+    this.stoneheartStage?.destroy();
+    this.stoneheartStage = null;
     if (this.worldExtras) {
       this.worldExtras.destroy();
       this.worldExtras = null;
@@ -740,6 +746,8 @@ export class Game extends Scene {
       if (plat.style === 'glass') continue;
       // The Copycat's fence and gear hatches are drawn by CopycatStage.
       if (level.copycat && COPYCAT_PROP_IDS.has(plat.id)) continue;
+      // Shelves the Stoneheart Knight can smash are drawn by StoneheartStage.
+      if (level.stoneheart && stoneheartDrawsPlatform(level, plat.id)) continue;
       if (plat.style === 'bridge') {
         const isHorizontal = plat.width >= plat.height;
         const texKey = getOrCreatePlatformTexture(
@@ -928,6 +936,7 @@ export class Game extends Scene {
       !level.copycat &&
       !level.wraith &&
       !level.orrery &&
+      !level.stoneheart &&
       this.textures.exists(`boss-${boss.boss.id}-f0`)
     ) {
       this.bossStage = new BossStage(this, boss, () => this.worldTextScale());
@@ -1013,6 +1022,20 @@ export class Game extends Scene {
         !gameController.isWatchingReplay
       ) {
         this.orreryStage.awaitEntrance();
+      }
+    }
+
+    // Stage 36: the Stoneheart Knight walks, charges and roars itself.
+    if (level.stoneheart) {
+      this.stoneheartStage = new StoneheartStage(this, level, () =>
+        this.worldTextScale()
+      );
+      if (
+        this.bossIntroShownFor !== this.introKey() &&
+        gameController.mode === 'play' &&
+        !gameController.isWatchingReplay
+      ) {
+        this.stoneheartStage.awaitEntrance();
       }
     }
 
@@ -1338,6 +1361,7 @@ export class Game extends Scene {
           this.lagwardenStage?.onEvent(ev, this.sim);
           this.wraithStage?.onEvent(ev, this.sim);
           this.orreryStage?.onEvent(ev, this.sim);
+          this.stoneheartStage?.onEvent(ev, this.sim);
           this.worldExtras?.onEvent(ev, this.sim);
           this.chainRenderer?.onEvent(ev, this.sim);
           this.glassRenderer?.onEvent(ev);
@@ -1440,6 +1464,7 @@ export class Game extends Scene {
     this.copycatStage?.taunt();
     this.wraithStage?.taunt();
     this.orreryStage?.taunt();
+    this.stoneheartStage?.taunt();
     const attemptNumber = gameController.ghostRuns.length + 1;
     const recordedGhost = buildGhostRunFromState(
       this.sim,
@@ -2196,6 +2221,7 @@ export class Game extends Scene {
     this.lagwardenStage?.update(this.sim, dtSec, this.viewRect);
     this.wraithStage?.update(this.sim, dtSec, this.viewRect);
     this.orreryStage?.update(this.sim, dtSec, this.viewRect);
+    this.stoneheartStage?.update(this.sim, dtSec, this.viewRect);
     this.drawEditorOverlay();
 
     // 10b. Clone-assist rings
@@ -3415,7 +3441,8 @@ export class Game extends Scene {
       (Boolean(level.copycat) ||
         Boolean(level.lagwarden) ||
         Boolean(level.wraith) ||
-        Boolean(level.orrery)) &&
+        Boolean(level.orrery) ||
+        Boolean(level.stoneheart)) &&
       layout.stageWidth / frameWidth >= ARENA_MIN_CSS_PER_WORLD;
     const screenWidth =
       editing || wholeArena ? frameWidth : Math.min(frameWidth, WORLD_WIDTH);
@@ -3579,7 +3606,8 @@ export class Game extends Scene {
       this.bossStage ||
       this.copycatStage ||
       this.wraithStage ||
-      this.orreryStage
+      this.orreryStage ||
+      this.stoneheartStage
     ) {
       return 1700;
     }
@@ -3598,6 +3626,7 @@ export class Game extends Scene {
       this.copycatStage?.cancelEntrance();
       this.wraithStage?.cancelEntrance();
       this.orreryStage?.cancelEntrance();
+      this.stoneheartStage?.cancelEntrance();
       return;
     }
     if (
@@ -3645,6 +3674,20 @@ export class Game extends Scene {
         title: seg === 0 ? boss.boss.name : name,
         epithet: seg === 0 ? name : boss.boss.name,
         power: wraith[seg]?.rule ?? boss.boss.powerText,
+      });
+      return;
+    }
+    const stoneheart = this.sim.level.stoneheart;
+    if (stoneheart) {
+      // Stage 36: it breaks out of its stone block; each phase has a card.
+      this.stoneheartStage?.playEntrance();
+      const seg = this.sim.segment;
+      const name = this.sim.level.segments?.[seg]?.title ?? '';
+      sharedGameUiInstance?.showBossIntro(boss.boss, {
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${stoneheart.length}`,
+        title: seg === 0 ? boss.boss.name : name,
+        epithet: seg === 0 ? name : boss.boss.name,
+        power: stoneheart[seg]?.rule ?? boss.boss.powerText,
       });
       return;
     }
@@ -3775,11 +3818,13 @@ export class Game extends Scene {
     this.copycatStage?.phaseBroken();
     this.lagwardenStage?.phaseBroken();
     this.orreryStage?.phaseBroken();
+    this.stoneheartStage?.phaseBroken();
     this.floatWorldLabel(
       sim.level.lastEcho ||
         sim.level.copycat ||
         sim.level.lagwarden ||
-        sim.level.orrery
+        sim.level.orrery ||
+        sim.level.stoneheart
         ? 'Phase broken'
         : 'Beacon lit',
       sim.player.x + ACTOR_WIDTH / 2,

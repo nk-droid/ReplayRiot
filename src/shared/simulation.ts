@@ -55,6 +55,13 @@ import {
   type OrreryState,
 } from './orrery';
 import {
+  createStoneheartState,
+  stepStoneheart,
+  stoneheartExitOpen,
+  stoneheartPhaseLevel,
+  type StoneheartState,
+} from './stoneheart';
+import {
   MITE_HEIGHT,
   MITE_HURT_HEIGHT,
   MITE_WIDTH,
@@ -233,7 +240,8 @@ export type FailCause =
   | 'bolt'
   | 'arc'
   | 'pendulum'
-  | 'crusher';
+  | 'crusher'
+  | 'knight';
 
 /**
  * Corruption (`plans/mechanics/corrupted_clones.md`). Stall freezes a clone
@@ -455,6 +463,8 @@ export type SimulationState = {
   wraith?: WraithState | null;
   /** Stage 23: the Orrery Archer's arm, draws and seals (`orrery.ts`). */
   orrery?: OrreryState | null;
+  /** Stage 36: the Stoneheart Knight, its charges, statues and heart (`stoneheart.ts`). */
+  stoneheart?: StoneheartState | null;
   /** Drifting rift wakes, by id. */
   rifts: Record<string, RiftState>;
   /** Each lift's deck height, by id. */
@@ -575,6 +585,8 @@ export const createInitialSimulation = (
   level = wraithPhaseLevel(level, segment);
   // Stage 23: and the Orrery Archer's.
   level = orreryPhaseLevel(level, segment);
+  // Stage 36: and the Stoneheart Knight's.
+  level = stoneheartPhaseLevel(level, segment);
   const spawn = segmentSpawn(level, segment);
   const player = makeActor(
     {
@@ -747,6 +759,7 @@ export const createInitialSimulation = (
     lagwarden: createLagwardenState(level, segment),
     wraith: createWraithState(level, segment),
     orrery: createOrreryState(level, segment),
+    stoneheart: createStoneheartState(level, segment),
     rifts: createRiftStates(level),
     lifts: createLiftStates(level),
     levers,
@@ -2437,6 +2450,8 @@ export const stepSimulation = (
   // clones, now glass only you; crates fall through both.
   const solidPlatforms = [
     ...level.platforms.filter((p) => {
+      // Stage 36: stone the Stoneheart Knight's charge smashed is gone.
+      if (state.stoneheart?.smashed.includes(p.id)) return false;
       const solid =
         isPlatformSolid(p, state.activeSwitches, state.crumbles) &&
         glassSolid(state.glass, p);
@@ -3044,6 +3059,24 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 36: the Stoneheart Knight's gaze, charges, slams and heart.
+  if (state.stoneheart) {
+    stepStoneheart(state, {
+      actorWidth: ACTOR_WIDTH,
+      actorHeight: ACTOR_HEIGHT,
+      worldWidth,
+      solidPlatforms,
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+    });
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // Check Key collection (player or ghost can grab it)
   if (level.key && !state.keyCollected && state.keyPosition) {
     for (const actor of bodies) {
@@ -3076,7 +3109,8 @@ export const stepSimulation = (
     (!state.copycat || copycatExitOpen(state.copycat)) &&
     (!state.lagwarden || lagwardenExitOpen(state.lagwarden)) &&
     (!state.wraith || wraithExitOpen(state.wraith)) &&
-    (!state.orrery || orreryExitOpen(state.orrery));
+    (!state.orrery || orreryExitOpen(state.orrery)) &&
+    (!state.stoneheart || stoneheartExitOpen(state.stoneheart));
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');
   }
