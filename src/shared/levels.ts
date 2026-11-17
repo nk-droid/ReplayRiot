@@ -9,6 +9,7 @@ import type { GaolerPhaseDef } from './gaoler';
 import type { ConveyorDef, CrusherDef } from './machines';
 import type { PendulumDef } from './pendulums';
 import type { RackDef } from './racks';
+import type { TimerSwitchDef } from './timers';
 import type { GateDef, PulleyDef } from './pulleys';
 import type { BombDef, BrazierDef, BreakableDef } from './fire';
 import type {
@@ -509,6 +510,8 @@ export type LevelDef = {
   braziers?: BrazierDef[];
   bombs?: BombDef[];
   breakables?: BreakableDef[];
+  /** Hourglass buttons: a press holds a circuit for 5 s (`timers.ts`). */
+  timerSwitches?: TimerSwitchDef[];
   /** Stage 150: the Last Echo runs this chamber (`lastEcho.ts`). */
   lastEcho?: boolean;
   /** Stage 8: the Copycat Automaton runs this chamber (`copycat.ts`). */
@@ -606,7 +609,8 @@ export type MechanicId =
   | 'iron-crate'
   | 'combined-strength'
   | 'brace-plate'
-  | 'brass-cannon';
+  | 'brass-cannon'
+  | 'timer-switch';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;

@@ -283,6 +283,8 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
         ...(level.levers ?? []).map((lv) => lv.id),
         // Chain sockets publish their id and the AND of every target they feed.
         ...(level.sockets ?? []).flatMap((so) => [so.id, ...(so.targets ?? [])]),
+        // Hourglass timer switches hold circuits on their countdown.
+        ...(level.timerSwitches ?? []).map((ts) => ts.id),
         // A boss can turn a circuit on when it falls (Shacklejaw's kennel gate).
         ...(level.shacklejaw ?? []).flatMap((ph) =>
           ph.defeatSwitch ? [ph.defeatSwitch] : []

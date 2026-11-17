@@ -22,6 +22,7 @@ import {
 import { LEVELS, type LevelDef } from './levels';
 import { gateLiftById } from './pulleys';
 import { bombFuse, wallBroken } from './fire';
+import { timerWaitDone, type TimerWait } from './timers';
 import {
   ACTOR_WIDTH,
   buildGhostRunFromState,
@@ -82,6 +83,8 @@ export type WaypointAction =
   | { kind: 'waitForGate'; id: string; open?: number; maxTicks?: number }
   /** Idle until a breakable wall is blown down (`fire.ts`). */
   | { kind: 'waitForBreakable'; id: string; maxTicks?: number }
+  /** Idle until an hourglass button runs (≤ `below` ticks left) or is out. */
+  | ({ kind: 'waitForTimer'; maxTicks?: number } & TimerWait)
   /** Idle until a clock-bomb is lit, or has blown. */
   | {
       kind: 'waitForBomb';
@@ -273,6 +276,17 @@ const executeWaypointActions = (
           was = now;
           return edge;
         },
+        action.maxTicks ?? 900,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'waitForTimer') {
+      const ok = idleUntil(
+        sim,
+        () => timerWaitDone(sim, action),
         action.maxTicks ?? 900,
         stopOnEscape
       );

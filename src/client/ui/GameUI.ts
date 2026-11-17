@@ -404,6 +404,14 @@ const CHAMBER_MECHANICS: Array<{
     count: (l) => (l.movers ?? []).length,
   },
   {
+    id: 'timer',
+    label: 'Hourglass buttons',
+    icon: mechIcon(
+      '<path d="M4 1.5h8M4 14.5h8M5 1.5c0 4 6 4.5 6 6.5s-6 2.5-6 6.5M11 1.5c0 4-6 4.5-6 6.5s6 2.5 6 6.5"/>'
+    ),
+    count: (l) => (l.timerSwitches ?? []).length,
+  },
+  {
     id: 'key',
     label: 'Chrono-Key',
     icon: mechIcon(
@@ -642,6 +650,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   'chain-swing': {
     title: 'Swinging',
     body: 'Hook a ring from the edge and reel a moment to swing free. Tap ← or → with the swing to pump it higher; tap the chain on the forward rise to fly.',
+  },
+  'timer-switch': {
+    title: 'Hourglass buttons',
+    body: 'Shoot or step on one and it holds its door for 5 s while the sand runs. Press again to refill it; stand on it to keep it full. A slit takes only an arrow from its painted mark.',
   },
   'crate-push': {
     title: 'Crates',

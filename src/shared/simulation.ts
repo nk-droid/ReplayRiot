@@ -142,6 +142,7 @@ import {
   type BatState,
 } from './bats';
 import { stepRacks, type RackPegs } from './racks';
+import { stepTimers, timerShotHit, type TimerState } from './timers';
 import {
   createLeverStates,
   createLiftStates,
@@ -538,6 +539,8 @@ export type SimulationState = {
   fire?: FireState | null;
   /** Quiver racks' pegs, once someone has used one (`racks.ts`). */
   racks?: Record<string, RackPegs>;
+  /** Timer switches' sand, once one is stepped (`timers.ts`). */
+  timers?: Record<string, TimerState>;
   recordedInputs: InputBitmask[];
   recordedKeyframes: GhostKeyframe[];
   activeSwitches: Record<string, boolean>;
@@ -1881,6 +1884,11 @@ const stepShots = (
         done = true;
         break;
       }
+      // Hourglass buttons take it, or a slit it misses snaps it (`timers.ts`).
+      if (timerShotHit(state, shot, x, y, solidPlatforms)) {
+        done = true;
+        break;
+      }
       // An arrow flying the way a lever is armed knocks it over.
       const lever = (level.levers ?? []).find(
         (lv) =>
@@ -2738,6 +2746,9 @@ export const stepSimulation = (
       state.events.push(`switch-off:${sw.id}`);
     }
   }
+
+  // Timer switches: resting bodies press them; their sand runs (`timers.ts`).
+  stepTimers(state);
 
   // Levers: bodies walking through knock them over; each publishes its circuit.
   if (level.levers?.length) {

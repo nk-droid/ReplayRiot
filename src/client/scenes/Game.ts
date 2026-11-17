@@ -70,6 +70,7 @@ import { ShacklejawStage } from './ShacklejawStage';
 import { GaolerStage } from './GaolerStage';
 import { WorldExtras } from './WorldExtras';
 import { GlassRenderer } from './GlassRenderer';
+import { TimerRenderer } from './TimerRenderer';
 import { PendulumRenderer } from './PendulumRenderer';
 import { HoistRenderer } from './HoistRenderer';
 import { FireRenderer } from './FireRenderer';
@@ -337,6 +338,8 @@ export class Game extends Scene {
   private chainRenderer: ChainRenderer | null = null;
   /** Cracking glass panes (`GlassRenderer`). */
   private glassRenderer: GlassRenderer | null = null;
+  /** Hourglass buttons and their slits (`TimerRenderer`). */
+  private timerRenderer: TimerRenderer | null = null;
   /** Pendulum blades (`PendulumRenderer`). */
   private pendulumRenderer: PendulumRenderer | null = null;
   /** Pulley wheels and portcullises (`HoistRenderer`). */
@@ -676,6 +679,8 @@ export class Game extends Scene {
     this.chainRenderer = null;
     this.glassRenderer?.destroy();
     this.glassRenderer = null;
+    this.timerRenderer?.destroy();
+    this.timerRenderer = null;
     this.pendulumRenderer?.destroy();
     this.pendulumRenderer = null;
     this.hoistRenderer?.destroy();
@@ -996,6 +1001,9 @@ export class Game extends Scene {
     if (hasMachines) this.worldExtras = new WorldExtras(this, level);
     if (level.platforms.some((p) => p.style === 'glass')) {
       this.glassRenderer = new GlassRenderer(this, level);
+    }
+    if (level.timerSwitches?.length) {
+      this.timerRenderer = new TimerRenderer(this, level);
     }
     if (level.pendulums?.length) {
       this.pendulumRenderer = new PendulumRenderer(this, level);
@@ -1428,6 +1436,7 @@ export class Game extends Scene {
           this.worldExtras?.onEvent(ev, this.sim);
           this.chainRenderer?.onEvent(ev, this.sim);
           this.glassRenderer?.onEvent(ev);
+          this.timerRenderer?.onEvent(ev);
           this.pendulumRenderer?.onEvent(ev, this.sim);
           this.hoistRenderer?.onEvent(ev);
           this.fireRenderer?.onEvent(ev, this.sim);
@@ -2283,6 +2292,7 @@ export class Game extends Scene {
     this.worldExtras?.update(this.sim, dtSec, this.viewRect);
     this.chainRenderer?.update(this.sim, dtSec, this.viewRect);
     this.glassRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.timerRenderer?.update(this.sim, dtSec, this.viewRect);
     this.pendulumRenderer?.update(this.sim, dtSec, this.viewRect);
     this.hoistRenderer?.update(this.sim, dtSec, this.viewRect);
     this.fireRenderer?.update(this.sim, dtSec, this.viewRect);

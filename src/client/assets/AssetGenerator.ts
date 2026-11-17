@@ -689,6 +689,14 @@ const ARTIFACT_FRAMES: Record<string, [number, number]> = {
   'art-gear-3': [6, 3],
   'art-gear-4': [6, 4],
   'art-gear-5': [6, 5],
+  // Hourglass button: sand full, turn-over flash, draining ×2, run out, the
+  // floor button (TimerRenderer).
+  'art-timer-0': [5, 0],
+  'art-timer-1': [5, 1],
+  'art-timer-2': [5, 2],
+  'art-timer-3': [5, 3],
+  'art-timer-4': [5, 4],
+  'art-timer-btn': [5, 5],
   // Glass pane: intact, cracking ×3, shatter, ghost regrow (GlassRenderer).
   'art-glass-0': [11, 0],
   'art-glass-1': [11, 1],
