@@ -14,6 +14,8 @@ import type { ArrowKind, ShotState, SimulationState } from './simulation';
  *   crates and walls.
  * - Any arrow that reaches a mote disperses it for 4 s: it keeps drifting
  *   as a faint outline and can't corrupt. The arrow drops where it hit.
+ *   A Resonance Arrow destroys it outright, for the rest of the run, and
+ *   is spent (stage 72).
  * - An arrow on a rift node (24 × 24 round `nodeAt`) darkens its field for
  *   4 s and shatters. A dark field fills no ring and empties the rings
  *   inside it; when it relights, rings start from zero. Shielded nodes
@@ -56,6 +58,8 @@ export type MoteState = {
   suppressedUntil: Record<string, number>;
   /** Motes inside you last tick (a sting on the way in). */
   stinging: Record<string, boolean>;
+  /** Motes a Resonance Arrow has destroyed (gone for the run). */
+  destroyed?: Record<string, boolean>;
 };
 
 export const createMoteState = (level: LevelDef): MoteState => {
@@ -113,9 +117,14 @@ export const moteHeading = (def: MoteDef, tick: number): -1 | 0 | 1 => {
 
 export const moteRadius = (def: MoteDef): number => def.radius ?? MOTE_RADIUS;
 
-/** Whether a mote is a dispersed outline at a tick. */
+/** Whether a mote is a dispersed outline at a tick (or destroyed). */
 export const moteDispersed = (state: SimulationState, def: MoteDef): boolean =>
+  state.corruption?.motes.destroyed?.[def.id] === true ||
   state.tick < (state.corruption?.motes.dispersedUntil[def.id] ?? 0);
+
+/** Whether a Resonance Arrow has destroyed a mote (for the rest of the run). */
+export const moteDestroyed = (state: SimulationState, def: MoteDef): boolean =>
+  state.corruption?.motes.destroyed?.[def.id] === true;
 
 /** Ticks left of a mote's dispersal (0 while it's whole). */
 export const moteDispersedLeft = (
@@ -182,6 +191,12 @@ export const moteShotHit = (
     const c = motePosition(def, at);
     const r = moteRadius(def) + MOTE_SHOT_SLACK;
     if ((x - c.x) ** 2 + (y - c.y) ** 2 > r * r) continue;
+    // One note unmakes it: a Resonance Arrow destroys a mote and is spent.
+    if (shot.kind === 'resonance') {
+      (cor.motes.destroyed ??= {})[def.id] = true;
+      state.events.push(`mote-destroyed:${def.id}:${shot.owner}`);
+      return true;
+    }
     cor.motes.dispersedUntil[def.id] = state.tick + MOTE_DISPERSE_TICKS;
     state.events.push(`mote-dispersed:${def.id}:${shot.owner}`);
     drop(shot.kind, x, y);

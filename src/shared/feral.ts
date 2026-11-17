@@ -5,7 +5,8 @@ import {
   INPUT_RIGHT,
   type InputBitmask,
 } from './api';
-import type { PlatformDef } from './levels';
+import type { PlatformDef, Point } from './levels';
+import { PORTAL_RADIUS } from './portals';
 import type { ActorState, SimulationState } from './simulation';
 
 /**
@@ -23,6 +24,9 @@ import type { ActorState, SimulationState } from './simulation';
  *   brink of a wider one; a drop with a floor below it takes.
  * - A target higher than it can jump (a perch 130 px up) it can't reach:
  *   it walks under it and waits, feet on the floor (it holds a plate).
+ * - It follows its target through a portal ring (stage 71): for 3 s after
+ *   the target goes in by a ring it makes for that ring instead, hopping
+ *   into a hanging one, until it has been through the pair itself.
  *
  * Every rule reads positions only, so the server replays it exactly.
  */
@@ -35,6 +39,12 @@ export const FERAL_CLIMB = 106;
 export const FERAL_GAP = 120;
 /** It stops this close to its target's x. */
 const FERAL_STOP_DX = 8;
+/** A feral follows its target through a ring used this recently (3 s). */
+export const FERAL_FOLLOW_TICKS = 180;
+/** A feral's run (180 px/s) and jump (`simulation.ts`), per tick. */
+const FERAL_STEP = 3;
+const JUMP_VY = 495;
+const GRAVITY = 1150;
 
 const ACTOR_W = 28;
 const ACTOR_H = 38;
@@ -140,6 +150,9 @@ export const feralHuntInput = (
   if (feralTearing(feral)) return INPUT_NONE;
   const target = feralTarget(state, feral);
   if (!target) return INPUT_NONE;
+  // Its target went through a ring a moment ago: after it.
+  const trail = feralTrailRing(state, feral, target);
+  if (trail) return followInput(state, feral, trail.ring, platforms);
   const dx = target.x - feral.x;
   const dir: -1 | 0 | 1 = dx > FERAL_STOP_DX ? 1 : dx < -FERAL_STOP_DX ? -1 : 0;
   const run =
@@ -152,6 +165,21 @@ export const feralHuntInput = (
   if (above && target.y + ACTOR_H >= feet - FERAL_CLIMB)
     return run | INPUT_JUMP;
   if (dir === 0) return run;
+  return stride(state, feral, dir, platforms);
+};
+
+/**
+ * One step along the floor: hop a wall it can clear, stop at one it can't,
+ * jump a narrow gap or a drop, stop at the brink of a wide pit.
+ */
+const stride = (
+  state: SimulationState,
+  feral: ActorState,
+  dir: -1 | 1,
+  platforms: readonly PlatformDef[]
+): InputBitmask => {
+  const run = dir > 0 ? INPUT_RIGHT : INPUT_LEFT;
+  const feet = feral.y + ACTOR_H;
   const ahead = feral.x + dir * 10;
   if (wallIn(platforms, ahead, feral.y + 4, ACTOR_W, ACTOR_H - 8)) {
     const clear = !wallIn(
@@ -170,4 +198,74 @@ export const feralHuntInput = (
       : INPUT_NONE;
   }
   return run;
+};
+
+const keyOf = (a: ActorState): string => (a.isGhost ? `g${a.ghostIndex}` : 'p');
+
+/**
+ * The ring a feral is following its target through (stage 71): the one
+ * its target last went in by, if that was within 3 s and the feral hasn't
+ * been through that pair itself since. Null otherwise.
+ */
+export const feralTrailRing = (
+  state: SimulationState,
+  feral: ActorState,
+  target: ActorState | null = feralTarget(state, feral)
+): { ring: Point; portalId: string; ticksLeft: number } | null => {
+  const passes = state.portals?.passes;
+  if (!target || !passes) return null;
+  const pass = passes[keyOf(target)];
+  if (!pass) return null;
+  const ticksLeft = FERAL_FOLLOW_TICKS - (state.tick - pass.tick);
+  if (ticksLeft < 0) return null;
+  const own = passes[keyOf(feral)];
+  if (own && own.id === pass.id && own.tick >= pass.tick) return null;
+  const def = (state.level.portals ?? []).find((p) => p.id === pass.id);
+  if (!def) return null;
+  return {
+    ring: pass.side === 'a' ? def.a : def.b,
+    portalId: def.id,
+    ticksLeft,
+  };
+};
+
+/** Ticks a jump takes to lift a centre `rise` px (its apex if higher). */
+const ticksToRise = (rise: number): number => {
+  let vy = -JUMP_VY;
+  let up = 0;
+  for (let t = 1; t <= 40; t += 1) {
+    vy += GRAVITY / 60;
+    if (vy >= 0) return t;
+    up -= vy / 60;
+    if (up >= rise) return t;
+  }
+  return 40;
+};
+
+/**
+ * Making for a ring: run at its line; a hanging ring (centre more than the
+ * hoop's reach above its own) it hops into, taking off so its centre meets
+ * the hoop's centre as it crosses. Too close under one, it backs off first.
+ */
+const followInput = (
+  state: SimulationState,
+  feral: ActorState,
+  ring: Point,
+  platforms: readonly PlatformDef[]
+): InputBitmask => {
+  const cx = feral.x + ACTOR_W / 2;
+  const cy = feral.y + ACTOR_H / 2;
+  const dir: -1 | 1 = ring.x >= cx ? 1 : -1;
+  const run = dir > 0 ? INPUT_RIGHT : INPUT_LEFT;
+  if (!feral.onGround) return feral.vy < 0 ? run | INPUT_JUMP : run;
+  const rise = cy - ring.y;
+  if (rise > PORTAL_RADIUS - 4) {
+    const gap = (ring.x - cx) * dir;
+    const lead = FERAL_STEP * ticksToRise(rise);
+    const nearest = FERAL_STEP * ticksToRise(rise - (PORTAL_RADIUS - 4));
+    if (gap < nearest)
+      return stride(state, feral, dir === 1 ? -1 : 1, platforms);
+    if (gap <= lead) return run | INPUT_JUMP;
+  }
+  return stride(state, feral, dir, platforms);
 };

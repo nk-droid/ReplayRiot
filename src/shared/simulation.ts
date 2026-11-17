@@ -169,6 +169,7 @@ import {
   type BatState,
 } from './bats';
 import { stepRacks, type RackPegs } from './racks';
+import { stepResonanceRacks } from './resonance';
 import { stepTimers, timerShotHit, type TimerState } from './timers';
 import {
   beaconReady,
@@ -3295,6 +3296,7 @@ export const stepSimulation = (
   stepShots(state, solidPlatforms);
   stepPickups(state, solidPlatforms);
   stepRacks(state, ACTOR_BOX);
+  stepResonanceRacks(state, ACTOR_BOX);
 
   // Chime bats fly (or fall, lie as steps and rise); a flying one kills you
   // on contact and shoots an echo dead.

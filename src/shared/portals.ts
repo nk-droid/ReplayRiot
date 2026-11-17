@@ -42,7 +42,14 @@ export type PortalState = {
   lastX: Record<string, number>;
   /** Ticks left before each body may pass again. */
   cooldown: Record<string, number>;
+  /**
+   * Each body's last pass: the pair, the ring it went in by and the tick
+   * (a feral follows its target through it, `feral.ts`).
+   */
+  passes?: Record<string, PortalPass>;
 };
+
+export type PortalPass = { id: string; side: 'a' | 'b'; tick: number };
 
 const ACTOR_W = 28;
 const ACTOR_H = 38;
@@ -176,6 +183,11 @@ export const stepPortals = (state: SimulationState): void => {
         body.move(dx, dy);
         x += dx;
         st.cooldown[body.key] = PORTAL_COOLDOWN_TICKS;
+        (st.passes ??= {})[body.key] = {
+          id: ring.portal.id,
+          side: ring.side,
+          tick: state.tick,
+        };
         state.events.push(
           `portal-pass:${ring.portal.id}:${ring.side}:${body.key}`
         );

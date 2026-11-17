@@ -854,6 +854,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Portal rings',
     body: 'Rings come in pairs of one colour. Whatever goes into one comes out of the other, still moving: you, echoes, crates, arrows. Chains snap at a ring.',
   },
+  'resonance-arrow': {
+    title: 'Resonance Arrow',
+    body: 'Q swaps to the white arrow. It brings a corrupted echo back at once, wherever it stands, and it carries on its recording from there. It unmakes a rift mote for good. Racks refill it.',
+  },
 };
 
 /** How a clone died, for its HUD slot. */

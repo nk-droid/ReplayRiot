@@ -19,6 +19,7 @@ import type { RiftZoneDef } from './corruption';
 import type { MirrorDef } from './mirrors';
 import type { PortalDef } from './portals';
 import type { MoteDef } from './motes';
+import type { ResonanceShrineDef } from './resonance';
 import type { GateDef, PulleyDef } from './pulleys';
 import type { BombDef, BrazierDef, BreakableDef } from './fire';
 import type {
@@ -657,6 +658,8 @@ export type LevelDef = {
   inkCaches?: InkCacheDef[];
   /** Optional narrative slot shrine (stage 6). */
   slotShrine?: SlotShrineDef;
+  /** Stage 72: the tuning-fork shrine, a story object (`resonance.ts`). */
+  resonanceShrine?: ResonanceShrineDef;
   /** Vault region gold-fragment requirement (e.g. stages 29, 50). */
   vaultUnlock?: VaultUnlockDef;
   /** Permanent tool/story upgrade granted on first clear. */
@@ -775,7 +778,8 @@ export type MechanicId =
   | 'portal-ring'
   | 'blessed-still'
   | 'censer-pin'
-  | 'loop-smoke';
+  | 'loop-smoke'
+  | 'resonance-arrow';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;

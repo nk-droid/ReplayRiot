@@ -78,6 +78,7 @@ import { TimerRenderer } from './TimerRenderer';
 import { PendulumRenderer } from './PendulumRenderer';
 import { CorruptionRenderer, levelShowsCorruption } from './CorruptionRenderer';
 import { MirrorRenderer, levelShowsMirrors } from './MirrorRenderer';
+import { ResonanceRenderer, levelShowsResonance } from './ResonanceRenderer';
 import { HoistRenderer } from './HoistRenderer';
 import { FireRenderer } from './FireRenderer';
 import { isBomb, levelUsesFire } from '../../shared/fire';
@@ -360,6 +361,8 @@ export class Game extends Scene {
   private corruptionRenderer: CorruptionRenderer | null = null;
   /** Mirrors, folded beams, portal rings, glass cases (`MirrorRenderer`). */
   private mirrorRenderer: MirrorRenderer | null = null;
+  /** The tuning-fork shrine and Resonance Arrows (`ResonanceRenderer`). */
+  private resonanceRenderer: ResonanceRenderer | null = null;
   /** Pulley wheels and portcullises (`HoistRenderer`). */
   private hoistRenderer: HoistRenderer | null = null;
   /** Braziers, hot chains, clock-bombs, cracked walls (`FireRenderer`). */
@@ -715,6 +718,8 @@ export class Game extends Scene {
     this.corruptionRenderer = null;
     this.mirrorRenderer?.destroy();
     this.mirrorRenderer = null;
+    this.resonanceRenderer?.destroy();
+    this.resonanceRenderer = null;
     this.hoistRenderer?.destroy();
     this.hoistRenderer = null;
     this.fireRenderer?.destroy();
@@ -1058,6 +1063,24 @@ export class Game extends Scene {
     }
     if (levelShowsMirrors(level)) {
       this.mirrorRenderer = new MirrorRenderer(this, level);
+    }
+    if (levelShowsResonance(level)) {
+      this.resonanceRenderer = new ResonanceRenderer(this, level, () => {
+        if (gameController.isWatchingReplay || gameController.mode !== 'play') {
+          return false;
+        }
+        sharedGameUiInstance?.showTitleCard(
+          {
+            kicker: 'Tuning-fork shrine',
+            title: 'Resonance Arrow',
+            epithet: 'One note that brings an echo back',
+            power: 'SWAP (Q) to nock it. F fires.',
+          },
+          undefined,
+          'segment'
+        );
+        return true;
+      });
     }
     if (level.pulleys?.length || level.gates?.length) {
       this.hoistRenderer = new HoistRenderer(this, level);
@@ -1551,6 +1574,7 @@ export class Game extends Scene {
           this.pendulumRenderer?.onEvent(ev, this.sim);
           this.corruptionRenderer?.onEvent(ev, this.sim);
           this.mirrorRenderer?.onEvent(ev, this.sim);
+          this.resonanceRenderer?.onEvent(ev, this.sim);
           this.markCloneStrain(ev);
           this.hoistRenderer?.onEvent(ev);
           this.fireRenderer?.onEvent(ev, this.sim);
@@ -2464,6 +2488,7 @@ export class Game extends Scene {
     this.hoistRenderer?.update(this.sim, dtSec, this.viewRect);
     this.fireRenderer?.update(this.sim, dtSec, this.viewRect);
     this.mirrorRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.resonanceRenderer?.update(this.sim, dtSec, this.viewRect);
     this.lastEchoStage?.update(
       this.sim,
       dtSec,

@@ -1,9 +1,15 @@
 import * as Phaser from 'phaser';
-import { FERAL_TEAR_TICKS, feralTarget } from '../../shared/feral';
+import {
+  FERAL_FOLLOW_TICKS,
+  FERAL_TEAR_TICKS,
+  feralTarget,
+  feralTrailRing,
+} from '../../shared/feral';
 import type { LevelDef } from '../../shared/levels';
 import {
   MOTE_DISPERSE_TICKS,
   NODE_SUPPRESS_TICKS,
+  moteDestroyed,
   moteDispersedLeft,
   motePosition,
   moteRadius,
@@ -62,6 +68,8 @@ export class MoteFeralRenderer {
   private sparks: Spark[] = [];
   /** Each mote's recent centres (client history). */
   private trails = new Map<string, Array<{ x: number; y: number }>>();
+  /** Feral static and portal rings: draw the 3 s ring footprints. */
+  private readonly feralLevel: boolean;
 
   constructor(
     scene: Phaser.Scene,
@@ -69,6 +77,13 @@ export class MoteFeralRenderer {
   ) {
     this.under = scene.add.graphics().setDepth(9.8);
     this.g = scene.add.graphics().setDepth(22.5);
+    this.feralLevel =
+      Boolean(level.portals?.length) &&
+      [
+        ...(level.riftFields ?? []),
+        ...(level.motes ?? []),
+        ...(level.rifts ?? []),
+      ].some((f) => f.strain === 'feral');
   }
 
   /** Bursts and sounds for this tick's mote, node and feral events. */
@@ -82,6 +97,15 @@ export class MoteFeralRenderer {
           const p = motePosition(mote, sim.tick);
           this.burst(p.x, p.y, COLOR[mote.strain] ?? 0xffffff, 14, 110);
           soundManager.playArrowStick();
+        }
+        break;
+      case 'mote-destroyed':
+        if (mote) {
+          // A Resonance Arrow unmakes it: a white shatter, gone for good.
+          const p = motePosition(mote, sim.tick);
+          this.burst(p.x, p.y, 0xffffff, 18, 150);
+          this.burst(p.x, p.y, COLOR[mote.strain] ?? 0xffffff, 10, 90);
+          soundManager.playCloneShatter();
         }
         break;
       case 'mote-reformed':
@@ -149,6 +173,7 @@ export class MoteFeralRenderer {
     for (const ghost of sim.ghosts) {
       if (ghost.alive && ghost.strain === 'feral') this.drawFeral(sim, ghost);
     }
+    if (this.feralLevel) this.drawRingTrails(sim);
     this.drawSparks(dtSec);
   }
 
@@ -196,6 +221,10 @@ export class MoteFeralRenderer {
         this.under.fillStyle(color, 0.5 * fade);
         this.under.fillCircle(p.x, p.y, 3);
       }
+    }
+    if (moteDestroyed(sim, def)) {
+      this.trails.delete(def.id);
+      return;
     }
     const p = motePosition(def, sim.tick);
     if (p.x < view.x - 60 || p.x > view.x + view.width + 60) return;
@@ -354,12 +383,49 @@ export class MoteFeralRenderer {
     // The thread: who it hunts is never hidden.
     const target = feralTarget(sim, ghost);
     if (!target) return;
-    const tx = target.x + ACTOR_WIDTH / 2;
-    const ty = target.y + ACTOR_HEIGHT / 2;
+    // Following its target through a ring (stage 71): the thread runs to
+    // the ring it is making for.
+    const trail = feralTrailRing(sim, ghost, target);
+    const tx = trail ? trail.ring.x : target.x + ACTOR_WIDTH / 2;
+    const ty = trail ? trail.ring.y : target.y + ACTOR_HEIGHT / 2;
     g.lineStyle(1.2, red, 0.55);
     this.dashed(g, { x: cx + look, y: top + 10 }, { x: tx, y: ty }, 6, 4);
     g.lineStyle(1.5, red, 0.7);
     g.strokeCircle(tx, ty, 6 + Math.sin(this.clock * 8));
+  }
+
+  /**
+   * A red footprint on a ring that you or a clean echo went into in the
+   * last 3 s (a feral will follow through it), fading and draining as the
+   * 3 s run out.
+   */
+  private drawRingTrails(sim: SimulationState): void {
+    const passes = sim.portals?.passes;
+    if (!passes) return;
+    const g = this.g;
+    const red = COLOR.feral!;
+    for (const [key, pass] of Object.entries(passes)) {
+      const actor =
+        key === 'p'
+          ? sim.player
+          : key.startsWith('g')
+            ? sim.ghosts[Number(key.slice(1))]
+            : undefined;
+      if (!actor?.alive || actor.strain !== 'none') continue;
+      const left = FERAL_FOLLOW_TICKS - (sim.tick - pass.tick);
+      if (left <= 0) continue;
+      const def = (this.level.portals ?? []).find((d) => d.id === pass.id);
+      if (!def) continue;
+      const at = pass.side === 'a' ? def.a : def.b;
+      const fade = left / FERAL_FOLLOW_TICKS;
+      g.fillStyle(red, 0.75 * fade);
+      g.fillEllipse(at.x - 4, at.y + 3, 5, 9);
+      g.fillEllipse(at.x + 4, at.y - 5, 5, 9);
+      g.lineStyle(2, red, 0.8 * fade);
+      g.beginPath();
+      g.arc(at.x, at.y, 36, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fade);
+      g.strokePath();
+    }
   }
 
   private dashed(
