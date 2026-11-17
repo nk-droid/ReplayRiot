@@ -1,11 +1,22 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { INPUT_NONE, INPUT_RIGHT, type Loadout } from '../shared/api';
+import {
+  INPUT_JUMP,
+  INPUT_NONE,
+  INPUT_RIGHT,
+  type InputBitmask,
+  type Loadout,
+} from '../shared/api';
 import type { LevelDef } from '../shared/levels';
 import {
+  beaconCarriedCrates,
   buildGhostRunFromState,
+  carriedCratesInto,
   createInitialSimulation,
   stepSimulation,
+  verifyRun,
+  verifySegmentedRun,
+  type SimulationState,
 } from '../shared/simulation';
 
 /** A bare test chamber: one long floor at y 500, spawn on the left. */
@@ -181,5 +192,134 @@ void describe('Satchel loadout in the engine', () => {
     assert.equal(sim.status, 'failed');
     assert.equal(sim.failCause, 'timesand');
     assert.equal(sim.player.aegisCharges, 1);
+  });
+});
+
+void describe('Beacon crate carry-over', () => {
+  /**
+   * Segment 1: push crate `cr` along the floor to beacon B (x 600).
+   * Segment 2: the carried crate is the only weight for plate P, which the
+   * exit needs.
+   */
+  const level = lab({
+    width: 1920,
+    segments: [
+      {
+        id: 's0',
+        spawn: { x: 100, y: 462 },
+        maxClones: 0,
+        beacon: { x: 600, y: 500 },
+      },
+      { id: 's1', spawn: { x: 480, y: 462 }, maxClones: 0 },
+    ],
+    crates: [{ id: 'cr', x: 300, y: 460, size: 40 }],
+    switches: [
+      {
+        id: 'P',
+        x: 820,
+        y: 500,
+        width: 40,
+        color: 'amber',
+        label: 'P',
+        wirePoints: [],
+      },
+    ],
+    exit: {
+      x: 1100,
+      y: 500,
+      width: 68,
+      height: 86,
+      requiredSwitchIds: ['P'],
+      requiresKey: false,
+    },
+  });
+
+  const playSegment0 = (hopCrate: boolean): SimulationState => {
+    const sim = createInitialSimulation(level, [], 'hooded-runner', {
+      segment: 0,
+    });
+    for (let i = 0; i < 600 && sim.status === 'running'; i += 1) {
+      const nearCrate = hopCrate && sim.player.x > 230 && sim.player.x < 250;
+      stepSimulation(sim, INPUT_RIGHT | (nearCrate ? INPUT_JUMP : 0));
+    }
+    return sim;
+  };
+
+  void it('the server derives what crosses a beacon by replaying the segment', () => {
+    const pushed = playSegment0(false);
+    assert.equal(pushed.status, 'escaped');
+    const carried = beaconCarriedCrates(pushed);
+    assert.deepEqual(
+      carried.map((c) => c.id),
+      ['cr']
+    );
+    // The replay snapshots exactly what the live commit saw.
+    const v0 = verifyRun(level, [], pushed.recordedInputs, { segment: 0 });
+    assert.equal(v0.escaped, true);
+    assert.deepEqual(v0.carriedCrates, carried);
+
+    // Segment 2, played with the carried crate: push it onto P, hop it, out.
+    const seg1 = createInitialSimulation(level, [], 'hooded-runner', {
+      segment: 1,
+      carriedCrates: carried,
+    });
+    let hop = 0;
+    for (let i = 0; i < 900 && seg1.status === 'running'; i += 1) {
+      if (seg1.activeSwitches['P'] && hop === 0) hop = 1;
+      const input: InputBitmask =
+        hop > 0 && hop < 4 ? INPUT_RIGHT | INPUT_JUMP : INPUT_RIGHT;
+      if (hop > 0) hop += 1;
+      stepSimulation(seg1, input);
+    }
+    assert.equal(seg1.status, 'escaped');
+
+    const ok = verifySegmentedRun(level, [
+      { ghostRuns: [], winningInputs: pushed.recordedInputs },
+      { ghostRuns: [], winningInputs: seg1.recordedInputs },
+    ]);
+    assert.equal(ok.escaped, true);
+
+    // Hop the crate in segment 1 instead: it never reaches the beacon, so
+    // the same segment-2 inputs find no weight for P.
+    const hopped = playSegment0(true);
+    assert.equal(hopped.status, 'escaped');
+    assert.deepEqual(beaconCarriedCrates(hopped), []);
+    const bad = verifySegmentedRun(level, [
+      { ghostRuns: [], winningInputs: hopped.recordedInputs },
+      { ghostRuns: [], winningInputs: seg1.recordedInputs },
+    ]);
+    assert.equal(bad.escaped, false);
+  });
+
+  void it('a replay rebuilds the crates carried into its last phase', () => {
+    const pushed = playSegment0(false);
+    const segments = [
+      { ghostRuns: [], winningInputs: pushed.recordedInputs },
+      { ghostRuns: [], winningInputs: [] },
+    ];
+    // What the client kept at the commit is what the replay rebuilds.
+    assert.deepEqual(
+      carriedCratesInto(level, segments, 1),
+      beaconCarriedCrates(pushed)
+    );
+    assert.deepEqual(carriedCratesInto(level, segments, 0), []);
+    const hopped = playSegment0(true);
+    assert.deepEqual(
+      carriedCratesInto(
+        level,
+        [{ ghostRuns: [], winningInputs: hopped.recordedInputs }],
+        1
+      ),
+      []
+    );
+    // A phase that doesn't clear carries nothing.
+    assert.deepEqual(
+      carriedCratesInto(
+        level,
+        [{ ghostRuns: [], winningInputs: pushed.recordedInputs.slice(0, 50) }],
+        1
+      ),
+      []
+    );
   });
 });

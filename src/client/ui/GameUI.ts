@@ -5,7 +5,7 @@ import {
   navigateTo,
   showToast,
 } from '@devvit/web/client';
-import type { GhostRun, RelicId, SkinId } from '../../shared/api';
+import type { GhostRun, RelicId, SegmentRun, SkinId } from '../../shared/api';
 import { formatDailyDate } from '../../shared/dates';
 import {
   EDITOR_COLORS,
@@ -2016,11 +2016,18 @@ export class GameUI {
     ghostRuns: GhostRun[],
     inputs: number[],
     back: (() => void) | null,
-    shadeInputs?: number[]
+    shadeInputs?: number[],
+    segments?: SegmentRun[]
   ): void {
     this.closeModal();
     this.replayBack = back;
-    gameController.startWatchingReplay(levelId, ghostRuns, inputs, shadeInputs);
+    gameController.startWatchingReplay(
+      levelId,
+      ghostRuns,
+      inputs,
+      shadeInputs,
+      segments
+    );
   }
 
   /**
@@ -2360,7 +2367,8 @@ export class GameUI {
         victory.ghostRuns,
         victory.winningInputs,
         () => this.openVictoryModal(victory),
-        victory.shadeInputs
+        victory.shadeInputs,
+        victory.segments
       );
     });
     actions.appendChild(watchBtn);
@@ -2980,7 +2988,8 @@ export class GameUI {
             entry.winningInputs,
             () =>
               this.openFromMain(() => this.openLeaderboardModal('leaderboard')),
-            entry.segments?.at(-1)?.shadeInputs
+            entry.segments?.at(-1)?.shadeInputs,
+            entry.segments
           );
         });
         row.appendChild(watchBtn);

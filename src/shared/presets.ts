@@ -29,6 +29,7 @@ import { twinWaitDone, type TwinWait } from './hollowTwin';
 import { cloneStrainIs } from './corruption';
 import {
   ACTOR_WIDTH,
+  beaconCarriedCrates,
   buildGhostRunFromState,
   createInitialSimulation,
   stepSimulation,
@@ -889,6 +890,8 @@ export type ScriptedSolution = {
   segments?: SegmentRun[];
   /** The discarded first try, when the script has one (the shade's run). */
   shadeInputs?: InputBitmask[];
+  /** Beacon snapshot: crates settled near the segment's beacon at commit. */
+  carriedCrates?: Array<{ id: string; x: number; y: number }>;
 };
 
 export const solveCampaignLevel = (level: LevelDef): ScriptedSolution => {
@@ -912,6 +915,7 @@ const solveSegments = (
 ): ScriptedSolution => {
   const runs: SegmentRun[] = [];
   let ticks = 0;
+  let carriedCrates: Array<{ id: string; x: number; y: number }> = [];
   for (let s = 0; s < segments.length; s += 1) {
     const seg = segments[s]!;
     const part = solveLevelWithScript(
@@ -921,8 +925,10 @@ const solveSegments = (
         finalPlayer: seg.finalPlayer,
         ...(seg.discard ? { discard: seg.discard } : {}),
       },
-      s
+      s,
+      carriedCrates
     );
+    carriedCrates = part.carriedCrates ?? [];
     runs.push({
       ghostRuns: part.ghostRuns,
       winningInputs: part.winningInputs,
@@ -955,7 +961,8 @@ const solveSegments = (
 export const solveLevelWithScript = (
   level: LevelDef,
   script: LevelSolutionScript,
-  segment = 0
+  segment = 0,
+  carriedCrates: Array<{ id: string; x: number; y: number }> = []
 ): ScriptedSolution => {
   if (script.segments && script.segments.length > 0) {
     return solveSegments(level, script.segments);
@@ -965,11 +972,16 @@ export const solveLevelWithScript = (
   if (script.discard) {
     const first = createInitialSimulation(level, [], 'hooded-runner', {
       segment,
+      ...(carriedCrates.length > 0 ? { carriedCrates } : {}),
     });
     executeWaypointActions(first, script.discard, false);
     shadeInputs = [...first.recordedInputs];
   }
-  const options = { segment, ...(shadeInputs ? { shadeInputs } : {}) };
+  const options = {
+    segment,
+    ...(shadeInputs ? { shadeInputs } : {}),
+    ...(carriedCrates.length > 0 ? { carriedCrates } : {}),
+  };
   const ghostRuns: GhostRun[] = [];
   for (let i = 0; i < script.clones.length; i += 1) {
     const cloneSpec = script.clones[i]!;
@@ -999,6 +1011,7 @@ export const solveLevelWithScript = (
       stepSimulation(finalSim, INPUT_NONE);
     }
   }
+  const nextCarried = beaconCarriedCrates(finalSim);
 
   return {
     ghostRuns,
@@ -1007,6 +1020,7 @@ export const solveLevelWithScript = (
     escaped: finalSim.status === 'escaped',
     failReason: finalSim.failReason,
     ...(shadeInputs ? { shadeInputs } : {}),
+    ...(nextCarried.length > 0 ? { carriedCrates: nextCarried } : {}),
   };
 };
 

@@ -56,7 +56,13 @@ import {
   buildSeedCommunityGhosts,
   buildSeedLeaderboard,
 } from '../../shared/presets';
-import { ticksToMs, type SimulationState } from '../../shared/simulation';
+import {
+  beaconCarriedCrates,
+  carriedCratesInto,
+  ticksToMs,
+  type CarriedCrate,
+  type SimulationState,
+} from '../../shared/simulation';
 import {
   nextTutorialStep,
   TUTORIAL_LEVEL_ID,
@@ -78,6 +84,8 @@ export type VictorySummary = {
   winningInputs: number[];
   /** Stage 150: the shade the final phase was played against. */
   shadeInputs?: number[];
+  /** Every phase of a multi-phase run (its replay rebuilds beacon crates). */
+  segments?: SegmentRun[];
   daily: SubmitRunResponse['daily'];
   flair: string | null;
   verified: boolean;
@@ -263,6 +271,8 @@ export class GameController {
   public replayPlayerInputs: number[] = [];
   /** Multi-phase chambers replay their final phase, with its shade. */
   public replayShadeInputs: number[] | undefined = undefined;
+  /** ...and with the crates carried into it across the beacons. */
+  public replayCarriedCrates: CarriedCrate[] = [];
   /** Where "Back" from a replay returns to. */
   private replayReturn: {
     level: LevelDef;
@@ -378,6 +388,11 @@ export class GameController {
   public committedSegments: SegmentRun[] = [];
   /** The most recent run discarded in this phase (it returns as the shade). */
   public lastDiscardedInputs: number[] | null = null;
+  /**
+   * Crates the last beacon carried into this phase (`beaconCarriedCrates`).
+   * The server rebuilds the same list by replaying the committed phases.
+   */
+  public carriedCrates: CarriedCrate[] = [];
 
   public isSegmented(): boolean {
     return Boolean(this.currentLevel.segments);
@@ -415,6 +430,7 @@ export class GameController {
       winningInputs: [...sim.recordedInputs],
       ...(shade ? { shadeInputs: shade } : {}),
     });
+    this.carriedCrates = beaconCarriedCrates(sim);
     this.currentSegment += 1;
     this.ghostRuns = [];
     this.lastDiscardedInputs = null;
@@ -428,6 +444,7 @@ export class GameController {
     this.currentSegment = 0;
     this.committedSegments = [];
     this.lastDiscardedInputs = null;
+    this.carriedCrates = [];
   }
 
   private baseGhostsFor(levelId: string): GhostRun[] {
@@ -722,11 +739,16 @@ export class GameController {
     this.notifyUi();
   }
 
+  /**
+   * `segments`: every phase of a multi-phase run. The replay shows the last
+   * one, so the crates its beacons carried in are rebuilt from the others.
+   */
   public startWatchingReplay(
     levelId: string,
     ghostRuns: GhostRun[],
     playerInputs: number[],
-    shadeInputs?: number[]
+    shadeInputs?: number[],
+    segments?: readonly SegmentRun[]
   ): void {
     soundManager.playUiClick();
     if (!this.isWatchingReplay) {
@@ -741,6 +763,10 @@ export class GameController {
     this.replayGhostRuns = ghostRuns;
     this.replayPlayerInputs = playerInputs;
     this.replayShadeInputs = shadeInputs;
+    this.replayCarriedCrates =
+      segments && this.currentLevel.segments
+        ? carriedCratesInto(this.currentLevel, segments, segments.length - 1)
+        : [];
     this.pausedForModal = false;
     this.resetScene();
     this.notifyUi();

@@ -768,6 +768,11 @@ export class Game extends Scene {
     const shadeInputs = gameController.isWatchingReplay
       ? gameController.replayShadeInputs
       : gameController.shadeInputs();
+    // Beacon stages: crates brought past the last beacon (the server
+    // rebuilds the same list from the committed phases).
+    const carriedCrates = gameController.isWatchingReplay
+      ? gameController.replayCarriedCrates
+      : gameController.carriedCrates;
     this.sim = createInitialSimulation(
       gameController.currentLevel,
       activeGhosts,
@@ -775,6 +780,7 @@ export class Game extends Scene {
       {
         segment,
         ...(shadeInputs ? { shadeInputs } : {}),
+        ...(carriedCrates.length > 0 ? { carriedCrates } : {}),
       }
     );
 
@@ -1721,7 +1727,12 @@ export class Game extends Scene {
       if (wasTutorial) {
         sharedGameUiInstance.openTutorialCompleteModal();
       } else {
-        sharedGameUiInstance.openVictoryModal(victorySummary);
+        // Its replay shows the last phase, with what the beacons carried in.
+        sharedGameUiInstance.openVictoryModal(
+          totals.segments
+            ? { ...victorySummary, segments: totals.segments }
+            : victorySummary
+        );
       }
     })();
   }

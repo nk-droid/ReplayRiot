@@ -748,6 +748,8 @@ export type SimulationOptions = {
   segment?: number;
   /** Stage 150, phase 3: your last discarded recording returns as the shade. */
   shadeInputs?: number[];
+  /** Crates carried across a beacon into the next segment. */
+  carriedCrates?: Array<{ id: string; x: number; y: number }>;
   /** Equipped Satchel spoil and/or weekly Boss Relic for this run. */
   loadout?: Loadout;
 };
@@ -874,6 +876,26 @@ export const createInitialSimulation = (
   }));
   // Clock-bomb barrels are Light crates too (`fire.ts`).
   crates.push(...bombCrates(level));
+  if (options.carriedCrates) {
+    for (const cc of options.carriedCrates) {
+      const existing = crates.find((c) => c.id === cc.id);
+      if (existing) {
+        existing.x = cc.x;
+        existing.y = cc.y;
+        existing.hung = false;
+      } else {
+        const cdef = level.crates.find((c) => c.id === cc.id);
+        crates.push({
+          id: cc.id,
+          x: cc.x,
+          y: cc.y,
+          vy: 0,
+          size: cdef?.size ?? 36,
+          ...(cdef?.material && cdef.material !== 'wood' ? { heavy: true } : {}),
+        });
+      }
+    }
+  }
 
   const sentinels: SentinelState[] = level.sentinels.map((s) => ({
     id: s.id,
@@ -1038,6 +1060,7 @@ const recordingPath = (
     [
       options.segment ?? 0,
       options.shadeInputs,
+      options.carriedCrates,
       options.loadout,
     ],
     () => {
@@ -3940,6 +3963,28 @@ export type RunVerification = {
   failReason: string;
   goldFragmentCollected?: boolean;
   collectedInkCaches?: string[];
+  carriedCrates?: Array<{ id: string; x: number; y: number }>;
+};
+
+/**
+ * Beacon carry-over: the loose crates within 120 px of this segment's beacon
+ * when it's lit go on into the next segment (`SimulationOptions.carriedCrates`).
+ * The server derives them by replaying the earlier segment, so whatever plays
+ * the next segment (client, scripts) must pass exactly this list.
+ */
+export const beaconCarriedCrates = (
+  sim: SimulationState
+): Array<{ id: string; x: number; y: number }> => {
+  const beacon = sim.level.segments?.[sim.segment]?.beacon;
+  if (!beacon) return [];
+  return sim.crates
+    .filter((c) => {
+      if (c.hung) return false;
+      const dx = c.x + c.size / 2 - beacon.x;
+      const dy = c.y + c.size / 2 - beacon.y;
+      return dx * dx + dy * dy <= 120 * 120;
+    })
+    .map((c) => ({ id: c.id, x: c.x, y: c.y }));
 };
 
 /**
@@ -3963,6 +4008,7 @@ export const verifyRun = (
     if (sim.status !== 'running') break;
     stepSimulation(sim, input);
   }
+  const carriedCrates = beaconCarriedCrates(sim);
   return {
     escaped: sim.status === 'escaped',
     ticks: sim.tick,
@@ -3974,7 +4020,56 @@ export const verifyRun = (
     ...(sim.collectedInkCaches?.length
       ? { collectedInkCaches: [...sim.collectedInkCaches] }
       : {}),
+    ...(carriedCrates.length > 0 ? { carriedCrates } : {}),
   };
+};
+
+/** A crate carried across a beacon (`beaconCarriedCrates`). */
+export type CarriedCrate = { id: string; x: number; y: number };
+
+/** How one phase of a segmented run is replayed (`verifySegmentedRun`). */
+const segmentRunOptions = (
+  part: SegmentRun,
+  segment: number,
+  carriedCrates: readonly CarriedCrate[],
+  loadout: Loadout | undefined
+): SimulationOptions => ({
+  segment,
+  ...(part.shadeInputs ? { shadeInputs: part.shadeInputs } : {}),
+  ...(carriedCrates.length > 0 ? { carriedCrates: [...carriedCrates] } : {}),
+  ...(loadout ? { loadout } : {}),
+});
+
+/**
+ * The crates carried into phase `upTo` of a segmented run, rebuilt by
+ * replaying the phases before it exactly as `verifySegmentedRun` does (for
+ * replays, which only keep the committed phases). Empty if one of them
+ * doesn't clear.
+ */
+export const carriedCratesInto = (
+  level: LevelDef,
+  segments: readonly SegmentRun[],
+  upTo: number,
+  options: SimulationOptions = {}
+): CarriedCrate[] => {
+  // Only a run of beacon phases carries anything: start after the last
+  // phase without a beacon (nothing crosses out of it).
+  let start = upTo;
+  while (start > 0 && level.segments?.[start - 1]?.beacon) start -= 1;
+  let carried: CarriedCrate[] = [];
+  for (let segment = start; segment < upTo; segment += 1) {
+    const part = segments[segment];
+    if (!part) return [];
+    const result = verifyRun(
+      level,
+      part.ghostRuns,
+      part.winningInputs,
+      segmentRunOptions(part, segment, carried, options.loadout)
+    );
+    if (!result.escaped) return [];
+    carried = result.carriedCrates ?? [];
+  }
+  return carried;
 };
 
 /**
@@ -3999,6 +4094,7 @@ export const verifySegmentedRun = (
   let attempts = 0;
   let goldFragmentCollected = false;
   const inkCaches = new Set<string>();
+  let carriedCrates: CarriedCrate[] = [];
   for (let segment = 0; segment < segments.length; segment += 1) {
     const part = segments[segment]!;
     if (part.ghostRuns.length > segmentMaxClones(level, segment)) {
@@ -4009,15 +4105,17 @@ export const verifySegmentedRun = (
         failReason: `Phase ${segment + 1} uses too many clones`,
       };
     }
-    const result = verifyRun(level, part.ghostRuns, part.winningInputs, {
-      segment,
-      ...(part.shadeInputs ? { shadeInputs: part.shadeInputs } : {}),
-      ...(options.loadout ? { loadout: options.loadout } : {}),
-    });
+    const result = verifyRun(
+      level,
+      part.ghostRuns,
+      part.winningInputs,
+      segmentRunOptions(part, segment, carriedCrates, options.loadout)
+    );
     ticks += result.ticks;
     attempts += part.ghostRuns.length + 1;
     if (result.goldFragmentCollected) goldFragmentCollected = true;
     for (const id of result.collectedInkCaches ?? []) inkCaches.add(id);
+    carriedCrates = result.carriedCrates ?? [];
     if (!result.escaped) {
       return {
         escaped: false,
