@@ -601,7 +601,8 @@ const stepArrows = (
     if (
       !hit &&
       shot.kind === 'stun' &&
-      Math.hypot(shot.x - crack.x, shot.y - crack.y) <= power.crack.radius
+      (shot.x - crack.x) ** 2 + (shot.y - crack.y) ** 2 <=
+        power.crack.radius ** 2
     ) {
       hit = shot;
       continue;

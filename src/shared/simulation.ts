@@ -203,13 +203,22 @@ import {
   type CorruptionState,
 } from './corruption';
 import {
+  MIRROR_SIZE,
   bendShot,
   bullseyeTakes,
   isMirrorBlock,
   mirrorPlatforms,
+  reflectDir,
   stepFoldedLasers,
+  type MirrorDef,
 } from './mirrors';
-import { portalShot, stepPortals, type PortalState } from './portals';
+import {
+  nearestPortalCrossing,
+  stepPortals,
+  portalShot,
+  type PortalCrossing,
+  type PortalState,
+} from './portals';
 import {
   actorIsStone,
   crateIsStone,
@@ -431,6 +440,8 @@ export type ActorState = {
   /** Ticks left thrown by a shove (inputs ignored) and the throw's speed. */
   knockTicks: number;
   knockVx: number;
+  /** True while airborne from a chain swing launch (opposite input air-brakes). */
+  swingLaunched?: boolean;
   bow: BowState | null;
 };
 
@@ -512,6 +523,8 @@ export type ArrowState = {
   y: number;
   /** px/s, signed. */
   vx: number;
+  /** Vertical px/s after bouncing off a mirror (0 for horizontal traps). */
+  vy?: number;
 };
 
 /** An arrow stuck in a wooden panel: a one-way step from x to x + 40. */
@@ -694,6 +707,7 @@ const makeActor = (
   lampTicks: 0,
   knockTicks: 0,
   knockVx: 0,
+  swingLaunched: false,
   bow: null,
 });
 
@@ -1189,6 +1203,19 @@ const stepActorPhysics = (
 
   actor.vx = moveDir * moveSpeed;
   if (knocked) {
+    if (actor.swingLaunched) {
+      const rawDir =
+        ((input & INPUT_RIGHT) !== 0 ? 1 : 0) -
+        ((input & INPUT_LEFT) !== 0 ? 1 : 0);
+      if (
+        rawDir !== 0 &&
+        actor.knockVx !== 0 &&
+        Math.sign(rawDir) !== Math.sign(actor.knockVx)
+      ) {
+        const next = Math.abs(actor.knockVx) - 18;
+        actor.knockVx = next > 0 ? Math.sign(actor.knockVx) * next : 0;
+      }
+    }
     actor.vx = actor.knockVx;
     actor.knockTicks -= 1;
   }
@@ -1329,6 +1356,12 @@ const stepActorPhysics = (
       actor.y = plat.y + plat.height;
       actor.vy = 0;
     }
+  }
+
+  // The world's top is a ceiling: nobody climbs out over a wall hung from y 0.
+  if (actor.y < 0) {
+    actor.y = 0;
+    if (actor.vy < 0) actor.vy = 0;
   }
 
   // Landing on top of crates
@@ -2107,6 +2140,23 @@ const stepShots = (
         }
       }
       if (done) break;
+      if (shot.kind === 'resonance' && state.fire) {
+        const wall = (level.breakables ?? []).find(
+          (w) =>
+            !state.fire!.broken[w.id] &&
+            x >= w.x &&
+            x <= w.x + w.w &&
+            y >= w.y &&
+            y <= w.y + w.h
+        );
+        if (wall) {
+          state.fire.broken[wall.id] = true;
+          state.events.push(`wall-broken:${wall.id}`);
+          dropPickup(state, shot.kind, x, y);
+          done = true;
+          break;
+        }
+      }
       if (
         solidPlatforms.some(
           (p) =>
@@ -2415,6 +2465,8 @@ type ArrowHit =
   | { kind: 'panel'; panelId: string; faceX: number; stuckTicks: number }
   | { kind: 'bat'; bat: BatState }
   | { kind: 'target'; target: TargetDef }
+  | { kind: 'mirror'; mirror: MirrorDef }
+  | { kind: 'portal'; cross: PortalCrossing }
   | { kind: 'snap' };
 
 /**
@@ -2455,12 +2507,17 @@ const stepArrows = (
     }
   }
 
+  const worldHeight = levelHeight(level);
   const kept: ArrowState[] = [];
   for (const arrow of state.arrows) {
+    const vy = arrow.vy ?? 0;
     const x0 = arrow.x;
-    const x1 = arrow.x + arrow.vx * DT;
-    const dir = arrow.vx >= 0 ? 1 : -1;
-    const travel = Math.abs(x1 - x0);
+    const y0 = arrow.y;
+    const x1 = x0 + arrow.vx * DT;
+    const y1 = y0 + vy * DT;
+    const horiz = vy === 0;
+    const dir: -1 | 1 = (horiz ? arrow.vx : vy) >= 0 ? 1 : -1;
+    const travel = horiz ? Math.abs(x1 - x0) : Math.abs(y1 - y0);
     const hits: Array<{ d: number; hit: ArrowHit }> = [];
 
     // Distance along the flight to a box (entering face, or 0 if inside).
@@ -2470,10 +2527,17 @@ const stepArrows = (
       right: number,
       bottom: number
     ): number => {
-      if (arrow.y <= top || arrow.y >= bottom) return Infinity;
-      if (x0 > left && x0 < right) return 0;
-      const face = dir > 0 ? left : right;
-      const d = (face - x0) * dir;
+      if (horiz) {
+        if (y0 <= top || y0 >= bottom) return Infinity;
+        if (x0 > left && x0 < right) return 0;
+        const face = dir > 0 ? left : right;
+        const d = (face - x0) * dir;
+        return d >= 0 && d <= travel ? d : Infinity;
+      }
+      if (x0 <= left || x0 >= right) return Infinity;
+      if (y0 > top && y0 < bottom) return 0;
+      const face = dir > 0 ? top : bottom;
+      const d = (face - y0) * dir;
       return d >= 0 && d <= travel ? d : Infinity;
     };
     const consider = (d: number, h: ArrowHit): void => {
@@ -2532,12 +2596,32 @@ const stepArrows = (
         panel.x + panel.width,
         panel.y + panel.height
       );
-      consider(d, {
-        kind: 'panel',
-        panelId: panel.id,
-        faceX: dir > 0 ? panel.x : panel.x + panel.width,
-        stuckTicks: panel.stuckTicks ?? ARROW_STUCK_TICKS,
-      });
+      consider(
+        d,
+        horiz
+          ? {
+              kind: 'panel',
+              panelId: panel.id,
+              faceX: dir > 0 ? panel.x : panel.x + panel.width,
+              stuckTicks: panel.stuckTicks ?? ARROW_STUCK_TICKS,
+            }
+          : { kind: 'snap' }
+      );
+    }
+    for (const m of level.mirrors ?? []) {
+      const cx = m.x + MIRROR_SIZE / 2;
+      const cy = m.y + MIRROR_SIZE / 2;
+      if (horiz && y0 > m.y && y0 < m.y + MIRROR_SIZE) {
+        const d = (cx - x0) * dir;
+        if (d > 0 && d <= travel) hits.push({ d, hit: { kind: 'mirror', mirror: m } });
+      } else if (!horiz && x0 > m.x && x0 < m.x + MIRROR_SIZE) {
+        const d = (cy - y0) * dir;
+        if (d > 0 && d <= travel) hits.push({ d, hit: { kind: 'mirror', mirror: m } });
+      }
+    }
+    if (horiz && level.portals?.length) {
+      const cross = nearestPortalCrossing(level.portals, x0, x1, y0);
+      if (cross) hits.push({ d: cross.d, hit: { kind: 'portal', cross } });
     }
     for (const db of level.drawbridges ?? []) {
       // Standing, or only just tipping over (still close to upright).
@@ -2555,7 +2639,7 @@ const stepArrows = (
       );
     }
     for (const plat of solidPlatforms) {
-      if (plat.style === 'ledge') continue;
+      if (plat.style === 'ledge' || isMirrorBlock(plat)) continue;
       consider(
         boxDistance(plat.x, plat.y, plat.x + plat.width, plat.y + plat.height),
         { kind: 'snap' }
@@ -2570,48 +2654,86 @@ const stepArrows = (
     const best = nearest ? nearest.d : Infinity;
 
     // Ropes it passes before it stops are cut.
-    for (const db of level.drawbridges ?? []) {
-      const bridge = state.drawbridges[db.id];
-      if (bridge?.phase !== 'up') continue;
-      const top = drawbridgeTop(db);
-      const lowY = Math.min(top.y, db.anchor.y);
-      const highY = Math.max(top.y, db.anchor.y);
-      if (arrow.y < lowY || arrow.y > highY || highY === lowY) continue;
-      const ropeX =
-        top.x +
-        ((arrow.y - top.y) * (db.anchor.x - top.x)) / (db.anchor.y - top.y);
-      const d = (ropeX - x0) * dir;
-      if (d >= 0 && d <= Math.min(travel, best)) {
-        bridge.phase = 'falling';
-        bridge.ticks = DRAWBRIDGE_FALL_TICKS;
-        state.events.push(`rope-cut:${db.id}`);
+    if (horiz) {
+      for (const db of level.drawbridges ?? []) {
+        const bridge = state.drawbridges[db.id];
+        if (bridge?.phase !== 'up') continue;
+        const top = drawbridgeTop(db);
+        const lowY = Math.min(top.y, db.anchor.y);
+        const highY = Math.max(top.y, db.anchor.y);
+        if (arrow.y < lowY || arrow.y > highY || highY === lowY) continue;
+        const ropeX =
+          top.x +
+          ((arrow.y - top.y) * (db.anchor.x - top.x)) / (db.anchor.y - top.y);
+        const d = (ropeX - x0) * dir;
+        if (d >= 0 && d <= Math.min(travel, best)) {
+          bridge.phase = 'falling';
+          bridge.ticks = DRAWBRIDGE_FALL_TICKS;
+          state.events.push(`rope-cut:${db.id}`);
+        }
       }
     }
 
     const found = nearest?.hit ?? null;
     if (!found) {
       arrow.x = x1;
-      if (arrow.x > -40 && arrow.x < worldWidth + 40) kept.push(arrow);
+      arrow.y = y1;
+      if (
+        arrow.x > -40 &&
+        arrow.x < worldWidth + 40 &&
+        arrow.y > -40 &&
+        arrow.y < worldHeight + 40
+      ) {
+        kept.push(arrow);
+      }
       continue;
     }
-    const hitX = x0 + best * dir;
+    if (found.kind === 'mirror') {
+      const m = found.mirror;
+      const turned = reflectDir(arrow.vx, vy, m.angle);
+      arrow.x = m.x + MIRROR_SIZE / 2;
+      arrow.y = m.y + MIRROR_SIZE / 2;
+      arrow.vx = turned.vx;
+      arrow.vy = turned.vy;
+      state.events.push(`mirror-bounce:${m.id}`, 'mirror-arrow-reflect');
+      kept.push(arrow);
+      continue;
+    }
+    if (found.kind === 'portal') {
+      arrow.x = found.cross.to.x + dir * 2;
+      arrow.y = y0 + (found.cross.to.y - found.cross.at.y);
+      state.events.push(
+        `portal-pass:${found.cross.portalId}:${found.cross.side}:arrow`
+      );
+      kept.push(arrow);
+      continue;
+    }
+    const hitX = horiz ? x0 + best * dir : x0;
+    const hitY = horiz ? y0 : y0 + best * dir;
     if (found.kind === 'player') {
       failRun(state, 'arrow', 'Shot by a gargoyle arrow!');
-      return;
+      if (state.status !== 'running') return;
+      // An Aegis took it: the arrow breaks on you, and the others fly on.
+      state.events.push(`arrow-snap:${Math.round(hitX)}:${Math.round(hitY)}`);
+      continue;
     }
     if (found.kind === 'clone') {
       endClone(state, found.ghost, 'shot');
-      state.events.push(`clone-shot:${found.ghost.ghostIndex}:${arrow.trapId}`);
+      state.events.push(
+        found.ghost.alive
+          ? `arrow-snap:${Math.round(hitX)}:${Math.round(hitY)}`
+          : `clone-shot:${found.ghost.ghostIndex}:${arrow.trapId}`
+      );
     } else if (found.kind === 'target') {
       const t = found.target;
       state.targetsLit[t.id] = t.latch ? LATCHED_TICKS : t.ticks;
       state.events.push(`target-lit:${t.id}`);
     } else if (found.kind === 'bat') {
       stunBat(found.bat, state.tick, state.events);
-      state.events.push(`arrow-snap:${Math.round(hitX)}:${Math.round(arrow.y)}`);
+      state.events.push(`arrow-snap:${Math.round(hitX)}:${Math.round(hitY)}`);
     } else if (found.kind === 'mite') {
       stunMite(found.mite, state.tick, state.events);
-      state.events.push(`arrow-snap:${Math.round(hitX)}:${Math.round(arrow.y)}`);
+      state.events.push(`arrow-snap:${Math.round(hitX)}:${Math.round(hitY)}`);
     } else if (found.kind === 'panel') {
       state.stuckArrows.push({
         id: arrow.id,
@@ -2624,7 +2746,7 @@ const stepArrows = (
       state.events.push(`arrow-stuck:${found.panelId}:${arrow.id}`);
     } else {
       state.events.push(
-        `arrow-snap:${Math.round(hitX)}:${Math.round(arrow.y)}`
+        `arrow-snap:${Math.round(hitX)}:${Math.round(hitY)}`
       );
     }
   }
@@ -2987,6 +3109,8 @@ export const stepSimulation = (
         ghost.y < maxY - 2
       ) {
         endClone(state, ghost, 'shattered');
+        // An Aegis took it: the echo walks on through a live beam, as you did.
+        if (ghost.alive) continue;
         state.laserShorts[ls.id] = LASER_SHORT_TICKS;
         state.activeLasers[ls.id] = false;
         state.events.push(`clone-shorted:${ghost.ghostIndex}:${ls.id}`);
@@ -3003,7 +3127,8 @@ export const stepSimulation = (
       state.player.y < maxY - 2
     ) {
       failRun(state, 'laser', 'Vaporized by Security Laser!');
-      return;
+      // Unless an Aegis took it: then the tick runs on as usual.
+      if (state.status !== 'running') return;
     }
   }
   if (level.lasers.some((ls) => ls.reflect)) {
@@ -3040,12 +3165,12 @@ export const stepSimulation = (
       for (const g of state.ghosts) {
         if (g.alive && batTouches(bat, g.x, g.y, ACTOR_WIDTH, ACTOR_HEIGHT)) {
           endClone(state, g, 'shot');
-          state.events.push(`clone-shot:${g.ghostIndex}:${bat.id}`);
+          if (!g.alive) state.events.push(`clone-shot:${g.ghostIndex}:${bat.id}`);
         }
       }
       if (state.player.alive && batTouches(bat, state.player.x, state.player.y, ACTOR_WIDTH, ACTOR_HEIGHT)) {
         failRun(state, 'bat', 'Struck by a chime bat!');
-        return;
+        if (state.status !== 'running') return;
       }
     }
   }
@@ -3056,13 +3181,15 @@ export const stepSimulation = (
       for (const ghost of state.ghosts) {
         if (ghost.alive && touchesSpikes(ghost, sp)) {
           endClone(state, ghost, 'petrified');
-          state.events.push(`clone-petrified:${ghost.ghostIndex}:${sp.id}`);
+          if (!ghost.alive) {
+            state.events.push(`clone-petrified:${ghost.ghostIndex}:${sp.id}`);
+          }
         }
       }
     }
     if (touchesSpikes(state.player, sp)) {
       failRun(state, 'spikes', 'Impaled on Crystal Spikes!');
-      return;
+      if (state.status !== 'running') return;
     }
   }
   // Mites pulled or dropped into spikes die; enemies leave the world.
@@ -3132,6 +3259,8 @@ export const stepSimulation = (
         );
         if (d < sen.radius + 12) {
           endClone(state, ghost, 'devoured');
+          // An Aegis took it: not eaten, so the sentinel doesn't doze off.
+          if (ghost.alive) continue;
           sen.stunTicks = SENTINEL_STUN_TICKS;
           sen.dozing = true;
           sen.vx = 0;
@@ -3159,7 +3288,7 @@ export const stepSimulation = (
           ? 'Caught by the gear hound!'
           : 'Crushed by the Clockwork Sentinel!'
       );
-      return;
+      if (state.status !== 'running') return;
     }
   }
 
@@ -3169,12 +3298,12 @@ export const stepSimulation = (
     for (const g of state.ghosts) {
       if (g.alive && miteStings(m, g.x, g.y, ACTOR_WIDTH, ACTOR_HEIGHT)) {
         endClone(state, g, 'shot');
-        state.events.push(`clone-shot:${g.ghostIndex}:mite-${m.id}`);
+        if (!g.alive) state.events.push(`clone-shot:${g.ghostIndex}:mite-${m.id}`);
       }
     }
     if (state.player.alive && miteStings(m, state.player.x, state.player.y, ACTOR_WIDTH, ACTOR_HEIGHT)) {
       failRun(state, 'mite', 'Stung by a tick mite!');
-      return;
+      if (state.status !== 'running') return;
     }
   }
 
@@ -3184,7 +3313,7 @@ export const stepSimulation = (
     if (feral.stunTicks > 0 || feralTearing(feral)) continue;
     if (state.player.alive && overlapsActor(feral, state.player)) {
       failRun(state, 'feral', 'Caught by a feral echo!');
-      return;
+      if (state.status !== 'running') return;
     }
     for (const g of state.ghosts) {
       if (
@@ -3215,7 +3344,7 @@ export const stepSimulation = (
     }
     if (state.player.alive && inWater(state.player, w)) {
       failRun(state, 'timesand', 'Swallowed by the undertime sea!');
-      return;
+      if (state.status !== 'running') return;
     }
   }
 

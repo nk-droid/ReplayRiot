@@ -290,14 +290,18 @@ export const stepFoldedLasers = (
     const ghost = state.ghosts.find((g) => g.alive && touchesPath(g, path));
     if (ghost) {
       ctx.endClone(ghost, 'shattered');
-      state.laserShorts[ls.id] = ctx.shortTicks;
-      state.activeLasers[ls.id] = false;
-      state.events.push(`clone-shorted:${ghost.ghostIndex}:${ls.id}`);
-      continue;
+      // An Aegis took it: the echo walks on through a live beam, as you did.
+      if (!ghost.alive) {
+        state.laserShorts[ls.id] = ctx.shortTicks;
+        state.activeLasers[ls.id] = false;
+        state.events.push(`clone-shorted:${ghost.ghostIndex}:${ls.id}`);
+        continue;
+      }
     }
     if (state.player.alive && touchesPath(state.player, path)) {
       ctx.failRun('laser', 'Vaporized by Security Laser!');
-      return;
+      // Unless an Aegis took it: then the other beams still run.
+      if (state.status !== 'running') return;
     }
   }
 };

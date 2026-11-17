@@ -135,6 +135,21 @@ const bodiesOf = (state: SimulationState): Body[] => {
       },
     });
   }
+  for (const b of state.bats) {
+    out.push({
+      key: `bat:${b.id}`,
+      centre: { x: b.x, y: b.y },
+      move: (dx, dy) => {
+        b.x += dx;
+        b.y += dy;
+        b.riseFrom = { x: b.riseFrom.x + dx, y: b.riseFrom.y + dy };
+        b.portalOffset = {
+          x: (b.portalOffset?.x ?? 0) + dx,
+          y: (b.portalOffset?.y ?? 0) + dy,
+        };
+      },
+    });
+  }
   return out;
 };
 
@@ -194,4 +209,35 @@ export const portalShot = (
   shot.y += ring.to.y - ring.at.y;
   state.events.push(`portal-pass:${ring.portal.id}:${ring.side}:shot`);
   return true;
+};
+
+export type PortalCrossing = {
+  d: number;
+  portalId: string;
+  side: 'a' | 'b';
+  at: Point;
+  to: Point;
+};
+
+/**
+ * Finds the nearest ring crossed along horizontal flight from x0 to x1 at y.
+ */
+export const nearestPortalCrossing = (
+  portals: readonly PortalDef[],
+  x0: number,
+  x1: number,
+  y: number
+): PortalCrossing | null => {
+  let best: PortalCrossing | null = null;
+  for (const r of ringsOf(portals)) {
+    if (Math.abs(y - r.at.y) > PORTAL_RADIUS) continue;
+    const crossed =
+      (x0 < r.at.x && x1 >= r.at.x) || (x0 > r.at.x && x1 <= r.at.x);
+    if (!crossed) continue;
+    const d = Math.abs(r.at.x - x0);
+    if (!best || d < best.d) {
+      best = { d, portalId: r.portal.id, side: r.side, at: r.at, to: r.to };
+    }
+  }
+  return best;
 };

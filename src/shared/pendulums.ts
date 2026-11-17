@@ -287,7 +287,9 @@ export const stepPendulums = (
       if (!g.alive || g.strain === 'stall') continue;
       if (bladeHitsBox(c, g.x, g.y, hooks.actorWidth, hooks.actorHeight)) {
         hooks.endClone(g, 'shot');
-        state.events.push(`clone-shot:${g.ghostIndex}:pendulum-${st.id}`);
+        if (!g.alive) {
+          state.events.push(`clone-shot:${g.ghostIndex}:pendulum-${st.id}`);
+        }
       }
     }
     const p = state.player;
@@ -296,7 +298,8 @@ export const stepPendulums = (
       bladeHitsBox(c, p.x, p.y, hooks.actorWidth, hooks.actorHeight)
     ) {
       hooks.failRun('pendulum', 'Cut down by a pendulum blade!');
-      return;
+      // Unless an Aegis took it: then the other blades still swing.
+      if (state.status !== 'running') return;
     }
   }
 };

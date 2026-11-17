@@ -85,6 +85,8 @@ export type BatState = {
   /** Swooping: the body it's after (index into the bodies) and ticks in mode. */
   swoopTarget?: number;
   swoopTicks?: number;
+  /** Shift accumulated when teleported through portal rings (`portals.ts`). */
+  portalOffset?: Point;
 };
 
 /** Where a bat's flight puts it at a tick, and which way it's flying. */
@@ -191,9 +193,11 @@ const swoopPick = (
  */
 const climbTo = (def: BatDef, b: BatState, tick: number): boolean => {
   const p = batPathPos(def, tick);
+  const ox = b.portalOffset?.x ?? 0;
+  const oy = b.portalOffset?.y ?? 0;
   const f = Math.min(1, (tick - b.riseStart) / SWOOP_CLIMB_TICKS);
-  b.x = b.riseFrom.x + (p.x - b.riseFrom.x) * f;
-  b.y = b.riseFrom.y + (p.y - b.riseFrom.y) * f;
+  b.x = b.riseFrom.x + (p.x + ox - b.riseFrom.x) * f;
+  b.y = b.riseFrom.y + (p.y + oy - b.riseFrom.y) * f;
   b.facing = p.facing;
   return f >= 1;
 };
@@ -303,8 +307,8 @@ export const stepBats = (
     }
     if (b.mode === 'fly') {
       const p = batPathPos(def, tick);
-      b.x = p.x;
-      b.y = p.y;
+      b.x = p.x + (b.portalOffset?.x ?? 0);
+      b.y = p.y + (b.portalOffset?.y ?? 0);
       b.facing = p.facing;
     } else if (b.mode === 'fall') {
       const prevBottom = b.y + BAT_STEP_HEIGHT / 2;

@@ -379,11 +379,13 @@ export const stepCrushers = (
         continue;
       }
       ctx.endClone(g, 'shattered');
-      state.events.push(`clone-crushed:${g.ghostIndex}:${def.id}`);
+      if (!g.alive)
+        state.events.push(`clone-crushed:${g.ghostIndex}:${def.id}`);
     }
     if (state.player.alive && overlaps(box, body(state.player))) {
       ctx.failRun('crusher', 'Flattened by the crusher!');
-      return;
+      // An Aegis took it: the other crushers still run this tick.
+      if (state.status !== 'running') return;
     }
   }
 };

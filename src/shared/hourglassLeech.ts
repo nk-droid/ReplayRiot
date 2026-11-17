@@ -312,7 +312,9 @@ export const leechSandLeft = (state: SimulationState, idx: number): number => {
 
 // ── Its turn ──────────────────────────────────────────────────────────────
 
-const dist = (a: Point, b: Point): number => Math.hypot(b.x - a.x, b.y - a.y);
+/** Math.sqrt, not Math.hypot: hypot's rounding differs between engines. */
+const dist = (a: Point, b: Point): number =>
+  Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
 
 const inBox = (x: number, y: number, b: Box): boolean =>
   x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;

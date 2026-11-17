@@ -1,3 +1,4 @@
+import { shockEnemies } from './belfry';
 import {
   ARC_NODE_RADIUS,
   chainLive,
@@ -276,7 +277,7 @@ const burnRopes = (
   }
 };
 
-/** Chains in a lit flame heat up; hot ones are dropped or burn ropes. */
+/** Chains in a lit flame heat up; hot ones are dropped, burn ropes, or stun enemies. */
 const stepHotChains = (state: SimulationState, fire: FireState): void => {
   const w = state.chain;
   const chains = w?.chains ?? [];
@@ -291,6 +292,7 @@ const stepHotChains = (state: SimulationState, fire: FireState): void => {
   const flames = (state.level.braziers ?? [])
     .filter((b) => brazierLit(state, b))
     .map(brazierBox);
+  const hotSegs: Array<[Point, Point]> = [];
   for (const c of [...chains]) {
     if (c.phase !== 'attached' && c.phase !== 'tied') {
       delete fire.heat[c.id];
@@ -317,8 +319,12 @@ const stepHotChains = (state: SimulationState, fire: FireState): void => {
       fire.hot[c.id] = was - 1;
       if (was - 1 <= 0) state.events.push(`chain-cooled:${c.id}`);
     }
-    if ((fire.hot[c.id] ?? 0) > 0) burnRopes(state, segs);
+    if ((fire.hot[c.id] ?? 0) > 0) {
+      burnRopes(state, segs);
+      hotSegs.push(...segs);
+    }
   }
+  if (hotSegs.length > 0) shockEnemies(state, hotSegs, true);
 };
 
 /** Whether anything lights this barrel this tick. */
@@ -407,6 +413,22 @@ const blast = (
     sen.vx = 0;
     state.events.push(`sentinel-stunned:${sen.id}`);
   }
+  for (const bdef of level.bombs ?? []) {
+    if (
+      bdef.id === crate.id ||
+      fire.blown[bdef.id] ||
+      fire.fuses[bdef.id] !== undefined
+    ) {
+      continue;
+    }
+    const other = state.crates.find((c) => c.id === bdef.id);
+    if (!other) continue;
+    if (!inReach({ x: other.x, y: other.y, w: other.size, h: other.size })) {
+      continue;
+    }
+    fire.fuses[bdef.id] = BOMB_FUSE_TICKS;
+    state.events.push(`bomb-lit:${bdef.id}`);
+  }
   const actorBox = (a: ActorState): Box => ({
     x: a.x,
     y: a.y,
@@ -416,7 +438,8 @@ const blast = (
   for (const g of state.ghosts) {
     if (!g.alive || !inReach(actorBox(g))) continue;
     ctx.endClone(g, 'shot');
-    state.events.push(`clone-shot:${g.ghostIndex}:blast-${crate.id}`);
+    if (!g.alive)
+      state.events.push(`clone-shot:${g.ghostIndex}:blast-${crate.id}`);
   }
   if (state.player.alive && inReach(actorBox(state.player))) {
     ctx.failRun('blast', 'Caught in a clock-bomb blast!');

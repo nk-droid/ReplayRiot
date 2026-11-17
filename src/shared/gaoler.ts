@@ -700,8 +700,11 @@ const stepArrows = (
     }
     // Still on its way to the keyhole (one tick's flight per step).
     const ahead = (key.x - shot.x) * shot.vx + (key.y - shot.y) * shot.vy;
-    const v = Math.hypot(shot.vx, shot.vy) / 60;
-    if (ahead > 0 && Math.hypot(key.x - shot.x, key.y - shot.y) > v / 2 + 1) {
+    // Math.sqrt, not Math.hypot: hypot's rounding differs between engines.
+    const v = Math.sqrt(shot.vx * shot.vx + shot.vy * shot.vy) / 60;
+    const kx = key.x - shot.x;
+    const ky = key.y - shot.y;
+    if (ahead > 0 && Math.sqrt(kx * kx + ky * ky) > v / 2 + 1) {
       kept.push(shot);
       continue;
     }

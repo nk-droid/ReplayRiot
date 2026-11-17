@@ -870,7 +870,12 @@ const moveTarget = (
     const def = (state.level.counterweights ?? []).find((c) => c.id === t.id);
     const st = state.chain?.weights[t.id];
     if (!def || !st || st.lashed) return;
-    st.y = Math.max(def.top, Math.min(def.bottom, st.y + dy));
+    shiftCounterweight(
+      state,
+      def.id,
+      st,
+      Math.max(def.top, Math.min(def.bottom, st.y + dy))
+    );
   } else if (t.kind === 'mite') {
     const m = state.mites.find((x) => x.id === t.id);
     if (!m) return;
@@ -1010,6 +1015,7 @@ const launchFromSwing = (
   actor.vy = vy;
   actor.knockVx = vx;
   actor.knockTicks = 1;
+  actor.swingLaunched = true;
   if (vx !== 0) actor.facing = vx > 0 ? 1 : -1;
   o.launched = true;
   o.swing = null;
@@ -1753,7 +1759,12 @@ const pullTargetTo = (
     const dx = T.x - H.x;
     if (Math.abs(dx) > length) return;
     const r = Math.sqrt(length * length - dx * dx);
-    st.y = Math.max(H.y - r, Math.min(H.y + r, st.y));
+    shiftCounterweight(
+      state,
+      t.id,
+      st,
+      Math.max(H.y - r, Math.min(H.y + r, st.y))
+    );
     return;
   }
   const d = dist(H, T);
@@ -1835,6 +1846,14 @@ const enforceLengths = (state: SimulationState, ctx: ChainContext): void => {
         if (deck && (state.level.movers ?? []).some((m) => m.id === deck)) {
           c.strained = true;
         }
+      } else if (c.phase === 'tied' && c.target.kind === 'echo') {
+        const g = state.ghosts[Number(c.target.id)];
+        if (g?.alive && g.strain === 'feral') {
+          moveActor(state, g, -nx * excess, -ny * excess, ctx.platforms);
+          g.vx = 0;
+        } else if (mT > 0.01) {
+          c.strained = true;
+        }
       } else if (mT > 0.01) {
         // A tied chain on a moving anchor (an echo walking off).
         c.strained = true;
@@ -1891,6 +1910,7 @@ const enterSwings = (state: SimulationState): void => {
       if (!actor.alive || actor.onGround || c?.phase === 'attached') {
         o.launched = false;
         actor.knockTicks = 0;
+        actor.swingLaunched = false;
       } else {
         actor.knockTicks = 1;
       }
@@ -1916,7 +1936,24 @@ const enterSwings = (state: SimulationState): void => {
     };
     o.launched = false;
     actor.knockTicks = 0;
+    actor.swingLaunched = false;
     state.events.push(`swing-start:${c.owner}`);
+  }
+};
+
+/** Move a counterweight block vertically and carry anyone standing on it. */
+const shiftCounterweight = (
+  state: SimulationState,
+  id: string,
+  st: CounterweightState,
+  nextY: number
+): void => {
+  const dy = nextY - st.y;
+  st.y = nextY;
+  if (dy === 0) return;
+  const groundId = `cw-${id}`;
+  for (const a of [state.player, ...state.ghosts]) {
+    if (a.alive && a.groundId === groundId) a.y += dy;
   }
 };
 
@@ -1927,7 +1964,7 @@ const stepCounterweights = (state: SimulationState): void => {
     const st = w.weights[def.id];
     if (!st) continue;
     if (st.lashed && def.lash) {
-      st.y = def.lash.y;
+      shiftCounterweight(state, def.id, st, def.lash.y);
       continue;
     }
     if (st.reeledTick === state.tick) continue;
@@ -1953,14 +1990,18 @@ const stepCounterweights = (state: SimulationState): void => {
       if (ny < lo) ny = Math.min(st.y, lo);
       if (ny > hi) ny = Math.max(st.y, hi);
     }
-    st.y = Math.max(def.top, Math.min(def.bottom, ny));
+    shiftCounterweight(
+      state,
+      def.id,
+      st,
+      Math.max(def.top, Math.min(def.bottom, ny))
+    );
   }
 };
 
 /** Mites on a chain: leashes for their walk, reel-in stuns and chewing free. */
 const stepMiteChains = (state: SimulationState): void => {
   const w = state.chain!;
-  if (state.mites.length === 0 && state.sentinels.length === 0) return;
   for (const m of state.mites) {
     const leashes: Array<{ x: number; y: number; length: number }> = [];
     for (const c of w.chains) {
@@ -2128,11 +2169,17 @@ const stepCannons = (state: SimulationState, ctx: ChainContext): void => {
     if (who && !who.isGhost) {
       state.events.push(`bolt-hit:${Math.round(hitX)}:${Math.round(b.y)}`);
       ctx.failRun('bolt', 'Struck by a cannon bolt!');
-      return;
+      if (state.status !== 'running') return;
+      // An Aegis took it: the bolt breaks on you, and the others fly on.
+      state.events.push(`bolt-snap:${Math.round(hitX)}:${Math.round(b.y)}`);
+      continue;
     }
     if (who) {
       ctx.endClone(who, 'shot');
-      state.events.push(`clone-shot:${who.ghostIndex}:${b.cannonId}`);
+      // (An Aegis may take it: the bolt breaks on the echo either way.)
+      if (!who.alive) {
+        state.events.push(`clone-shot:${who.ghostIndex}:${b.cannonId}`);
+      }
     }
     state.events.push(`bolt-snap:${Math.round(hitX)}:${Math.round(b.y)}`);
   }
@@ -2226,12 +2273,14 @@ const stepArcNodes = (state: SimulationState, ctx: ChainContext): void => {
     for (const g of state.ghosts) {
       if (g.alive && touches(g)) {
         ctx.endClone(g, 'shattered');
-        state.events.push(`clone-shocked:${g.ghostIndex}:${n.id}`);
+        if (!g.alive) {
+          state.events.push(`clone-shocked:${g.ghostIndex}:${n.id}`);
+        }
       }
     }
     if (state.player.alive && touches(state.player)) {
       ctx.failRun('arc', 'Struck by a live arc node!');
-      return;
+      if (state.status !== 'running') return;
     }
   }
 };

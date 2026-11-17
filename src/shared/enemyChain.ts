@@ -340,6 +340,9 @@ export const enemyEscapeTicks = (
   if (t.kind === 'sentinel') {
     return isHound(state, t.id) ? ESCAPE_TICKS.hound : ESCAPE_TICKS.sentinel;
   }
+  if (t.kind === 'echo' && state.ghosts[Number(t.id)]?.strain === 'feral') {
+    return ESCAPE_TICKS.hound;
+  }
   return Infinity;
 };
 
@@ -349,6 +352,7 @@ export const enemyEscapeEvent = (
   t: ChainTarget
 ): string => {
   if (t.kind === 'mite') return `mite-chewed-free:${t.id}`;
+  if (t.kind === 'echo') return `feral-gnawed-free:${t.id}`;
   return isHound(state, t.id)
     ? `hound-gnawed-free:${t.id}`
     : `sentinel-spun-free:${t.id}`;

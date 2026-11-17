@@ -140,19 +140,26 @@ const segTouchesBox = (
  */
 export const shockEnemies = (
   state: SimulationState,
-  segments: readonly Segment[]
+  segments: readonly Segment[],
+  stunFreshMites = false
 ): void => {
   if (segments.length === 0) return;
   const touches = (hit: (a: Point, b: Point) => boolean): boolean =>
     segments.some(([a, b]) => hit(a, b));
   for (const m of state.mites) {
-    if (m.mode !== 'stunned') continue;
+    if (!stunFreshMites && m.mode !== 'stunned') continue;
     const x0 = m.x - MITE_WIDTH / 2;
     const y0 = m.y - MITE_HURT_HEIGHT;
     const hit = touches((a, b) =>
       segTouchesBox(a, b, x0, y0, x0 + MITE_WIDTH, m.y)
     );
-    if (hit) m.stunTicks = Math.max(m.stunTicks, SHOCK_STUN_TICKS);
+    if (hit) {
+      const wasStunned = m.mode === 'stunned';
+      m.mode = 'stunned';
+      m.stunTicks = Math.max(m.stunTicks, SHOCK_STUN_TICKS);
+      m.airVx = 0;
+      if (!wasStunned) state.events.push(`mite-stunned:${m.id}`);
+    }
   }
   const r2 = BAT_CONTACT_RADIUS * BAT_CONTACT_RADIUS;
   for (const b of state.bats) {
