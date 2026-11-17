@@ -15,6 +15,7 @@ import {
   type SimulationState,
 } from '../../shared/simulation';
 import { soundManager } from '../audio/SoundManager';
+import { StrainRenderer } from './StrainRenderer';
 
 type ViewRect = { x: number; y: number; width: number; height: number };
 
@@ -48,6 +49,7 @@ const IRON = 0x2e2a44;
 export const levelShowsCorruption = (level: LevelDef): boolean =>
   Boolean(level.riftFields?.length) ||
   Boolean(level.rifts?.length) ||
+  level.corruption === true ||
   (!level.lastEcho && Boolean(level.lamps?.length));
 
 /**
@@ -69,6 +71,8 @@ export class CorruptionRenderer {
   /** Ghost sprites this renderer tinted (cleared again when they wake). */
   private tinted = new Set<number>();
   private clock = 0;
+  /** Drift ghosts, Loop rings and trails, press plates (`StrainRenderer`). */
+  private readonly strains: StrainRenderer;
 
   constructor(
     scene: Phaser.Scene,
@@ -77,10 +81,12 @@ export class CorruptionRenderer {
     this.back = scene.add.graphics().setDepth(9.6);
     this.mid = scene.add.graphics().setDepth(12);
     this.front = scene.add.graphics().setDepth(22);
+    this.strains = new StrainRenderer(scene, level);
   }
 
   /** Sounds and bursts for this tick's corruption events. */
   public onEvent(ev: string, sim: SimulationState): void {
+    this.strains.onEvent(ev);
     const [kind, a, b] = ev.split(':');
     switch (kind) {
       case 'clone-fractured': {
@@ -135,11 +141,13 @@ export class CorruptionRenderer {
       }
     }
     this.drawEchoes(sim, ghostSprites);
+    this.strains.update(sim, dtSec);
     this.drawRunnerPreview(sim);
     this.drawMotes(dtSec);
   }
 
   public destroy(): void {
+    this.strains.destroy();
     this.back.destroy();
     this.mid.destroy();
     this.front.destroy();

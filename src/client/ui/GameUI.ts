@@ -732,6 +732,18 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Resume late',
     body: 'A woken echo carries on its recording from where it stands, as late as it was frozen. Freeze it now, wake it when you need it.',
   },
+  'paradox-snag': {
+    title: 'Paradox snag',
+    body: 'Hold an echo off the path it remembers and after a second it snags: it turns to stone right there. Block it with a crate exactly where you want the stone.',
+  },
+  'drift-ghost': {
+    title: 'Drift ghost',
+    body: 'A dotted ghost peels away from a blocked echo and keeps walking its old route. It pulses faster as the snag nears. Let the echo catch up and the ghost fades.',
+  },
+  'strain-loop': {
+    title: 'Loop',
+    body: 'Amber static traps an echo in its last two seconds: it replays them forever from wherever it stands. Walk in one way, then back: that is the rhythm it keeps.',
+  },
   'recording-drain': {
     title: 'Recording drain',
     body: 'The Leech drinks a second from every recording. An echo whose recording has run out is drained to sand: keep it recording through the drink. The bar over each echo is its sand.',

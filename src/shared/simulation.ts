@@ -188,6 +188,16 @@ import {
   type CorruptionState,
 } from './corruption';
 import {
+  actorIsStone,
+  crateIsStone,
+  createSnagState,
+  memoPath,
+  plateTakesOnlyStone,
+  stepLoops,
+  stepSnags,
+  type SnagState,
+} from './strains';
+import {
   crateRope,
   levelHeight,
   levelWidth,
@@ -202,6 +212,7 @@ import {
   type Point,
   type SpikeStripDef,
   type SwitchDef,
+  type TargetDef,
   type WaterDef,
 } from './levels';
 
@@ -554,6 +565,8 @@ export type SimulationState = {
   rifts: Record<string, RiftState>;
   /** Rift fields' exposure rings and smothered nodes (`corruption.ts`). */
   corruption?: CorruptionState | null;
+  /** Paradox snags: each echo's drift count (`strains.ts`). */
+  snag?: SnagState | null;
   /** Each lift's deck height, by id. */
   lifts: Record<string, number>;
   levers: Record<string, LeverState>;
@@ -675,6 +688,8 @@ export const createInitialSimulation = (
   playerSkin: SkinId = 'hooded-runner',
   options: SimulationOptions = {}
 ): SimulationState => {
+  // Paradox snags re-record each echo in this chamber as given (`strains.ts`).
+  const chamber = level;
   const segment = options.segment ?? 0;
   // Stage 16: each of the Lagwarden's phases has its own floor layer.
   level = lagwardenPhaseLevel(level, segment);
@@ -874,6 +889,9 @@ export const createInitialSimulation = (
     leech: createLeechState(level, segment),
     rifts: createRiftStates(level),
     corruption: createCorruptionState(level, ghostRuns.length),
+    snag: createSnagState(level, ghostRuns, (prior, run) =>
+      recordingPath(chamber, prior, run, options)
+    ),
     lifts: createLiftStates(level),
     levers,
     movers: createMoverStates(level),
@@ -909,6 +927,48 @@ export const createInitialSimulation = (
     events: [],
   };
 };
+
+/**
+ * Paradox snags: an echo's recorded path, rebuilt by re-recording it from
+ * its inputs with the echoes before it replaying (as the game recorded
+ * it). The client's keyframes are never trusted. Capped at a full run, and
+ * cached per recording and line-up, so a verify re-simulates each echo once.
+ */
+const recordingPath = (
+  level: LevelDef,
+  prior: GhostRun[],
+  run: GhostRun,
+  options: SimulationOptions
+): Float64Array =>
+  memoPath(
+    run,
+    level,
+    prior,
+    [
+      options.segment ?? 0,
+      options.shadeInputs,
+    ],
+    () => {
+      const sim = createInitialSimulation(
+        level,
+        prior,
+        'hooded-runner',
+        options
+      );
+      const n = Math.min(run.inputs.length, MAX_RUN_TICKS);
+      const out = new Float64Array(2 * (n + 1));
+      out[0] = sim.player.x;
+      out[1] = sim.player.y;
+      let k = 0;
+      while (k < n && sim.status === 'running') {
+        stepSimulation(sim, run.inputs[k] ?? INPUT_NONE);
+        k += 1;
+        out[2 * k] = sim.player.x;
+        out[2 * k + 1] = sim.player.y;
+      }
+      return k < n ? out.slice(0, 2 * (k + 1)) : out;
+    }
+  );
 
 /**
  * Math.hypot's precision is implementation-defined, so iOS (JavaScriptCore)
@@ -2346,6 +2406,7 @@ type ArrowHit =
   | { kind: 'clone'; ghost: ActorState }
   | { kind: 'panel'; panelId: string; faceX: number; stuckTicks: number }
   | { kind: 'bat'; bat: BatState }
+  | { kind: 'target'; target: TargetDef }
   | { kind: 'snap' };
 
 /**
@@ -2443,6 +2504,19 @@ const stepArrows = (
         kind: 'snap',
       });
     }
+    // Stage 65: a skull-gargoyle's note lights a bullseye like a bow arrow.
+    const trapDef = (level.arrowTraps ?? []).find((t) => t.id === arrow.trapId);
+    for (const t of trapDef?.hitsTargets ? (level.targets ?? []) : []) {
+      consider(
+        boxDistance(
+          t.x - TARGET_HALF,
+          t.y - TARGET_HALF,
+          t.x + TARGET_HALF,
+          t.y + TARGET_HALF
+        ),
+        { kind: 'target', target: t }
+      );
+    }
     for (const panel of level.panels ?? []) {
       const d = boxDistance(
         panel.x,
@@ -2520,6 +2594,10 @@ const stepArrows = (
     if (found.kind === 'clone') {
       endClone(state, found.ghost, 'shot');
       state.events.push(`clone-shot:${found.ghost.ghostIndex}:${arrow.trapId}`);
+    } else if (found.kind === 'target') {
+      const t = found.target;
+      state.targetsLit[t.id] = t.latch ? LATCHED_TICKS : t.ticks;
+      state.events.push(`target-lit:${t.id}`);
     } else if (found.kind === 'bat') {
       stunBat(found.bat, state.tick, state.events);
       state.events.push(`arrow-snap:${Math.round(hitX)}:${Math.round(arrow.y)}`);
@@ -2788,18 +2866,24 @@ export const stepSimulation = (
   for (const sw of level.switches) {
     const wasActive = Boolean(state.activeSwitches[sw.id]);
     let load = 0;
+    // A press plate takes only stone (`strains.ts`).
+    const stoneOnly = plateTakesOnlyStone(sw);
     for (const actor of bodies) {
+      if (stoneOnly && !actorIsStone(actor)) continue;
       // A bellows pedal is worked standing on it, not by jumping past.
       const treads = actor.onGround || actor.fate === 'petrified';
       if (pressesSwitch(actor, sw) && (!sw.bellows || treads)) load += 1;
     }
     for (const crate of state.crates) {
+      if (stoneOnly && !crateIsStone(level, crate.id)) continue;
       // A bellows pedal needs treading: crates and barrels don't work it.
       if (!sw.bellows && crateOnSwitch(crate, sw)) load += 1;
     }
     // A sleeping or tethered sentinel, a tick mite (`enemyChain.ts`).
-    load +=
-      sw.enemyWeight === 'fed' ? fedLoad(state, sw) : enemyLoad(state, sw);
+    if (!stoneOnly) {
+      load +=
+        sw.enemyWeight === 'fed' ? fedLoad(state, sw) : enemyLoad(state, sw);
+    }
     // A counterweight pulled down onto a plate weighs it (`pulleys.ts`).
     if (!sw.bellows) load += counterweightsOnSwitch(state, sw);
     const nowActive = load >= switchWeight(sw);
@@ -3136,6 +3220,15 @@ export const stepSimulation = (
       clonesFrozenAt(level.boss, state.tick)
     );
   }
+  // Paradox snags stall echoes held off their path; loops report repeats.
+  if (state.snag) {
+    stepSnags(
+      state,
+      (i) => fractureClone(state, i, 'stall'),
+      clonesFrozenAt(level.boss, state.tick)
+    );
+  }
+  stepLoops(state, LOOP_WINDOW_TICKS);
 
   // Stage 150: the Last Echo takes its turn once every body has moved.
   if (state.lastEcho) {

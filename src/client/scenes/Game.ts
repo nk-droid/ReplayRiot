@@ -3189,6 +3189,13 @@ export class Game extends Scene {
     } else if (kind === 'clone-lost') {
       const hit = cloneAt(a);
       if (hit) this.markCloneFate(hit.i, 'lost');
+    } else if (kind === 'paradox-snag') {
+      // Stage 61: held off its path, the echo snags into stone.
+      const hit = cloneAt(a);
+      if (!hit) return;
+      const cx = hit.ghost.x + ACTOR_WIDTH / 2;
+      burst(cx, hit.ghost.y + ACTOR_HEIGHT / 2, 14, [0xb9b4cc, 0xffffff], 110);
+      this.floatWorldLabel('SNAGGED', cx, hit.ghost.y - 8, 0xd9d4e8);
     } else if (kind === 'crumble-shake') {
       soundManager.playCrumbleShake();
     } else if (kind === 'crumble-fall') {

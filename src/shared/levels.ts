@@ -77,6 +77,11 @@ export type SwitchDef = {
    * barrels and counterweights resting on it don't.
    */
   bellows?: boolean;
+  /**
+   * A press plate under a crusher (stage 61, `strains.ts`): only stone
+   * holds it down (a statue, a stalled echo, an iron or stone crate).
+   */
+  stoneOnly?: boolean;
 };
 
 export type LaserDef = {
@@ -185,6 +190,8 @@ export type ArrowTrapDef = {
   dir: 1 | -1;
   /** px/s, default 420. */
   speed?: number;
+  /** Its arrows light bullseyes as a bow arrow does (stage 65's notes). */
+  hitsTargets?: boolean;
 };
 
 /** A wooden panel: arrows that hit it stick out as one-way steps. */
@@ -502,6 +509,11 @@ export type LevelDef = {
   rifts?: RiftFieldDef[];
   /** Rift fields of static, with nodes and exposure rings (`corruption.ts`). */
   riftFields?: RiftZoneDef[];
+  /**
+   * Rift-touched (stage 61 on): paradox snags are live. An echo held more
+   * than 48 px off its recorded path for 60 ticks stalls (`strains.ts`).
+   */
+  corruption?: boolean;
   lifts?: LiftDef[];
   levers?: LeverDef[];
   movers?: MoverDef[];
@@ -648,6 +660,9 @@ export type MechanicId =
   | 'clarity-lamp'
   | 'smother-rift-node'
   | 'resume-late'
+  | 'paradox-snag'
+  | 'drift-ghost'
+  | 'strain-loop'
   | 'recording-drain'
   | 'lurch'
   | 'sucker-muzzle';

@@ -333,7 +333,8 @@ export const stepCrushers = (
       }) ||
       state.ghosts.some(
         (g) =>
-          g.fate === 'petrified' &&
+          // A stalled echo is stone too (stage 61).
+          (g.fate === 'petrified' || (g.alive && g.strain === 'stall')) &&
           overlaps(box, { x: g.x, y: g.y, w: ACTOR_W, h: ACTOR_H })
       );
     if (p === 0) {
@@ -374,7 +375,9 @@ export const stepCrushers = (
       h: ACTOR_H - 6,
     });
     for (const g of state.ghosts) {
-      if (!g.alive || !overlaps(box, body(g))) continue;
+      if (!g.alive || g.strain === 'stall' || !overlaps(box, body(g))) {
+        continue;
+      }
       ctx.endClone(g, 'shattered');
       state.events.push(`clone-crushed:${g.ghostIndex}:${def.id}`);
     }
