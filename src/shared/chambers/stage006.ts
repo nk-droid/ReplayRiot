@@ -39,6 +39,16 @@ export const STAGE_006: LevelDef = {
   crates: [],
   sentinels: [],
   key: null,
+  slotShrine: {
+    id: 'gatehouse-hourglass',
+    x: 190,
+    y: 210,
+    width: 40,
+    height: 90,
+    grantsSlots: 2,
+    label: 'Gatehouse Hourglass',
+  },
+  goldFragment: { x: 160, y: 146 },
   exit: {
     x: 860,
     y: 260,

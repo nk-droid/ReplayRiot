@@ -38,7 +38,8 @@ import { block, ledge, spawnOn } from './build';
  *   through it reverses belt X, and everything after (post C, the alcove)
  *   is further west; in the doc's spot you'd walk east through it again on
  *   the way to post C and flip it back.
- * - No gold fragment; the alcove is still there to climb.
+ * - The gold fragment sits in the alcove, which you enter only from under
+ *   it (crate C tied there); the gates' lintel runs up to the ceiling.
  */
 export const STAGE_040: LevelDef = {
   id: 'tie-it-off',
@@ -92,8 +93,13 @@ export const STAGE_040: LevelDef = {
     block('ti-kerb-c', 1332, 400, 16, 20),
     block('ti-belt-x', 1348, 420, 184),
     ledge('ti-alcove', 1452, 300, 60),
+    // The alcove's west wall: you climb in only from under it (crate C tied
+    // there, the doc's secret), not with a hop off crate C at its kerb.
+    block('ti-alcove-wall', 1432, 240, 20, 60),
     block('ti-floor-2c', 1572, 420, 323),
-    block('ti-lintel', 1640, 260, 120, 40),
+    // The gates' lintel runs up to the ceiling: from the alcove a jump onto
+    // a 40 px lintel cleared both gates with no echo at all.
+    block('ti-lintel', 1640, 0, 120, 300),
     {
       id: 'gate-1',
       x: 1660,
@@ -176,6 +182,7 @@ export const STAGE_040: LevelDef = {
     },
   ],
   levers: [{ id: 'lv-x', x: 1600, y: 420, state: 'left', targets: ['belt-x'] }],
+  goldFragment: { x: 1482, y: 258 },
   exit: {
     x: 1834,
     y: 420,

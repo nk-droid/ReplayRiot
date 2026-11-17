@@ -58,6 +58,8 @@ export const STAGE_036: LevelDef = {
   parTimeMs: 48000,
   parMoves: 34,
   echoVault: false,
+  rewardRelicId: 'starlight-lens',
+  rewardUpgradeId: 'quiver-4',
   teaches: [],
   quiver: { stun: 3, resonance: 0 },
   // Its 512 px cells hold a ~470 px figure (wings included): 235 world px

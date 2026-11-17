@@ -25,7 +25,10 @@ export const ALL_SKINS: SkinId[] = [
 ];
 
 /** Skins earned by clearing a chamber (`LevelDef.rewardSkinId`), never free. */
-export const REWARD_SKINS: SkinId[] = ['crowned-sovereign'];
+export const REWARD_SKINS: SkinId[] = [
+  'crowned-sovereign',
+  'clockwork-automaton',
+];
 
 const COMMUNITY_GHOST_CAP = 40;
 const LEADERBOARD_PER_LEVEL = 10;
@@ -62,6 +65,7 @@ export const createDefaultProfile = (username: string): PlayerProfile => ({
   flairText: '',
   goldFragments: [],
   collectedInkCaches: [],
+  unlockedUpgrades: [],
   satchelSpoils: {},
   bossRelicUses: {},
 });

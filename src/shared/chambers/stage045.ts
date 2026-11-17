@@ -122,13 +122,21 @@ export const STAGE_045: LevelDef = {
   crates: [
     { id: 'ic-g', x: 70, y: 380, size: 40, material: 'iron' },
     { id: 'ic-a', x: 420, y: 380, size: 40, material: 'iron' },
-    { id: 'ic-b', x: 1400, y: 380, size: 40, material: 'iron' },
+    {
+      id: 'ic-b',
+      x: 1400,
+      y: 380,
+      size: 40,
+      material: 'iron',
+      skin: 'bell-weight',
+    },
   ],
   sentinels: [],
   key: null,
   rings: [{ id: 'r-back', x: 352, y: 398, mount: 'wall' }],
   braces: [{ id: 'brace-1', x: 1160, y: 420, width: 80 }],
   conveyors: [{ id: 'belt-x', x: 468, y: 420, width: 372, speed: 60 }],
+  goldFragment: { x: 150, y: 400 },
   exit: {
     x: 1820,
     y: 420,

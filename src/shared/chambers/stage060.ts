@@ -27,10 +27,13 @@ import { block, ledge, spawnOn } from './build';
  *   (552, 456), inside the crate's box (doc: y 500, in the stone below).
  * - The wall over the crawl and the lintels over G1 and G2 are built as
  *   the doc's Echo Vault check asks (one block x 600–880, y 0–380).
- * - Left out: the drawer plate SD, the drawer slab, the alcove and its gold
- *   fragment (the secret has nothing to hold without the gold), the window
- *   silhouettes and the briefing art. Lamp LD and its plate PD stay: they
- *   are the stall-then-wake trick in miniature over PA.
+ * - Left out: the drawer plate SD, the drawer slab and the alcove (its
+ *   column would hang over the hole's take-off), the window silhouettes and
+ *   the briefing art. Lamp LD and its plate PD stay: they are the
+ *   stall-then-wake trick in miniature over PA.
+ * - The gold floats 204 px over the PD ledge instead: a jump or an echo's
+ *   head can't reach it, an Echo Vault off echo 2 (a jump just
+ *   left of the ledge, before it goes down the hole) can.
  */
 export const STAGE_060: LevelDef = {
   id: 'clarity-lamps',
@@ -220,6 +223,7 @@ export const STAGE_060: LevelDef = {
   crates: [{ id: 'c1', x: 400, y: 380, size: 40 }],
   sentinels: [],
   key: null,
+  goldFragment: { x: 1080, y: 136 },
   exit: {
     x: 1840,
     y: 420,

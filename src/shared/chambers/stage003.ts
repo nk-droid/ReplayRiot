@@ -43,6 +43,7 @@ export const STAGE_003: LevelDef = {
   crates: [],
   sentinels: [],
   key: { id: 'well-key', x: 1440, y: 506 },
+  goldFragment: { x: 1530, y: 510 },
   exit: {
     x: 80,
     y: 400,

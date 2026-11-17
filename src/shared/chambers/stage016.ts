@@ -58,6 +58,7 @@ export const STAGE_016: LevelDef = {
   parAttempts: 9,
   parTimeMs: 30000,
   parMoves: 35,
+  rewardRelicId: 'clockwork-key',
   echoVault: false,
   teaches: [],
   // His 512 px cells hold a ~460 px figure: 220 world px keeps him ≤ 0.5×.

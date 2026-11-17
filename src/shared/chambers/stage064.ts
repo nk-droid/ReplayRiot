@@ -68,6 +68,7 @@ export const STAGE_064: LevelDef = {
   platforms: [
     block('oc-wall', 0, 0, 25),
     block('oc-floor-1', 25, 420, 2055),
+    { id: 'oc-secret', x: 500, y: 180, width: 80, height: 20, style: 'stone' },
     {
       id: 'oc-vault-arch',
       x: 1900,
@@ -212,6 +213,7 @@ export const STAGE_064: LevelDef = {
   crates: [],
   sentinels: [],
   key: null,
+  goldFragment: { x: 540, y: 156 },
   exit: {
     x: 3760,
     y: 480,

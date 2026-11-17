@@ -274,6 +274,7 @@ export const THE_LONG_WAY_ROUND: LevelDef = {
     // Segment 4: a beam, a pit, spikes, the lift plate and the shaft.
     block('lw-4a', 5760, 420, 640),
     block('lw-4b', 6560, 420, 1000),
+    ledge('stub-7-ledge', 6260, 300, 80),
   ],
   switches: [
     {
@@ -387,6 +388,12 @@ export const THE_LONG_WAY_ROUND: LevelDef = {
       speed: 80,
       switchId: 'PL',
     },
+  ],
+  breakables: [{ id: 'stub-7', x: 6280, y: 240, w: 40, h: 60 }],
+  goldFragment: { x: 6300, y: 276, insideBreakableId: 'stub-7' },
+  inkCaches: [
+    { id: 'ink-131-a', x: 1040, y: 198, amount: 25 },
+    { id: 'ink-131-b', x: 4100, y: 238, amount: 25 },
   ],
   exit: {
     x: 120,

@@ -454,11 +454,47 @@ export const createChainState = (
   }
   const powered: Record<string, boolean> = {};
   for (const s of level.sockets ?? []) powered[s.id] = false;
+  const chains: ChainState[] = [];
+  let nextId = 1;
+  for (const p of level.pulleys ?? []) {
+    if (!p.preTied) continue;
+    const post = (level.posts ?? []).find((q) => q.id === p.preTied);
+    if (!post) continue;
+    const knot = postKnot(post);
+    chains.push({
+      id: nextId,
+      owner: -99,
+      phase: 'tied',
+      x: knot.x,
+      y: knot.y,
+      vx: 0,
+      vy: 0,
+      ticks: 0,
+      blocking: false,
+      target: { kind: 'pulley', id: p.id, ox: 0, oy: 0 },
+      tie: { kind: 'post', id: post.id, x: knot.x, y: knot.y },
+      length: Math.max(1, dist(knot, p)),
+      tension: 'taut',
+      overTicks: 0,
+      charged: 0,
+      chewTicks: 0,
+      reeling: false,
+      hauled: false,
+      strained: false,
+      arrived: false,
+      heavyShown: false,
+      hx: knot.x,
+      hy: knot.y,
+      tx: p.x,
+      ty: p.y,
+    });
+    nextId += 1;
+  }
   return {
     kit: chainKitFor(level),
     owners: Array.from({ length: ghostCount + 1 }, freshOwner),
-    chains: [],
-    nextId: 1,
+    chains,
+    nextId,
     weights,
     bolts: [],
     nextBoltId: 1,
@@ -595,7 +631,11 @@ const ownerActor = (
   state: SimulationState,
   owner: number
 ): ActorState | null =>
-  owner < 0 ? state.player : (state.ghosts[owner] ?? null);
+  owner === -1
+    ? state.player
+    : owner >= 0
+      ? (state.ghosts[owner] ?? null)
+      : null;
 
 const ownerOf = (actor: ActorState): number =>
   actor.isGhost ? actor.ghostIndex : -1;
@@ -724,7 +764,8 @@ const isBraced = (state: SimulationState, a: ActorState): boolean => {
 const ownerState = (
   w: ChainWorldState,
   owner: number
-): ChainOwnerState | undefined => w.owners[owner + 1];
+): ChainOwnerState | undefined =>
+  owner >= -1 ? w.owners[owner + 1] : undefined;
 
 /** A holder end that stays put whatever pulls on it. */
 const holderResists = (state: SimulationState, c: ChainState): boolean => {

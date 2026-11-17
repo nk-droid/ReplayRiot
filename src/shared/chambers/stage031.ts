@@ -40,6 +40,7 @@ export const STAGE_031: LevelDef = {
     ledge('stair2', 820, 280, 80),
     // Screen 2: the high gallery ends over the gap above the plinth.
     ledge('gallery', 820, 220, 530),
+    ledge('niche-hi', 920, 72, 160),
     block('shelf-a', 1000, 300, 330, 30),
     block('plinth', 1334, 340, 60, 20),
     block('shelf-b', 1398, 300, 322, 30),
@@ -59,6 +60,7 @@ export const STAGE_031: LevelDef = {
   crates: [],
   sentinels: [],
   key: null,
+  goldFragment: { x: 1000, y: 58 },
   pendulums: [
     {
       id: 'P1',

@@ -24,6 +24,7 @@ export const DAILY_002: LevelDef = {
   parMoves: 10,
   echoVault: false,
   relay: true,
+  relayJob: { event: 'clone-shorted:L1', beforeTick: 3000 },
   spawn: spawnOn(60, 400),
   platforms: [
     // Approach, then the 180 px gap P0 (open to the bottom of the world).

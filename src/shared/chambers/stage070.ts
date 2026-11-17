@@ -33,9 +33,12 @@ import { block, ledge, spawnOn } from './build';
  * - The crimson field fills the bath floor to the top of the world (doc
  *   y 200–500): a rider vaulting off echo 1 at the lip flew over the
  *   doc's field and crossed clean, holding PB with no feral at all.
- * - Left out: plate PG, the gold cage, its niche and gold fragment, the
- *   red-eyed window silhouette (not in the engine). Perch 1 and R1 stay as
- *   the safe perch; the solution doesn't need them.
+ * - The secret: perch 1 (on R1) over plate PG. A feral waiting under you
+ *   holds PG and lifts the cage bar at the perch's end; step into the
+ *   niche for the gold. The bar is 120 px tall (y 180–300): a 40 px bar
+ *   was hopped from the perch with PG never held.
+ * - Left out: the red-eyed window silhouette. The solution doesn't need
+ *   perch 1 or R1.
  */
 export const STAGE_070: LevelDef = {
   id: 'feral',
@@ -72,6 +75,25 @@ export const STAGE_070: LevelDef = {
       controlledBySwitchId: 'pb',
       behavior: 'extend',
     },
+    {
+      id: 'fr-niche-floor',
+      x: 880,
+      y: 300,
+      width: 40,
+      height: 20,
+      style: 'stone',
+    },
+    {
+      id: 'cage',
+      x: 880,
+      y: 180,
+      width: 8,
+      height: 120,
+      style: 'bridge',
+      controlledBySwitchId: 'pg',
+      behavior: 'retract',
+      skin: 'portcullis',
+    },
   ],
   rings: [
     { id: 'r1', x: 821, y: 256, mount: 'ceiling' },
@@ -107,6 +129,19 @@ export const STAGE_070: LevelDef = {
         { x: 1854, y: 420 },
       ],
     },
+    {
+      id: 'pg',
+      x: 800,
+      y: 420,
+      width: 60,
+      color: 'cyan',
+      label: 'PG',
+      wirePoints: [
+        { x: 830, y: 420 },
+        { x: 884, y: 420 },
+        { x: 884, y: 300 },
+      ],
+    },
   ],
   riftFields: [
     {
@@ -133,6 +168,7 @@ export const STAGE_070: LevelDef = {
     },
   ],
   key: null,
+  goldFragment: { x: 900, y: 276 },
   exit: {
     x: 1820,
     y: 420,

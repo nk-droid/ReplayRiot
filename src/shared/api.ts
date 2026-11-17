@@ -42,7 +42,24 @@ export type SkinId =
   | 'cyber-cat'
   | 'chrono-mage'
   | 'void-knight'
-  | 'crowned-sovereign';
+  | 'crowned-sovereign'
+  | 'clockwork-automaton';
+
+export type UpgradeId =
+  | 'second-echo-slot'
+  | 'meridian-bow'
+  | 'quiver-4'
+  | 'gaol-chain'
+  | 'gaol-chain-1'
+  | 'ratchet-grip'
+  | 'echo-vault'
+  | 'resonance-arrow'
+  | 'chain-2'
+  | 'anchor-arrow'
+  | 'tempered-links'
+  | 'chain-3'
+  | 'heavy-arrow'
+  | 'quick-release';
 
 export type SpoilId =
   | 'ember-tip'
@@ -123,6 +140,8 @@ export type PlayerProfile = {
   goldFragments?: string[];
   /** In-chamber Spirit Ink cache ids collected (granted once each). */
   collectedInkCaches?: string[];
+  /** Permanent tool/story upgrades unlocked by campaign milestones & bosses. */
+  unlockedUpgrades?: UpgradeId[];
   /** Daily Satchel Spoils charges remaining. */
   satchelSpoils?: Partial<Record<SpoilId, number>>;
   /** Weekly Boss Relics uses remaining (spent on assisted boss clears). */
@@ -245,6 +264,7 @@ export type SubmitRunResponse = {
   newlyUnlockedSkin: SkinId | null;
   goldFragmentEarned?: string | null;
   inkCachesEarned?: string[];
+  newlyUnlockedUpgrade?: UpgradeId | null;
   assistedClear?: boolean;
   /** Server-verified stats from replaying the run (authoritative). */
   attempts: number;

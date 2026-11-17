@@ -59,6 +59,8 @@ export const STAGE_063: LevelDef = {
     block('le-spawn', 305, 380, 355),
     { id: 'le-pillar1', x: 520, y: 0, width: 40, height: 284, style: 'stone' },
     block('le-upper', 660, 220, 340),
+    { id: 'le-pillar2', x: 680, y: 0, width: 20, height: 124, style: 'stone' },
+    { id: 'le-secret', x: 720, y: 60, width: 50, height: 20, style: 'stone' },
     block('le-k2-floor', 1000, 340, 120),
     block('le-start', 1120, 220, 120),
     {
@@ -133,6 +135,7 @@ export const STAGE_063: LevelDef = {
   crates: [],
   sentinels: [],
   key: null,
+  goldFragment: { x: 745, y: 36 },
   exit: {
     x: 1880,
     y: 220,

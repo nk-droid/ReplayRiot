@@ -56,6 +56,7 @@ export const STAGE_037: LevelDef = {
   parTimeMs: 33000,
   parMoves: 30,
   echoVault: false,
+  rewardUpgradeId: 'gaol-chain',
   teaches: ['conveyor', 'crusher', 'chain-acquired'],
   quiver: { stun: 4, resonance: 0 },
   chain: { tier: 1, fromKey: true },
@@ -188,6 +189,7 @@ export const STAGE_037: LevelDef = {
     },
     { id: 'lv-exit', x: 1660, y: 382, state: 'left', targets: ['tank-bridge'] },
   ],
+  goldFragment: { x: 180, y: 316 },
   exit: {
     x: 1868,
     y: 380,

@@ -77,6 +77,7 @@ export const STAGE_048: LevelDef = {
     // Screen 1: shafts A and B.
     block('ss-l0', 25, 220, 275),
     block('ss-l1', 600, 260, 160),
+    block('ss-niche', 720, 140, 60, 20),
     // Screen 2: shaft C onto pillar M; L3 and the beacon.
     block('ss-l2', 1060, 300, 160),
     block('ss-m', 1520, 380, 120),
@@ -95,6 +96,7 @@ export const STAGE_048: LevelDef = {
   key: null,
   rings: [
     { id: 'r1', x: 441, y: 60, mount: 'ceiling' },
+    { id: 'r-n', x: 700, y: 196, mount: 'ceiling' },
     { id: 'r2', x: 901, y: 100, mount: 'ceiling' },
     { id: 'r3', x: 1361, y: 140, mount: 'ceiling' },
     { id: 'r4', x: 1710, y: 295, mount: 'ceiling' },
@@ -103,6 +105,7 @@ export const STAGE_048: LevelDef = {
     { id: 'ra', x: 3250, y: 235, mount: 'ceiling' },
     { id: 'rb', x: 3296, y: 175, mount: 'ceiling' },
   ],
+  goldFragment: { x: 750, y: 116 },
   exit: {
     x: 3734,
     y: 110,

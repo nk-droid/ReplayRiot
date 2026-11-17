@@ -62,6 +62,8 @@ export const STAGE_044: LevelDef = {
   parTimeMs: 30000,
   parMoves: 40,
   echoVault: false,
+  rewardRelicId: 'foundry-core',
+  rewardUpgradeId: 'ratchet-grip',
   quiver: { stun: 4, resonance: 0 },
   chain: { tier: 1 },
   // His 512 px cells hold a 448 px figure: 220 world px is ≈ 0.49×.

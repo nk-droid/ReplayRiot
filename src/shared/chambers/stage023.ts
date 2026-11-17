@@ -50,6 +50,7 @@ export const STAGE_023: LevelDef = {
   parAttempts: 9,
   parTimeMs: 50000,
   parMoves: 40,
+  rewardUpgradeId: 'meridian-bow',
   echoVault: false,
   teaches: [],
   // Feet on the perch deck at 12 o'clock; OrreryStage carries it round.

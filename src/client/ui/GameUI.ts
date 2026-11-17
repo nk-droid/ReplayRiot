@@ -285,6 +285,13 @@ const SKIN_META: Array<{
     accent: '#ffd166',
     unlockHint: 'Beat Lv 150 to unlock',
   },
+  {
+    id: 'clockwork-automaton',
+    name: 'Clockwork Automaton',
+    desc: 'Brass mainspring chassis & a blue lens eye.',
+    accent: '#e3b85a',
+    unlockHint: 'Beat Lv 8 to unlock',
+  },
 ];
 
 const formatTimeMs = (ms: number): string => {
@@ -1471,10 +1478,14 @@ export class GameUI {
     this.updateBowButtons(sim);
     this.updateChainButton(sim);
 
-    // Highlight Record Clone button when player is holding a switch
+    // Highlight Record Clone button when player is holding a switch (or took Stage 3's key)
     const playerOnSwitch = playerSwitchId(sim) !== null;
+    const stage3KeyHint =
+      sim.level.id === 'two-hands-one-door' &&
+      sim.keyCollected &&
+      sim.ghosts.length === 0;
     const canRecord =
-      playerOnSwitch &&
+      (playerOnSwitch || stage3KeyHint) &&
       !gameController.isWatchingReplay &&
       gameController.mode !== 'edit' &&
       (gameController.mode === 'tutorial'

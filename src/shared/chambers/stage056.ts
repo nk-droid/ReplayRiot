@@ -1,6 +1,6 @@
 import type { LevelDef } from '../levels';
 import type { LevelSolutionScript } from '../presets';
-import { block, spawnOn } from './build';
+import { block, ledge, spawnOn } from './build';
 
 /**
  * Stage 56 · The Counting Room (plans/campaign/stages/stage_056.md). The
@@ -35,10 +35,12 @@ import { block, spawnOn } from './build';
  *   archer can reach mark B.
  * - Mark B is where the engine's 45° shot meets T3's slit: centre 824.
  * - The exit requires `['t1','t2','t3']` (no `switchGroups`).
- * - Left out: T4, the ceiling hatch D4, the niche and its gold fragment
- *   (the secret needs a corner pause), the chalk tally-boards, the door's
- *   three hourglass lamps, the breathing loop and the Great Hourglass crack
- *   overlay.
+ * - Left out: T4, the ceiling hatch D4, the corner pause, the chalk
+ *   tally-boards, the door's three hourglass lamps and the breathing loop.
+ * - The niche sits 150 px over the lift's corner (doc: 40 px over a paused
+ *   lift, behind D4): no pause, so its gold is reached off an echo riding
+ *   the lift as it turns, then you steer back aboard. From the lift alone
+ *   (or the doc's y 100) nobody can touch it and still get back on.
  */
 export const STAGE_056: LevelDef = {
   id: 'the-counting-room',
@@ -48,6 +50,7 @@ export const STAGE_056: LevelDef = {
     'The lift keeps the time. Three hourglasses must run when it arrives.',
   bgKey: 'bg-shattered-hourglass-vault',
   bgAssetUrl: 'assets/backgrounds/shattered-hourglass-vault.jpg',
+  hourglassCrackStage: 5,
   maxClones: 2,
   parAttempts: 4,
   parTimeMs: 11000,
@@ -65,6 +68,8 @@ export const STAGE_056: LevelDef = {
     block('cr-wall-r', 935, 40, 25, 340),
     // Ledge X (the door), 240 px over F2: only the lift reaches it.
     block('cr-x', 815, 140, 120, 20),
+    // The niche: its gold is an echo-step leap off the turning lift.
+    ledge('cr-niche', 25, 180, 80),
     // Crumbling ledge C, 80 px over F: T1 is its floor.
     {
       id: 'cr-c',
@@ -140,6 +145,7 @@ export const STAGE_056: LevelDef = {
       marks: [{ x: 824, y: 380 }],
     },
   ],
+  goldFragment: { x: 65, y: 156 },
   exit: {
     x: 884,
     y: 140,

@@ -68,6 +68,8 @@ export type PulleyDef = {
    * the y range its bottom should hang in (drawn only).
    */
   mark?: { top: number; bottom: number };
+  /** Post id where a keepers' world-owned chain is pre-tied at stage start. */
+  preTied?: string;
 };
 
 /**
@@ -171,7 +173,10 @@ export const createPulleyStates = (
       const c = level.crates.find((x) => x.id === load.id);
       far = c ? c.y - def.y : 0;
     }
-    out[def.id] = { far, hoisting: false };
+    const preTied = Boolean(
+      def.preTied && (level.posts ?? []).some((p) => p.id === def.preTied)
+    );
+    out[def.id] = { far, hoisting: preTied };
   }
   return out;
 };

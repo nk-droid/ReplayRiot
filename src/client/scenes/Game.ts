@@ -1575,6 +1575,13 @@ export class Game extends Scene {
             soundManager.playSwitchOn();
           } else if (ev === 'key-collected') {
             soundManager.playKeyPickup();
+          } else if (ev === 'gold-fragment-collected') {
+            soundManager.playGoldFragmentPickup();
+          } else if (
+            ev === 'switch-on:chord' &&
+            this.sim.level.id === 'the-lightning-organ'
+          ) {
+            soundManager.playOrganChord();
           } else if (ev === 'exit-unlocked') {
             // A door with nothing to unlock is open from the first tick: no chime.
             const exit = this.sim.level.exit;
@@ -2035,26 +2042,50 @@ export class Game extends Scene {
         fx.fillStyle(accentCol, 0.14 + 0.06 * pulse);
         fx.fillRoundedRect(plat.x, plat.y - 1, plat.width, plat.height + 2, 5);
 
-        // If this is a vertical blocking gate (retractable wall), draw diagonal lock stripes
+        // If this is a vertical blocking gate (retractable wall), draw portcullis or diagonal stripes
         if (!isHorizontal) {
-          const stripeCount = 4;
-          const stepY = plat.height / (stripeCount + 1);
-          fx.lineStyle(2, accentCol, 0.72);
-          for (let s = 1; s <= stripeCount; s += 1) {
-            const sy = plat.y + s * stepY;
-            fx.beginPath();
-            fx.moveTo(plat.x + 5, sy - 6);
-            fx.lineTo(plat.x + plat.width - 5, sy + 6);
-            fx.strokePath();
+          if (plat.skin === 'portcullis') {
+            fx.fillStyle(0x181326, 0.85);
+            fx.fillRect(plat.x, plat.y, plat.width, plat.height);
+            fx.lineStyle(2.5, 0x7c76a0, 0.95);
+            const bars = Math.max(2, Math.round(plat.width / 7));
+            for (let b = 0; b < bars; b += 1) {
+              const bx = plat.x + 3 + ((plat.width - 6) * b) / Math.max(1, bars - 1);
+              fx.lineBetween(bx, plat.y + 2, bx, plat.y + plat.height - 2);
+              fx.fillStyle(0xb9b4cc, 1);
+              fx.fillTriangle(
+                bx - 2,
+                plat.y + plat.height - 3,
+                bx + 2,
+                plat.y + plat.height - 3,
+                bx,
+                plat.y + plat.height + 3
+              );
+            }
+            fx.lineStyle(1.8, 0xe3b85a, 0.85);
+            for (let y = plat.y + 14; y < plat.y + plat.height - 6; y += 22) {
+              fx.lineBetween(plat.x + 1, y, plat.x + plat.width - 1, y);
+            }
+          } else {
+            const stripeCount = 4;
+            const stepY = plat.height / (stripeCount + 1);
+            fx.lineStyle(2, accentCol, 0.72);
+            for (let s = 1; s <= stripeCount; s += 1) {
+              const sy = plat.y + s * stepY;
+              fx.beginPath();
+              fx.moveTo(plat.x + 5, sy - 6);
+              fx.lineTo(plat.x + plat.width - 5, sy + 6);
+              fx.strokePath();
+            }
+            const cx = plat.x + plat.width / 2;
+            const cy = plat.y + plat.height / 2;
+            fx.fillStyle(0x160a2c, 0.92);
+            fx.fillCircle(cx, cy, 8);
+            fx.lineStyle(2, accentCol, 1);
+            fx.strokeCircle(cx, cy, 8);
+            fx.fillStyle(accentCol, 1);
+            fx.fillCircle(cx, cy, 3);
           }
-          const cx = plat.x + plat.width / 2;
-          const cy = plat.y + plat.height / 2;
-          fx.fillStyle(0x160a2c, 0.92);
-          fx.fillCircle(cx, cy, 8);
-          fx.lineStyle(2, accentCol, 1);
-          fx.strokeCircle(cx, cy, 8);
-          fx.fillStyle(accentCol, 1);
-          fx.fillCircle(cx, cy, 3);
         }
       } else {
         // Phased-Out State: single clean outer energy rail + evenly spaced centerline dashes
@@ -2660,19 +2691,22 @@ export class Game extends Scene {
         }
       }
       if (img) {
-        img.setPosition(a.x, a.y);
+        const ang = Math.atan2(a.vy ?? 0, a.vx);
+        img.setFlipX(false).setOrigin(1, 0.5).setRotation(ang).setPosition(a.x, a.y);
       } else {
-        const back = a.vx < 0 ? 1 : -1;
+        const speed = Math.hypot(a.vx, a.vy ?? 0) || 1;
+        const ux = a.vx / speed;
+        const uy = (a.vy ?? 0) / speed;
         fx.lineStyle(2, 0xd8c6a0, 1);
-        fx.lineBetween(a.x, a.y, a.x + back * 34, a.y);
+        fx.lineBetween(a.x, a.y, a.x - ux * 34, a.y - uy * 34);
         fx.fillStyle(0xdedce6, 1);
         fx.fillTriangle(
           a.x,
           a.y,
-          a.x + back * 8,
-          a.y - 4,
-          a.x + back * 8,
-          a.y + 4
+          a.x - ux * 8 - uy * 4,
+          a.y - uy * 8 + ux * 4,
+          a.x - ux * 8 + uy * 4,
+          a.y - uy * 8 - ux * 4
         );
       }
     }

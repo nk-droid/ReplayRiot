@@ -103,6 +103,46 @@ export class HoistRenderer {
     this.drawGates(sim, g, inView);
     this.drawWheels(sim, g, f);
     this.drawFarRuns(sim);
+    if (this.level.id === 'the-lightning-organ') {
+      this.drawOrganHarmonics(sim, g, f);
+    }
+  }
+
+  /** Stage 50: pipe bridges glow warm amber-cyan and vent rising chord motes when powered. */
+  private drawOrganHarmonics(
+    sim: SimulationState,
+    g: Phaser.GameObjects.Graphics,
+    f: Phaser.GameObjects.Graphics
+  ): void {
+    const powered = sim.chain?.powered ?? {};
+    const pipes: Array<{
+      sw: string;
+      x: number;
+      y: number;
+      w: number;
+      freq: number;
+    }> = [
+      { sw: 's-a', x: 660, y: 460, w: 120, freq: 1 },
+      { sw: 's-b', x: 1400, y: 500, w: 120, freq: 1.33 },
+      { sw: 's-c', x: 1700, y: 500, w: 60, freq: 1.5 },
+    ];
+    for (const p of pipes) {
+      if (!powered[p.sw]) continue;
+      const pulse = 0.55 + 0.45 * Math.sin(this.clock * 8 * p.freq);
+      g.fillStyle(CYAN, 0.18 * pulse);
+      g.fillRoundedRect(p.x - 4, p.y - 6, p.w + 8, 30, 6);
+      for (let i = 0; i < 4; i += 1) {
+        const phase = (this.clock * 0.9 * p.freq + i * 0.25) % 1;
+        const nx =
+          p.x + ((i + 0.5) / 4) * p.w + Math.sin(phase * Math.PI * 2) * 5;
+        const ny = p.y - phase * 48;
+        const alpha = (1 - phase) * 0.85;
+        f.fillStyle(i % 2 === 0 ? CYAN : BRASS, alpha);
+        f.fillCircle(nx, ny, 2.5);
+        f.lineStyle(1.4, CYAN, alpha);
+        f.lineBetween(nx + 2, ny, nx + 2, ny - 8);
+      }
+    }
   }
 
   /** The brass band behind a crate hoist: where its bottom should hang. */

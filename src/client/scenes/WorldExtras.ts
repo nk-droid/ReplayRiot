@@ -10,7 +10,7 @@ import {
 import { LATCHED_TICKS, type SimulationState } from '../../shared/simulation';
 import { RACK_PEGS, rackPegs } from '../../shared/racks';
 import { pathUpTo } from '../../shared/switchMovers';
-import { beaconReady, keyRope } from '../../shared/vault';
+import { beaconReady, goldFragmentRope, keyRope } from '../../shared/vault';
 import { bossFrameMeta } from '../assets/AssetGenerator';
 import { soundManager } from '../audio/SoundManager';
 
@@ -51,6 +51,7 @@ export class WorldExtras {
   private sparks: Spark[] = [];
   private clock = 0;
   private beaconFlash = -1;
+  private tallyLabel: Phaser.GameObjects.Text | null = null;
   /** Spring pads: sprite and the clock time it last fired. */
   private springs: Array<{
     def: SpringDef;
@@ -136,6 +137,18 @@ export class WorldExtras {
         : null;
       if (img) img.setScale(LEVER_ART_HEIGHT / Math.max(1, img.height));
       this.levers.push({ def, img, frame });
+    }
+    if (level.id === 'the-counting-room') {
+      this.tallyLabel = scene.add
+        .text(628, 288, '||||  ||||\n10¼', {
+          fontFamily: 'monospace',
+          fontSize: '11px',
+          color: '#d8d2ea',
+          align: 'center',
+        })
+        .setOrigin(0.5)
+        .setAlpha(0.75)
+        .setDepth(9.6);
     }
   }
 
@@ -265,7 +278,209 @@ export class WorldExtras {
     this.drawSprings(g);
     this.drawMites(sim, g);
     this.drawBeacons(sim, g);
+    this.drawRegionDressing(sim, g, inView);
+    this.drawSecretsAndVault(sim, g, f, inView);
     this.drawSparks(f, dtSec);
+  }
+
+  /**
+   * Procedural regional storytelling murals & gauges:
+   * - Foundry stages 37/41/42 heat gauge + barred Gaoler helm window silhouette
+   * - Hourglass Vault crack stages 1..6, golden sandfalls, slime decals, Stage 56 chalk tally
+   * - Catacombs 59–70 pointed-arch gothic windows with drifting mist & skull/candle murals
+   */
+  private drawRegionDressing(
+    sim: SimulationState,
+    g: Phaser.GameObjects.Graphics,
+    inView: (x: number, w: number) => boolean
+  ): void {
+    const label = this.level.dayLabel ?? '';
+    const worldW = this.level.width ?? 960;
+
+    if (/^Lv (37|41|42)\b/.test(label)) {
+      const heat =
+        0.35 +
+        0.45 * Math.abs(Math.sin(this.clock * 1.1)) +
+        (Object.values(sim.activeSwitches).filter(Boolean).length > 0 ? 0.15 : 0);
+      for (let x = 200; x < worldW - 120; x += 720) {
+        if (!inView(x - 60, 220)) continue;
+        // Brass Foundry heat gauge dial.
+        g.fillStyle(0x281e1a, 0.85);
+        g.fillCircle(x, 86, 20);
+        g.lineStyle(2.5, 0xc99646, 0.9);
+        g.strokeCircle(x, 86, 20);
+        const ang = -Math.PI * 0.85 + Math.min(1, heat) * Math.PI * 0.7;
+        g.lineStyle(2, CRIMSON, 0.95);
+        g.lineBetween(x, 86, x + Math.cos(ang) * 14, 86 + Math.sin(ang) * 14);
+        // Barred upper window with Iron Gaoler horned silhouette.
+        const wx = x + 100;
+        g.fillStyle(0x160f1d, 0.72);
+        g.fillRoundedRect(wx - 22, 62, 44, 52, 8);
+        g.fillStyle(0x0b0812, 0.9);
+        g.fillCircle(wx, 88, 10);
+        g.fillTriangle(wx - 12, 82, wx - 4, 82, wx - 16, 68);
+        g.fillTriangle(wx + 4, 82, wx + 12, 82, wx + 16, 68);
+        g.fillStyle(AMBER, 0.55 + 0.35 * Math.sin(this.clock * 3));
+        g.fillRect(wx - 5, 86, 3, 2);
+        g.fillRect(wx + 2, 86, 3, 2);
+        g.lineStyle(2, 0x4b465c, 0.85);
+        g.strokeRoundedRect(wx - 22, 62, 44, 52, 8);
+        for (const bx of [-10, 0, 10]) {
+          g.lineBetween(wx + bx, 62, wx + bx, 114);
+        }
+      }
+    }
+
+    const crackStage = this.level.hourglassCrackStage;
+    if (crackStage) {
+      // Overhead Great Hourglass fracture emblem (stages 1..6).
+      for (let cx = 480; cx < worldW; cx += 960) {
+        if (!inView(cx - 80, 160)) continue;
+        g.lineStyle(1.8, 0xc49a52, 0.45);
+        g.strokeTriangle(cx - 28, 56, cx + 28, 56, cx, 96);
+        g.strokeTriangle(cx - 28, 136, cx + 28, 136, cx, 96);
+        g.lineStyle(1.6, 0xe8e1ff, 0.65);
+        for (let k = 0; k < crackStage; k += 1) {
+          const ox = ((k % 3) - 1) * 9;
+          const oy = 64 + k * 7;
+          g.lineBetween(cx + ox, oy, cx + ox + (k % 2 ? 12 : -11), oy + 11);
+        }
+      }
+      // Golden sandfall streams & violet leech slime decals.
+      for (let sx = 270; sx < worldW - 80; sx += 440) {
+        if (!inView(sx - 20, 60)) continue;
+        g.lineStyle(1.5, GOLD, 0.25);
+        g.lineBetween(sx, 40, sx, 420);
+        for (let drop = 0; drop < 5; drop += 1) {
+          const dy = 48 + ((this.clock * 95 + drop * 74) % 360);
+          g.fillStyle(GOLD, 0.45);
+          g.fillRect(sx - 1, dy, 2, 5);
+        }
+        g.fillStyle(0x6d3b9e, 0.35);
+        g.fillEllipse(sx + 54, 419, 28, 6);
+      }
+      if (this.level.id === 'the-counting-room' && inView(580, 96)) {
+        g.fillStyle(0x1f1930, 0.85);
+        g.fillRect(585, 266, 86, 44);
+        g.lineStyle(2, 0x8e7246, 0.9);
+        g.strokeRect(585, 266, 86, 44);
+      }
+    }
+
+    if (
+      this.level.bgKey === 'bg-phantom-catacombs' ||
+      /^Lv (59|6\d|70)\b/.test(label)
+    ) {
+      for (let wx = 260; wx < worldW - 100; wx += 480) {
+        if (!inView(wx - 40, 140)) continue;
+        // Gothic arched window silhouette & drifting mist.
+        g.fillStyle(0x131126, 0.68);
+        g.fillRoundedRect(wx - 20, 88, 40, 68, { tl: 20, tr: 20, bl: 2, br: 2 });
+        g.lineStyle(1.5, 0x5c537a, 0.55);
+        g.strokeRoundedRect(wx - 20, 88, 40, 68, { tl: 20, tr: 20, bl: 2, br: 2 });
+        g.lineBetween(wx, 88, wx, 156);
+        g.lineBetween(wx - 20, 122, wx + 20, 122);
+        const drift = Math.sin(this.clock * 0.8 + wx * 0.01) * 10;
+        g.fillStyle(0x98b5ff, 0.14);
+        g.fillEllipse(wx + drift, 152, 46, 10);
+        // Side bone/candle alcove mural.
+        const mx = wx + 90;
+        g.fillStyle(0x1d1730, 0.65);
+        g.fillCircle(mx, 122, 6);
+        g.fillStyle(AMBER, 0.55 + 0.25 * Math.sin(this.clock * 7 + mx));
+        g.fillCircle(mx, 108, 2.5);
+      }
+    }
+  }
+
+  /** Gold fragments, ink caches, slot shrines, and Daily 16 bay numbers. */
+  private drawSecretsAndVault(
+    sim: SimulationState,
+    g: Phaser.GameObjects.Graphics,
+    f: Phaser.GameObjects.Graphics,
+    inView: (x: number, w: number) => boolean
+  ): void {
+    const pulse = 0.5 + 0.5 * Math.sin(this.clock * 4.5);
+
+    // Gold fragment (rope + glowing diamond shard).
+    const gfDef = this.level.goldFragment;
+    if (
+      gfDef &&
+      !sim.goldFragmentCollected &&
+      (!gfDef.insideBreakableId || sim.fire?.broken[gfDef.insideBreakableId]) &&
+      (!gfDef.insideCrateId || Boolean(sim.goldFragmentCrushed))
+    ) {
+      const rope = goldFragmentRope(sim);
+      if (rope) {
+        g.lineStyle(2, 0xc49a52, 0.95);
+        g.lineBetween(rope[0].x, rope[0].y, rope[1].x, rope[1].y);
+      }
+      const pos = sim.goldFragmentPosition;
+      if (pos && inView(pos.x - 20, 40)) {
+        const bob = Math.sin(this.clock * 3.4) * 3;
+        const fy = pos.y + bob;
+        f.fillStyle(GOLD, 0.2 + 0.14 * pulse);
+        f.fillCircle(pos.x, fy, 15);
+        f.fillStyle(GOLD, 1);
+        f.fillTriangle(pos.x, fy - 11, pos.x + 8, fy, pos.x - 8, fy);
+        f.fillTriangle(pos.x, fy + 11, pos.x + 8, fy, pos.x - 8, fy);
+        f.fillStyle(0xffffff, 0.85);
+        f.fillCircle(pos.x - 2, fy - 3, 2);
+      }
+    }
+
+    // Spirit Ink caches.
+    for (const ic of this.level.inkCaches ?? []) {
+      if (sim.collectedInkCaches?.includes(ic.id)) continue;
+      if (!inView(ic.x - 16, 32)) continue;
+      const bob = Math.sin(this.clock * 3 + ic.x * 0.02) * 2.5;
+      const cy = ic.y + bob;
+      f.fillStyle(0x9d4edd, 0.22 + 0.12 * pulse);
+      f.fillCircle(ic.x, cy, 13);
+      f.fillStyle(0x38e0ff, 0.95);
+      f.fillRect(ic.x - 5, cy - 6, 10, 12);
+      f.lineStyle(1.8, 0xe0aaff, 1);
+      f.strokeRect(ic.x - 5, cy - 6, 10, 12);
+      f.fillStyle(0xe3b85a, 1);
+      f.fillRect(ic.x - 3, cy - 9, 6, 3);
+    }
+
+    // Slot Shrine pedestal (e.g. Stage 6 Gatehouse Hourglass).
+    const shrine = this.level.slotShrine;
+    if (shrine && inView(shrine.x, shrine.width)) {
+      const cx = shrine.x + shrine.width / 2;
+      const cy = shrine.y + shrine.height / 2;
+      const lit = !sim.slotShrineTouched;
+      g.fillStyle(0x281e3d, 0.9);
+      g.fillRoundedRect(shrine.x + 4, shrine.y + 8, shrine.width - 8, shrine.height - 8, 6);
+      g.lineStyle(2, lit ? CYAN : 0x6c6386, lit ? 0.9 : 0.45);
+      g.strokeRoundedRect(shrine.x + 4, shrine.y + 8, shrine.width - 8, shrine.height - 8, 6);
+      if (lit) {
+        f.fillStyle(CYAN, 0.2 + 0.16 * pulse);
+        f.fillCircle(cx, cy, 14);
+        f.fillStyle(GOLD, 0.95);
+        f.fillTriangle(cx - 6, cy - 8, cx + 6, cy - 8, cx, cy);
+        f.fillTriangle(cx - 6, cy + 8, cx + 6, cy + 8, cx, cy);
+      }
+    }
+
+    // Daily 16: glazed measurement notches along the counterweight shafts.
+    if (this.level.id === 'daily-016-counterweight-calculus') {
+      const marks: Array<{ x: number; y: number; h: number }> = [
+        { x: 160, y: 800, h: 40 },
+        { x: 160, y: 840, h: 80 },
+        { x: 400, y: 800, h: 40 },
+        { x: 400, y: 880, h: 120 },
+        { x: 600, y: 800, h: 40 },
+      ];
+      for (const m of marks) {
+        if (!inView(m.x - 30, 60)) continue;
+        g.fillStyle(0x1f1933, 0.65);
+        g.fillRoundedRect(m.x - 14, m.y - 10, 28, 16, 4);
+        g.lineStyle(1, CYAN, 0.55);
+        g.strokeRoundedRect(m.x - 14, m.y - 10, 28, 16, 4);
+      }
+    }
   }
 
   private drawGlass(
@@ -849,6 +1064,7 @@ export class WorldExtras {
     for (const mv of this.movers) mv.img?.destroy();
     this.back.destroy();
     this.front.destroy();
+    this.tallyLabel?.destroy();
     for (const lv of this.levers) lv.img?.destroy();
   }
 }

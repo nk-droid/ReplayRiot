@@ -34,9 +34,14 @@ const LIFT_BOTTOM = { x: 960, y: 410 };
  * - LZ runs from the ceiling (doc y 100–180): an 80 px beam can be jumped,
  *   and a PL echo jumping it skipped the lesson that PR goes first.
  * - Walls close both ends of the hall (x 0–25, 1895–1920), symmetric.
- * - Left out (the gold fragment is not in the engine): the hanging pillar,
- *   the secret ledge over PR and the gold; the paired window silhouettes,
- *   gallery dressing and the glass "shing" / reversed-reverb audio.
+ * - The secret ledge over PR is one-way at y 48 (doc: stone at 60, which
+ *   bonked the jump off echo 1's head), with the gold 24 px over it: off
+ *   echo 1's head you rise through it; off the gallery you fall short. A
+ *   cap over block R (x 1320–1560, y 0–36) joins the hanging pillar: from
+ *   the block's top a jump went off the top of the world onto the pillar
+ *   and walked onto the ledge with no echo.
+ * - Left out: the paired window silhouettes, gallery dressing and the
+ *   glass "shing" / reversed-reverb audio.
  */
 export const STAGE_067: LevelDef = {
   id: 'through-the-glass',
@@ -90,6 +95,11 @@ export const STAGE_067: LevelDef = {
       height: 80,
       style: 'stone',
     },
+    // The secret: a cap over block R and the hanging pillar seal it from
+    // the west; the one-way ledge over PR is reached off echo 1's head.
+    { id: 'tg-cap', x: 1320, y: 0, width: 240, height: 36, style: 'stone' },
+    { id: 'tg-pillar', x: 1560, y: 0, width: 20, height: 60, style: 'stone' },
+    { id: 'tg-secret', x: 1580, y: 48, width: 80, height: 20, style: 'ledge' },
   ],
   movers: [
     {
@@ -162,6 +172,7 @@ export const STAGE_067: LevelDef = {
   crates: [],
   sentinels: [],
   key: null,
+  goldFragment: { x: 1620, y: 24 },
   exit: {
     x: 1840,
     y: 180,

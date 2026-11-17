@@ -40,6 +40,7 @@ export const STAGE_050: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/storm-engine-belfry.jpg',
   width: 1920,
   maxClones: 2,
+  vaultUnlock: { region: 3, goldFragments: 4 },
   parAttempts: 6,
   parTimeMs: 20000,
   parMoves: 30,

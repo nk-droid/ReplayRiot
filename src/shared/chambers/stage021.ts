@@ -66,6 +66,7 @@ export const STAGE_021: LevelDef = {
     },
   ],
   key: { id: 'ob-key', x: 1154, y: 86 },
+  goldFragment: { x: 1320, y: 36 },
   tripwires: [
     {
       id: 'ob-wire-ladder',

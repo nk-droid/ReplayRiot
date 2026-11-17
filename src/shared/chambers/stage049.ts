@@ -82,6 +82,11 @@ export const STAGE_049: LevelDef = {
     block('bb-corridor', 840, 420, 1055),
     ledge('bb-step', 960, 340, 40),
     block('bb-balcony', 1000, 300, 120, 20),
+    // The cache nook (x 1180–1260) behind W-s: walled and roofed, so only
+    // a bomb at W-s opens it (the corridor otherwise walks straight over
+    // the fragment and the ink).
+    block('bb-cache-wall', 1160, 360, 20, 60),
+    block('bb-cache-roof', 1180, 360, 80, 20),
     block('bb-lintel', 1540, 40, 40, 240),
   ],
   switches: [
@@ -154,6 +159,8 @@ export const STAGE_049: LevelDef = {
     { id: 'w-s', x: 1260, y: 360, w: 40, h: 60 },
     { id: 'w2', x: 1540, y: 280, w: 40, h: 140 },
   ],
+  goldFragment: { x: 1230, y: 396 },
+  inkCaches: [{ id: 'ink-49', x: 1200, y: 396, amount: 25 }],
   exit: {
     x: 1800,
     y: 420,
@@ -202,7 +209,7 @@ export const STAGE_049_SOLUTION: LevelSolutionScript = {
     { kind: 'jumpTo', x: 654 },
     { kind: 'waitForDrawbridge', id: 'd1' },
     { kind: 'runTo', x: 720 },
-    { kind: 'runTo', x: 1230 },
+    { kind: 'runTo', x: 1140 },
     { kind: 'jumpTo', x: 1280 },
     { kind: 'runTo', x: 1526 },
     { kind: 'face', dir: -1 },

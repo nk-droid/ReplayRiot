@@ -1,7 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { INPUT_RIGHT, type PlayerProfile } from '../shared/api';
-import type { LevelDef } from '../shared/levels';
+import {
+  CAMPAIGN_CHAMBERS,
+  campaignRegionOf,
+  regionGoldCount,
+  vaultOpenFor,
+} from '../shared/campaign';
+import { getLevelById, type LevelDef } from '../shared/levels';
 import {
   awardRunSecrets,
   damageWindowMultiplier,
@@ -220,5 +226,61 @@ void describe('gold fragments and ink caches', () => {
     const none = awardRunSecrets(legacy, a, { collectedInkCaches: ['ink-1'] });
     assert.deepEqual(none.inkCachesEarned, []);
     assert.equal(legacy.spiritInk, 100);
+  });
+});
+
+void describe('vault unlocks', () => {
+  const goldIn = (region: number): string[] =>
+    CAMPAIGN_CHAMBERS.filter(
+      (lvl) => lvl.goldFragment && campaignRegionOf(lvl.id) === region
+    ).map((lvl) => lvl.id);
+
+  void it('maps campaign chambers to their Atlas region', () => {
+    assert.equal(campaignRegionOf('clocktower-tutorial'), 1);
+    assert.equal(campaignRegionOf('starlight-observatory'), 2);
+    assert.equal(campaignRegionOf('rift-long-way-round'), 7);
+    assert.equal(campaignRegionOf('the-last-echo'), 7);
+    assert.equal(campaignRegionOf('custom-whatever'), null);
+  });
+
+  void it('counts only Gold Fragments from the vault’s own region', () => {
+    const vault = getLevelById('moonlit-skyline');
+    assert.ok(vault?.vaultUnlock);
+    assert.equal(vault.vaultUnlock.region, 2);
+    const region1 = goldIn(1);
+    const region2 = goldIn(2);
+    assert.ok(region1.length >= vault.vaultUnlock.goldFragments);
+    assert.ok(region2.length >= vault.vaultUnlock.goldFragments);
+
+    const profile = { ...oldSave(), goldFragments: region1 };
+    assert.equal(regionGoldCount(profile.goldFragments, 2), 0);
+    assert.equal(vaultOpenFor(vault, profile), false);
+    profile.goldFragments = region2.slice(0, vault.vaultUnlock.goldFragments);
+    assert.equal(vaultOpenFor(vault, profile), true);
+  });
+
+  void it('opens for old saves only if the vault was already cleared', () => {
+    const vault = getLevelById('workshop-clockmakers-drawer');
+    assert.ok(vault?.vaultUnlock);
+    const fresh = oldSave();
+    assert.equal(vaultOpenFor(vault, fresh), false);
+    fresh.starsByLevel[vault.id] = 2;
+    assert.equal(vaultOpenFor(vault, fresh), true);
+    // Chambers without a vault requirement are always open.
+    const stage1 = getLevelById('clocktower-tutorial');
+    assert.ok(stage1);
+    assert.equal(vaultOpenFor(stage1, oldSave()), true);
+  });
+
+  void it('every built vault can be opened from its own region', () => {
+    for (const lvl of CAMPAIGN_CHAMBERS) {
+      const req = lvl.vaultUnlock;
+      if (!req) continue;
+      assert.equal(campaignRegionOf(lvl.id), req.region, lvl.id);
+      assert.ok(
+        goldIn(req.region).length >= req.goldFragments,
+        `${lvl.id} needs ${req.goldFragments} region ${req.region} fragments`
+      );
+    }
   });
 });

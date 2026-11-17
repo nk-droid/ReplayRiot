@@ -72,6 +72,7 @@ export const STAGE_046: LevelDef = {
     // The lift housing's lintel: only L3 goes up past it.
     block('lw-lintel', 1690, 40, 10, 140),
     block('lw-exit-ledge', 1780, 100, 115, 20),
+    block('lw-hidden-shelf', 100, 260, 80, 20),
     {
       id: 'lw-d2',
       x: 1320,
@@ -125,6 +126,7 @@ export const STAGE_046: LevelDef = {
     { id: 's1', x: 460, y: 416 },
     { id: 's2', x: 1216, y: 216 },
     { id: 's3', x: 1680, y: 216 },
+    { id: 's-h', x: 104, y: 416 },
   ],
   movers: [
     {
@@ -155,8 +157,22 @@ export const STAGE_046: LevelDef = {
       pauseTicks: 60,
       startTick: -60,
     },
+    {
+      id: 'g-h',
+      width: 60,
+      height: 20,
+      mode: 'pingpong',
+      switchId: 's-h',
+      path: [
+        { x: 70, y: 430 },
+        { x: 70, y: 270 },
+      ],
+      speed: 100,
+      pauseTicks: 60,
+    },
   ],
   mites: [{ id: 'm', x: 1150, y: 230, dir: 1 }],
+  goldFragment: { x: 140, y: 236 },
   exit: {
     x: 1844,
     y: 100,

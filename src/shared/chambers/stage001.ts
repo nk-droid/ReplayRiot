@@ -21,6 +21,8 @@ export const STAGE_001: LevelDef = {
   parAttempts: 2,
   parTimeMs: 10000,
   parMoves: 8,
+  rewardRelicId: 'echo-hourglass',
+  goldFragment: { x: 420, y: 264 },
   echoVault: false,
   spawn: spawnOn(80, 420),
   platforms: [
@@ -35,6 +37,7 @@ export const STAGE_001: LevelDef = {
       style: 'bridge',
       controlledBySwitchId: 'p-gate',
       behavior: 'retract',
+      skin: 'portcullis',
     },
     // 120 px up: out of reach from the floor, in reach off an echo's head.
     ledge('secret-ledge', 360, 300, 120),

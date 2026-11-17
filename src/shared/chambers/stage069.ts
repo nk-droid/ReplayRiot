@@ -103,6 +103,7 @@ export const STAGE_069: LevelDef = {
       style: 'bridge',
       controlledBySwitchId: 'p1',
       behavior: 'retract',
+      skin: 'portcullis',
     },
     { id: 'pp-lintel', x: 900, y: 0, width: 40, height: 180, style: 'stone' },
     ...glassCase('k3', 1000, 200, 160, 40),
@@ -114,6 +115,7 @@ export const STAGE_069: LevelDef = {
     { id: 'cd', a: { x: 1140, y: 390 }, b: { x: 1540, y: 390 } },
     { id: 'a2b2', a: { x: 1620, y: 390 }, b: { x: 1300, y: 150 } },
     { id: 'a3b3', a: { x: 1840, y: 300 }, b: { x: 1060, y: 100 } },
+    { id: 'ef', a: { x: 1020, y: 135 }, b: { x: 1860, y: 390 } },
   ],
   riftFields: [
     {
@@ -164,6 +166,7 @@ export const STAGE_069: LevelDef = {
   crates: [{ id: 'c2', x: 1000, y: 380, size: 40 }],
   sentinels: [],
   key: null,
+  goldFragment: { x: 1120, y: 136 },
   exit: {
     x: 1820,
     y: 420,

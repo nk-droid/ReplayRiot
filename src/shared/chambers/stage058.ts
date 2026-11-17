@@ -73,6 +73,7 @@ export const STAGE_058: LevelDef = {
   parAttempts: 9,
   parTimeMs: 50000,
   parMoves: 48,
+  rewardRelicId: 'time-shard',
   rewardSkinId: 'cyber-cat',
   echoVault: false,
   teaches: ['recording-drain', 'lurch', 'sucker-muzzle'],

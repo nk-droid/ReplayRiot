@@ -57,6 +57,7 @@ export const STAGE_035: LevelDef = {
       style: 'bridge',
       behavior: 'retract',
       controlledBySwitchId: 'hp',
+      skin: 'portcullis',
     },
   ],
   switches: [

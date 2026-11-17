@@ -62,6 +62,10 @@ export const STAGE_047: LevelDef = {
     block('ceiling', 25, 0, 2830, 40),
     // Screen 1: the cannon lane and the step beside C1.
     block('lane', 25, 420, 795),
+    block('loft', 560, 300, 100, 20),
+    // The loft's back wall: without it a jump west off step-1 lands on the
+    // loft, and the secret lift is never needed for the fragment.
+    block('loft-wall', 660, 40, 20, 260),
     block('step-1', 820, 340, 180),
     block('c2-pillar', 966, 40, 24, 246),
     // Screen 2: the power hall, storm door D2 and the pillar past it.
@@ -138,15 +142,33 @@ export const STAGE_047: LevelDef = {
     },
   ],
   sockets: [
+    { id: 's-h', x: 450, y: 416, targets: ['g-h'] },
     { id: 's2', x: 1100, y: 416, targets: ['d2'] },
     { id: 's3b', x: 1300, y: 416, targets: ['d3-and'] },
     { id: 's3a', x: 2460, y: 416, targets: ['d3-and'] },
   ],
   rings: [
+    { id: 'r-h', x: 578, y: 298, mount: 'ceiling' },
     { id: 'r2', x: 1250, y: 262, mount: 'ceiling' },
     { id: 'r3b', x: 1450, y: 262, mount: 'ceiling' },
     { id: 'r3a', x: 2520, y: 388, mount: 'wall' },
   ],
+  movers: [
+    {
+      id: 'g-h',
+      width: 60,
+      height: 20,
+      mode: 'pingpong',
+      switchId: 's-h',
+      path: [
+        { x: 500, y: 430 },
+        { x: 500, y: 310 },
+      ],
+      speed: 100,
+      pauseTicks: 60,
+    },
+  ],
+  goldFragment: { x: 610, y: 276 },
   exit: {
     x: 2780,
     y: 340,

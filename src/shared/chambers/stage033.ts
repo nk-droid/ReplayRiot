@@ -55,6 +55,11 @@ export const STAGE_033: LevelDef = {
   crates: [{ id: 'c-1', x: 700, y: 380, size: 40 }],
   sentinels: [],
   key: null,
+  // The doc's reliquary: it hangs over the crate's corner out of every
+  // jump's reach. The balcony shelf blocks the doc's shot from the blade's
+  // floor, so cut its cord looking back from the corridor's west end (a 45°
+  // shot from archer centre x 920–990) and fetch it from the floor.
+  goldFragment: { x: 740, y: 120, hangFrom: { x: 740, y: 20 } },
   pendulums: [
     {
       id: 'P',

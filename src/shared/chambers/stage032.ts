@@ -31,9 +31,11 @@ import { block, ledge, spawnOn } from './build';
  *   (heads at y 382), and nobody can jump past it.
  * - Echo 1 waits on F2 from ~4 s and steps onto pA at 9 s, once you and
  *   echo 2 are on the lift (the doc: on F2 by ~4 s, plate at 10 s).
- * - Left out (no engine support): the gold fragment, and the secret timer
- *   bullseye tG with its slab mG that only carries the fragment; the
- *   statue prop on m1.
+ * - The secret: a level shot from m5 at bullseye tG slides slab mG out of
+ *   the pier for 4 s; jump off m5 under it for the gold fragment hanging
+ *   from its west end. It rests inside the pier, out of reach of every
+ *   jump, and well under L-C (an echo on pC would pick it up there). The
+ *   statue prop on m1 is left out.
  */
 export const STAGE_032: LevelDef = {
   id: 'gear-rides',
@@ -101,7 +103,11 @@ export const STAGE_032: LevelDef = {
   crates: [],
   sentinels: [],
   key: null,
-  targets: [{ id: 'tT', x: 1060, y: 401, ticks: 240 }],
+  goldFragment: { x: 2402, y: 286, moverId: 'mG' },
+  targets: [
+    { id: 'tT', x: 1060, y: 401, ticks: 240 },
+    { id: 'tG', x: 2860, y: 401, ticks: 240 },
+  ],
   bats: [{ id: 'bG2', minX: 1280, maxX: 1640, y: 100, startX: 1280, dir: 1 }],
   // Path points are deck centres (decks 120 × 20).
   movers: [
@@ -166,6 +172,18 @@ export const STAGE_032: LevelDef = {
         { x: 2570, y: 430 },
       ],
       speed: 100,
+    },
+    {
+      id: 'mG',
+      width: 60,
+      height: 20,
+      mode: 'onSwitch',
+      switchId: 'tG',
+      path: [
+        { x: 2426, y: 310 },
+        { x: 2346, y: 310 },
+      ],
+      speed: 60,
     },
   ],
   exit: {

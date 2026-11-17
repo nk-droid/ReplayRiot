@@ -330,6 +330,15 @@ api.post('/submit-run', async (c) => {
       verified
     );
 
+    let newlyUnlockedUpgrade = null;
+    if (level.rewardUpgradeId) {
+      const upgrades = (profile.unlockedUpgrades ??= []);
+      if (!upgrades.includes(level.rewardUpgradeId)) {
+        upgrades.push(level.rewardUpgradeId);
+        newlyUnlockedUpgrade = level.rewardUpgradeId;
+      }
+    }
+
     if (loadout?.spoil && profile.satchelSpoils?.[loadout.spoil]) {
       profile.satchelSpoils[loadout.spoil] = Math.max(
         0,
@@ -427,6 +436,7 @@ api.post('/submit-run', async (c) => {
       newlyUnlockedSkin,
       goldFragmentEarned,
       inkCachesEarned,
+      newlyUnlockedUpgrade,
       assistedClear,
       attempts,
       timeMs,

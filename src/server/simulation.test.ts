@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  INPUT_CHAIN,
   INPUT_FIRE,
   INPUT_JUMP,
   INPUT_LEFT,
@@ -28,6 +29,7 @@ import {
   CRUMBLE_RESPAWN_TICKS,
   createInitialSimulation,
   DRAWBRIDGE_FALL_TICKS,
+  ghostDoesUsefulWork,
   LASER_SHORT_TICKS,
   SENTINEL_STUN_TICKS,
   SHOT_COOLDOWN_TICKS,
@@ -36,6 +38,15 @@ import {
   verifySegmentedRun,
   type SimulationState,
 } from '../shared/simulation';
+import {
+  claritySaltActive,
+  damageWindowMultiplier,
+  extraQuiverArrows,
+  hasAegisShield,
+  isAssistedLoadout,
+  sealHitBonus,
+  tetherBonusMultiplier,
+} from '../shared/satchel';
 import {
   buildSeedCommunityGhosts,
   buildSeedLeaderboard,
@@ -1555,5 +1566,381 @@ void describe('Stage 131 · The Long Way Round', () => {
     const events = run(sim, Array(200).fill(INPUT_LEFT));
     assert.ok(events.includes('trap-fired:ga-u3'));
     assert.equal(sim.failCause, 'arrow');
+  });
+});
+
+void describe('Gold fragments, ink caches, slot shrines, satchel and vault rules', () => {
+  void it('collects floating and rope-hung gold fragments when cut', () => {
+    const floating = lab({
+      goldFragment: { x: 160, y: 480 },
+    });
+    const s1 = createInitialSimulation(floating, []);
+    for (let i = 0; i < 40 && !s1.goldFragmentCollected; i += 1) {
+      stepSimulation(s1, INPUT_RIGHT);
+    }
+    assert.equal(s1.goldFragmentCollected, true);
+
+    const hung = lab({
+      quiver: { stun: 2, resonance: 0 },
+      goldFragment: { x: 240, y: 440, hangFrom: { x: 240, y: 200 } },
+    });
+    const s2 = createInitialSimulation(hung, []);
+    s2.player.x = 140;
+    s2.player.y = 462;
+    for (let i = 0; i < 18; i += 1) {
+      stepSimulation(s2, INPUT_FIRE);
+    }
+    stepSimulation(s2, INPUT_NONE);
+    let fell = false;
+    for (let i = 0; i < 90; i += 1) {
+      stepSimulation(s2, INPUT_RIGHT);
+      if (s2.events.includes('gold-fragment-rope-cut')) fell = true;
+    }
+    assert.equal(fell, true);
+    assert.equal(s2.goldFragmentCollected, true);
+  });
+
+  void it('tracks gilded mites and insideBreakableId gold fragments', () => {
+    const simStun = createInitialSimulation(
+      lab({
+        mites: [{ id: 'gm', x: 220, y: 500, dir: 1, gilded: true }],
+        goldFragment: { x: 220, y: 482, carriedByMiteId: 'gm' },
+      }),
+      []
+    );
+    simStun.mites[0]!.mode = 'stunned';
+    simStun.mites[0]!.stunTicks = 120;
+    for (let i = 0; i < 60 && !simStun.goldFragmentCollected; i += 1) {
+      stepSimulation(simStun, INPUT_RIGHT);
+    }
+    assert.equal(simStun.goldFragmentCollected, true);
+
+    const hiddenLevel = lab({
+      breakables: [{ id: 'bw-1', x: 180, y: 440, w: 30, h: 60 }],
+      goldFragment: { x: 195, y: 480, insideBreakableId: 'bw-1' },
+    });
+    const simHidden = createInitialSimulation(hiddenLevel, []);
+    // Blocked while wall stands; collected once wall is broken.
+    assert.equal(simHidden.goldFragmentCollected, false);
+    simHidden.fire!.broken['bw-1'] = true;
+    for (let i = 0; i < 40 && !simHidden.goldFragmentCollected; i += 1) {
+      stepSimulation(simHidden, INPUT_RIGHT);
+    }
+    assert.equal(simHidden.goldFragmentCollected, true);
+  });
+
+  void it('collects ink caches once and triggers slot shrines', () => {
+    const level = lab({
+      inkCaches: [{ id: 'ic-1', x: 160, y: 480, amount: 25 }],
+      slotShrine: {
+        id: 'shrine',
+        x: 200,
+        y: 440,
+        width: 40,
+        height: 60,
+        grantsSlots: 2,
+        label: 'Test Shrine',
+      },
+    });
+    const sim = createInitialSimulation(level, []);
+    const events: string[] = [];
+    for (let i = 0; i < 50; i += 1) {
+      stepSimulation(sim, INPUT_RIGHT);
+      events.push(...sim.events);
+    }
+    assert.ok(sim.collectedInkCaches?.includes('ic-1'));
+    assert.equal(sim.slotShrineTouched, true);
+    assert.ok(events.includes('ink-cache-collected:ic-1'));
+    assert.ok(events.includes('slot-shrine-touched'));
+  });
+
+  void it('keeps exit locked until requiredSentinelGoneIds are gone', () => {
+    const level = lab({
+      sentinels: [{ id: 's1', x: 500, y: 478, minX: 460, maxX: 540, speed: 40, radius: 22 }],
+      exit: {
+        x: 240,
+        y: 500,
+        width: 68,
+        height: 86,
+        requiredSwitchIds: [],
+        requiredSentinelGoneIds: ['s1'],
+        requiresKey: false,
+      },
+    });
+    const sim = createInitialSimulation(level, []);
+    for (let i = 0; i < 40; i += 1) {
+      stepSimulation(sim, INPUT_RIGHT);
+    }
+    assert.equal(sim.exitUnlocked, false);
+    assert.equal(sim.status, 'running');
+    sim.sentinels[0]!.chained = {
+      displaced: true,
+      leashes: [],
+      straining: false,
+      falling: false,
+      vy: 0,
+      gone: true,
+    };
+    stepSimulation(sim, INPUT_NONE);
+    assert.equal(sim.exitUnlocked, true);
+    assert.equal(sim.status, 'escaped');
+  });
+
+  void it('enforces relayJob event and beforeTick in ghostDoesUsefulWork', () => {
+    const level = lab({
+      switches: [
+        {
+          id: 'p1',
+          x: 180,
+          y: 500,
+          width: 40,
+          color: 'amber',
+          label: 'P1',
+          wirePoints: [],
+        },
+      ],
+      relayJob: { event: 'switch-on:p1', beforeTick: 50 },
+    });
+    const lateSim = createInitialSimulation(level, []);
+    for (let i = 0; i < 65; i += 1) {
+      stepSimulation(lateSim, i < 55 ? INPUT_NONE : INPUT_RIGHT);
+    }
+    const lateGhost = buildGhostRunFromState(lateSim, 'late', 1);
+    assert.equal(ghostDoesUsefulWork(level, lateGhost), false);
+
+    const earlySim = createInitialSimulation(level, []);
+    for (let i = 0; i < 35; i += 1) {
+      stepSimulation(earlySim, INPUT_RIGHT);
+    }
+    const earlyGhost = buildGhostRunFromState(earlySim, 'early', 1);
+    assert.equal(ghostDoesUsefulWork(level, earlyGhost), true);
+  });
+
+  void it('computes satchel loadout modifiers accurately', () => {
+    assert.equal(isAssistedLoadout(undefined), false);
+    assert.equal(isAssistedLoadout({ spoil: 'ember-tip' }), true);
+    assert.equal(isAssistedLoadout({ bossRelic: 'sundial-aegis' }), true);
+    assert.equal(hasAegisShield({ spoil: 'aegis-pip' }), true);
+    assert.equal(hasAegisShield({ bossRelic: 'sundial-aegis' }), true);
+    assert.equal(tetherBonusMultiplier({ bossRelic: 'wardens-shackle' }), 1.5);
+    assert.equal(damageWindowMultiplier({ bossRelic: 'stillwater-hourglass' }), 1.35);
+    assert.equal(sealHitBonus({ bossRelic: 'gearbreaker-bolts' }), 1);
+    assert.equal(sealHitBonus({ bossRelic: 'chrono-lance' }), 1);
+    assert.equal(extraQuiverArrows({ spoil: 'spare-quiver' }), 1);
+    assert.equal(claritySaltActive({ spoil: 'clarity-salt' }), true);
+  });
+
+  void it('unlocks Stage 54 preTied keepers-chain secret and frees gold fragment', () => {
+    const stage54 = getLevelById('breach-the-glass')!;
+    const sim = createInitialSimulation(stage54, []);
+    assert.equal(sim.chain?.chains.length, 1);
+    assert.equal(sim.chain?.chains[0]?.owner, -99);
+    assert.equal(sim.chain?.chains[0]?.phase, 'tied');
+    const crate = sim.crates.find((c) => c.id === 'k-s')!;
+    assert.equal(crate.hung, true);
+
+    // Move near post q-s (x 420, y 260) and tap Chain to untie the keepers' chain.
+    sim.player.x = 406;
+    sim.player.y = 260 - 38;
+    sim.player.onGround = true;
+    stepSimulation(sim, INPUT_CHAIN);
+    assert.ok(sim.events.includes('chain-untied:-99:-1'));
+
+    // Crate drops onto glass pane gs, cracks & breaks it (150 ticks + fall), landing on switch p-s.
+    let pSwitchActive = false;
+    for (let i = 0; i < 240; i += 1) {
+      stepSimulation(sim, INPUT_NONE);
+      if (sim.activeSwitches['p-s']) pSwitchActive = true;
+    }
+    assert.equal(sim.glass['gs']?.phase, 'broken');
+    assert.equal(pSwitchActive, true);
+    assert.ok(crate.y >= 380);
+
+    // Entering the open alcove collects the Gold Fragment.
+    sim.player.x = 665;
+    sim.player.y = 170 - 38;
+    sim.player.vy = 0;
+    stepSimulation(sim, INPUT_NONE);
+    assert.equal(sim.goldFragmentCollected, true);
+  });
+
+  void it('gates Stage 55 gold fragment until strongbox is crushed and supports waitForCrusher', () => {
+    const stage55 = getLevelById('crusher-corridor')!;
+    const sim = createInitialSimulation(stage55, []);
+    // Advance safely to tick 70 when c1 is up, then check uncrushed strongbox blocks pickup.
+    for (let i = 0; i < 70; i += 1) {
+      stepSimulation(sim, INPUT_NONE);
+    }
+    sim.player.x = 326;
+    sim.player.y = 360;
+    sim.player.vy = -100;
+    stepSimulation(sim, INPUT_NONE);
+    assert.equal(sim.goldFragmentCollected, false);
+    assert.equal(sim.status, 'running');
+
+    // Return player to safe floor, push strongbox under c1, and step past c1 slam at tick 150.
+    sim.player.x = 200;
+    sim.player.y = 420 - 38;
+    sim.player.vy = 0;
+    const strongbox = sim.crates.find((c) => c.id === 'strongbox')!;
+    strongbox.x = 324;
+    strongbox.y = 420 - strongbox.size;
+    let freed = false;
+    for (let i = 0; i < 145; i += 1) {
+      stepSimulation(sim, INPUT_NONE);
+      if (sim.events.includes('gold-fragment-freed')) freed = true;
+    }
+    assert.equal(freed, true);
+    assert.equal(sim.goldFragmentCrushed, true);
+    const freedPos = sim.goldFragmentPosition;
+    assert.ok(freedPos !== null && freedPos !== undefined);
+
+    // Grabbing freed fragment safely above sp1 on c1's up-beat (tick > 210) collects it.
+    sim.player.x = freedPos.x - 14;
+    sim.player.y = 364;
+    sim.player.vy = -60;
+    stepSimulation(sim, INPUT_NONE);
+    assert.equal(sim.goldFragmentCollected, true);
+
+    // waitForCrusher waypoint advances simulation until crusher enters glow/up.
+    const solved = solveLevelWithScript(
+      lab({
+        width: 960,
+        crushers: [
+          {
+            id: 'c-test',
+            x: 200,
+            width: 60,
+            topY: 360,
+            bottomY: 500,
+            periodTicks: 120,
+            firstSlamTick: 60,
+            slamTicks: 20,
+          },
+        ],
+        exit: {
+          x: 280,
+          y: 500,
+          width: 60,
+          height: 80,
+          requiredSwitchIds: [],
+          requiresKey: false,
+        },
+      }),
+      {
+        clones: [],
+        finalPlayer: [
+          { kind: 'runTo', x: 150 },
+          { kind: 'waitForCrusher', id: 'c-test', phase: 'slam', maxTicks: 120 },
+          { kind: 'waitForCrusher', id: 'c-test', phase: 'up', maxTicks: 120 },
+          { kind: 'runTo', x: 300 },
+        ],
+      }
+    );
+    assert.equal(solved.escaped, true);
+  });
+
+  void it('reflects trap arrows off mirrors, teleports arrows and bats through portals, and tethers ferals', () => {
+    // 1) Trap arrow reflects 90 deg downward off 135-deg mirror.
+    const mirrorLevel = lab({
+      mirrors: [{ id: 'm1', x: 240, y: 300, angle: 135 }],
+    });
+    const mSim = createInitialSimulation(mirrorLevel, []);
+    mSim.arrows.push({ id: 1, trapId: 'tr1', x: 180, y: 320, vx: 420 });
+    let bounced = false;
+    for (let i = 0; i < 30; i += 1) {
+      stepSimulation(mSim, INPUT_NONE);
+      if (mSim.events.includes('mirror-arrow-reflect')) {
+        bounced = true;
+        break;
+      }
+    }
+    assert.equal(bounced, true);
+    assert.equal(mSim.arrows[0]?.vx, 0);
+    assert.equal(mSim.arrows[0]?.vy, 420);
+
+    // 2) Trap arrow & chime bat teleport across portal pair and keep offset.
+    const portalLevel = lab({
+      portals: [{ id: 'p1', a: { x: 220, y: 320 }, b: { x: 620, y: 320 } }],
+      bats: [{ id: 'b1', minX: 130, maxX: 280, y: 320, startX: 130, dir: 1 }],
+    });
+    const pSim = createInitialSimulation(portalLevel, []);
+    pSim.arrows.push({ id: 2, trapId: 'tr2', x: 190, y: 320, vx: 420 });
+    let arrowPortaled = false;
+    let batPortaled = false;
+    for (let i = 0; i < 65; i += 1) {
+      stepSimulation(pSim, INPUT_NONE);
+      if (pSim.events.includes('portal-pass:p1:a:arrow')) arrowPortaled = true;
+      if (pSim.events.includes('portal-pass:p1:a:bat:b1')) batPortaled = true;
+    }
+    assert.equal(arrowPortaled, true);
+    assert.equal(batPortaled, true);
+    assert.ok((pSim.bats[0]?.x ?? 0) >= 500);
+
+    // 3) Tethered feral echo is clamped to post length, then gnaws free after 240 ticks.
+    const feralLevel = lab({
+      chain: { tier: 1 },
+      posts: [{ id: 'q1', x: 200, y: 500 }],
+    });
+    const runFrames: InputBitmask[] = Array.from({ length: 120 }, () => INPUT_RIGHT);
+    const feralGhost: GhostRun = {
+      id: 'g0',
+      author: 'tester',
+      levelId: feralLevel.id,
+      attemptNumber: 1,
+      inputs: runFrames,
+      keyframes: [],
+      durationTicks: runFrames.length,
+      moves: 1,
+      roleLabel: 'G0',
+      skinId: 'chronos-default',
+    };
+    const fSim = createInitialSimulation(feralLevel, [feralGhost]);
+    const g = fSim.ghosts[0]!;
+    g.strain = 'feral';
+    g.x = 220;
+    g.y = 500 - 38;
+    fSim.player.x = 700;
+    fSim.chain!.chains.push({
+      id: 99,
+      owner: -1,
+      phase: 'tied',
+      x: 200,
+      y: 481,
+      vx: 0,
+      vy: 0,
+      ticks: 0,
+      blocking: false,
+      target: { kind: 'echo', id: '0', ox: 0, oy: 0 },
+      tie: { kind: 'post', id: 'q1', x: 200, y: 481 },
+      length: 80,
+      tension: 'slack',
+      overTicks: 0,
+      charged: 0,
+      chewTicks: 0,
+      reeling: false,
+      hauled: false,
+      strained: false,
+      arrived: false,
+      heavyShown: false,
+      hx: 200,
+      hy: 481,
+      tx: 234,
+      ty: 481,
+    });
+    for (let i = 0; i < 120; i += 1) {
+      stepSimulation(fSim, INPUT_NONE);
+    }
+    // Feral must be clamped inside the 80 px tether from post (200, 481).
+    assert.ok(g.x + 14 <= 286);
+    assert.equal(fSim.chain!.chains.length, 1);
+
+    let gnawedFree = false;
+    for (let i = 0; i < 130; i += 1) {
+      stepSimulation(fSim, INPUT_NONE);
+      if (fSim.events.includes('feral-gnawed-free:0')) gnawedFree = true;
+    }
+    assert.equal(gnawedFree, true);
+    assert.equal(fSim.chain!.chains.length, 0);
   });
 });

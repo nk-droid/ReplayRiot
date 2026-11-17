@@ -83,6 +83,7 @@ export const STAGE_022: LevelDef = {
       style: 'bridge',
       behavior: 'retract',
       controlledBySwitchId: 'S',
+      skin: 'portcullis',
     },
   ],
   switches: [
@@ -112,6 +113,7 @@ export const STAGE_022: LevelDef = {
   crates: [],
   sentinels: [],
   key: null,
+  goldFragment: { x: 1260, y: 476 },
   exit: {
     x: 1790,
     y: 420,

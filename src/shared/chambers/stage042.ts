@@ -155,14 +155,17 @@ export const STAGE_042: LevelDef = {
     { id: 'm1', x: 450, y: 420, dir: -1 },
     { id: 'm2', x: 580, y: 420, dir: -1 },
     { id: 'm3', x: 870, y: 380, dir: -1 },
+    { id: 'gm', x: 75, y: 400, dir: 1, gilded: true },
   ],
   posts: [{ id: 'post-m', x: 708, y: 400 }],
+  goldFragment: { x: 75, y: 384, carriedByMiteId: 'gm' },
   exit: {
     x: 1834,
     y: 424,
     width: 68,
     height: 86,
     requiredSwitchIds: ['p-b', 'p-c'],
+    requiredSentinelGoneIds: ['s'],
     requiresKey: false,
   },
   hints: [

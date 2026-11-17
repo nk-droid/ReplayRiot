@@ -1268,6 +1268,20 @@ export const createTextureSteps = (scene: Phaser.Scene): TextureStep[] => {
                 runCanvas: run,
               });
             }
+            const clockworkSheet = getSourceImageElement(
+              scene,
+              'raw-skin-clockwork-automaton'
+            );
+            if (clockworkSheet) {
+              const idle = extractQuadrantCanvas(clockworkSheet, 0, 0, false);
+              const run = extractQuadrantCanvas(clockworkSheet, 1, 0, false);
+              skinPreviewDataUrls['clockwork-automaton'] = idle.toDataURL();
+              skinMap.push({
+                id: 'clockwork-automaton',
+                idleCanvas: idle,
+                runCanvas: run,
+              });
+            }
 
             for (const sk of skinMap) {
               registerHighResTexture(

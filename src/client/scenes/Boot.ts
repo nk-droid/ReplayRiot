@@ -25,6 +25,10 @@ export class Boot extends Scene {
       'assets/sprites/skin-crowned-sovereign-sheet.jpg'
     );
     this.load.image(
+      'raw-skin-clockwork-automaton',
+      'assets/sprites/skin-clockwork-automaton-sheet.jpg'
+    );
+    this.load.image(
       'clocktower-bg',
       'assets/backgrounds/moonlit-courtyard.png'
     );

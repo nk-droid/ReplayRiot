@@ -1,4 +1,4 @@
-import type { SkinId, RelicId } from './api';
+import type { SkinId, RelicId, UpgradeId } from './api';
 import type { BossDef, BossPlacement } from './bosses';
 import type { LagwardenPhaseDef } from './lagwarden';
 import type { WraithPhaseDef } from './wraith';
@@ -57,8 +57,11 @@ export type PlatformDef = {
    * you. Arrows and crates pass through either.
    */
   solidFor?: 'echoes' | 'runner';
-  /** 'glass-case': solid stone that is drawn as clear glass (it never cracks). */
-  skin?: 'glass-case';
+  /**
+   * Optional visual skin (e.g. heavy iron portcullis gate). 'glass-case':
+   * solid stone that is drawn as clear glass (it never cracks).
+   */
+  skin?: 'portcullis' | 'glass-case';
 };
 
 export type SwitchDef = {
@@ -139,6 +142,8 @@ export type CrateDef = {
   material?: 'wood' | 'iron' | 'stone';
   /** Bolted to the floor: it never moves (Fixed to a chain, never shoved). */
   fixed?: boolean;
+  /** Optional crate skin (e.g. cast-iron bell weight in stage 45). */
+  skin?: 'bell-weight';
 };
 
 /** A hanging crate's rope as a polyline (crate end first), or null. */
@@ -327,6 +332,17 @@ export type InkCacheDef = {
   amount: number;
 };
 
+/** Narrative shrine inside a chamber (e.g. stage 6 second-slot awakening). */
+export type SlotShrineDef = {
+  id?: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  grantsSlots: number;
+  label?: string;
+};
+
 /** Vault lock requirement (region Gold Fragments needed to enter). */
 export type VaultUnlockDef = {
   region: number;
@@ -510,7 +526,10 @@ export type ExitDoorDef = {
   height: number;
   requiredSwitchIds: string[];
   requiresKey: boolean;
-  /** Sentinels that must be neutralized (dozing / tossed into pit) before exit opens. */
+  /**
+   * Sentinels that must be out of play (dragged off their floor: falling or
+   * gone, `sentinelOffLane`) before the exit opens. Dozing doesn't count.
+   */
   requiredSentinelGoneIds?: string[];
 };
 
@@ -632,10 +651,18 @@ export type LevelDef = {
   groundRods?: GroundRodDef[];
   /** Optional Gold Fragment secret pickup. */
   goldFragment?: GoldFragmentDef;
+  /** Hourglass Vault ceiling crack progression overlay (1..6, Stages 52–57). */
+  hourglassCrackStage?: 1 | 2 | 3 | 4 | 5 | 6;
   /** Optional in-chamber Spirit Ink caches. */
   inkCaches?: InkCacheDef[];
+  /** Optional narrative slot shrine (stage 6). */
+  slotShrine?: SlotShrineDef;
   /** Vault region gold-fragment requirement (e.g. stages 29, 50). */
   vaultUnlock?: VaultUnlockDef;
+  /** Permanent tool/story upgrade granted on first clear. */
+  rewardUpgradeId?: UpgradeId;
+  /** Relay ghost requirement (`ghostDoesUsefulWork` / `pickRelayGhost`). */
+  relayJob?: { event: string; beforeTick: number };
   /**
    * Echo Vault (jumping off an echo at the top of its own jump). Campaign
    * stages 1–58 and the dailies set it false: a rider can jump off a mount

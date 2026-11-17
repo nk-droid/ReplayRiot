@@ -36,10 +36,13 @@ import { block, ledge } from './build';
  * - Step S1's top is y 970 (doc 960): a full jump from it onto F1 put
  *   your head into row A; now it peaks 4 px under the beam.
  * - The exit ledge E is one piece of stone (doc: a slot for the secret).
- * - Left out (the gold fragment is not in the engine): mirror M5, bullseye
- *   TS, the gold cage and its ledge, the gold; the silhouette panel decals,
- *   the emitter's draining-hourglass overlay and the bounce sparks' art
- *   (the client draws its own).
+ * - The gold cage's bars lift with G2 (on T2, not the doc's latch TS: with
+ *   one arrow each nobody has one to spare for TS, mirror M5 is left out).
+ *   Grab the gold off E inside T2's 4 s, then drop back out before the
+ *   bars come down.
+ * - Left out: the silhouette panel decals, the emitter's
+ *   draining-hourglass overlay and the bounce sparks' art (the client
+ *   draws its own).
  */
 export const STAGE_068: LevelDef = {
   id: 'reflections',
@@ -76,6 +79,7 @@ export const STAGE_068: LevelDef = {
       style: 'bridge',
       controlledBySwitchId: 'pg',
       behavior: 'retract',
+      skin: 'portcullis',
     },
     { id: 'rf-s1', x: 700, y: 970, width: 80, height: 70, style: 'stone' },
     { id: 'rf-f1', x: 800, y: 880, width: 135, height: 160, style: 'stone' },
@@ -99,9 +103,41 @@ export const STAGE_068: LevelDef = {
       style: 'bridge',
       controlledBySwitchId: 't2',
       behavior: 'retract',
+      skin: 'portcullis',
     },
     // The lintel: nothing vaults over G2.
     { id: 'rf-lintel', x: 200, y: 0, width: 20, height: 180, style: 'stone' },
+    {
+      id: 'rf-cage-ledge',
+      x: 100,
+      y: 200,
+      width: 60,
+      height: 20,
+      style: 'stone',
+    },
+    // The cage's bars stand on its ledge and lift only while T2 runs.
+    {
+      id: 'rf-cage-w',
+      x: 100,
+      y: 140,
+      width: 6,
+      height: 60,
+      style: 'bridge',
+      controlledBySwitchId: 't2',
+      behavior: 'retract',
+      skin: 'portcullis',
+    },
+    {
+      id: 'rf-cage-e',
+      x: 154,
+      y: 140,
+      width: 6,
+      height: 60,
+      style: 'bridge',
+      controlledBySwitchId: 't2',
+      behavior: 'retract',
+      skin: 'portcullis',
+    },
   ],
   mirrors: [
     { id: 'm1', x: 340, y: 1000, angle: 45 },
@@ -144,6 +180,7 @@ export const STAGE_068: LevelDef = {
   crates: [],
   sentinels: [],
   key: null,
+  goldFragment: { x: 130, y: 176 },
   exit: {
     x: 60,
     y: 280,

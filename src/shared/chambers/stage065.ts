@@ -48,6 +48,7 @@ export const STAGE_065: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/phantom-catacombs.jpg',
   width: 1920,
   maxClones: 2,
+  vaultUnlock: { region: 4, goldFragments: 4 },
   parAttempts: 6,
   parTimeMs: 14000,
   parMoves: 24,

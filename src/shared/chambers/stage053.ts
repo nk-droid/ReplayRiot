@@ -73,6 +73,7 @@ export const STAGE_053: LevelDef = {
   subtitle: 'Four locks, one checkpoint, two echoes at a time.',
   bgKey: 'bg-shattered-hourglass-vault',
   bgAssetUrl: 'assets/backgrounds/shattered-hourglass-vault.jpg',
+  hourglassCrackStage: 2,
   width: 3840,
   maxClones: 2,
   parAttempts: 6,
@@ -214,6 +215,7 @@ export const STAGE_053: LevelDef = {
     { id: 'g3', x: 2328, y: 300, width: 20, height: 120, liftedBy: 'w3' },
   ],
   rings: [{ id: 'r3', x: 2712, y: 398, mount: 'wall' }],
+  goldFragment: { x: 1540, y: 260, hangFrom: { x: 1540, y: 40 } },
   exit: {
     x: 3560,
     y: 420,

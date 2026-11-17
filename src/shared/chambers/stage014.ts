@@ -27,10 +27,14 @@ const crumble = (id: string, x: number, y: number): PlatformDef => ({
  *    walks into deck laser L2; you ride S2 inside L1's window and pass L2
  *    inside its window.
  *
- * Segments restart the world here, so the doc's secret (a crate brought
- * past the beacon, sprung onto lipped shelf HS to reach the gear loft) is
- * left out with its pad S4, shelf, lips and loft. From the loft a running
- * jump also cleared Gate 2 and landed on the deck past L1.
+ * The doc's secret: a crate brought past the beacon (`cr-loft`, carried
+ * into segment 2) is pushed off the drop onto pad S4 and sprung onto lipped
+ * shelf HS, a step up into the gear loft. S4 and HS sit at the foot of the
+ * drop, before the escapement crate and pad A (the doc had them past pad A,
+ * which springs any crate onto Q first): a carried crate pushed off the drop
+ * either rests at the foot or flies onto HS, and never jams the escapement
+ * crate. An echo standing on HS is also a step into the loft. The arch over
+ * Gate 2 keeps the loft from clearing it.
  */
 export const STAGE_014: LevelDef = {
   id: 'workshop-escapement',
@@ -84,11 +88,18 @@ export const STAGE_014: LevelDef = {
       style: 'bridge',
       controlledBySwitchId: 'p-pallet',
       behavior: 'retract',
+      skin: 'portcullis',
     },
-    // Segment 2: the floor 80 px down, shelf Q over pad A, Gate 2, the
-    // spring shaft under the one-way deck, and the upper deck.
+    // Segment 2: the floor 80 px down, lipped shelf HS and the gear loft over
+    // pad S4, shelf Q over pad A, Gate 2, the spring shaft under the one-way
+    // deck, and the upper deck.
     block('ex-floor-2', 1920, 460, 1120),
-    ledge('shelf-q', 2140, 240, 80),
+    ledge('shelf-q', 2340, 240, 80),
+    ledge('shelf-hs', 1980, 220, 120),
+    block('ex-lip-w', 1980, 200, 10, 20),
+    block('ex-lip-e', 2090, 200, 10, 20),
+    ledge('gear-loft', 2000, 90, 120),
+    block('ex-gate2-arch', 2560, 0, 40, 100),
     {
       id: 'gate-2',
       x: 2560,
@@ -98,6 +109,7 @@ export const STAGE_014: LevelDef = {
       style: 'bridge',
       controlledBySwitchId: 'p-esc',
       behavior: 'retract',
+      skin: 'portcullis',
     },
     ledge('deck', 2720, 220, 320),
     block('ex-deck', 3040, 220, 775),
@@ -121,21 +133,22 @@ export const STAGE_014: LevelDef = {
     },
     {
       id: 'p-esc',
-      x: 2150,
+      x: 2350,
       y: 240,
       width: 60,
       color: 'cyan',
       label: 'Escapement',
       wirePoints: [
-        { x: 2180, y: 240 },
-        { x: 2180, y: 80 },
+        { x: 2380, y: 240 },
+        { x: 2380, y: 80 },
         { x: 2580, y: 80 },
         { x: 2580, y: 100 },
       ],
     },
   ],
   springs: [
-    { id: 'spring-a', x: 2160, y: 460, power: 1 },
+    { id: 'spring-s4', x: 2020, y: 460, power: 1 },
+    { id: 'spring-a', x: 2360, y: 460, power: 1 },
     { id: 'spring-s2', x: 2760, y: 460, power: 1 },
   ],
   lasers: [
@@ -157,9 +170,13 @@ export const STAGE_014: LevelDef = {
     },
   ],
   spikes: [],
-  crates: [{ id: 'cr-esc', x: 2040, y: 420, size: 40 }],
+  crates: [
+    { id: 'cr-loft', x: 1300, y: 340, size: 40 },
+    { id: 'cr-esc', x: 2240, y: 420, size: 40 },
+  ],
   sentinels: [],
   key: null,
+  goldFragment: { x: 2060, y: 66 },
   exit: {
     x: 3640,
     y: 220,
@@ -181,11 +198,13 @@ const DRIVE_PIT: LevelSolutionScript['finalPlayer'] = [
   { kind: 'jumpTo', x: 460 },
 ];
 
-/** Segment 2: down from the beacon, over pad A, through Gate 2. */
+/** Segment 2: down from the beacon over pad S4, over pad A, through Gate 2. */
 const TO_GATE_2: LevelSolutionScript['finalPlayer'] = [
-  { kind: 'runTo', x: 2124 },
+  { kind: 'runTo', x: 1900 },
+  { kind: 'jumpTo', x: 2150 },
+  { kind: 'runTo', x: 2324 },
   { kind: 'waitForSwitch', switchId: 'p-esc', maxTicks: 300 },
-  { kind: 'jumpTo', x: 2300 },
+  { kind: 'jumpTo', x: 2470 },
 ];
 
 export const STAGE_014_SOLUTION: LevelSolutionScript = {
@@ -213,6 +232,8 @@ export const STAGE_014_SOLUTION: LevelSolutionScript = {
         { kind: 'jumpTo', x: 1000 },
         { kind: 'jumpTo', x: 1160 },
         { kind: 'waitForSwitch', switchId: 'p-pallet', maxTicks: 400 },
+        { kind: 'runTo', x: 1270 },
+        { kind: 'jumpTo', x: 1360 },
         { kind: 'runTo', x: 1760 },
       ],
     },

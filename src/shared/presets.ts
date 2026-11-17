@@ -22,6 +22,7 @@ import {
 import { LEVELS, type LevelDef } from './levels';
 import { gateLiftById } from './pulleys';
 import { bombFuse, wallBroken } from './fire';
+import { crusherSlamming, crusherTelegraph } from './machines';
 import { timerWaitDone, type TimerWait } from './timers';
 import { leechWaitDone, type LeechWait } from './hourglassLeech';
 import { bishopWaitDone, type BishopWait } from './graveboundBishop';
@@ -62,6 +63,13 @@ export type WaypointAction =
       phase: 'solid' | 'shaking' | 'gone';
       maxTicks?: number;
     }
+  /** Idle until a cracking glass pane reaches a phase (`glass.ts`). */
+  | {
+      kind: 'waitForGlass';
+      platformId: string;
+      phase: 'intact' | 'cracked' | 'broken';
+      maxTicks?: number;
+    }
   /** Idle until a drawbridge is down. */
   | { kind: 'waitForDrawbridge'; id: string; maxTicks?: number }
   /**
@@ -87,6 +95,13 @@ export type WaypointAction =
     }
   /** Idle until a portcullis is raised at least `open` px (default 40). */
   | { kind: 'waitForGate'; id: string; open?: number; maxTicks?: number }
+  /** Idle until a crusher reaches the requested phase (`machines.ts`). */
+  | {
+      kind: 'waitForCrusher';
+      id: string;
+      phase: 'slam' | 'glow' | 'up' | 'jammed';
+      maxTicks?: number;
+    }
   /** Idle until a breakable wall is blown down (`fire.ts`). */
   | { kind: 'waitForBreakable'; id: string; maxTicks?: number }
   /**
@@ -384,6 +399,17 @@ const executeWaypointActions = (
       continue;
     }
 
+    if (action.kind === 'waitForGlass') {
+      const ok = idleUntil(
+        sim,
+        () => sim.glass[action.platformId]?.phase === action.phase,
+        action.maxTicks ?? 600,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
     if (action.kind === 'waitForMover') {
       const def = (sim.level.movers ?? []).find((m) => m.id === action.moverId);
       const path = def?.path ?? [];
@@ -429,6 +455,29 @@ const executeWaypointActions = (
           : blown || bombFuse(sim, action.id) !== null;
       };
       const ok = idleUntil(sim, done, action.maxTicks ?? 900, stopOnEscape);
+      if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'waitForCrusher') {
+      const def = (sim.level.crushers ?? []).find((c) => c.id === action.id);
+      const ok = idleUntil(
+        sim,
+        () => {
+          if (!def) return true;
+          const stroke = sim.crusherStrokes?.[def.id];
+          const jammed = Boolean(sim.jammedCrushers?.[def.id]);
+          const slam = !jammed && crusherSlamming(def, sim.tick, stroke);
+          const glow =
+            !jammed && !slam && crusherTelegraph(def, sim.tick, stroke);
+          if (action.phase === 'jammed') return jammed;
+          if (action.phase === 'slam') return slam;
+          if (action.phase === 'glow') return glow;
+          return !jammed && !slam && !glow;
+        },
+        action.maxTicks ?? 360,
+        stopOnEscape
+      );
       if (!ok) return;
       continue;
     }

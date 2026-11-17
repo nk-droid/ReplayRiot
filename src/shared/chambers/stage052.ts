@@ -56,6 +56,7 @@ export const STAGE_052: LevelDef = {
   subtitle: 'Five-second promises. Each hourglass keeps the next one open.',
   bgKey: 'bg-shattered-hourglass-vault',
   bgAssetUrl: 'assets/backgrounds/shattered-hourglass-vault.jpg',
+  hourglassCrackStage: 1,
   width: 1920,
   maxClones: 2,
   parAttempts: 3,
@@ -90,6 +91,9 @@ export const STAGE_052: LevelDef = {
     block('gs-g1-lintel', 1240, 40, 20, 60),
     // The side shelf (an 80 px step up) and T3's pillar.
     block('gs-shelf', 1320, 140, 120, 20),
+    // The fragment's cubby (x 1400–1440) is walled on the east: otherwise a
+    // hop up from the walkway past the shelf takes it with D-s shut.
+    block('gs-cubby-wall', 1440, 40, 20, 120),
     block('gs-t3-pillar', 1700, 40, 40, 140),
     shut('gs-g0', 600, 100, 20, 120, 't0'),
     shut('gs-g1', 1240, 100, 20, 120, 't2'),
@@ -142,6 +146,7 @@ export const STAGE_052: LevelDef = {
     },
     { id: 't-s', x: 240, y: 420, mount: 'floor' },
   ],
+  goldFragment: { x: 1420, y: 116 },
   exit: {
     x: 1860,
     y: 220,

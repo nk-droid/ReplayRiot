@@ -60,6 +60,7 @@ export const STAGE_043: LevelDef = {
     block('pw-corridor-1', 25, 420, 1225),
     ledge('pw-step', 25, 340, 95),
     block('pw-gallery', 120, 260, 400, 20),
+    block('pw-loft', 760, 220, 100, 20),
     block('pw-lintel-1', 556, 40, 20, 260),
     // Screen 2: G2's lintel, the slag channel and its hood, step S3, the
     // hoist floor and the exit ledge.
@@ -139,7 +140,18 @@ export const STAGE_043: LevelDef = {
         { x: 1260, y: 60 },
       ],
     },
+    {
+      id: 'cw-s',
+      x: 720,
+      top: 220,
+      // Pulled down it sits on the floor (box 380–420, the doc's): one
+      // tile higher, it rises too fast after release to be jumped onto.
+      bottom: 400,
+      rest: 220,
+      returnSpeed: 120,
+    },
   ],
+  goldFragment: { x: 810, y: 196 },
   exit: {
     x: 1800,
     y: 260,

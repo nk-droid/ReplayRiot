@@ -1,6 +1,6 @@
 import type { LevelDef } from '../levels';
 import type { LevelSolutionScript } from '../presets';
-import { block, spawnOn } from './build';
+import { block, ledge, spawnOn } from './build';
 
 /**
  * Stage 55 · Crusher Corridor (plans/campaign/stages/stage_055.md). The
@@ -51,6 +51,7 @@ export const STAGE_055: LevelDef = {
   subtitle: 'Jam the clock with what you can’t lose.',
   bgKey: 'bg-shattered-hourglass-vault',
   bgAssetUrl: 'assets/backgrounds/shattered-hourglass-vault.jpg',
+  hourglassCrackStage: 4,
   width: 2880,
   maxClones: 2,
   parAttempts: 4,
@@ -64,6 +65,7 @@ export const STAGE_055: LevelDef = {
   platforms: [
     block('ceiling', 25, 0, 2830, 40),
     block('floor', 25, 420, 2830),
+    ledge('sb-shelf', 110, 330, 80),
     block('lintel-d1', 760, 40, 20, 260),
     {
       id: 'd1',
@@ -109,7 +111,11 @@ export const STAGE_055: LevelDef = {
     { id: 'sp2', x: 1200, y: 420, width: 160, orientation: 'up' },
     { id: 'sp3', x: 1720, y: 420, width: 160, orientation: 'up' },
   ],
-  crates: [{ id: 'ic', x: 2390, y: 380, size: 40, material: 'iron' }],
+  crates: [
+    { id: 'strongbox', x: 120, y: 298, size: 32 },
+    { id: 'ic', x: 2390, y: 380, size: 40, material: 'iron' },
+  ],
+  goldFragment: { region: 3, x: 340, y: 396, insideCrateId: 'strongbox' },
   sentinels: [],
   key: null,
   crushers: [

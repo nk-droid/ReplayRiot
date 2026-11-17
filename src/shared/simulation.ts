@@ -132,6 +132,7 @@ import {
 import {
   enemyLoad,
   leashChainedSentinel,
+  sentinelOffLane,
   stepChainedSentinel,
   stepEnemyTraps,
   type SentinelChainState,
@@ -687,6 +688,8 @@ export type SimulationState = {
   goldFragmentCrushed?: boolean;
   /** In-chamber Spirit Ink caches collected during this run. */
   collectedInkCaches?: string[];
+  /** Stage 6 slot shrine touched during this run. */
+  slotShrineTouched?: boolean;
   exitUnlocked: boolean;
   events: string[];
 };
@@ -864,6 +867,16 @@ export const createInitialSimulation = (
   const targetsLit: Record<string, number> = {};
   for (const t of level.targets ?? []) targetsLit[t.id] = 0;
 
+  const preHungCrates = new Set(
+    (level.pulleys ?? [])
+      .filter(
+        (p) =>
+          p.preTied &&
+          p.load.kind === 'crate' &&
+          (level.posts ?? []).some((q) => q.id === p.preTied)
+      )
+      .map((p) => (p.load.kind === 'crate' ? p.load.id : ''))
+  );
   const crates: CrateState[] = level.crates.map((c) => ({
     id: c.id,
     x: c.x,
@@ -871,7 +884,9 @@ export const createInitialSimulation = (
     vy: 0,
     size: c.size,
     // A bolted crate never moves: like a hung one, it's Fixed and unshovable.
-    ...(c.hangFrom || c.rope || c.fixed ? { hung: true } : {}),
+    ...(c.hangFrom || c.rope || c.fixed || preHungCrates.has(c.id)
+      ? { hung: true }
+      : {}),
     ...(c.material && c.material !== 'wood' ? { heavy: true } : {}),
   }));
   // Clock-bomb barrels are Light crates too (`fire.ts`).
@@ -1036,6 +1051,7 @@ export const createInitialSimulation = (
     goldFragmentCollected: false,
     goldFragmentCrushed: false,
     collectedInkCaches: [],
+    slotShrineTouched: false,
     exitUnlocked: false,
     events: [],
   };
@@ -3810,17 +3826,38 @@ export const stepSimulation = (
     }
   }
 
+  // Check Slot Shrine narrative trigger (e.g. stage 6 second-slot shrine).
+  if (level.slotShrine && !state.slotShrineTouched && state.player.alive) {
+    const s = level.slotShrine;
+    if (
+      state.player.x + ACTOR_WIDTH > s.x &&
+      state.player.x < s.x + s.width &&
+      state.player.y + ACTOR_HEIGHT > s.y &&
+      state.player.y < s.y + s.height
+    ) {
+      state.slotShrineTouched = true;
+      state.events.push('slot-shrine-touched');
+    }
+  }
+
   // Check if Exit Door is unlocked (the Last Echo's chamber has no door:
   // its phases end when their seals break).
   const switchesReady = level.exit.requiredSwitchIds.every((id) =>
     Boolean(state.activeSwitches[id])
   );
   const keyReady = !level.exit.requiresKey || state.keyCollected;
+  const sentinelsReady = (level.exit.requiredSentinelGoneIds ?? []).every(
+    (id) => {
+      const sen = state.sentinels.find((s) => s.id === id);
+      return !sen || sentinelOffLane(sen);
+    }
+  );
   const wasUnlocked = state.exitUnlocked;
   state.exitUnlocked =
     !level.lastEcho &&
     switchesReady &&
     keyReady &&
+    sentinelsReady &&
     (!state.copycat || copycatExitOpen(state.copycat)) &&
     (!state.lagwarden || lagwardenExitOpen(state.lagwarden)) &&
     (!state.wraith || wraithExitOpen(state.wraith)) &&
@@ -4149,6 +4186,7 @@ export const ghostDoesUsefulWork = (
   // Spectator mode: the live player stays inert at spawn so only the ghost acts.
   sim.player.alive = false;
   let sacrificed = false;
+  let relayJobDone = false;
   // Let the recording finish (a boss may pause it), then settle briefly.
   const settleClock = ghost.inputs.length + 90;
   for (
@@ -4159,6 +4197,17 @@ export const ghostDoesUsefulWork = (
     i += 1
   ) {
     stepSimulation(sim, INPUT_NONE);
+    if (
+      level.relayJob &&
+      sim.tick <= level.relayJob.beforeTick &&
+      sim.events.some(
+        (ev) =>
+          ev === level.relayJob!.event ||
+          ev.replace(/^([^:]+):\d+:/, '$1:') === level.relayJob!.event
+      )
+    ) {
+      relayJobDone = true;
+    }
     if (
       sim.events.some(
         (ev) =>
@@ -4173,6 +4222,7 @@ export const ghostDoesUsefulWork = (
     }
   }
   if (sim.status !== 'running') return false;
+  if (level.relayJob) return relayJobDone;
   const holdsSwitch = Object.values(sim.activeSwitches).some(Boolean);
   const baitsSentinel = sim.sentinels.some((s) => s.distractedByGhost);
   return holdsSwitch || baitsSentinel || sim.keyCollected || sacrificed;

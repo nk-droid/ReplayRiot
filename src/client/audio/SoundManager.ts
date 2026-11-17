@@ -306,6 +306,20 @@ export class SoundManager {
     });
   }
 
+  /** A bright golden chord when collecting a hidden Gold Fragment. */
+  public playGoldFragmentPickup(): void {
+    this.playTone(880, 1174.66, 0.1, 'sine', 0.12, 0);
+    this.playTone(1174.66, 1567.98, 0.14, 'triangle', 0.12, 0.06);
+    this.playTone(1567.98, 2093, 0.24, 'sine', 0.1, 0.12);
+  }
+
+  /** A warm three-voice harmonic triad when the Lightning Organ chord locks in. */
+  public playOrganChord(): void {
+    this.playTone(261.63, 261.63, 0.45, 'triangle', 0.11, 0);
+    this.playTone(329.63, 329.63, 0.45, 'triangle', 0.1, 0.03);
+    this.playTone(392.0, 392.0, 0.55, 'sine', 0.1, 0.06);
+  }
+
   public playUiClick(): void {
     this.playTone(640, 820, 0.06, 'sine', 0.08, 0);
   }

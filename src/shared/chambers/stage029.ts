@@ -109,6 +109,10 @@ export const STAGE_029: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/moonlit-rooftops.jpg',
   width: 5760,
   maxClones: 2,
+  // The doc asks 4 Region 2 fragments, but only stages 21 and 22 hold one
+  // before this vault so far (17–20 and 24–28 don't have theirs yet). Raise
+  // it back to 4 once they do.
+  vaultUnlock: { region: 2, goldFragments: 2 },
   parAttempts: 8,
   parTimeMs: 70000,
   parMoves: 90,
@@ -194,8 +198,8 @@ export const STAGE_029: LevelDef = {
     slab('ridge-c-e', 4800, 260, 200),
     block('spire-floor', 3960, 420, 1760),
     door('door-c', 5160, 100, 320, 't-c'),
-    block('exit-ledge', 5440, 300, 280),
-    block('spire-wall', 5720, 0, 40),
+    block('exit-ledge', 5440, 300, 304),
+    block('spire-wall', 5744, 0, 16),
   ],
   switches: [
     {
@@ -266,7 +270,18 @@ export const STAGE_029: LevelDef = {
     { id: 'g-a', x: 1985, y: 180, dir: -1 },
     { id: 'g-b1', x: 2225, y: 395, dir: 1 },
   ],
-  panels: [{ id: 'p-a', x: 576, y: 300, width: 24, height: 120 }],
+  panels: [
+    { id: 'p-a', x: 576, y: 300, width: 24, height: 120 },
+    // K3's flashing stops above G-hA's muzzle (1115, 275): any lower and it
+    // swallows the gargoyle's arrow and disarms wire W-hA.
+    { id: 'p-k3', x: 1096, y: 230, width: 24, height: 30 },
+    { id: 'p-c', x: 5720, y: 80, width: 24, height: 220 },
+  ],
+  inkCaches: [
+    { id: 'ink-a', x: 1160, y: 196, amount: 25 },
+    { id: 'ink-b', x: 2515, y: 396, amount: 25 },
+    { id: 'ink-c', x: 5705, y: 110, amount: 25 },
+  ],
   drawbridges: [
     {
       id: 'db-a',

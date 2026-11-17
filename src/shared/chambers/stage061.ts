@@ -213,6 +213,7 @@ export const STAGE_061: LevelDef = {
   ],
   sentinels: [],
   key: { id: 'sn-key', x: 1800, y: 396 },
+  goldFragment: { x: 760, y: 396 },
   exit: {
     x: 1860,
     y: 260,

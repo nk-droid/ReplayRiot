@@ -116,6 +116,7 @@ export class ChainRenderer {
   private weights = new Map<string, Phaser.GameObjects.Image>();
   private pulleys: Phaser.GameObjects.Image[] = [];
   private ironCrates = new Map<string, Phaser.GameObjects.Image>();
+  private bellWeights = new Set<string>();
   private cannons = new Map<
     string,
     { img: Phaser.GameObjects.Image; firedAt: number }
@@ -223,6 +224,10 @@ export class ChainRenderer {
         .setScale(scaleFor('iron-crate', c.size + 4))
         .setDepth(14.5);
       if (c.material === 'stone') img.setTint(0xb9b4cc);
+      if (c.skin === 'bell-weight') {
+        img.setTint(0xe3b85a);
+        this.bellWeights.add(c.id);
+      }
       this.ironCrates.set(c.id, img);
     }
   }
@@ -327,10 +332,11 @@ export class ChainRenderer {
     this.drawCannons(sim);
     this.drawBelts(sim);
     this.drawCrushers(sim, g);
-    this.drawIronCrates(sim);
+    this.drawIronCrates(sim, f);
     this.drawReach(sim, f);
     this.drawCollars(sim, f);
     this.drawChains(sim, f);
+    this.drawSwingGuide(sim, f);
     this.drawBursts(dtSec);
     this.drawSparks(f, dtSec);
     this.iron.update(sim, dtSec, view);
@@ -590,11 +596,73 @@ export class ChainRenderer {
     });
   }
 
-  private drawIronCrates(sim: SimulationState): void {
+  private drawIronCrates(
+    sim: SimulationState,
+    f: Phaser.GameObjects.Graphics
+  ): void {
     for (const [id, img] of this.ironCrates) {
       const c = sim.crates.find((x) => x.id === id);
-      if (c) img.setPosition(c.x + c.size / 2, c.y + c.size / 2);
+      if (!c) continue;
+      const cx = c.x + c.size / 2;
+      const cy = c.y + c.size / 2;
+      img.setPosition(cx, cy);
+      if (this.bellWeights.has(id)) {
+        // Cast bronze bell dome & bottom clapper bead overlay.
+        f.lineStyle(2, BRASS, 0.95);
+        f.strokeCircle(cx, c.y + 5, 4);
+        f.lineStyle(1.5, 0xfff1c4, 0.7);
+        f.beginPath();
+        f.arc(cx, c.y + c.size - 8, c.size * 0.28, Math.PI, 0, false);
+        f.strokePath();
+        f.fillStyle(AMBER, 1);
+        f.fillCircle(cx, c.y + c.size - 5, 3);
+      }
     }
+  }
+
+  /** Swing pump prompt & cap flash when the live player is swinging on a chain. */
+  private drawSwingGuide(
+    sim: SimulationState,
+    f: Phaser.GameObjects.Graphics
+  ): void {
+    const owner = sim.chain?.owners?.[0];
+    const sw = owner?.swing;
+    if (!owner || !sw || sw.still || !sim.player.alive) return;
+    const ch = sim.chain?.chains.find(
+      (c) => c.id === owner.chainId && c.phase === 'attached'
+    );
+    const ends = ch ? chainEnds(sim, ch) : null;
+    if (!ends) return;
+    const { holder, target } = ends;
+    const px = holder.x;
+    const py = holder.y;
+    const dir = sw.omega >= 0 ? 1 : -1;
+    const nearRelease = Math.abs(sw.sin) >= 0.45 && sw.sin * dir > 0;
+    const pulse = 0.55 + 0.45 * Math.sin(this.clock * 16);
+    if (nearRelease) {
+      f.lineStyle(3, AMBER, pulse);
+      f.strokeCircle(px, py, 20);
+      f.fillStyle(AMBER, 0.25 * pulse);
+      f.fillCircle(px, py, 16);
+    } else {
+      f.lineStyle(2, CYAN, 0.75);
+      const ax = px + dir * 22;
+      const ay = py - 8;
+      f.lineBetween(px + dir * 10, ay, ax, ay);
+      f.fillStyle(CYAN, 0.9);
+      f.fillTriangle(
+        ax + dir * 6,
+        ay,
+        ax - dir * 1,
+        ay - 4,
+        ax - dir * 1,
+        ay + 4
+      );
+    }
+    f.lineStyle(1.5, nearRelease ? AMBER : CYAN, 0.28);
+    f.beginPath();
+    f.arc(target.x, target.y, ch?.length ?? 80, Math.PI * 0.28, Math.PI * 0.72);
+    f.strokePath();
   }
 
   /** Hookables within reach of the live runner pulse a cyan glint. */

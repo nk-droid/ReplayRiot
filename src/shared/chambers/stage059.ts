@@ -54,6 +54,7 @@ export const STAGE_059: LevelDef = {
   parTimeMs: 19000,
   parMoves: 26,
   echoVault: true,
+  rewardUpgradeId: 'echo-vault',
   teaches: ['echo-vault', 'corruption', 'rift-field', 'strain-stall'],
   quiver: { stun: 4, resonance: 0 },
   chain: { tier: 1, ratchet: true },
@@ -73,6 +74,7 @@ export const STAGE_059: LevelDef = {
     },
     block('cb-hall', 1000, 460, 560),
     block('cb-gallery', 1560, 300, 360),
+    ledge('cb-secret', 1420, 140, 60),
     // The vault shelf (one-way: you rise through it) and the low ceilings.
     ledge('cb-vault-shelf', 25, 200, 85),
     {
@@ -130,6 +132,7 @@ export const STAGE_059: LevelDef = {
   crates: [],
   sentinels: [],
   key: null,
+  goldFragment: { x: 1450, y: 116 },
   exit: {
     x: 1840,
     y: 300,
