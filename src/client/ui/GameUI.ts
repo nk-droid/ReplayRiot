@@ -84,6 +84,11 @@ import {
   bishopSealsIntact,
 } from '../../shared/graveboundBishop';
 import {
+  thiefBar,
+  thiefSealCount,
+  thiefSealsIntact,
+} from '../../shared/echoThief';
+import {
   matronBar,
   matronSealCount,
   matronSealsIntact,
@@ -891,6 +896,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Chain bridges',
     body: 'A span of chain between two brass rings: walk it, it sags. A lowered one swings level only while its pan is held. Cut its anchor chain (a press slamming on it) or tap CHAIN at its anchor ring and it drops for good.',
   },
+  hijack: {
+    title: 'Hijack',
+    body: 'The Echo Thief steals your newest echo he can see (slot 2 first) and walks it on a violet thread: its recording pauses. Stagger him and every thread snaps; his puppets stall where they stand. Out of his sight, an echo is safe.',
+  },
   'gear-hound': {
     title: 'Gear hounds',
     body: 'A hound sees along its red wedge. It growls for half a second, then charges: wood smashes, iron and stone daze it for 1.5 s. It leaps at anyone above and ahead of it, so stay behind its back. Tied to a post, it gnaws free only while it strains. It ignores corrupted echoes.',
@@ -1452,8 +1461,10 @@ export class GameUI {
                       ? gaolerSealCount(lvl) + magnetPriorSealCount(lvl)
                       : lvl.leech || lvl.hollowTwin
                         ? leechSealCount(lvl) + twinSealCount(lvl)
-                        : lvl.bishop || lvl.matron
-                          ? bishopSealCount(lvl) + matronSealCount(lvl)
+                        : lvl.bishop || lvl.echoThief || lvl.matron
+                          ? bishopSealCount(lvl) +
+                            thiefSealCount(lvl) +
+                            matronSealCount(lvl)
                           : lvl.exit.requiredSwitchIds.length +
                             (lvl.exit.requiresKey ? 1 : 0);
       const portrait = bossPreviewDataUrls[boss.id];
@@ -1589,6 +1600,10 @@ export class GameUI {
       this.updateBishopBar(sim);
       return;
     }
+    if (sim.thief) {
+      this.updateThiefBar(sim);
+      return;
+    }
     if (sim.matron) {
       this.updateMatronBar(sim);
       return;
@@ -1651,6 +1666,21 @@ export class GameUI {
   private updateStoneheartBar(sim: SimulationState): void {
     const bar = stoneheartBar(sim);
     const intact = stoneheartSealsIntact(sim);
+    const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
+    if (key === this.bossBarState) return;
+    this.bossBarState = key;
+    this.bossBarEl.className = `rr-boss-bar state-${bar.state}`;
+    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
+    if (statusEl) statusEl.textContent = bar.status;
+    this.bossBarEl
+      .querySelectorAll('.rr-boss-bar-seals i')
+      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
+  }
+
+  /** Stage 80: 9 seals over three phases, and what the Echo Thief is doing. */
+  private updateThiefBar(sim: SimulationState): void {
+    const bar = thiefBar(sim);
+    const intact = thiefSealsIntact(sim);
     const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
     if (key === this.bossBarState) return;
     this.bossBarState = key;
@@ -3971,6 +4001,8 @@ export class GameUI {
       loop: '#ffbe0b',
       mirror: '#7fe7ff',
       feral: '#ff3d5a',
+      // Stage 80: the Echo Thief's puppet.
+      hijack: '#8a4dff',
     };
     const rim = rims[strain];
     slot.style.boxShadow = rim ? `0 0 0 2px ${rim}` : '';

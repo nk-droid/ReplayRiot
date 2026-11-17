@@ -114,6 +114,16 @@ import {
   stepMatron,
   type MatronState,
 } from './mirrorMatron';
+import {
+  PUPPET_SPEED,
+  createThiefState,
+  stepThief,
+  thiefExitOpen,
+  thiefPhaseLevel,
+  thiefPuppetInput,
+  type HijackScript,
+  type ThiefState,
+} from './echoThief';
 import { extraQuiverArrows, hasAegisShield } from './satchel';
 import {
   MITE_HEIGHT,
@@ -388,7 +398,8 @@ export type FailCause =
   | 'twin'
   | 'blast'
   | 'censer'
-  | 'matron';
+  | 'matron'
+  | 'thief';
 
 /**
  * Corruption (`plans/mechanics/corrupted_clones.md`). Stall freezes a clone
@@ -470,6 +481,8 @@ export type ActorState = {
   stunTicks: number;
   /** Consecutive ticks inside a lit clarity lamp cone. */
   lampTicks: number;
+  /** Stage 80: hijacked by the Echo Thief, walking this script (`echoThief.ts`). */
+  hijack?: HijackScript;
   /** Ticks left thrown by a shove (inputs ignored) and the throw's speed. */
   knockTicks: number;
   knockVx: number;
@@ -648,6 +661,8 @@ export type SimulationState = {
   hollowTwin?: HollowTwinState | null;
   /** Stage 73: the Mirror Matron, her gaze, shards, Waltz and pools (`mirrorMatron.ts`). */
   matron?: MatronState | null;
+  /** Stage 80: the Echo Thief, his thefts, puppets, sack and seals (`echoThief.ts`). */
+  thief?: ThiefState | null;
   /** Boss shackle points the chain can hook this tick (`chain.ts`). */
   shackles?: ShacklePoint[];
   /** Drifting rift wakes, by id. */
@@ -822,6 +837,8 @@ export const createInitialSimulation = (
   level = twinPhaseLevel(level, segment);
   // Stage 73: and the Mirror Matron's.
   level = matronPhaseLevel(level, segment);
+  // Stage 80: and the Echo Thief's.
+  level = thiefPhaseLevel(level, segment);
   const spawn = segmentSpawn(level, segment);
   const player = makeActor(
     {
@@ -1048,6 +1065,7 @@ export const createInitialSimulation = (
     bishop: createBishopState(level, segment, ghostRuns.length),
     hollowTwin: createHollowTwinState(level, segment),
     matron: createMatronState(level, segment, ghostRuns.length),
+    thief: createThiefState(level, segment),
     rifts: createRiftStates(level),
     corruption: createCorruptionState(level, ghostRuns.length),
     snag: createSnagState(level, ghostRuns, (prior, run) =>
@@ -1630,6 +1648,8 @@ const ghostInputFor = (
       ? (run.inputs[k] ?? INPUT_NONE)
       : INPUT_NONE;
   const clock = state.ghostClocks[idx] ?? state.ghostClock;
+  // Stage 80: a hijacked echo walks the Echo Thief's script.
+  if (ghost.hijack) return thiefPuppetInput(state, idx);
   if (ghost.strain === 'mirror') return mirrorInput(at(clock));
   if (ghost.strain === 'loop') {
     const start = Math.max(0, ghost.strainClock - LOOP_WINDOW_TICKS);
@@ -1719,7 +1739,9 @@ const fractureClone = (
  */
 const purifyClone = (state: SimulationState, idx: number): void => {
   const ghost = state.ghosts[idx];
-  if (!ghost?.alive || ghost.strain === 'none') return;
+  if (!ghost?.alive || (ghost.strain === 'none' && !ghost.hijack)) return;
+  // Stage 80: a freed puppet's thread snaps; it resumes from where it stands.
+  delete ghost.hijack;
   if (ghost.strain === 'stall') ghost.vy = ghost.savedVy;
   if (ghost.strain === 'mirror') turnMirrored(ghost);
   ghost.strain = 'none';
@@ -2263,7 +2285,14 @@ const stepShots = (
       }
       for (let i = 0; i < state.ghosts.length; i += 1) {
         const g = state.ghosts[i]!;
-        if (i === shot.owner || !g.alive || g.strain === 'none') continue;
+        // Stage 80: a hijacked echo takes arrows like a corrupted one.
+        if (
+          i === shot.owner ||
+          !g.alive ||
+          (g.strain === 'none' && !g.hijack)
+        ) {
+          continue;
+        }
         if (
           x > g.x &&
           x < g.x + ACTOR_WIDTH &&
@@ -3079,7 +3108,11 @@ export const stepSimulation = (
           hastedSpeed(
             level,
             ghost,
-            ghost.strain === 'feral' ? FERAL_SPEED : MOVE_SPEED,
+            ghost.strain === 'feral'
+              ? FERAL_SPEED
+              : ghost.hijack
+                ? PUPPET_SPEED
+                : MOVE_SPEED,
             ACTOR_WIDTH,
             ACTOR_HEIGHT
           ),
@@ -3087,7 +3120,11 @@ export const stepSimulation = (
         );
       }
       if (ghost.strain !== 'feral') stepBow(state, ghost, ghostInput);
-      if (ghost.strain === 'none' || ghost.strain === 'mirror') {
+      // A puppet's recording pauses while it is hijacked (stage 80).
+      if (
+        (ghost.strain === 'none' && !ghost.hijack) ||
+        ghost.strain === 'mirror'
+      ) {
         state.ghostClocks[i] = (state.ghostClocks[i] ?? 0) + 1;
       } else {
         ghost.strainTicks += 1;
@@ -3836,6 +3873,21 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 80: the Echo Thief steals, claws, Snatches, Bags and drops his sack.
+  if (state.thief) {
+    stepThief(state, {
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+      fracture: (idx, strain) => fractureClone(state, idx, strain),
+    });
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // A cut key or gold fragment drops to the floor (`vault.ts`).
   if (state.keyFall) stepKeyFall(state, solidPlatforms, levelHeight(level));
   if (state.goldFragmentFall) {
@@ -3965,6 +4017,7 @@ export const stepSimulation = (
     (!state.bishop || bishopExitOpen(state.bishop)) &&
     (!state.hollowTwin || twinExitOpen(state.hollowTwin)) &&
     (!state.matron || matronExitOpen(state.matron)) &&
+    (!state.thief || thiefExitOpen(state.thief)) &&
     exitLive(state);
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');

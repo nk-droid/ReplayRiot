@@ -29,6 +29,7 @@ import { leechWaitDone, type LeechWait } from './hourglassLeech';
 import { bishopWaitDone, type BishopWait } from './graveboundBishop';
 import { matronWaitDone, type MatronWait } from './mirrorMatron';
 import { twinWaitDone, type TwinWait } from './hollowTwin';
+import { thiefWaitDone, type ThiefWait } from './echoThief';
 import { cloneStrainIs } from './corruption';
 import {
   ACTOR_WIDTH,
@@ -140,6 +141,12 @@ export type WaypointAction =
    * flinching, kneeling, pinned, rising) or carries a scorch.
    */
   | ({ kind: 'waitForTwin'; maxTicks?: number } & TwinWait)
+  /**
+   * Idle until the Echo Thief is in a state: prowling, gloating, his ring
+   * hookable, Sack-bound, his face exposed, the sack dropped (its mouth
+   * open) or back in his hand, a Bag or Snatch wind-up.
+   */
+  | ({ kind: 'waitForThief'; maxTicks?: number } & ThiefWait)
   /** Idle until a clock-bomb is lit, or has blown. */
   | {
       kind: 'waitForBomb';
@@ -377,6 +384,17 @@ const executeWaypointActions = (
       const ok = idleUntil(
         sim,
         () => twinWaitDone(sim, action),
+        action.maxTicks ?? 900,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'waitForThief') {
+      const ok = idleUntil(
+        sim,
+        () => thiefWaitDone(sim, action),
         action.maxTicks ?? 900,
         stopOnEscape
       );

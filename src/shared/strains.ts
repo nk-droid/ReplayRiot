@@ -146,7 +146,8 @@ export const stepSnags = (
   const snag = state.snag;
   if (!snag) return;
   state.ghosts.forEach((g, i) => {
-    if (!g.alive || g.strain !== 'none') {
+    // A hijacked echo (stage 80) is corrupted: no snag count.
+    if (!g.alive || g.strain !== 'none' || g.hijack) {
       snag.ticks[i] = 0;
       snag.drift[i] = 0;
       return;

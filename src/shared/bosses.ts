@@ -28,7 +28,47 @@ export type BossPower =
   /** Stage 62: the Hollow Twin (`hollowTwin.ts`). */
   | RiftWalkerPower
   /** Stage 73: the Mirror Matron (`mirrorMatron.ts`). */
-  | MirrorPower;
+  | MirrorPower
+  /** Stage 80: the Echo Thief (`echoThief.ts`). */
+  | HijackPower;
+
+/**
+ * Stage 80: a grinning pickpocket who steals your newest echo and walks it
+ * as his puppet (the hijack strain); stagger him and every puppet stalls
+ * where it stands, and his dropped sack can be robbed (`echoThief.ts`).
+ */
+export type HijackPower = {
+  kind: 'hijack';
+  /** His body (presentation, and the band stone or a stall blocks). */
+  bodyW: number;
+  bodyH: number;
+  /** Walls stop his feet this far from his centre. */
+  feetHalf: number;
+  walkPxPerTick: number;
+  /** A theft's thread snakes to its echo this long first. */
+  theftTelegraph: number;
+  /** His eye (thefts, sight) this far above his feet. */
+  eyeUp: number;
+  /** Puppets: Carry at his heel, Shield in front of him. */
+  carryBehind: number;
+  shieldAhead: number;
+  /** A clean body this close in front: wind-up, swipe, recover. */
+  claw: { reach: number; windup: number; recover: number };
+  /** The face (weak point): ahead of his centre, up from the floor. */
+  face: { ahead: number; up: number; radius: number };
+  /** The drawstring ring: ahead of his centre, up from the floor. */
+  ring: { ahead: number; up: number };
+  /** The sack (offered or dropped) and its mouth. */
+  sack: { halfW: number; h: number; mouthUp: number; mouthRadius: number };
+  /** A tied ring holds him this long; red for the last `strainShowTicks`. */
+  tetherTicks: number;
+  strainShowTicks: number;
+  staggerTicks: number;
+  /** The sack lies on the floor this long after a stagger. */
+  sackDropTicks: number;
+  /** The white rim after a stagger: arrows snap off the face. */
+  staggerCooldownTicks: number;
+};
 
 /**
  * Stage 73: a two-faced dowager who gives every body a lethal glass
@@ -741,6 +781,44 @@ export const HOLLOW_TWIN: BossDef & { power: RiftWalkerPower } = {
     crack: { up: 100, radius: 20 },
   },
   sheetUrl: 'assets/bosses/hollow-twin.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
+};
+
+/**
+ * The Echo Thief (stage 80): a gaunt grinning pickpocket in a tattered
+ * hood with a sack of stolen wisps. Standard 16-frame sheet, facing right,
+ * cleaned of its baked labels and checkerboard (`echo-thief-clean.jpg`,
+ * from `echo-thief-2k.jpg`). Its 512 px cells hold a ≈ 460 px figure, so
+ * he stands 190 world px tall (≈ 0.41×); the supplementary sheet in
+ * art-source is another character and isn't used (effects are code-drawn).
+ */
+export const ECHO_THIEF: BossDef & { power: HijackPower } = {
+  id: 'echo-thief',
+  name: 'The Echo Thief',
+  epithet: 'Keeper of Lost Things',
+  powerText:
+    'He steals your newest echo and walks it as his puppet. Stagger him and every puppet stalls where it stands; rob the sack he drops.',
+  power: {
+    kind: 'hijack',
+    bodyW: 90,
+    bodyH: 190,
+    feetHalf: 16,
+    walkPxPerTick: 2,
+    theftTelegraph: 60,
+    eyeUp: 160,
+    carryBehind: 50,
+    shieldAhead: 40,
+    claw: { reach: 90, windup: 36, recover: 30 },
+    face: { ahead: 10, up: 160, radius: 22 },
+    ring: { ahead: 60, up: 24 },
+    sack: { halfW: 20, h: 40, mouthUp: 22, mouthRadius: 20 },
+    tetherTicks: 120,
+    strainShowTicks: 50,
+    staggerTicks: 120,
+    sackDropTicks: 150,
+    staggerCooldownTicks: 180,
+  },
+  sheetUrl: 'assets/bosses/echo-thief-clean.jpg',
   sheetGrid: { cols: 4, rows: 4 },
 };
 

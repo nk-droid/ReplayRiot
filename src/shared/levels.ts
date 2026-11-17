@@ -10,6 +10,7 @@ import type { LeechPhaseDef } from './hourglassLeech';
 import type { TwinPhaseDef } from './hollowTwin';
 import type { BishopPhaseDef } from './graveboundBishop';
 import type { MatronPhaseDef } from './mirrorMatron';
+import type { ThiefPhaseDef } from './echoThief';
 import type { GroundRodDef } from './magnetism';
 import type { MagnetPhaseDef } from './magnetPrior';
 import type { ConveyorDef, CrusherDef } from './machines';
@@ -667,6 +668,8 @@ export type LevelDef = {
   bishop?: BishopPhaseDef[];
   /** Stage 73: the Mirror Matron's phases, one per segment (`mirrorMatron.ts`). */
   matron?: MatronPhaseDef[];
+  /** Stage 80: the Echo Thief's phases, one per segment (`echoThief.ts`). */
+  echoThief?: ThiefPhaseDef[];
   /** Stage 51: the Magnet Prior's phases, one per segment (`magnetPrior.ts`). */
   magnetPrior?: MagnetPhaseDef[];
   /** Copper grounding rods (`magnetism.ts`). */
@@ -806,7 +809,8 @@ export type MechanicId =
   | 'looking-pool'
   | 'resonance-arrow'
   | 'chain-bridge'
-  | 'gear-hound';
+  | 'gear-hound'
+  | 'hijack';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;
