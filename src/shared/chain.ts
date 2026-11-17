@@ -14,6 +14,7 @@ import {
   miteOnSwitch,
 } from './mites';
 import type { ActorState, SimulationState } from './simulation';
+import { nodeBodyRadius, nodeHookPoint, shockEnemies } from './belfry';
 import {
   ESCAPE_TICKS,
   SENTINEL_STOP_LENGTH,
@@ -208,6 +209,13 @@ export type ArcNodeDef = {
   y: number;
   /** Live only while this circuit is on. */
   switchId?: string;
+  /** Its body kills within this of (x, y) (default 16; `belfry.ts`). */
+  r?: number;
+  /**
+   * Where a hook bites it: a brass lug on an insulated stub or drop-cable,
+   * safe to touch (default: the body itself). `null`: not hookable.
+   */
+  lug?: Point | null;
 };
 
 /**
@@ -613,7 +621,7 @@ export const chainTargetPoint = (
     }
     case 'node': {
       const n = (level.arcNodes ?? []).find((x) => x.id === t.id);
-      return n ? { x: n.x, y: n.y } : null;
+      return n ? nodeHookPoint(n) : null;
     }
     case 'crate': {
       const c = state.crates.find((x) => x.id === t.id);
@@ -1396,7 +1404,10 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
     for (const r of level.rings ?? []) point('ring', r.id, r);
     for (const p of level.posts ?? []) point('post', p.id, postKnot(p));
     for (const s of level.sockets ?? []) point('socket', s.id, s);
-    for (const n of level.arcNodes ?? []) point('node', n.id, n);
+    for (const n of level.arcNodes ?? []) {
+      const lug = nodeHookPoint(n);
+      if (lug) point('node', n.id, lug);
+    }
     for (const lv of level.levers ?? []) {
       point('lever', lv.id, { x: lv.x, y: lv.y - LEVER_BALL_HEIGHT });
     }
@@ -2173,6 +2184,13 @@ const stepElectricity = (state: SimulationState): void => {
       }
     }
   }
+  // Bats and sentinels too; a shocked mite stays down while it touches.
+  shockEnemies(
+    state,
+    w.chains
+      .filter((c) => chainLive(state, c))
+      .flatMap((c) => chainSegments(state, c))
+  );
   for (const c of w.chains) if (c.charged > 0) c.charged -= 1;
 };
 
@@ -2183,7 +2201,7 @@ const stepArcNodes = (state: SimulationState, ctx: ChainContext): void => {
     const touches = (a: ActorState): boolean => {
       const cx = Math.max(a.x, Math.min(a.x + ACTOR_W, n.x));
       const cy = Math.max(a.y, Math.min(a.y + ACTOR_H, n.y));
-      return len(cx - n.x, cy - n.y) < ARC_NODE_RADIUS;
+      return len(cx - n.x, cy - n.y) < nodeBodyRadius(n);
     };
     for (const g of state.ghosts) {
       if (g.alive && touches(g)) {

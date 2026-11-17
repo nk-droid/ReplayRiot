@@ -124,6 +124,7 @@ import {
   stepFire,
   type FireState,
 } from './fire';
+import { stepPoweredMovers } from './belfry';
 import {
   createGlassStates,
   glassSolid,
@@ -521,6 +522,8 @@ export type SimulationState = {
   movers: Record<string, Point>;
   /** Switch-driven movers' progress, px along their paths (`switchMovers.ts`). */
   moverTravel?: Record<string, { travel: number; prevTravel: number }>;
+  /** Powered lifts' clocks: ticks each has run while powered (`belfry.ts`). */
+  moverClocks?: Record<string, number>;
   bats: BatState[];
   mites: MiteState[];
   /** The Gaol Chain and its machines (`chain.ts`); null without them. */
@@ -2497,6 +2500,8 @@ export const stepSimulation = (
   // Lifts and movers move first, carrying whoever stands on them.
   stepLifts(state);
   stepMovers(state);
+  // Powered lifts run only while their circuit is on (`belfry.ts`).
+  if (level.movers?.length) stepPoweredMovers(state);
   // Stage 23: the orrery's arm turns (unless braked).
   if (state.orrery) stepOrreryArm(state);
 

@@ -627,6 +627,22 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Hot chains',
     body: 'A chain in a flame for 1 s glows hot and burns any rope its line touches. Held, it’s too hot: you let go. Tied, it stays and burns.',
   },
+  'arc-node': {
+    title: 'Arc nodes',
+    body: 'A crackling brass node kills you and shatters echoes on touch. Its lug, the brass ring on its insulated cable, is safe: hook that.',
+  },
+  'chain-socket': {
+    title: 'Chain sockets',
+    body: 'Hook a live node’s lug, then tap at a socket to tie: the chain carries the current and the socket’s lift or door runs while it stays.',
+  },
+  conduction: {
+    title: 'Live chains',
+    body: 'A live chain glows cyan. It never hurts you or your echoes, but any enemy touching it is stunned for as long as it touches, and 2 s after.',
+  },
+  'chain-swing': {
+    title: 'Swinging',
+    body: 'Hook a ring from the edge and reel a moment to swing free. Tap ← or → with the swing to pump it higher; tap the chain on the forward rise to fly.',
+  },
   'crate-push': {
     title: 'Crates',
     body: 'Walk into a crate to push it. A crate weighs down a plate and makes a step you can stand on.',

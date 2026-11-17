@@ -317,7 +317,11 @@ export type MoverDef = {
   width: number;
   height: number;
   mode: 'orbit' | 'pingpong' | 'onSwitch';
-  /** `onSwitch`: the plate, lever or bullseye that drives it. */
+  /**
+   * `onSwitch`: the plate, lever or bullseye that drives it. `pingpong`: its
+   * power (a socket, any circuit): a powered lift runs its round only while
+   * this is on and stops where it is when it drops (`belfry.ts`).
+   */
   switchId?: string;
   center?: Point;
   radius?: number;
@@ -595,6 +599,10 @@ export type MechanicId =
   | 'breakable-wall'
   | 'brazier'
   | 'hot-chain'
+  | 'arc-node'
+  | 'chain-socket'
+  | 'conduction'
+  | 'chain-swing'
   | 'iron-crate'
   | 'combined-strength'
   | 'brace-plate'

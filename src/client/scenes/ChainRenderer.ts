@@ -9,6 +9,7 @@ import {
   postKnot,
   type ChainState,
 } from '../../shared/chain';
+import { nodeBodyRadius } from '../../shared/belfry';
 import {
   enemyEscapeTicks,
   sentinelCollar,
@@ -161,7 +162,11 @@ export class ChainRenderer {
       if (p.bracket) prop('bracket', p.x, p.y + 6, 20);
       else prop('post', p.x, p.y + 1, 13, 1);
     }
-    for (const n of level.arcNodes ?? []) prop('node', n.x, n.y + 10, 20);
+    for (const n of level.arcNodes ?? []) {
+      prop('node', n.x, n.y + 10, n.r ? Math.max(12, 2 * n.r - 4) : 20);
+      // Its lug: a brass ring on an insulated stub or drop-cable (safe).
+      if (n.lug) prop('ring', n.lug.x, n.lug.y + 2, 12);
+    }
     for (const s of level.sockets ?? []) prop('socket', s.x, s.y, 24);
     for (const c of level.cannons ?? []) {
       const img = prop('cannon', c.x - c.dir * 22, c.y, 48, 0.5, 13);
@@ -477,18 +482,27 @@ export class ChainRenderer {
   ): void {
     for (const n of this.level.arcNodes ?? []) {
       if (!inView(n.x)) continue;
+      // The insulated cable down to its lug (safe to touch).
+      if (n.lug) {
+        g.lineStyle(3, IRON_DARK, 1);
+        g.lineBetween(n.x, n.y, n.lug.x, n.lug.y);
+      }
       const live = !n.switchId || Boolean(sim.activeSwitches[n.switchId]);
       if (!live) continue;
+      const r = nodeBodyRadius(n);
       g.fillStyle(CYAN, 0.18 + 0.08 * Math.sin(this.clock * 12));
-      g.fillCircle(n.x, n.y, 16);
+      g.fillCircle(n.x, n.y, r);
+      // The lethal rim.
+      g.lineStyle(1.5, RED, 0.75);
+      g.strokeCircle(n.x, n.y, r);
       g.lineStyle(1.5, 0xdff9ff, 0.9);
       for (let k = 0; k < 3; k += 1) {
         const a = this.clock * 7 + k * 2.1;
         let px = n.x;
         let py = n.y;
         for (let s = 1; s <= 3; s += 1) {
-          const nx = n.x + Math.cos(a + s * 0.6) * 6 * s;
-          const ny = n.y + Math.sin(a * 1.3 + s) * 6 * s;
+          const nx = n.x + Math.cos(a + s * 0.6) * (r / 16) * 6 * s;
+          const ny = n.y + Math.sin(a * 1.3 + s) * (r / 16) * 6 * s;
           g.lineBetween(px, py, nx, ny);
           px = nx;
           py = ny;
