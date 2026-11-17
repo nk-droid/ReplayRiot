@@ -1,0 +1,438 @@
+import * as Phaser from 'phaser';
+import {
+  RIFT_EXPOSURE_TICKS,
+  riftFieldLive,
+  type RiftStrain,
+  type RiftZoneDef,
+} from '../../shared/corruption';
+import type { LampDef, LevelDef } from '../../shared/levels';
+import {
+  ACTOR_HEIGHT,
+  ACTOR_WIDTH,
+  LAMP_PURIFY_TICKS,
+  lampAimX,
+  lampLit,
+  type SimulationState,
+} from '../../shared/simulation';
+import { soundManager } from '../audio/SoundManager';
+
+type ViewRect = { x: number; y: number; width: number; height: number };
+
+type Mote = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  age: number;
+  life: number;
+  color: number;
+};
+
+type Flash = { x: number; y: number; age: number; color: number };
+
+/** Each strain's colour (`corrupted_clones.md` §4): shape first, colour second. */
+const STRAIN_COLOR: Record<RiftStrain, number> = {
+  stall: 0xb9b4cc,
+  loop: 0xffbe0b,
+  mirror: 0x7fe7ff,
+  feral: 0xff3d5a,
+};
+/** A stalled echo: desaturated stone-grey, a shade bluer than a statue. */
+const STALL_TINT = 0xa7a3bf;
+const LAMP_LIGHT = 0xfff1c9;
+const BRASS = 0xb8893a;
+const BRASS_DARK = 0x6e5124;
+const IRON = 0x2e2a44;
+
+/** Whether a chamber needs this renderer (Lv 150 draws its own lamp). */
+export const levelShowsCorruption = (level: LevelDef): boolean =>
+  Boolean(level.riftFields?.length) ||
+  Boolean(level.rifts?.length) ||
+  (!level.lastEcho && Boolean(level.lamps?.length));
+
+/**
+ * Corruption, drawn (`shared/corruption.ts`): grey static boiling in each
+ * rift field, its node crystal (behind a bone grille when it can't be
+ * covered, dark once smothered), the exposure ring filling around an echo
+ * in static, stalled echoes in cracked grey with a stopped clock on the
+ * chest, clarity lamps with their cones (faint when dark) and the white
+ * purify ring inside the exposure ring. While you're in static a dashed
+ * ring shows what an echo of your run would feel there (you're immune).
+ * Presentation only: the engine owns every rule.
+ */
+export class CorruptionRenderer {
+  private readonly back: Phaser.GameObjects.Graphics;
+  private readonly mid: Phaser.GameObjects.Graphics;
+  private readonly front: Phaser.GameObjects.Graphics;
+  private motes: Mote[] = [];
+  private flashes: Flash[] = [];
+  /** Ghost sprites this renderer tinted (cleared again when they wake). */
+  private tinted = new Set<number>();
+  private clock = 0;
+
+  constructor(
+    scene: Phaser.Scene,
+    private readonly level: LevelDef
+  ) {
+    this.back = scene.add.graphics().setDepth(9.6);
+    this.mid = scene.add.graphics().setDepth(12);
+    this.front = scene.add.graphics().setDepth(22);
+  }
+
+  /** Sounds and bursts for this tick's corruption events. */
+  public onEvent(ev: string, sim: SimulationState): void {
+    const [kind, a, b] = ev.split(':');
+    switch (kind) {
+      case 'clone-fractured': {
+        soundManager.playTimeStop();
+        const g = sim.ghosts[Number(a)];
+        const color =
+          b === 'loop' || b === 'mirror' || b === 'feral'
+            ? STRAIN_COLOR[b]
+            : STRAIN_COLOR.stall;
+        if (g) this.flash(g.x + ACTOR_WIDTH / 2, g.y + ACTOR_HEIGHT / 2, color);
+        break;
+      }
+      case 'clone-purified': {
+        if (this.level.lastEcho) break;
+        soundManager.playCloneRelease();
+        const g = sim.ghosts[Number(a)];
+        if (g) {
+          this.flash(g.x + ACTOR_WIDTH / 2, g.y + ACTOR_HEIGHT / 2, LAMP_LIGHT);
+        }
+        break;
+      }
+      case 'rift-node-smothered': {
+        soundManager.playCrumbleFall();
+        const def = (this.level.riftFields ?? []).find((f) => f.id === a);
+        if (def)
+          this.flash(def.nodeAt.x, def.nodeAt.y, STRAIN_COLOR[def.strain]);
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  public update(
+    sim: SimulationState,
+    dtSec: number,
+    view: ViewRect,
+    ghostSprites: Phaser.GameObjects.Image[]
+  ): void {
+    this.clock += dtSec;
+    this.back.clear();
+    this.mid.clear();
+    this.front.clear();
+    const inView = (x: number, w: number): boolean =>
+      x + w > view.x - 60 && x < view.x + view.width + 60;
+    for (const def of this.level.riftFields ?? []) {
+      if (inView(def.rect.x, def.rect.w)) this.drawField(sim, def);
+    }
+    if (!this.level.lastEcho) {
+      for (const lamp of this.level.lamps ?? []) {
+        if (inView(lamp.x - 120, 240)) this.drawLamp(sim, lamp);
+      }
+    }
+    this.drawEchoes(sim, ghostSprites);
+    this.drawRunnerPreview(sim);
+    this.drawMotes(dtSec);
+  }
+
+  public destroy(): void {
+    this.back.destroy();
+    this.mid.destroy();
+    this.front.destroy();
+  }
+
+  private flash(x: number, y: number, color: number): void {
+    this.flashes.push({ x, y, age: 0, color });
+    for (let i = 0; i < 10; i += 1) {
+      const a = (Math.PI * 2 * i) / 10;
+      this.motes.push({
+        x,
+        y,
+        vx: Math.cos(a) * 70,
+        vy: Math.sin(a) * 70 - 20,
+        age: 0,
+        life: 0.5,
+        color,
+      });
+    }
+  }
+
+  /** A box of grey static: scan-line crackle, a dashed rim, its node. */
+  private drawField(sim: SimulationState, def: RiftZoneDef): void {
+    const { x, y, w, h } = def.rect;
+    const color = STRAIN_COLOR[def.strain];
+    const live = riftFieldLive(sim, def);
+    const g = this.back;
+    g.fillStyle(color, live ? 0.13 : 0.035);
+    g.fillRect(x, y, w, h);
+    if (live) {
+      // Radio-noise crackle: short dashes that jump every few frames.
+      const frame = Math.floor(this.clock * 18);
+      const count = Math.max(6, Math.floor((w * h) / 2600));
+      for (let i = 0; i < count; i += 1) {
+        const seed = Math.sin(i * 12.9898 + frame * 78.233) * 43758.5453;
+        const fx = seed - Math.floor(seed);
+        const seed2 = Math.sin(i * 4.1414 + frame * 9.71) * 24634.6345;
+        const fy = seed2 - Math.floor(seed2);
+        const len = 8 + fx * 22;
+        const sx = x + fx * Math.max(1, w - len);
+        const sy = y + 2 + fy * (h - 4);
+        g.lineStyle(1.5, i % 3 === 0 ? 0xffffff : color, 0.35 + 0.3 * fy);
+        g.lineBetween(sx, sy, sx + len, sy);
+      }
+      if (Math.random() < Math.min(0.9, (w * h) / 40000)) {
+        this.motes.push({
+          x: x + Math.random() * w,
+          y: y + h - Math.random() * h * 0.4,
+          vx: (Math.random() - 0.5) * 16,
+          vy: -18 - Math.random() * 26,
+          age: 0,
+          life: 0.9,
+          color,
+        });
+      }
+    }
+    // A dashed rim, so the edge an echo's centre crosses is readable.
+    g.lineStyle(1.5, color, live ? 0.55 : 0.18);
+    const dash = 10;
+    for (let d = 0; d < w; d += dash * 2) {
+      g.lineBetween(x + d, y, x + Math.min(w, d + dash), y);
+      g.lineBetween(x + d, y + h, x + Math.min(w, d + dash), y + h);
+    }
+    for (let d = 0; d < h; d += dash * 2) {
+      g.lineBetween(x, y + d, x, y + Math.min(h, d + dash));
+      g.lineBetween(x + w, y + d, x + w, y + Math.min(h, d + dash));
+    }
+    this.drawNode(def, live);
+  }
+
+  /** The emitter crystal, its strain icon, and a grille if it can't be covered. */
+  private drawNode(def: RiftZoneDef, live: boolean): void {
+    const g = this.mid;
+    const { x, y } = def.nodeAt;
+    const color = STRAIN_COLOR[def.strain];
+    const pulse = 0.5 + 0.5 * Math.sin(this.clock * 5);
+    if (live) {
+      g.fillStyle(color, 0.18 + 0.12 * pulse);
+      g.fillCircle(x, y - 8, 15);
+    }
+    // The crystal: a violet-grey shard standing on its point.
+    g.fillStyle(live ? 0x8d7fb8 : 0x3a3450, 1);
+    g.fillTriangle(x, y - 22, x - 7, y - 8, x + 7, y - 8);
+    g.fillTriangle(x - 7, y - 8, x + 7, y - 8, x, y);
+    g.fillStyle(live ? 0xe6defa : 0x5a5370, live ? 0.8 : 0.6);
+    g.fillTriangle(x, y - 20, x - 3, y - 9, x + 2, y - 9);
+    if (def.nodeCoverable === false) {
+      // A bone grille in front of it.
+      g.lineStyle(2, 0xd9cfb8, 0.9);
+      g.strokeRect(x - 10, y - 26, 20, 26);
+      for (const bx of [-5, 0, 5]) g.lineBetween(x + bx, y - 26, x + bx, y);
+      g.lineBetween(x - 10, y - 13, x + 10, y - 13);
+    }
+    // Its strain icon floats above: a stopped clock for Stall.
+    this.drawStrainIcon(g, def.strain, x, y - 38, live ? 0.95 : 0.35);
+  }
+
+  private drawStrainIcon(
+    g: Phaser.GameObjects.Graphics,
+    strain: RiftStrain,
+    x: number,
+    y: number,
+    alpha: number
+  ): void {
+    const color = STRAIN_COLOR[strain];
+    g.fillStyle(0x161126, 0.75 * alpha);
+    g.fillCircle(x, y, 9);
+    g.lineStyle(1.8, color, alpha);
+    g.strokeCircle(x, y, 8);
+    if (strain === 'stall') {
+      // Hands stopped at ten to two, and a crack across the face.
+      g.lineBetween(x, y, x - 4, y - 3);
+      g.lineBetween(x, y, x + 3, y - 5);
+      g.lineStyle(1, 0xffffff, 0.7 * alpha);
+      g.lineBetween(x + 2, y + 2, x + 6, y + 5);
+    } else {
+      g.fillStyle(color, alpha);
+      g.fillCircle(x, y, 3);
+    }
+  }
+
+  /** A brass lantern, its cone (faint while dark), and the pool it lights. */
+  private drawLamp(sim: SimulationState, lamp: LampDef): void {
+    const lit = lampLit(sim, lamp);
+    const aimX = lampAimX(lamp, sim.tick);
+    const ux = aimX - lamp.x;
+    const uy = lamp.aimY - lamp.y;
+    const norm = Math.max(1, Math.sqrt(ux * ux + uy * uy));
+    const dx = ux / norm;
+    const dy = uy / norm;
+    const spread = lamp.halfWidthRatio;
+    const L = lamp.length;
+    const ax = lamp.x + (L * (dx - spread * dy)) / Math.sqrt(1 + spread ** 2);
+    const ay = lamp.y + (L * (dy + spread * dx)) / Math.sqrt(1 + spread ** 2);
+    const bx = lamp.x + (L * (dx + spread * dy)) / Math.sqrt(1 + spread ** 2);
+    const by = lamp.y + (L * (dy - spread * dx)) / Math.sqrt(1 + spread ** 2);
+    const g = this.back;
+    const flicker = 0.9 + 0.1 * Math.sin(this.clock * 11 + lamp.x);
+    g.fillStyle(LAMP_LIGHT, lit ? 0.16 * flicker : 0.035);
+    g.fillTriangle(lamp.x, lamp.y, ax, ay, bx, by);
+    g.lineStyle(1.5, LAMP_LIGHT, lit ? 0.45 : 0.14);
+    g.lineBetween(lamp.x, lamp.y, ax, ay);
+    g.lineBetween(lamp.x, lamp.y, bx, by);
+    if (lit) {
+      // The pool of light where the cone meets the floor.
+      const half = Math.abs(bx - ax) / 2;
+      g.fillStyle(LAMP_LIGHT, 0.22 * flicker);
+      g.fillEllipse((ax + bx) / 2, Math.max(ay, by) - 2, half * 2, 10);
+    }
+    // The lantern: a bracket, a brass cage and a white glass lens.
+    const m = this.mid;
+    m.lineStyle(2, IRON, 1);
+    m.lineBetween(lamp.x, lamp.y - 16, lamp.x, lamp.y - 30);
+    m.fillStyle(BRASS_DARK, 1);
+    m.fillRoundedRect(lamp.x - 10, lamp.y - 16, 20, 18, 4);
+    m.fillStyle(BRASS, 1);
+    m.fillRect(lamp.x - 12, lamp.y - 18, 24, 4);
+    m.fillStyle(lit ? 0xffffff : 0x6c6688, lit ? 1 : 0.9);
+    m.fillRoundedRect(lamp.x - 6, lamp.y - 12, 12, 11, 3);
+    if (lit) {
+      m.fillStyle(LAMP_LIGHT, 0.35 * flicker);
+      m.fillCircle(lamp.x, lamp.y - 6, 14);
+    }
+  }
+
+  /**
+   * Exposure rings round clean echoes in static, purify rings round
+   * corrupted echoes in a lit cone, and the stalled look (grey, cracked,
+   * a stopped clock on the chest).
+   */
+  private drawEchoes(
+    sim: SimulationState,
+    ghostSprites: Phaser.GameObjects.Image[]
+  ): void {
+    const f = this.front;
+    const fields = this.level.riftFields ?? [];
+    sim.ghosts.forEach((ghost, i) => {
+      const cx = ghost.x + ACTOR_WIDTH / 2;
+      const cy = ghost.y + ACTOR_HEIGHT / 2;
+      const sprite = ghostSprites[i];
+      const exposure = sim.corruption?.exposure[i] ?? 0;
+      if (ghost.alive && ghost.strain === 'none' && exposure > 0) {
+        const field = fields.find(
+          (d) => d.id === sim.corruption?.exposureField[i]
+        );
+        const color = field ? STRAIN_COLOR[field.strain] : 0xb9b4cc;
+        const frac = Math.min(1, exposure / RIFT_EXPOSURE_TICKS);
+        f.lineStyle(3, 0x161126, 0.55);
+        f.strokeCircle(cx, cy, 25);
+        f.lineStyle(3, color, 0.95);
+        f.beginPath();
+        f.arc(cx, cy, 25, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+        f.strokePath();
+      }
+      const strain = ghost.strain;
+      const corrupted = ghost.alive && strain !== 'none';
+      if (corrupted && ghost.lampTicks > 0) {
+        f.lineStyle(2.5, LAMP_LIGHT, 0.95);
+        f.beginPath();
+        f.arc(
+          cx,
+          cy,
+          20,
+          -Math.PI / 2,
+          -Math.PI / 2 + (Math.PI * 2 * ghost.lampTicks) / LAMP_PURIFY_TICKS
+        );
+        f.strokePath();
+      }
+      if (!sprite) return;
+      if (ghost.alive && strain !== 'none' && !this.level.lastEcho) {
+        if (strain === 'stall') {
+          sprite.setTint(STALL_TINT).setTintMode(Phaser.TintModes.FILL);
+          this.drawStallMarks(cx, ghost.y);
+        } else {
+          sprite.setTint(STRAIN_COLOR[strain]);
+          sprite.setTintMode(Phaser.TintModes.MULTIPLY);
+        }
+        this.drawStrainIcon(f, strain, cx, ghost.y - 16, 0.95);
+        this.tinted.add(i);
+      } else if (this.tinted.has(i)) {
+        this.tinted.delete(i);
+        if (ghost.fate === 'active') {
+          sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
+        }
+      }
+    });
+  }
+
+  /** Cracked glass and a frozen clock face over a stalled echo's chest. */
+  private drawStallMarks(cx: number, top: number): void {
+    const f = this.front;
+    f.lineStyle(1.4, 0x4a4558, 0.9);
+    f.beginPath();
+    f.moveTo(cx - 9, top + 6);
+    f.lineTo(cx - 4, top + 14);
+    f.lineTo(cx - 8, top + 22);
+    f.lineTo(cx - 3, top + 32);
+    f.strokePath();
+    f.beginPath();
+    f.moveTo(cx + 9, top + 10);
+    f.lineTo(cx + 5, top + 18);
+    f.lineTo(cx + 9, top + 28);
+    f.strokePath();
+    f.fillStyle(0xe8e4f4, 0.9);
+    f.fillCircle(cx, top + 21, 6);
+    f.lineStyle(1.2, 0x4a4558, 1);
+    f.strokeCircle(cx, top + 21, 6);
+    f.lineBetween(cx, top + 21, cx - 3, top + 18);
+    f.lineBetween(cx, top + 21, cx + 2, top + 17);
+  }
+
+  /** You're immune, but a dashed ring shows what an echo of you would feel. */
+  private drawRunnerPreview(sim: SimulationState): void {
+    const n = sim.corruption?.runnerExposure ?? 0;
+    if (n <= 0 || !sim.player.alive) return;
+    const cx = sim.player.x + ACTOR_WIDTH / 2;
+    const cy = sim.player.y + ACTOR_HEIGHT / 2;
+    const frac = Math.min(1, n / RIFT_EXPOSURE_TICKS);
+    const f = this.front;
+    const full = n >= RIFT_EXPOSURE_TICKS;
+    f.lineStyle(
+      2,
+      0xb9b4cc,
+      full ? 0.25 + 0.2 * Math.sin(this.clock * 8) : 0.5
+    );
+    const steps = 24;
+    const shown = Math.ceil(steps * frac);
+    for (let s = 0; s < shown; s += 2) {
+      const a0 = -Math.PI / 2 + (Math.PI * 2 * s) / steps;
+      const a1 = -Math.PI / 2 + (Math.PI * 2 * (s + 1)) / steps;
+      f.beginPath();
+      f.arc(cx, cy, 27, a0, a1);
+      f.strokePath();
+    }
+  }
+
+  private drawMotes(dtSec: number): void {
+    const f = this.front;
+    for (const fl of this.flashes) {
+      fl.age += dtSec;
+      const t = fl.age / 0.45;
+      f.lineStyle(3 * (1 - t), fl.color, 0.9 * (1 - t));
+      f.strokeCircle(fl.x, fl.y, 12 + 30 * t);
+    }
+    this.flashes = this.flashes.filter((fl) => fl.age < 0.45);
+    if (this.motes.length > 220) this.motes.splice(0, this.motes.length - 220);
+    for (const m of this.motes) {
+      m.age += dtSec;
+      m.x += m.vx * dtSec;
+      m.y += m.vy * dtSec;
+      f.fillStyle(m.color, 0.7 * (1 - m.age / m.life));
+      f.fillRect(m.x, m.y, 2, 2);
+    }
+    this.motes = this.motes.filter((m) => m.age < m.life);
+  }
+}

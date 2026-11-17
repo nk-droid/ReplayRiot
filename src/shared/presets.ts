@@ -24,12 +24,14 @@ import { gateLiftById } from './pulleys';
 import { bombFuse, wallBroken } from './fire';
 import { timerWaitDone, type TimerWait } from './timers';
 import { leechWaitDone, type LeechWait } from './hourglassLeech';
+import { cloneStrainIs } from './corruption';
 import {
   ACTOR_WIDTH,
   buildGhostRunFromState,
   createInitialSimulation,
   stepSimulation,
   type SimulationState,
+  type Strain,
 } from './simulation';
 
 export type WaypointAction =
@@ -84,6 +86,16 @@ export type WaypointAction =
   | { kind: 'waitForGate'; id: string; open?: number; maxTicks?: number }
   /** Idle until a breakable wall is blown down (`fire.ts`). */
   | { kind: 'waitForBreakable'; id: string; maxTicks?: number }
+  /**
+   * Idle until a clone has this strain ('any': corrupted at all; 'none':
+   * clean, e.g. purified) (`corruption.ts`).
+   */
+  | {
+      kind: 'waitForClone';
+      clone: number;
+      strain: Strain | 'any';
+      maxTicks?: number;
+    }
   /** Idle until an hourglass button runs (≤ `below` ticks left) or is out. */
   | ({ kind: 'waitForTimer'; maxTicks?: number } & TimerWait)
   /**
@@ -380,6 +392,17 @@ const executeWaypointActions = (
           : blown || bombFuse(sim, action.id) !== null;
       };
       const ok = idleUntil(sim, done, action.maxTicks ?? 900, stopOnEscape);
+      if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'waitForClone') {
+      const ok = idleUntil(
+        sim,
+        () => cloneStrainIs(sim, action.clone, action.strain),
+        action.maxTicks ?? 900,
+        stopOnEscape
+      );
       if (!ok) return;
       continue;
     }

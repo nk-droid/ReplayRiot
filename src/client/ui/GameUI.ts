@@ -430,6 +430,20 @@ const CHAMBER_MECHANICS: Array<{
     ),
     count: (l) => (l.key ? 1 : 0),
   },
+  {
+    id: 'rift-field',
+    label: 'Rift static',
+    icon: mechIcon(
+      '<rect x="2" y="3" width="12" height="10" rx="2"/><path d="M4.5 6.5h3M8.5 9.5h3M5 10.5h1.5"/>'
+    ),
+    count: (l) => (l.riftFields ?? []).length,
+  },
+  {
+    id: 'lamp',
+    label: 'Clarity lamps',
+    icon: mechIcon('<path d="M8 1.5v3M5.5 4.5h5l3 9h-11z"/>'),
+    count: (l) => (l.lastEcho ? 0 : (l.lamps ?? []).length),
+  },
 ];
 
 /** The clone power or hazard a chamber introduces (briefing card). */
@@ -689,6 +703,34 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   'purifying-echo': {
     title: 'The purifying echo',
     body: 'One echo, clean, at the core during a breath. A stall is a pause button: purify it to resume late.',
+  },
+  'echo-vault': {
+    title: 'The Echo Vault',
+    body: 'Since the Hourglass broke, echoes don’t hold still. Ride one as it jumps and jump again at the top: you fly far higher. Not off an echo standing in static.',
+  },
+  corruption: {
+    title: 'Corruption',
+    body: 'Echoes that stay in rift static for one second break. A ring around the echo fills while it’s inside and empties when it leaves. You are immune.',
+  },
+  'rift-field': {
+    title: 'Grey static',
+    body: 'Grey static stops an echo dead where the ring fills, even in mid-jump. A frozen echo is solid stone: a step in the air.',
+  },
+  'strain-stall': {
+    title: 'Stall',
+    body: 'A stalled echo hangs exactly where it broke, its clock stopped. Anyone can stand on it, and nothing gets past it. Jump when the ring is half full.',
+  },
+  'clarity-lamp': {
+    title: 'Clarity lamps',
+    body: 'A lit lamp wakes a broken echo that stays in its cone for half a second. Each lamp burns only while its plate is held.',
+  },
+  'smother-rift-node': {
+    title: 'Rift nodes',
+    body: 'Static pours from a crystal at the field’s edge. Cover it with a crate and the field dies for as long as the crate stays.',
+  },
+  'resume-late': {
+    title: 'Resume late',
+    body: 'A woken echo carries on its recording from where it stands, as late as it was frozen. Freeze it now, wake it when you need it.',
   },
   'recording-drain': {
     title: 'Recording drain',
@@ -3670,6 +3712,27 @@ export class GameUI {
     slot.classList.add('fate', `fate-${fate}`);
     slot.title = info.title;
     slot.innerHTML = info.icon;
+  }
+
+  /**
+   * A corrupted clone's HUD slot wears its strain's colour as a rim (Stall
+   * grey, Loop amber, Mirror cyan, Feral crimson); '' clears it.
+   */
+  public markCloneStrain(ghostIdx: number, strain: string): void {
+    const slot = this.clonePillsEl.querySelector<HTMLElement>(
+      `.rr-runner-slot[data-slot="${ghostIdx}"]`
+    );
+    if (!slot) return;
+    const rims: Record<string, string> = {
+      stall: '#b9b4cc',
+      loop: '#ffbe0b',
+      mirror: '#7fe7ff',
+      feral: '#ff3d5a',
+    };
+    const rim = rims[strain];
+    slot.style.boxShadow = rim ? `0 0 0 2px ${rim}` : '';
+    if (rim) slot.dataset.strain = strain;
+    else delete slot.dataset.strain;
   }
 
   /** Brief glow on a clone's HUD slot when it presses a switch for you. */

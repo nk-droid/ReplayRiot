@@ -180,6 +180,14 @@ import {
   type RiftState,
 } from './fields';
 import {
+  createCorruptionState,
+  lampSwitchLit,
+  mountInRift,
+  stallPlatforms,
+  stepRiftFields,
+  type CorruptionState,
+} from './corruption';
+import {
   crateRope,
   levelHeight,
   levelWidth,
@@ -544,6 +552,8 @@ export type SimulationState = {
   shackles?: ShacklePoint[];
   /** Drifting rift wakes, by id. */
   rifts: Record<string, RiftState>;
+  /** Rift fields' exposure rings and smothered nodes (`corruption.ts`). */
+  corruption?: CorruptionState | null;
   /** Each lift's deck height, by id. */
   lifts: Record<string, number>;
   levers: Record<string, LeverState>;
@@ -863,6 +873,7 @@ export const createInitialSimulation = (
     magnetPrior: createMagnetPriorState(level, segment),
     leech: createLeechState(level, segment),
     rifts: createRiftStates(level),
+    corruption: createCorruptionState(level, ghostRuns.length),
     lifts: createLiftStates(level),
     levers,
     movers: createMoverStates(level),
@@ -1016,6 +1027,8 @@ type MountRule = {
   frozen: boolean;
   /** A mount hanging still from its chain counts as held (`chain.ts`). */
   still?: (body: ActorState) => boolean;
+  /** The grounded rule for this mount only (one inside a rift field). */
+  lockIf?: (body: ActorState) => boolean;
 };
 const FREE_MOUNTS: MountRule = { grounded: false, frozen: false };
 
@@ -1029,7 +1042,13 @@ const mountRuleFor = (state: SimulationState): MountRule =>
           ? { still: (b: ActorState) => chainHangsStill(state, b) }
           : {}),
       }
-    : FREE_MOUNTS;
+    : state.corruption
+      ? {
+          grounded: false,
+          frozen: clonesFrozenAt(state.level.boss, state.tick),
+          lockIf: (b: ActorState) => mountInRift(state, b),
+        }
+      : FREE_MOUNTS;
 
 const stepActorPhysics = (
   actor: ActorState,
@@ -1257,7 +1276,9 @@ const stepActorPhysics = (
         body.strain === 'stall' ||
         mountRule.frozen ||
         Boolean(mountRule.still?.(body));
-      if (mountRule.grounded && !held) {
+      // Echo Vault on: a mount inside a rift field still gives no vault.
+      const locks = mountRule.grounded || Boolean(mountRule.lockIf?.(body));
+      if (locks && !held) {
         actor.mountLocked = true;
         actor.coyoteTicks = 0;
       }
@@ -2053,6 +2074,7 @@ const stepShots = (
 
 /** Where a lamp's sweeping cone points this tick (a ping-pong along aimY). */
 export const lampAimX = (lamp: LampDef, tick: number): number => {
+  if (!lamp.sweep) return lamp.x;
   const period = Math.max(2, lamp.sweep.periodTicks);
   const t = tick % period;
   const half = period / 2;
@@ -2061,7 +2083,8 @@ export const lampAimX = (lamp: LampDef, tick: number): number => {
 };
 
 export const lampLit = (state: SimulationState, lamp: LampDef): boolean =>
-  !lamp.targetId || (state.targetsLit[lamp.targetId] ?? 0) > 0;
+  lampSwitchLit(state, lamp) ??
+  (!lamp.targetId || (state.targetsLit[lamp.targetId] ?? 0) > 0);
 
 const insideLampCone = (
   lamp: LampDef,
@@ -2081,22 +2104,19 @@ const insideLampCone = (
 
 /** Lamps purify corrupted clones that linger in their lit cone; timers run down. */
 const stepLampsAndTargets = (state: SimulationState): void => {
-  for (const lamp of state.level.lamps ?? []) {
-    const lit = lampLit(state, lamp);
-    const aimX = lampAimX(lamp, state.tick);
+  // One count per clone: inside any lit cone (two lamps don't reset it).
+  const lamps = (state.level.lamps ?? []).filter((l) => lampLit(state, l));
+  if (state.level.lamps?.length) {
     state.ghosts.forEach((g, i) => {
       if (!g.alive || g.strain === 'none') {
         g.lampTicks = 0;
         return;
       }
-      const inside =
-        lit &&
-        insideLampCone(
-          lamp,
-          aimX,
-          g.x + ACTOR_WIDTH / 2,
-          g.y + ACTOR_HEIGHT / 2
-        );
+      const cx = g.x + ACTOR_WIDTH / 2;
+      const cy = g.y + ACTOR_HEIGHT / 2;
+      const inside = lamps.some((lamp) =>
+        insideLampCone(lamp, lampAimX(lamp, state.tick), cx, cy)
+      );
       g.lampTicks = inside ? g.lampTicks + 1 : 0;
       if (g.lampTicks >= LAMP_PURIFY_TICKS) purifyClone(state, i);
     });
@@ -2261,6 +2281,8 @@ const dynamicPlatforms = (state: SimulationState): PlatformDef[] => {
   out.push(...batSteps(state.bats));
   out.push(...mitePlatforms(state.mites));
   out.push(...chainPlatforms(state));
+  // Stalled echoes are world geometry: solid on every side (`corruption.ts`).
+  out.push(...stallPlatforms(state));
   // Breakable walls still standing (`fire.ts`).
   if (state.fire) out.push(...breakablePlatforms(state));
   // Stage 30: Hand-Spears stuck in wood.
@@ -3106,6 +3128,14 @@ export const stepSimulation = (
     ACTOR_WIDTH,
     ACTOR_HEIGHT
   );
+  // Rift fields: nodes smother, exposure rings fill, full rings fracture.
+  if (state.corruption) {
+    stepRiftFields(
+      state,
+      (i, strain) => fractureClone(state, i, strain),
+      clonesFrozenAt(level.boss, state.tick)
+    );
+  }
 
   // Stage 150: the Last Echo takes its turn once every body has moved.
   if (state.lastEcho) {

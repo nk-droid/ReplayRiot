@@ -13,6 +13,7 @@ import type { ConveyorDef, CrusherDef } from './machines';
 import type { PendulumDef } from './pendulums';
 import type { RackDef } from './racks';
 import type { TimerSwitchDef } from './timers';
+import type { RiftZoneDef } from './corruption';
 import type { GateDef, PulleyDef } from './pulleys';
 import type { BombDef, BrazierDef, BreakableDef } from './fire';
 import type {
@@ -381,7 +382,8 @@ export type LiftDef = {
  * back and forth between `fromX` and `toX` on the line `aimY`. A corrupted
  * echo inside the lit cone for 30 ticks is purified. The cone is a ratio
  * (half-width / distance), so the test needs no trigonometry and replays
- * identically on every JavaScript engine.
+ * identically on every JavaScript engine. Without `sweep` it points straight
+ * down (`coneLamp` in `corruption.ts` builds one from a floor width).
  */
 export type LampDef = {
   id: string;
@@ -390,9 +392,13 @@ export type LampDef = {
   length: number;
   halfWidthRatio: number;
   aimY: number;
-  sweep: { fromX: number; toX: number; periodTicks: number };
+  sweep?: { fromX: number; toX: number; periodTicks: number };
   /** Lit only while this timer target is lit (always lit without one). */
   targetId?: string;
+  /** Lit only while this plate, lever or bullseye circuit is on. */
+  switchId?: string;
+  /** With `switchId`: dark while it's on, lit while it's off. */
+  offWhileHeld?: boolean;
 };
 
 /** Water. Time-sand kills the runner and shatters echoes. */
@@ -494,6 +500,8 @@ export type LevelDef = {
   water?: WaterDef[];
   hasteFields?: HasteFieldDef[];
   rifts?: RiftFieldDef[];
+  /** Rift fields of static, with nodes and exposure rings (`corruption.ts`). */
+  riftFields?: RiftZoneDef[];
   lifts?: LiftDef[];
   levers?: LeverDef[];
   movers?: MoverDef[];
@@ -633,6 +641,13 @@ export type MechanicId =
   | 'magnetism'
   | 'grounding-rod'
   | 'timer-switch'
+  | 'echo-vault'
+  | 'corruption'
+  | 'rift-field'
+  | 'strain-stall'
+  | 'clarity-lamp'
+  | 'smother-rift-node'
+  | 'resume-late'
   | 'recording-drain'
   | 'lurch'
   | 'sucker-muzzle';

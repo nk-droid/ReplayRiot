@@ -74,6 +74,7 @@ import { WorldExtras } from './WorldExtras';
 import { GlassRenderer } from './GlassRenderer';
 import { TimerRenderer } from './TimerRenderer';
 import { PendulumRenderer } from './PendulumRenderer';
+import { CorruptionRenderer, levelShowsCorruption } from './CorruptionRenderer';
 import { HoistRenderer } from './HoistRenderer';
 import { FireRenderer } from './FireRenderer';
 import { isBomb, levelUsesFire } from '../../shared/fire';
@@ -348,6 +349,8 @@ export class Game extends Scene {
   private timerRenderer: TimerRenderer | null = null;
   /** Pendulum blades (`PendulumRenderer`). */
   private pendulumRenderer: PendulumRenderer | null = null;
+  /** Rift fields, exposure rings, stalls and lamps (`CorruptionRenderer`). */
+  private corruptionRenderer: CorruptionRenderer | null = null;
   /** Pulley wheels and portcullises (`HoistRenderer`). */
   private hoistRenderer: HoistRenderer | null = null;
   /** Braziers, hot chains, clock-bombs, cracked walls (`FireRenderer`). */
@@ -693,6 +696,8 @@ export class Game extends Scene {
     this.timerRenderer = null;
     this.pendulumRenderer?.destroy();
     this.pendulumRenderer = null;
+    this.corruptionRenderer?.destroy();
+    this.corruptionRenderer = null;
     this.hoistRenderer?.destroy();
     this.hoistRenderer = null;
     this.fireRenderer?.destroy();
@@ -1019,6 +1024,9 @@ export class Game extends Scene {
     }
     if (level.pendulums?.length) {
       this.pendulumRenderer = new PendulumRenderer(this, level);
+    }
+    if (levelShowsCorruption(level)) {
+      this.corruptionRenderer = new CorruptionRenderer(this, level);
     }
     if (level.pulleys?.length || level.gates?.length) {
       this.hoistRenderer = new HoistRenderer(this, level);
@@ -1480,6 +1488,8 @@ export class Game extends Scene {
           this.glassRenderer?.onEvent(ev);
           this.timerRenderer?.onEvent(ev);
           this.pendulumRenderer?.onEvent(ev, this.sim);
+          this.corruptionRenderer?.onEvent(ev, this.sim);
+          this.markCloneStrain(ev);
           this.hoistRenderer?.onEvent(ev);
           this.fireRenderer?.onEvent(ev, this.sim);
           this.focusLastEchoAction(ev);
@@ -2338,6 +2348,12 @@ export class Game extends Scene {
     this.glassRenderer?.update(this.sim, dtSec, this.viewRect);
     this.timerRenderer?.update(this.sim, dtSec, this.viewRect);
     this.pendulumRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.corruptionRenderer?.update(
+      this.sim,
+      dtSec,
+      this.viewRect,
+      this.ghostSprites
+    );
     this.hoistRenderer?.update(this.sim, dtSec, this.viewRect);
     this.fireRenderer?.update(this.sim, dtSec, this.viewRect);
     this.lastEchoStage?.update(
@@ -3354,6 +3370,16 @@ export class Game extends Scene {
     if (this.shownFates[idx] === fate) return;
     this.shownFates[idx] = fate;
     sharedGameUiInstance?.markCloneFate(idx, fate);
+  }
+
+  /** A corrupted clone's HUD slot wears its strain's rim until purified. */
+  private markCloneStrain(ev: string): void {
+    const [kind, idx, strain] = ev.split(':');
+    if (kind === 'clone-fractured') {
+      sharedGameUiInstance?.markCloneStrain(Number(idx), strain ?? '');
+    } else if (kind === 'clone-purified') {
+      sharedGameUiInstance?.markCloneStrain(Number(idx), '');
+    }
   }
 
   /** A short tag that pops up in the world and floats away. */
