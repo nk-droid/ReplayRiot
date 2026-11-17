@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import type { Loadout } from '../../shared/api';
 import type { HoundPower } from '../../shared/bosses';
 import { shackleChains } from '../../shared/chain';
 import type { LevelDef } from '../../shared/levels';
@@ -141,6 +142,9 @@ export class ShacklejawStage {
   private rings: Ring[] = [];
   private bites: Bite[] = [];
   private labels: Phaser.GameObjects.Text[] = [];
+
+  /** The run's loadout (relics stretch stagger and tether timers). */
+  private loadout: Loadout | undefined;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -385,6 +389,7 @@ export class ShacklejawStage {
   // ── Per frame ──────────────────────────────────────────────────────────
 
   public update(sim: SimulationState, dtSec: number, view: ViewRect): void {
+    this.loadout = sim.loadout;
     this.clock += dtSec;
     this.tauntT = Math.max(0, this.tauntT - dtSec);
     this.hitT = Math.max(0, this.hitT - dtSec);
@@ -622,7 +627,7 @@ export class ShacklejawStage {
     }
     // The hasp at its throat: shut, hanging open (gold), or a white rim.
     const open = shacklejawLatchOpen(sj, def);
-    const rim = shacklejawRim(sj, power, t);
+    const rim = shacklejawRim(sj, power, t, this.loadout);
     g.fillStyle(open ? BRASS : BRASS_DARK, 1);
     if (open) {
       g.fillRect(latch.x - 3, latch.y - 1, 6, 9);
@@ -661,7 +666,7 @@ export class ShacklejawStage {
     power: HoundPower
   ): void {
     if (!sj.tethered) return;
-    const total = shacklejawGnawTicks(def, power);
+    const total = shacklejawGnawTicks(def, power, this.loadout);
     const done = Math.min(1, sj.gnaw / Math.max(1, total));
     const c = { x: sj.x, y: sj.feet - power.figureH - 16 };
     const g = this.front;

@@ -17,6 +17,8 @@ import {
   crusherTicksToSlam,
   type CrusherDef,
 } from './machines';
+import type { Loadout } from './api';
+import { damageWindowMultiplier, tetherBonusMultiplier } from './satchel';
 import type {
   ActorState,
   CloneFate,
@@ -326,21 +328,24 @@ export const shacklejawCollarExposed = (sj: ShacklejawState): boolean =>
 export const shacklejawStaggered = (
   sj: ShacklejawState,
   power: HoundPower,
-  tick: number
-): boolean => sj.staggerAt >= 0 && tick - sj.staggerAt < power.staggerTicks;
+  tick: number,
+  loadout?: Loadout
+): boolean =>
+  sj.staggerAt >= 0 &&
+  tick - sj.staggerAt <
+    Math.round(power.staggerTicks * damageWindowMultiplier(loadout));
 
 /** The white rim after a stagger: arrows snap off it. */
 export const shacklejawRim = (
   sj: ShacklejawState,
   power: HoundPower,
-  tick: number
+  tick: number,
+  loadout?: Loadout
 ): boolean => {
   if (sj.staggerAt < 0) return false;
   const since = tick - sj.staggerAt;
-  return (
-    since >= power.staggerTicks &&
-    since < power.staggerTicks + power.staggerCooldownTicks
-  );
+  const dur = Math.round(power.staggerTicks * damageWindowMultiplier(loadout));
+  return since >= dur && since < dur + power.staggerCooldownTicks;
 };
 
 /** Its latch hasp hangs open (gold; a white rim still snaps arrows). */
@@ -356,14 +361,23 @@ export const shacklejawLatchOpen = (
 /** Its escape timer this phase. */
 export const shacklejawGnawTicks = (
   def: ShacklejawPhaseDef,
-  power: HoundPower
-): number => def.gnawTicks ?? power.gnawTicks;
+  power: HoundPower,
+  loadout?: Loadout
+): number =>
+  Math.round(
+    (def.gnawTicks ?? power.gnawTicks) * tetherBonusMultiplier(loadout)
+  );
 
 /** How long a tied leash with nobody at its knot lasts this phase. */
 export const shacklejawUnguardedTicks = (
   def: ShacklejawPhaseDef,
-  power: HoundPower
-): number => def.unguardedTicks ?? power.unguardedTicks;
+  power: HoundPower,
+  loadout?: Loadout
+): number =>
+  Math.round(
+    (def.unguardedTicks ?? power.unguardedTicks) *
+      tetherBonusMultiplier(loadout)
+  );
 
 /** Whether a live body (you or an echo) has its hand at this knot. */
 export const shacklejawKnotGuarded = (
@@ -742,7 +756,7 @@ const stepArrows = (
       snap('staggered');
       continue;
     }
-    if (shacklejawRim(sj, power, t)) {
+    if (shacklejawRim(sj, power, t, state.loadout)) {
       snap('rim');
       continue;
     }
@@ -836,7 +850,7 @@ const stepChainsOnIt = (
 ): void => {
   const t = state.tick;
   const collar = shacklejawCollar(sj, power);
-  const unguarded = shacklejawUnguardedTicks(def, power);
+  const unguarded = shacklejawUnguardedTicks(def, power, state.loadout);
   for (const c of shackleChains(state, SHACKLEJAW_COLLAR)) {
     if (c.phase === 'tied' && c.tie) {
       // Its knot: guarded, or bitten through in `unguarded` ticks.
@@ -873,7 +887,7 @@ const stepChainsOnIt = (
     shacklejawIntangible(sj);
   if (busy) return;
   sj.gnaw += 1;
-  if (sj.gnaw < shacklejawGnawTicks(def, power)) return;
+  if (sj.gnaw < shacklejawGnawTicks(def, power, state.loadout)) return;
   // The chain on the side it faces first, else the oldest.
   const ahead = ls.find((l) => (l.x - collar.x) * sj.facing > 0) ?? ls[0];
   sj.gnaw = 0;
@@ -997,7 +1011,10 @@ export const stepShacklejaw = (
   if (sj.mode === 'sleep' && t >= (def.wakeTick ?? 0)) {
     startGrowl(state, sj, def, power, ctx, ls);
   }
-  if (sj.mode === 'stagger' && !shacklejawStaggered(sj, power, t)) {
+  if (
+    sj.mode === 'stagger' &&
+    !shacklejawStaggered(sj, power, t, state.loadout)
+  ) {
     setMode(sj, 'recover', t);
   }
   if (sj.mode === 'dazed' && t - sj.modeAt >= power.dazeTicks) {
@@ -1088,11 +1105,13 @@ export const shacklejawBar = (
   if (state.status === 'escaped') return say('defeated', 'Phase broken');
   const gnaw =
     sj.tethered && sj.mode !== 'strain'
-      ? ` · gnawing ${secs(shacklejawGnawTicks(def, power) - sj.gnaw)}s`
+      ? ` · gnawing ${secs(shacklejawGnawTicks(def, power, state.loadout) - sj.gnaw)}s`
       : '';
   if (sj.mode === 'stagger') return say('vulnerable', 'Staggered');
   if (shacklejawLatchOpen(sj, def)) {
-    if (shacklejawRim(sj, power, t)) return say('stop', 'Latch · white rim');
+    if (shacklejawRim(sj, power, t, state.loadout)) {
+      return say('stop', 'Latch · white rim');
+    }
     return sj.pinned
       ? say('vulnerable', `Pinned · latch open${gnaw}`)
       : say('vulnerable', 'Straining · latch open');

@@ -9,6 +9,8 @@ import {
   type ShacklePoint,
 } from './chain';
 import type { LevelDef, Point, QuiverDef } from './levels';
+import type { Loadout } from './api';
+import { damageWindowMultiplier, tetherBonusMultiplier } from './satchel';
 import type {
   ActorState,
   CloneFate,
@@ -274,8 +276,12 @@ const ringFree = (state: SimulationState, i: number): boolean =>
 export const gaolerStaggered = (
   g: GaolerState,
   power: GaolerPower,
-  tick: number
-): boolean => g.staggerAt >= 0 && tick - g.staggerAt < power.staggerTicks;
+  tick: number,
+  loadout?: Loadout
+): boolean =>
+  g.staggerAt >= 0 &&
+  tick - g.staggerAt <
+    Math.round(power.staggerTicks * damageWindowMultiplier(loadout));
 
 /** Both his weapons are tied down: the padlock's shackle jolts up. */
 export const gaolerKeyholeOpen = (
@@ -304,8 +310,15 @@ export const gaolerWindup = (
 export const gaolerTetherLeft = (
   tiedAt: number,
   power: GaolerPower,
-  tick: number
-): number => Math.max(0, tiedAt + power.tetherTicks - tick);
+  tick: number,
+  loadout?: Loadout
+): number =>
+  Math.max(
+    0,
+    tiedAt +
+      Math.round(power.tetherTicks * tetherBonusMultiplier(loadout)) -
+      tick
+  );
 
 /** Whose chains are on him (hooked or tied): their arrows can't open his lock. */
 export const gaolerBinds = (state: SimulationState, owner: number): boolean =>
@@ -489,7 +502,7 @@ const stepFlail = (
   }
   if (f.mode === 'anchored') {
     const c = tiedOn(state, id);
-    const left = gaolerTetherLeft(f.tiedAt, power, t);
+    const left = gaolerTetherLeft(f.tiedAt, power, t, state.loadout);
     if (!c) {
       // Untied or cut: he hauls it straight back.
       tearHeld(state, id);
@@ -620,7 +633,7 @@ const stepShears = (
   }
   if (g.shears === 'held' || g.gauntletTiedAt >= 0) {
     const c = tiedOn(state, GAOLER_GAUNTLET);
-    const left = gaolerTetherLeft(g.gauntletTiedAt, power, t);
+    const left = gaolerTetherLeft(g.gauntletTiedAt, power, t, state.loadout);
     if (!c || left <= 0) {
       if (c) {
         state.events.push(`gaoler-ripped:gauntlet:${c.owner}`);
@@ -712,7 +725,7 @@ const stepArrows = (
       snap('iron');
       continue;
     }
-    if (gaolerStaggered(g, power, t)) {
+    if (gaolerStaggered(g, power, t, state.loadout)) {
       snap('staggered');
       continue;
     }
@@ -795,7 +808,7 @@ export const stepGaoler = (
     state.shackles = [];
     return;
   }
-  const staggered = gaolerStaggered(g, power, state.tick);
+  const staggered = gaolerStaggered(g, power, state.tick, state.loadout);
   if (!staggered) stepSchedule(state, g, def, power, ctx);
   for (let i = 0; i < g.flails.length; i += 1) {
     stepFlail(state, g, power, ctx, i);
@@ -865,7 +878,7 @@ export const gaolerBar = (
     );
     return say(
       'vulnerable',
-      `Keyhole open · ${secs(gaolerTetherLeft(first, power, t))}s · a free hand shoots`
+      `Keyhole open · ${secs(gaolerTetherLeft(first, power, t, state.loadout))}s · a free hand shoots`
     );
   }
   if (g.shears === 'telegraph') {

@@ -1,6 +1,8 @@
 import type { StoneSentinelPower } from './bosses';
 import type { LevelDef, PlatformDef, Point, QuiverDef } from './levels';
 import { pendulumHitsBox } from './pendulums';
+import type { Loadout } from './api';
+import { damageWindowMultiplier } from './satchel';
 import type {
   ActorState,
   CloneFate,
@@ -275,21 +277,24 @@ export const gazeZone = (
 export const stoneheartStaggered = (
   sk: StoneheartState,
   power: StoneSentinelPower,
-  tick: number
-): boolean => sk.staggerAt >= 0 && tick - sk.staggerAt < power.staggerTicks;
+  tick: number,
+  loadout?: Loadout
+): boolean =>
+  sk.staggerAt >= 0 &&
+  tick - sk.staggerAt <
+    Math.round(power.staggerTicks * damageWindowMultiplier(loadout));
 
 /** The white rim after a stagger: arrows snap off it. */
 export const stoneheartRim = (
   sk: StoneheartState,
   power: StoneSentinelPower,
-  tick: number
+  tick: number,
+  loadout?: Loadout
 ): boolean => {
   if (sk.staggerAt < 0) return false;
   const since = tick - sk.staggerAt;
-  return (
-    since >= power.staggerTicks &&
-    since < power.staggerTicks + power.staggerCooldownTicks
-  );
+  const dur = Math.round(power.staggerTicks * damageWindowMultiplier(loadout));
+  return since >= dur && since < dur + power.staggerCooldownTicks;
 };
 
 /** What it is about to do (its telegraph), if anything. */
@@ -592,11 +597,14 @@ const stepArrows = (
       snap('stone');
       continue;
     }
-    if (sk.mode === 'stagger' || stoneheartStaggered(sk, power, t)) {
+    if (
+      sk.mode === 'stagger' ||
+      stoneheartStaggered(sk, power, t, state.loadout)
+    ) {
       snap('staggered');
       continue;
     }
-    if (stoneheartRim(sk, power, t)) {
+    if (stoneheartRim(sk, power, t, state.loadout)) {
       snap('rim');
       continue;
     }
@@ -652,7 +660,10 @@ export const stepStoneheart = (
   if (!def) return;
   const t = state.tick;
 
-  if (sk.mode === 'stagger' && !stoneheartStaggered(sk, power, t)) {
+  if (
+    sk.mode === 'stagger' &&
+    !stoneheartStaggered(sk, power, t, state.loadout)
+  ) {
     settle(sk, def, t);
   }
   if (sk.mode === 'roar' && t >= sk.modeUntil) settle(sk, def, t);
@@ -767,7 +778,7 @@ export const stoneheartBar = (
   if (state.status === 'escaped') return say('defeated', 'Phase broken');
   if (sk.mode === 'stagger') return say('vulnerable', 'Staggered');
   if (sk.mode === 'roar') {
-    return stoneheartRim(sk, power, t)
+    return stoneheartRim(sk, power, t, state.loadout)
       ? say('stop', 'Roaring · white rim')
       : say('vulnerable', `Heart open · ${secs(sk.modeUntil - t)}s`);
   }
@@ -779,7 +790,9 @@ export const stoneheartBar = (
     return say('windup', `${what} in ${secs(tell.ticksLeft)}s`);
   }
   if (sk.mode === 'charge') return say('windup', 'Charging!');
-  if (stoneheartRim(sk, power, t)) return say('stop', 'White rim');
+  if (stoneheartRim(sk, power, t, state.loadout)) {
+    return say('stop', 'White rim');
+  }
   const next = [
     { what: 'Gaze', at: beatIn(def.gaze, t) },
     { what: 'Charge', at: beatIn(def.charge, t) },

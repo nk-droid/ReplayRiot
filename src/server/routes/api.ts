@@ -26,7 +26,11 @@ import type {
   UpvoteGhostResponse,
 } from '../../shared/api';
 import { vaultOpenFor } from '../../shared/campaign';
-import { awardRunSecrets } from '../../shared/satchel';
+import {
+  awardRunSecrets,
+  isAssistedLoadout,
+  sanitizeLoadout,
+} from '../../shared/satchel';
 import {
   getDailyLevelIdForDate,
   previousUtcDate,
@@ -59,7 +63,7 @@ import {
   verifyRun,
   verifySegmentedRun,
 } from '../../shared/simulation';
-import { segmentMaxClones } from '../../shared/levels';
+import { LEVELS, segmentMaxClones } from '../../shared/levels';
 import { TUTORIAL_LEVEL_ID } from '../../shared/tutorial';
 import {
   incrementCustomClears,
@@ -207,6 +211,14 @@ api.post('/submit-run', async (c) => {
       );
     }
 
+    // Only items the player owns, on chambers that allow them, are replayed.
+    const loadout = sanitizeLoadout(body.loadout, {
+      campaign: LEVELS.some((lvl) => lvl.id === level.id),
+      boss: Boolean(level.boss),
+      spoils: profile.satchelSpoils,
+      relics: profile.bossRelicUses,
+    });
+
     // Multi-phase chambers (stage 150) send every committed phase; each is
     // replayed from its own spawn. Attempts and time come from the replays.
     let segments: SegmentRun[] | null = null;
@@ -227,7 +239,9 @@ api.post('/submit-run', async (c) => {
         MAX_RUN_TICKS
       );
       if (!segments) return c.json(fail('Malformed run'), 400);
-      const run = verifySegmentedRun(level, segments);
+      const run = verifySegmentedRun(level, segments, {
+        ...(loadout ? { loadout } : {}),
+      });
       const last = segments[segments.length - 1];
       ghostRuns = last?.ghostRuns ?? [];
       winningInputs = last?.winningInputs ?? [];
@@ -243,7 +257,9 @@ api.post('/submit-run', async (c) => {
       if (!ghostRuns || !winningInputs) {
         return c.json(fail('Malformed run'), 400);
       }
-      verified = verifyRun(level, ghostRuns, winningInputs);
+      verified = verifyRun(level, ghostRuns, winningInputs, {
+        ...(loadout ? { loadout } : {}),
+      });
       verifiedAttempts = ghostRuns.length + 1;
     }
     if (!verified.escaped) {
@@ -314,6 +330,20 @@ api.post('/submit-run', async (c) => {
       verified
     );
 
+    if (loadout?.spoil && profile.satchelSpoils?.[loadout.spoil]) {
+      profile.satchelSpoils[loadout.spoil] = Math.max(
+        0,
+        (profile.satchelSpoils[loadout.spoil] ?? 1) - 1
+      );
+    }
+    if (loadout?.bossRelic && profile.bossRelicUses?.[loadout.bossRelic]) {
+      profile.bossRelicUses[loadout.bossRelic] = Math.max(
+        0,
+        (profile.bossRelicUses[loadout.bossRelic] ?? 1) - 1
+      );
+    }
+    const assistedClear = isAssistedLoadout(loadout);
+
     const entry: LeaderboardEntry = {
       rank: 1,
       username: runner.name,
@@ -347,7 +377,8 @@ api.post('/submit-run', async (c) => {
       const usedRelay = ghostRuns.some((run) =>
         relayPool.some((cg) => sameInputs(cg.ghostRun.inputs, run.inputs))
       );
-      const qualifies = record.relay ? usedRelay : true;
+      // Dailies are item-free: an assisted run never makes the daily board.
+      const qualifies = !assistedClear && (record.relay ? usedRelay : true);
       if (qualifies && runner.raw) {
         const result = await recordDailyResult(record, {
           username: runner.name,
@@ -374,8 +405,10 @@ api.post('/submit-run', async (c) => {
 
     const flair = runner.raw ? await applyRiotFlair(runner.raw, profile) : null;
 
+    // Campaign boards rank Pure runs; an assisted clear isn't ranked there
+    // (stored entries replay without a loadout).
     const [ranked] = await Promise.all([
-      saveLeaderboardEntry(entry),
+      assistedClear ? getLeaderboard() : saveLeaderboardEntry(entry),
       saveProfile(profile),
       redis.incrBy(`stats:${todayUtc}:players`, 1),
       redis.incrBy('stats:communityClears', 1),
@@ -394,6 +427,7 @@ api.post('/submit-run', async (c) => {
       newlyUnlockedSkin,
       goldFragmentEarned,
       inkCachesEarned,
+      assistedClear,
       attempts,
       timeMs,
       stars,

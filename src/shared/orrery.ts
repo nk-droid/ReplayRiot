@@ -1,5 +1,6 @@
 import type { OrreryPower } from './bosses';
 import { turnCos, turnSin } from './fields';
+import { damageWindowMultiplier } from './satchel';
 import {
   crateRope,
   type LevelDef,
@@ -133,6 +134,8 @@ export type OrreryState = {
   /** Where the Meridian Bow lies (after the defeat), and whether you took it. */
   bow: Point | null;
   bowTaken: boolean;
+  /** Replay stagger end tick (-1 when not staggered). */
+  staggeredUntil?: number;
 };
 
 /** What the engine lends the boss each tick (avoids a module cycle). */
@@ -602,8 +605,13 @@ const stepDraw = (
   const eye = orreryPerch(power, oa.angle);
   const blockers = sightBlockers(state, ctx);
   const tick = state.tick;
-  // Braked (or going down), it can't draw: its eye stays where it was.
-  if (oa.braked || oa.kickedAt >= 0 || oa.defeated) {
+  // Braked, staggered, or going down: it can't draw.
+  if (
+    oa.braked ||
+    oa.kickedAt >= 0 ||
+    oa.defeated ||
+    tick < (oa.staggeredUntil ?? -1)
+  ) {
     if (oa.draw) state.events.push('orrery-draw-cancel');
     oa.draw = null;
     return;
@@ -781,6 +789,37 @@ export const stepOrrery = (state: SimulationState, ctx: OrreryCtx): void => {
     }
   }
 
+  // Replay staggers: with the Meridian Bow already owned, a Stun Arrow hitting
+  // the Archer during its 24-tick aim lock staggers it for 2 s.
+  if (
+    !oa.braked &&
+    oa.kickedAt < 0 &&
+    !oa.defeated &&
+    oa.draw?.locked &&
+    state.tick >= (oa.staggeredUntil ?? -1) &&
+    state.shots.length > 0
+  ) {
+    const eye = orreryPerch(power, oa.angle);
+    const keptShots: typeof state.shots = [];
+    let hit = false;
+    for (const s of state.shots) {
+      if (
+        !hit &&
+        s.kind === 'stun' &&
+        (s.x - eye.x) * (s.x - eye.x) + (s.y - eye.y) * (s.y - eye.y) <= 28 * 28
+      ) {
+        hit = true;
+        oa.draw = null;
+        const dur = Math.round(120 * damageWindowMultiplier(state.loadout));
+        oa.staggeredUntil = state.tick + dur;
+        state.events.push('orrery-staggered');
+      } else {
+        keptShots.push(s);
+      }
+    }
+    if (hit) state.shots = keptShots;
+  }
+
   stepDraw(state, oa, def, power, ctx);
   if (state.status !== 'running') return;
 
@@ -919,6 +958,9 @@ export const orreryBar = (
   if (oa.defeated) return say('vulnerable', 'In the gears · take the bow');
   if (oa.kickedAt >= 0)
     return say('vulnerable', 'Latch kicked · off the deck!');
+  if (state.tick < (oa.staggeredUntil ?? -1)) {
+    return say('vulnerable', 'Staggered · rush the brake!');
+  }
   if (oa.braked) {
     return orreryAtPointer(oa, def)
       ? say('vulnerable', 'Braked at the pointer · climb!')

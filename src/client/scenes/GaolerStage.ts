@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import type { Loadout } from '../../shared/api';
 import type { GaolerPower } from '../../shared/bosses';
 import { chainEnds } from '../../shared/chain';
 import {
@@ -142,6 +143,9 @@ export class GaolerStage {
   private sparks: Spark[] = [];
   private rings: Ring[] = [];
   private labels: Phaser.GameObjects.Text[] = [];
+
+  /** The run's loadout (relics stretch stagger and tether timers). */
+  private loadout: Loadout | undefined;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -352,6 +356,7 @@ export class GaolerStage {
   // ── Per frame ──────────────────────────────────────────────────────────
 
   public update(sim: SimulationState, dtSec: number, view: ViewRect): void {
+    this.loadout = sim.loadout;
     this.clock += dtSec;
     this.tauntT = Math.max(0, this.tauntT - dtSec);
     this.hitT = Math.max(0, this.hitT - dtSec);
@@ -416,7 +421,8 @@ export class GaolerStage {
       }
       this.entranceT = -1;
     }
-    if (gaolerStaggered(g, power, t) || this.hitT > 0) return one(FRAME.hit);
+    if (gaolerStaggered(g, power, t, this.loadout) || this.hitT > 0)
+      return one(FRAME.hit);
     if (this.brokenT >= 0 || g.broken) return one(FRAME.enraged);
     if (this.tauntT > 0) return one(FRAME.taunt, sim.player.x < g.x);
     if (g.shears === 'telegraph' || g.shears === 'held') {
@@ -446,7 +452,8 @@ export class GaolerStage {
     const strained = g.flails.some(
       (f) =>
         f.mode === 'anchored' &&
-        gaolerTetherLeft(f.tiedAt, power, sim.tick) <= power.strainShowTicks
+        gaolerTetherLeft(f.tiedAt, power, sim.tick, this.loadout) <=
+          power.strainShowTicks
     );
     const shake =
       this.hitT > 0
@@ -649,13 +656,13 @@ export class GaolerStage {
       this.arc(ringX, ring.y, 17, Math.max(0, left), CYAN, 0.7);
     }
     if (f.mode === 'anchored') {
-      const left = gaolerTetherLeft(f.tiedAt, power, t);
+      const left = gaolerTetherLeft(f.tiedAt, power, t, this.loadout);
       const red = left <= power.strainShowTicks;
       this.arc(
         ringX,
         ring.y,
         17,
-        left / power.tetherTicks,
+        Math.min(1, left / power.tetherTicks),
         red ? RED : FORGE,
         red ? 0.6 + 0.4 * Math.sin(this.clock * 20) : 0.85
       );
@@ -771,13 +778,13 @@ export class GaolerStage {
     gfx.lineStyle(3, BRASS, 1);
     gfx.strokeCircle(gl.x, gl.y + 8, 6);
     if (g.gauntletTiedAt >= 0) {
-      const left = gaolerTetherLeft(g.gauntletTiedAt, power, t);
+      const left = gaolerTetherLeft(g.gauntletTiedAt, power, t, this.loadout);
       const red = left <= power.strainShowTicks;
       this.arc(
         gl.x,
         gl.y + 8,
         15,
-        left / power.tetherTicks,
+        Math.min(1, left / power.tetherTicks),
         red ? RED : FORGE,
         0.85
       );
@@ -811,7 +818,7 @@ export class GaolerStage {
   ): void {
     const key = gaolerKeyhole(g, power);
     const r = power.keyhole.radius;
-    if (gaolerStaggered(g, power, sim.tick)) {
+    if (gaolerStaggered(g, power, sim.tick, this.loadout)) {
       this.front.lineStyle(3, WHITE, 0.8);
       this.front.strokeCircle(key.x, key.y, r);
       return;

@@ -7,6 +7,8 @@ import {
   type ShacklePoint,
 } from './chain';
 import type { LevelDef, Point, QuiverDef } from './levels';
+import type { Loadout } from './api';
+import { damageWindowMultiplier, tetherBonusMultiplier } from './satchel';
 import type {
   ActorState,
   CloneFate,
@@ -246,17 +248,21 @@ export const leechTelegraphLeft = (g: LeechState): number | null =>
 
 export const leechStaggered = (
   g: LeechState,
-  power: RecordingDrainPower
-): boolean => g.clock - g.staggerAt < power.staggerTicks;
+  power: RecordingDrainPower,
+  loadout?: Loadout
+): boolean =>
+  g.clock - g.staggerAt <
+  Math.round(power.staggerTicks * damageWindowMultiplier(loadout));
 
 /** The white rim after a stagger. */
 export const leechRim = (
   g: LeechState,
-  power: RecordingDrainPower
+  power: RecordingDrainPower,
+  loadout?: Loadout
 ): boolean => {
-  const dur = power.staggerTicks;
+  const dur = Math.round(power.staggerTicks * damageWindowMultiplier(loadout));
   return (
-    !leechStaggered(g, power) &&
+    !leechStaggered(g, power, loadout) &&
     g.clock - g.staggerAt < dur + power.staggerCooldownTicks
   );
 };
@@ -276,7 +282,10 @@ export const leechExposed = (state: SimulationState): boolean => {
   const power = leechPower(state.level);
   const def = g ? leechPhase(state.level, g.phase) : null;
   if (!g || !power || !def || g.broken || g.defeated) return false;
-  if (leechStaggered(g, power) || leechRim(g, power)) {
+  if (
+    leechStaggered(g, power, state.loadout) ||
+    leechRim(g, power, state.loadout)
+  ) {
     return false;
   }
   return leechBloated(g) || leechMuzzleOpen(g, def);
@@ -285,10 +294,16 @@ export const leechExposed = (state: SimulationState): boolean => {
 /** Ticks of choking left while muzzled. */
 export const leechTetherLeft = (
   g: LeechState,
-  power: RecordingDrainPower
+  power: RecordingDrainPower,
+  loadout?: Loadout
 ): number =>
   g.mode === 'muzzled'
-    ? Math.max(0, g.modeAt + power.tetherTicks - g.clock)
+    ? Math.max(
+        0,
+        g.modeAt +
+          Math.round(power.tetherTicks * tetherBonusMultiplier(loadout)) -
+          g.clock
+      )
     : 0;
 
 /** Whose chain is on its ring (hooked or tied): their arrows snap. */
@@ -435,7 +450,7 @@ const stepMuzzle = (
   power: RecordingDrainPower
 ): void => {
   const tied = shackleChains(state, LEECH_RING).find((c) => c.phase === 'tied');
-  const left = leechTetherLeft(g, power);
+  const left = leechTetherLeft(g, power, state.loadout);
   if (!tied || left <= 0) {
     if (tied) {
       state.events.push(`leech-ripped:${tied.owner}`);
@@ -498,7 +513,7 @@ const hitSac = (
     return;
   }
   const t = g.clock;
-  if (leechStaggered(g, power)) {
+  if (leechStaggered(g, power, state.loadout)) {
     // P3: a second actor's hit inside the window is a coordinated strike.
     if (
       def.phaseBreak === 'coordinated' &&
@@ -514,7 +529,7 @@ const hitSac = (
     snap('staggered');
     return;
   }
-  if (leechRim(g, power)) {
+  if (leechRim(g, power, state.loadout)) {
     snap('rim');
     return;
   }
@@ -631,7 +646,7 @@ export const stepLeech = (state: SimulationState, ctx: LeechContext): void => {
   if (g.mode === 'muzzled') stepMuzzle(state, g, power);
   if (
     g.mode === 'calm' &&
-    !leechStaggered(g, power) &&
+    !leechStaggered(g, power, state.loadout) &&
     g.clock === g.nextDrink - power.telegraph
   ) {
     startTelegraph(state, g, def, power);
@@ -718,7 +733,7 @@ export const leechWaitDone = (sim: SimulationState, w: LeechWait): boolean => {
     case 'muzzled':
       return g.mode === 'muzzled';
     case 'staggered':
-      return leechStaggered(g, power);
+      return leechStaggered(g, power, sim.loadout);
     case 'lurch':
       return g.lurch > 0;
     case 'calm':
@@ -767,9 +782,11 @@ export const leechBar = (
   }
   if (state.status === 'escaped') return say('defeated', 'Phase broken');
   if (g.lurch > 0) return say('windup', `Drinking · the world stands still`);
-  if (leechStaggered(g, power)) return say('vulnerable', 'Reeling');
+  if (leechStaggered(g, power, state.loadout)) {
+    return say('vulnerable', 'Reeling');
+  }
   if (g.mode === 'muzzled') {
-    const left = secs(leechTetherLeft(g, power));
+    const left = secs(leechTetherLeft(g, power, state.loadout));
     return leechMuzzleOpen(g, def)
       ? say(
           'vulnerable',
@@ -782,13 +799,13 @@ export const leechBar = (
   if (g.mode === 'telegraph') {
     return say('windup', `Drink in ${secs(g.nextDrink - g.clock)}s`);
   }
-  if (leechBloated(g) && !leechRim(g, power)) {
+  if (leechBloated(g) && !leechRim(g, power, state.loadout)) {
     return say(
       'vulnerable',
       `Swollen · ${g.gulps} gulp${g.gulps === 1 ? '' : 's'} · ${secs(g.bloatUntil - g.clock)}s`
     );
   }
-  if (leechRim(g, power)) return say('calm', 'Rimmed white');
+  if (leechRim(g, power, state.loadout)) return say('calm', 'Rimmed white');
   return say(
     'calm',
     `Next drink in ${secs(g.nextDrink - power.telegraph - g.clock)}s`

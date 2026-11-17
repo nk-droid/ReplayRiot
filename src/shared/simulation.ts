@@ -8,6 +8,7 @@ import {
   type GhostKeyframe,
   type GhostRun,
   type InputBitmask,
+  type Loadout,
   type SegmentRun,
   type SkinId,
 } from './api';
@@ -104,6 +105,7 @@ import {
   twinPhaseLevel,
   type HollowTwinState,
 } from './hollowTwin';
+import { extraQuiverArrows, hasAegisShield } from './satchel';
 import {
   MITE_HEIGHT,
   MITE_HURT_HEIGHT,
@@ -444,6 +446,13 @@ export type ActorState = {
   knockVx: number;
   /** True while airborne from a chain swing launch (opposite input air-brakes). */
   swingLaunched?: boolean;
+  /**
+   * Aegis (Satchel loadout): hits it can still absorb, and grace ticks left
+   * after one. You and every echo carry the same, so a hit absorbed while
+   * recording is absorbed again on replay.
+   */
+  aegisCharges?: number;
+  aegisIframes?: number;
   bow: BowState | null;
 };
 
@@ -582,6 +591,7 @@ export type SimulationState = {
   targetsLit: Record<string, number>;
   /** Which phase of a multi-phase chamber this run plays (0 otherwise). */
   segment: number;
+  loadout?: Loadout;
   lastEcho: LastEchoState | null;
   /** Stage 8: the Copycat Automaton (`copycat.ts`). */
   copycat: CopycatState | null;
@@ -720,10 +730,10 @@ const makeActor = (
   bow: null,
 });
 
-const freshBow = (level: LevelDef): BowState | null =>
+const freshBow = (level: LevelDef, loadout?: Loadout): BowState | null =>
   level.quiver
     ? {
-        stun: level.quiver.stun,
+        stun: level.quiver.stun + extraQuiverArrows(loadout),
         resonance: level.quiver.resonance,
         nocked: 'stun',
         heldTicks: 0,
@@ -738,6 +748,8 @@ export type SimulationOptions = {
   segment?: number;
   /** Stage 150, phase 3: your last discarded recording returns as the shade. */
   shadeInputs?: number[];
+  /** Equipped Satchel spoil and/or weekly Boss Relic for this run. */
+  loadout?: Loadout;
 };
 
 export const createInitialSimulation = (
@@ -781,7 +793,10 @@ export const createInitialSimulation = (
     },
     spawn
   );
-  player.bow = freshBow(level);
+  player.bow = freshBow(level, options.loadout);
+  const aegisCharges = hasAegisShield(options.loadout) ? 1 : 0;
+  player.aegisCharges = aegisCharges;
+  player.aegisIframes = 0;
 
   const ghosts: ActorState[] = ghostRuns.map((run, idx) => {
     const ghost = makeActor(
@@ -795,7 +810,12 @@ export const createInitialSimulation = (
       },
       spawn
     );
-    ghost.bow = freshBow(level);
+    // Echoes replay runs recorded with the same loadout, so they carry the
+    // same quiver (a recorded shot must fire again on replay).
+    ghost.bow = freshBow(level, options.loadout);
+    // ...and the same Aegis: a hit it took while recording, it takes again.
+    ghost.aegisCharges = aegisCharges;
+    ghost.aegisIframes = 0;
     return ghost;
   });
 
@@ -939,6 +959,7 @@ export const createInitialSimulation = (
     nextShotId: 1,
     targetsLit,
     segment,
+    ...(options.loadout ? { loadout: options.loadout } : {}),
     lastEcho,
     copycat,
     lagwarden: createLagwardenState(level, segment),
@@ -1017,6 +1038,7 @@ const recordingPath = (
     [
       options.segment ?? 0,
       options.shadeInputs,
+      options.loadout,
     ],
     () => {
       const sim = createInitialSimulation(
@@ -2277,11 +2299,55 @@ const overlapsActor = (a: ActorState, b: ActorState): boolean =>
   a.y + ACTOR_HEIGHT - 4 > b.y + 4 &&
   a.y + 4 < b.y + ACTOR_HEIGHT - 4;
 
+/** Ticks an Aegis keeps its bearer safe after absorbing a hit. */
+export const AEGIS_GRACE_TICKS = 60;
+
+/**
+ * Whether an Aegis takes this hit (you or an echo, the same rule): during
+ * the grace after one it does, and so does a charge left. Pit-like ends
+ * (falls, time-sand) are never absorbed.
+ */
+const aegisTakes = (
+  state: SimulationState,
+  actor: ActorState,
+  hit: string
+): boolean => {
+  if ((actor.aegisIframes ?? 0) > 0) return true;
+  if ((actor.aegisCharges ?? 0) <= 0) return false;
+  actor.aegisCharges = (actor.aegisCharges ?? 1) - 1;
+  actor.aegisIframes = AEGIS_GRACE_TICKS;
+  state.events.push(
+    actor.isGhost
+      ? `aegis-absorbed:${hit}:${actor.ghostIndex}`
+      : `aegis-absorbed:${hit}`
+  );
+  return true;
+};
+
+/**
+ * Whether an echo's end is a hit an Aegis could take: not a fall or
+ * time-sand ('lost'), not a spent recording drained ('drained'), and not
+ * corruption swallowing a corrupted echo (it acts on echoes by design).
+ */
+const aegisCanTake = (
+  ghost: ActorState,
+  fate: Exclude<CloneFate, 'active'>
+): boolean =>
+  fate !== 'lost' &&
+  fate !== 'drained' &&
+  !(fate === 'absorbed' && ghost.strain !== 'none');
+
+/**
+ * An echo's end. An Aegis may take the hit instead (as it did for you when
+ * you recorded it): the echo stays alive, so callers check `ghost.alive`
+ * before acting on its end.
+ */
 const endClone = (
   state: SimulationState,
   ghost: ActorState,
   fate: Exclude<CloneFate, 'active'>
 ): void => {
+  if (aegisCanTake(ghost, fate) && aegisTakes(state, ghost, fate)) return;
   ghost.alive = false;
   ghost.fate = fate;
   ghost.fateTick = state.tick;
@@ -2295,6 +2361,13 @@ const failRun = (
   cause: Exclude<FailCause, ''>,
   reason: string
 ): void => {
+  if (
+    cause !== 'fall' &&
+    cause !== 'timesand' &&
+    aegisTakes(state, state.player, cause)
+  ) {
+    return;
+  }
   state.player.alive = false;
   state.status = 'failed';
   state.failCause = cause;
@@ -2783,6 +2856,9 @@ export const stepSimulation = (
 
   // Record player input
   state.recordedInputs.push(playerInput);
+  for (const a of [state.player, ...state.ghosts]) {
+    if ((a.aegisIframes ?? 0) > 0) a.aegisIframes = (a.aegisIframes ?? 0) - 1;
+  }
 
   // Stage 30: the Rewind Wraith pulls the world back 3 s (and keeps 3 s of it).
   if (state.wraith) wraithTickStart(state);
@@ -3907,7 +3983,8 @@ export const verifyRun = (
  */
 export const verifySegmentedRun = (
   level: LevelDef,
-  segments: readonly SegmentRun[]
+  segments: readonly SegmentRun[],
+  options: SimulationOptions = {}
 ): RunVerification & { attempts: number } => {
   const expected = level.segments?.length ?? 1;
   if (segments.length !== expected) {
@@ -3935,6 +4012,7 @@ export const verifySegmentedRun = (
     const result = verifyRun(level, part.ghostRuns, part.winningInputs, {
       segment,
       ...(part.shadeInputs ? { shadeInputs: part.shadeInputs } : {}),
+      ...(options.loadout ? { loadout: options.loadout } : {}),
     });
     ticks += result.ticks;
     attempts += part.ghostRuns.length + 1;

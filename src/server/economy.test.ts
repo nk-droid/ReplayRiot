@@ -2,7 +2,13 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { INPUT_RIGHT, type PlayerProfile } from '../shared/api';
 import type { LevelDef } from '../shared/levels';
-import { awardRunSecrets, inkCacheKey } from '../shared/satchel';
+import {
+  awardRunSecrets,
+  damageWindowMultiplier,
+  inkCacheKey,
+  isAssistedLoadout,
+  sanitizeLoadout,
+} from '../shared/satchel';
 import {
   createInitialSimulation,
   stepSimulation,
@@ -73,6 +79,95 @@ const runRight = (level: LevelDef): number[] => {
   assert.equal(sim.status, 'escaped');
   return inputs;
 };
+
+void describe('satchel loadout (server side)', () => {
+  const owned = {
+    spoils: { 'aegis-pip': 1, 'ember-tip': 0 },
+    relics: { 'sundial-aegis': 2 },
+  };
+
+  void it('keeps only owned items with charges left', () => {
+    const ctx = { campaign: true, boss: true, ...owned };
+    assert.deepEqual(
+      sanitizeLoadout({ spoil: 'aegis-pip', bossRelic: 'sundial-aegis' }, ctx),
+      { spoil: 'aegis-pip', bossRelic: 'sundial-aegis' }
+    );
+    // Not owned / no charges left / unknown ids are dropped.
+    assert.equal(sanitizeLoadout({ spoil: 'ember-tip' }, ctx), undefined);
+    assert.equal(sanitizeLoadout({ spoil: 'spare-quiver' }, ctx), undefined);
+    assert.equal(
+      sanitizeLoadout({ bossRelic: 'chrono-lance' }, ctx),
+      undefined
+    );
+    assert.equal(sanitizeLoadout({ spoil: 'nope' }, ctx), undefined);
+    assert.equal(
+      sanitizeLoadout({ spoil: 'aegis-pip' }, { campaign: true, boss: false }),
+      undefined
+    );
+  });
+
+  void it('rejects prototype keys and non-object payloads', () => {
+    const ctx = { campaign: true, boss: true, ...owned };
+    for (const raw of [
+      null,
+      'aegis-pip',
+      ['aegis-pip'],
+      { spoil: '__proto__' },
+      { spoil: 'constructor', bossRelic: 'toString' },
+      JSON.parse('{"__proto__": {"spoil": "aegis-pip"}}'),
+    ]) {
+      assert.equal(sanitizeLoadout(raw, ctx), undefined);
+    }
+    // An owned item with no charge record at all is dropped.
+    assert.equal(
+      sanitizeLoadout(
+        { spoil: 'aegis-pip' },
+        { campaign: true, boss: false, spoils: {} }
+      ),
+      undefined
+    );
+  });
+
+  void it('allows a relic only on boss stages and nothing outside the campaign', () => {
+    assert.deepEqual(
+      sanitizeLoadout(
+        { spoil: 'aegis-pip', bossRelic: 'sundial-aegis' },
+        { campaign: true, boss: false, ...owned }
+      ),
+      { spoil: 'aegis-pip' }
+    );
+    // Dailies and player-made chambers are item-free.
+    assert.equal(
+      sanitizeLoadout(
+        { spoil: 'aegis-pip', bossRelic: 'sundial-aegis' },
+        { campaign: false, boss: true, ...owned }
+      ),
+      undefined
+    );
+    assert.equal(
+      isAssistedLoadout(
+        sanitizeLoadout(
+          { spoil: 'aegis-pip' },
+          { campaign: false, boss: false, ...owned }
+        )
+      ),
+      false
+    );
+  });
+
+  void it("doesn't stack a relic and a spoil window bonus", () => {
+    assert.equal(
+      damageWindowMultiplier({
+        bossRelic: 'stillwater-hourglass',
+        spoil: 'hourglass-grain',
+      }),
+      1.35
+    );
+    assert.equal(damageWindowMultiplier({ spoil: 'frost-arrow' }), 1.2);
+    assert.equal(damageWindowMultiplier({ bossRelic: 'echo-banner' }), 1.2);
+    assert.equal(damageWindowMultiplier(undefined), 1);
+  });
+});
 
 void describe('gold fragments and ink caches', () => {
   void it('banks what the verified replay collected, once', () => {

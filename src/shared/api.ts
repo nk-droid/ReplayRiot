@@ -44,6 +44,39 @@ export type SkinId =
   | 'void-knight'
   | 'crowned-sovereign';
 
+export type SpoilId =
+  | 'ember-tip'
+  | 'lull-feather'
+  | 'spare-quiver'
+  | 'riveted-link'
+  | 'clarity-salt'
+  | 'aegis-pip'
+  | 'hourglass-grain'
+  | 'frost-arrow'
+  | 'spark-arrow'
+  | 'snare-arrow'
+  | 'rift-fragment';
+
+export type BossRelicId =
+  | 'gearbreaker-bolts'
+  | 'hushing-arrow'
+  | 'wardens-shackle'
+  | 'sundial-aegis'
+  | 'purifiers-bell'
+  | 'stillwater-hourglass'
+  | 'riot-horn'
+  | 'tidebreaker-harpoon'
+  | 'echo-banner'
+  | 'paradox-lens'
+  | 'frostlock-arrow'
+  | 'chrono-lance'
+  | 'crown-of-echoes';
+
+export type Loadout = {
+  bossRelic?: BossRelicId;
+  spoil?: SpoilId;
+};
+
 /**
  * One committed phase of a multi-phase chamber (stage 150): the clones and
  * runner inputs that cleared it, plus the shade that hunted the runner.
@@ -90,6 +123,10 @@ export type PlayerProfile = {
   goldFragments?: string[];
   /** In-chamber Spirit Ink cache ids collected (granted once each). */
   collectedInkCaches?: string[];
+  /** Daily Satchel Spoils charges remaining. */
+  satchelSpoils?: Partial<Record<SpoilId, number>>;
+  /** Weekly Boss Relics uses remaining (spent on assisted boss clears). */
+  bossRelicUses?: Partial<Record<BossRelicId, number>>;
 };
 
 export type LeaderboardEntry = {
@@ -195,6 +232,7 @@ export type SubmitRunRequest = {
   skinId: SkinId;
   ghostRuns: GhostRun[];
   winningInputs: number[];
+  loadout?: Loadout;
 };
 
 export type SubmitRunResponse = {
@@ -207,6 +245,7 @@ export type SubmitRunResponse = {
   newlyUnlockedSkin: SkinId | null;
   goldFragmentEarned?: string | null;
   inkCachesEarned?: string[];
+  assistedClear?: boolean;
   /** Server-verified stats from replaying the run (authoritative). */
   attempts: number;
   timeMs: number;

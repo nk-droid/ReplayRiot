@@ -518,7 +518,7 @@ export class StoneheartStage {
       alpha = Math.max(0, 1 - (this.defeatT - from) / DEFEAT_FADE_SEC);
     }
     this.sprite.setAlpha(alpha);
-    const rim = stoneheartRim(sk, power, t);
+    const rim = stoneheartRim(sk, power, t, sim.loadout);
     const color =
       sk.mode === 'stagger'
         ? HEART_CORE
@@ -582,7 +582,7 @@ export class StoneheartStage {
     const t = sim.tick;
     const h = stoneheartHeart(sk, power);
     const r = power.heartRadius;
-    const rim = stoneheartRim(sk, power, t);
+    const rim = stoneheartRim(sk, power, t, sim.loadout);
     if (sk.mode === 'roar' || sk.mode === 'stagger') {
       // The breastplate parted around the heart.
       g.fillStyle(0x14102a, 0.9);

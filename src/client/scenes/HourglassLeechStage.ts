@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import type { Loadout } from '../../shared/api';
 import type { RecordingDrainPower } from '../../shared/bosses';
 import {
   leechBinds,
@@ -122,6 +123,9 @@ export class HourglassLeechStage {
   private trails = new Map<number, Ghost[]>();
   private heaps: Heap[] = [];
   private labels: Phaser.GameObjects.Text[] = [];
+
+  /** The run's loadout (relics stretch stagger and tether timers). */
+  private loadout: Loadout | undefined;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -320,6 +324,7 @@ export class HourglassLeechStage {
   // ── Per frame ──────────────────────────────────────────────────────────
 
   public update(sim: SimulationState, dtSec: number, view: ViewRect): void {
+    this.loadout = sim.loadout;
     this.clock += dtSec;
     this.tauntT = Math.max(0, this.tauntT - dtSec);
     this.hitT = Math.max(0, this.hitT - dtSec);
@@ -427,7 +432,8 @@ export class HourglassLeechStage {
     if (this.brokenT >= 0 || g.broken) {
       return FRAME.crawl[Math.floor(this.clock / 0.3) % 2] ?? 2;
     }
-    if (leechStaggered(g, power) || this.hitT > 0) return FRAME.spit;
+    if (leechStaggered(g, power, this.loadout) || this.hitT > 0)
+      return FRAME.spit;
     if (g.lurch > 0) return FRAME.drink;
     if (g.mode === 'muzzled') {
       return Math.floor(t / 10) % 2 === 0 ? FRAME.writhe : FRAME.choke;
@@ -450,7 +456,7 @@ export class HourglassLeechStage {
     const hidden = this.awaitingEntrance;
     const strained =
       g.mode === 'muzzled' &&
-      leechTetherLeft(g, power) <= power.strainShowTicks;
+      leechTetherLeft(g, power, this.loadout) <= power.strainShowTicks;
     const shake =
       this.hitT > 0
         ? Math.sin(this.clock * 70) * 4 * (this.hitT / 0.5)
@@ -572,7 +578,10 @@ export class HourglassLeechStage {
       this.light.strokeCircle(ring.x, ring.y, 13 + 3 * pulse);
     }
     if (g.mode === 'muzzled') {
-      const frac = leechTetherLeft(g, power) / power.tetherTicks;
+      const frac = Math.min(
+        1,
+        leechTetherLeft(g, power, this.loadout) / power.tetherTicks
+      );
       gfx.lineStyle(3, 0xff9a5a, 0.9);
       gfx.beginPath();
       gfx.arc(
@@ -597,9 +606,9 @@ export class HourglassLeechStage {
     const pulse = 0.5 + 0.5 * Math.sin(this.clock * 5);
     const open =
       (leechBloated(g) || leechMuzzleOpen(g, def)) &&
-      !leechStaggered(g, power) &&
-      !leechRim(g, power);
-    if (leechRim(g, power)) {
+      !leechStaggered(g, power, this.loadout) &&
+      !leechRim(g, power, this.loadout);
+    if (leechRim(g, power, this.loadout)) {
       this.front.lineStyle(3, WHITE, 0.85);
       this.front.strokeCircle(def.sac.x, def.sac.y, r);
       return;
