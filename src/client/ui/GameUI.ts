@@ -582,6 +582,30 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Clock hands',
     body: 'A hand circles its hub at a steady pace and stays level. Step on as it passes and ride it round; it comes back once a lap.',
   },
+  pulley: {
+    title: 'Pulleys',
+    body: 'Throw at the brass wheel: the hook wraps over and catches the load’s ring. Reel and the load rises while you stay put. Walk toward the wheel and it sinks, so tie it off first.',
+  },
+  counterweight: {
+    title: 'Counterweights',
+    body: 'Hook a hanging weight and reel: it slides down its rail and raises its gate. On its plate it holds the plate too. Tie it, or it climbs back.',
+  },
+  'clock-bomb': {
+    title: 'Clock-bomb barrels',
+    body: 'Fire lights the fuse: 3 s, then a blast that breaks cracked walls and kills anyone within 80 px. Push it or reel it into place, then get clear.',
+  },
+  'breakable-wall': {
+    title: 'Cracked walls',
+    body: 'Nothing gets through cracked masonry but a bomb’s blast. Once it’s down it stays down.',
+  },
+  brazier: {
+    title: 'Braziers',
+    body: 'A brazier burns only while its bellows plate is held. Its flame lights bombs and heats chains, and never hurts you or your echoes.',
+  },
+  'hot-chain': {
+    title: 'Hot chains',
+    body: 'A chain in a flame for 1 s glows hot and burns any rope its line touches. Held, it’s too hot: you let go. Tied, it stays and burns.',
+  },
   'crate-push': {
     title: 'Crates',
     body: 'Walk into a crate to push it. A crate weighs down a plate and makes a step you can stand on.',

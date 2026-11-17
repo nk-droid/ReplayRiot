@@ -108,6 +108,14 @@ import {
   stepPendulums,
   type PendulumState,
 } from './pendulums';
+import { counterweightsOnSwitch } from './pulleys';
+import {
+  bombCrates,
+  breakablePlatforms,
+  createFireState,
+  stepFire,
+  type FireState,
+} from './fire';
 import {
   createGlassStates,
   glassSolid,
@@ -260,7 +268,8 @@ export type FailCause =
   | 'pendulum'
   | 'crusher'
   | 'knight'
-  | 'shacklejaw';
+  | 'shacklejaw'
+  | 'blast';
 
 /**
  * Corruption (`plans/mechanics/corrupted_clones.md`). Stall freezes a clone
@@ -509,6 +518,8 @@ export type SimulationState = {
   crusherStrokes?: Record<string, CrusherStroke>;
   /** Pendulum blades: angle, and the stopper holding each (`pendulums.ts`). */
   pendulums: PendulumState[];
+  /** Hot chains, lit fuses, blown barrels and walls (`fire.ts`). */
+  fire?: FireState | null;
   /** Quiver racks' pegs, once someone has used one (`racks.ts`). */
   racks?: Record<string, RackPegs>;
   recordedInputs: InputBitmask[];
@@ -698,6 +709,8 @@ export const createInitialSimulation = (
     ...(c.hangFrom || c.rope ? { hung: true } : {}),
     ...(c.material && c.material !== 'wood' ? { heavy: true } : {}),
   }));
+  // Clock-bomb barrels are Light crates too (`fire.ts`).
+  crates.push(...bombCrates(level));
 
   const sentinels: SentinelState[] = level.sentinels.map((s) => ({
     id: s.id,
@@ -798,6 +811,7 @@ export const createInitialSimulation = (
     mites: createMiteStates(level),
     chain: createChainState(level, ghostRuns.length),
     pendulums: createPendulumStates(level),
+    fire: createFireState(level),
     recordedInputs: [],
     recordedKeyframes: [{ tick: 0, x: spawn.x, y: spawn.y }],
     activeSwitches,
@@ -2181,6 +2195,8 @@ const dynamicPlatforms = (state: SimulationState): PlatformDef[] => {
   out.push(...batSteps(state.bats));
   out.push(...mitePlatforms(state.mites));
   out.push(...chainPlatforms(state));
+  // Breakable walls still standing (`fire.ts`).
+  if (state.fire) out.push(...breakablePlatforms(state));
   // Stage 30: Hand-Spears stuck in wood.
   if (state.wraith) out.push(...wraithPlatforms(state));
   // Stage 23: the Orrery Archer's perch deck.
@@ -2676,13 +2692,18 @@ export const stepSimulation = (
     const wasActive = Boolean(state.activeSwitches[sw.id]);
     let load = 0;
     for (const actor of bodies) {
-      if (pressesSwitch(actor, sw)) load += 1;
+      // A bellows pedal is worked standing on it, not by jumping past.
+      const treads = actor.onGround || actor.fate === 'petrified';
+      if (pressesSwitch(actor, sw) && (!sw.bellows || treads)) load += 1;
     }
     for (const crate of state.crates) {
-      if (crateOnSwitch(crate, sw)) load += 1;
+      // A bellows pedal needs treading: crates and barrels don't work it.
+      if (!sw.bellows && crateOnSwitch(crate, sw)) load += 1;
     }
     // A sleeping or tethered sentinel, a tick mite (`enemyChain.ts`).
     load += enemyLoad(state, sw);
+    // A counterweight pulled down onto a plate weighs it (`pulleys.ts`).
+    if (!sw.bellows) load += counterweightsOnSwitch(state, sw);
     const nowActive = load >= switchWeight(sw);
     state.switchLoad[sw.id] = load;
     state.activeSwitches[sw.id] = nowActive;
@@ -2707,6 +2728,16 @@ export const stepSimulation = (
       leverBodies.push({ key: `c${c.id}`, x: c.x, prevX: c.prevX ?? c.x, y: c.y, w: c.size, h: c.size });
     }
     stepLevers(level.levers, state.levers, leverBodies, state.events, state.activeSwitches);
+  }
+
+  // Braziers heat chains (hot chains burn ropes) and light clock-bombs;
+  // fuses run out and blasts break walls (`fire.ts`).
+  if (state.fire) {
+    stepFire(state, {
+      failRun: (cause, reason) => failRun(state, cause, reason),
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+    });
+    if (state.status !== 'running') return;
   }
 
   // Evaluate lasers: cut while all their plates are held, off between

@@ -696,6 +696,20 @@ const ARTIFACT_FRAMES: Record<string, [number, number]> = {
   'art-glass-3': [11, 3],
   'art-glass-4': [11, 4],
   'art-glass-5': [11, 5],
+  // Clock-bomb barrel: idle, fuse ×2, glowing, explosion, smoke (FireRenderer).
+  'art-bomb-0': [1, 0],
+  'art-bomb-1': [1, 1],
+  'art-bomb-2': [1, 2],
+  'art-bomb-3': [1, 3],
+  'art-bomb-4': [1, 4],
+  'art-bomb-5': [1, 5],
+  // Breakable wall: intact, cracked, crumbling ×2, rubble ×2 (FireRenderer).
+  'art-wall-0': [12, 0],
+  'art-wall-1': [12, 1],
+  'art-wall-2': [12, 2],
+  'art-wall-3': [12, 3],
+  'art-wall-4': [12, 4],
+  'art-wall-5': [12, 5],
 };
 
 /**

@@ -25,6 +25,16 @@ import {
   sentinelChainWeight,
   stepSentinelChains,
 } from './enemyChain';
+import {
+  createPulleyStates,
+  gatePlatforms,
+  pulleyFarReach,
+  pulleySegments,
+  pulleyWeight,
+  pulleyWheel,
+  stepPulleys,
+  type PulleyState,
+} from './pulleys';
 
 /**
  * The Gaol Chain (`plans/mechanics/chain_system.md`, Chain I subset).
@@ -241,6 +251,8 @@ export type ChainTargetKind =
   | 'mite'
   /** A sentinel's collar ring (`enemyChain.ts`). */
   | 'sentinel'
+  /** A pulley wheel: the chain runs over it to its load (`pulleys.ts`). */
+  | 'pulley'
   | 'lever'
   /** A boss's shackle point (`ShacklePoint`, `SimulationState.shackles`). */
   | 'shackle';
@@ -376,6 +388,8 @@ export type ChainWorldState = {
   nextBoltId: number;
   /** Each socket's power this tick. */
   powered: Record<string, boolean>;
+  /** Each pulley wheel's far segment (`pulleys.ts`). */
+  pulleys?: Record<string, PulleyState>;
 };
 
 const freshOwner = (): ChainOwnerState => ({
@@ -413,7 +427,8 @@ export const levelUsesChain = (level: LevelDef): boolean =>
     level.counterweights?.length ||
     level.cannons?.length ||
     level.sockets?.length ||
-    level.arcNodes?.length
+    level.arcNodes?.length ||
+    level.pulleys?.length
   );
 
 export const createChainState = (
@@ -440,6 +455,7 @@ export const createChainState = (
     bolts: [],
     nextBoltId: 1,
     powered,
+    pulleys: createPulleyStates(level),
   };
 };
 
@@ -619,6 +635,8 @@ export const chainTargetPoint = (
     }
     case 'sentinel':
       return sentinelChainPoint(state, t.id);
+    case 'pulley':
+      return pulleyWheel(level, t.id);
     case 'lever': {
       const lv = (level.levers ?? []).find((x) => x.id === t.id);
       return lv ? { x: lv.x, y: lv.y - LEVER_BALL_HEIGHT } : null;
@@ -666,7 +684,24 @@ const targetWeight = (state: SimulationState, t: ChainTarget): number => {
   }
   if (t.kind === 'mite') return 1;
   if (t.kind === 'sentinel') return sentinelChainWeight(state, t.id);
+  if (t.kind === 'pulley') return pulleyWeight(state, t.id);
   return Infinity;
+};
+
+/** Whether an actor stands on top of the crate a chain targets. */
+const standsOnCrate = (
+  state: SimulationState,
+  a: ActorState,
+  t: ChainTarget
+): boolean => {
+  if (t.kind !== 'crate' || !a.onGround) return false;
+  const crate = state.crates.find((c) => c.id === t.id);
+  return (
+    crate !== undefined &&
+    Math.abs(a.y + ACTOR_H - crate.y) <= 2 &&
+    a.x + ACTOR_W > crate.x + 2 &&
+    a.x < crate.x + crate.size - 2
+  );
 };
 
 const isBraced = (state: SimulationState, a: ActorState): boolean => {
@@ -1365,6 +1400,7 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
     for (const lv of level.levers ?? []) {
       point('lever', lv.id, { x: lv.x, y: lv.y - LEVER_BALL_HEIGHT });
     }
+    for (const pl of level.pulleys ?? []) point('pulley', pl.id, pl);
     // A boss's shackle points: its body (`catchBox`) bites the hook onto
     // the ring while exposed, and clanks it off while not.
     for (const s of state.shackles ?? []) {
@@ -1444,7 +1480,10 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
     const h = chainHand(actor);
     if (hit?.target) {
       const L = dist(h, hit.bite);
-      if (L > w.kit.maxLength + 0.5) {
+      // Over a wheel the far side counts too, and the wheel must be free.
+      const far =
+        hit.target.kind === 'pulley' ? pulleyFarReach(state, hit.target.id) : 0;
+      if (L + far > w.kit.maxLength + 0.5) {
         c.x = hit.bite.x;
         c.y = hit.bite.y;
         startRetract(w, c, true);
@@ -1540,6 +1579,8 @@ const resolveReels = (state: SimulationState, ctx: ChainContext): void => {
         continue;
       }
       if (c.length <= stop + 1e-6) continue;
+      // You can't reel up the crate you're standing on.
+      if (standsOnCrate(state, actor, t)) continue;
       reelers.push({ c, actor, d });
     }
     if (reelers.length === 0) continue;
@@ -1764,6 +1805,9 @@ const enforceLengths = (state: SimulationState, ctx: ChainContext): void => {
     const mH = -((H.x - c.hx) * nx + (H.y - c.hy) * ny);
     const W = targetWeight(state, c.target);
     const actor = c.tie ? null : ownerActor(state, c.owner);
+    // Standing on the crate you hold, you can't lift it (or yourself) with
+    // it: the chain just waits until you step off (`fire.ts` barrels).
+    if (actor && standsOnCrate(state, actor, c.target)) continue;
     const holderMovable = Boolean(actor?.alive) && !holderResists(state, c);
     const stopHolder = (): void => {
       if (!actor) return;
@@ -1953,7 +1997,17 @@ export const chainSegments = (
   c: ChainState
 ): Array<[Point, Point]> => {
   const ends = chainEnds(state, c);
-  return ends ? [[ends.holder, ends.target]] : [];
+  if (!ends) return [];
+  // Over a pulley: holder → wheel → the load's ring.
+  return pulleySegments(state, c, ends.holder) ?? [[ends.holder, ends.target]];
+};
+
+/** Lets go of a held (attached, untied) chain: it zips home (`fire.ts`). */
+export const dropHeldChain = (state: SimulationState, c: ChainState): void => {
+  const w = state.chain;
+  if (!w || c.phase !== 'attached') return;
+  startRetract(w, c, false);
+  state.events.push(`chain-released:${c.owner}`);
 };
 
 /** Cannons fire bolts that kill you, shoot echoes, snap on stone and charge chains. */
@@ -2178,6 +2232,8 @@ export const stepChains = (state: SimulationState, ctx: ChainContext): void => {
   }
 
   stepHooks(state, ctx);
+  // Loads over pulley wheels rise, hang and fall back (`pulleys.ts`).
+  stepPulleys(state);
   resolveReels(state, ctx);
   enforceLengths(state, ctx);
   enterSwings(state);
@@ -2281,6 +2337,8 @@ export const chainPlatforms = (state: SimulationState): PlatformDef[] => {
       });
     }
   }
+  // Portcullises lifted by pulleys or counterweights (`pulleys.ts`).
+  out.push(...gatePlatforms(state));
   return out;
 };
 

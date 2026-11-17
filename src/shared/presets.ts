@@ -15,6 +15,8 @@ import { isChainWaypoint, runChainWaypoint, type ChainWaypoint } from './chain';
 import { CHAMBER_SOLUTIONS } from './chambers';
 import { sentinelWaitDone, type SentinelWait } from './enemyChain';
 import { LEVELS, type LevelDef } from './levels';
+import { gateLiftById } from './pulleys';
+import { bombFuse, wallBroken } from './fire';
 import {
   ACTOR_WIDTH,
   buildGhostRunFromState,
@@ -69,6 +71,17 @@ export type WaypointAction =
       moverId: string;
       at: 'start' | 'end' | { x: number; y: number };
       within?: number;
+      maxTicks?: number;
+    }
+  /** Idle until a portcullis is raised at least `open` px (default 40). */
+  | { kind: 'waitForGate'; id: string; open?: number; maxTicks?: number }
+  /** Idle until a breakable wall is blown down (`fire.ts`). */
+  | { kind: 'waitForBreakable'; id: string; maxTicks?: number }
+  /** Idle until a clock-bomb is lit, or has blown. */
+  | {
+      kind: 'waitForBomb';
+      id: string;
+      until: 'lit' | 'blown';
       maxTicks?: number;
     }
   /** Idle until a wooden panel has this many arrows stuck in it. */
@@ -299,6 +312,28 @@ const executeWaypointActions = (
         action.maxTicks ?? 1200,
         stopOnEscape
       );
+      if (!ok) return;
+      continue;
+    }
+
+    if (
+      action.kind === 'waitForGate' ||
+      action.kind === 'waitForBreakable' ||
+      action.kind === 'waitForBomb'
+    ) {
+      const done = (): boolean => {
+        if (action.kind === 'waitForGate') {
+          return gateLiftById(sim, action.id) >= (action.open ?? 40);
+        }
+        if (action.kind === 'waitForBreakable') {
+          return wallBroken(sim, action.id);
+        }
+        const blown = Boolean(sim.fire?.blown[action.id]);
+        return action.until === 'blown'
+          ? blown
+          : blown || bombFuse(sim, action.id) !== null;
+      };
+      const ok = idleUntil(sim, done, action.maxTicks ?? 900, stopOnEscape);
       if (!ok) return;
       continue;
     }

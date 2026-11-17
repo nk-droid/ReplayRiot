@@ -70,6 +70,9 @@ import { ShacklejawStage } from './ShacklejawStage';
 import { WorldExtras } from './WorldExtras';
 import { GlassRenderer } from './GlassRenderer';
 import { PendulumRenderer } from './PendulumRenderer';
+import { HoistRenderer } from './HoistRenderer';
+import { FireRenderer } from './FireRenderer';
+import { isBomb, levelUsesFire } from '../../shared/fire';
 import { ChainRenderer } from './ChainRenderer';
 import { levelUsesChain } from '../../shared/chain';
 import { levelHasMachines } from '../../shared/machines';
@@ -333,6 +336,10 @@ export class Game extends Scene {
   private glassRenderer: GlassRenderer | null = null;
   /** Pendulum blades (`PendulumRenderer`). */
   private pendulumRenderer: PendulumRenderer | null = null;
+  /** Pulley wheels and portcullises (`HoistRenderer`). */
+  private hoistRenderer: HoistRenderer | null = null;
+  /** Braziers, hot chains, clock-bombs, cracked walls (`FireRenderer`). */
+  private fireRenderer: FireRenderer | null = null;
   /** The boss title card plays once per visit to a boss chamber (and once per phase). */
   private bossIntroShownFor: string | null = null;
   private bossIntroUntil = 0;
@@ -666,6 +673,10 @@ export class Game extends Scene {
     this.glassRenderer = null;
     this.pendulumRenderer?.destroy();
     this.pendulumRenderer = null;
+    this.hoistRenderer?.destroy();
+    this.hoistRenderer = null;
+    this.fireRenderer?.destroy();
+    this.fireRenderer = null;
 
     for (const img of this.panelSprites) img.destroy();
     this.panelSprites = [];
@@ -839,6 +850,10 @@ export class Game extends Scene {
         // Stage 23: the planets are drawn by OrreryStage.
         .setVisible(!level.orrery?.some((p) => p.planets?.includes(c.id)))
     );
+    // Clock-bomb barrels are drawn by FireRenderer.
+    this.sim.crates.forEach((c, i) => {
+      if (isBomb(level, c.id)) this.crateSprites[i]?.setVisible(false);
+    });
 
     // 6. Create Mechanical Laser Turret, Floor Receiver & Plasma Beam Sprites (depth 14–15)
     this.laserVisuals = level.lasers.map((ls) => {
@@ -979,6 +994,10 @@ export class Game extends Scene {
     if (level.pendulums?.length) {
       this.pendulumRenderer = new PendulumRenderer(this, level);
     }
+    if (level.pulleys?.length || level.gates?.length) {
+      this.hoistRenderer = new HoistRenderer(this, level);
+    }
+    if (levelUsesFire(level)) this.fireRenderer = new FireRenderer(this, level);
     if (levelUsesChain(level) || levelHasMachines(level)) {
       this.chainRenderer = new ChainRenderer(this, level);
     }
@@ -1389,6 +1408,8 @@ export class Game extends Scene {
           this.chainRenderer?.onEvent(ev, this.sim);
           this.glassRenderer?.onEvent(ev);
           this.pendulumRenderer?.onEvent(ev, this.sim);
+          this.hoistRenderer?.onEvent(ev);
+          this.fireRenderer?.onEvent(ev, this.sim);
           this.focusLastEchoAction(ev);
           if (ev.startsWith('seal-broken:')) {
             this.bossStage?.sealBroken('', this.sim.level);
@@ -2241,6 +2262,8 @@ export class Game extends Scene {
     this.chainRenderer?.update(this.sim, dtSec, this.viewRect);
     this.glassRenderer?.update(this.sim, dtSec, this.viewRect);
     this.pendulumRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.hoistRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.fireRenderer?.update(this.sim, dtSec, this.viewRect);
     this.lastEchoStage?.update(
       this.sim,
       dtSec,
@@ -3198,9 +3221,11 @@ export class Game extends Scene {
       );
       // A pendulum blade cuts rather than shoots: no snapped arrow.
       const blade = b?.startsWith('pendulum-') ?? false;
-      if (!blade) this.spawnSnappedArrow(cx, cy);
+      // Caught in a clock-bomb blast (`fire.ts`): no arrow either.
+      const blast = b?.startsWith('blast-') ?? false;
+      if (!blade && !blast) this.spawnSnappedArrow(cx, cy);
       this.floatWorldLabel(
-        blade ? 'CUT!' : 'SHOT!',
+        blade ? 'CUT!' : blast ? 'BLASTED!' : 'SHOT!',
         cx,
         hit.ghost.y - 8,
         0xffd166

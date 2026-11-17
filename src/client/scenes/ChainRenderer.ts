@@ -15,6 +15,7 @@ import {
   sentinelOffLane,
 } from '../../shared/enemyChain';
 import type { LevelDef } from '../../shared/levels';
+import { pulleyRingPoint } from '../../shared/pulleys';
 import {
   CRUSHER_WIDTH,
   conveyorSpeed,
@@ -718,6 +719,12 @@ export class ChainRenderer {
       h.setScale(scaleFor(hk, HOOK_WIDTH));
       h.setRotation(c.phase === 'retract' ? ang + Math.PI : ang);
       h.setPosition(b.x, b.y);
+      // Over a pulley wheel the hook hangs on the load's ring (`pulleys.ts`).
+      const ring =
+        !flying && c.target?.kind === 'pulley'
+          ? pulleyRingPoint(sim, c.target.id)
+          : null;
+      if (ring) h.setPosition(ring.x, ring.y).setRotation(Math.PI / 2);
       if (c.phase === 'tied') h.setTint(AMBER);
       else if (live) h.setTint(0xdff9ff);
       else h.clearTint();

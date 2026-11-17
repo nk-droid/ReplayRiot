@@ -8,6 +8,8 @@ import type { ShacklejawPhaseDef } from './shacklejaw';
 import type { ConveyorDef, CrusherDef } from './machines';
 import type { PendulumDef } from './pendulums';
 import type { RackDef } from './racks';
+import type { GateDef, PulleyDef } from './pulleys';
+import type { BombDef, BrazierDef, BreakableDef } from './fire';
 import type {
   ArcNodeDef,
   BraceDef,
@@ -62,6 +64,12 @@ export type SwitchDef = {
    * tethered enemy (a patrolling mite just walks over it). 'none': no enemy.
    */
   enemyWeight?: 'restrained' | 'none';
+  /**
+   * A bellows pedal (`fire.ts` braziers): only a body standing on it works
+   * it (you, echoes, statues, enemies), not one jumping past. Crates,
+   * barrels and counterweights resting on it don't.
+   */
+  bellows?: boolean;
 };
 
 export type LaserDef = {
@@ -486,6 +494,13 @@ export type LevelDef = {
   crushers?: CrusherDef[];
   /** Swinging blades that statues stop (`pendulums.ts`). */
   pendulums?: PendulumDef[];
+  /** Pulley wheels and the portcullises they lift (`pulleys.ts`). */
+  pulleys?: PulleyDef[];
+  gates?: GateDef[];
+  /** Braziers, clock-bomb barrels and breakable walls (`fire.ts`). */
+  braziers?: BrazierDef[];
+  bombs?: BombDef[];
+  breakables?: BreakableDef[];
   /** Stage 150: the Last Echo runs this chamber (`lastEcho.ts`). */
   lastEcho?: boolean;
   /** Stage 8: the Copycat Automaton runs this chamber (`copycat.ts`). */
@@ -567,7 +582,13 @@ export type MechanicId =
   | 'quiver-rack'
   | 'chime-bat'
   | 'gear-platform'
-  | 'clock-hand';
+  | 'clock-hand'
+  | 'pulley'
+  | 'counterweight'
+  | 'clock-bomb'
+  | 'breakable-wall'
+  | 'brazier'
+  | 'hot-chain';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;
