@@ -62,6 +62,11 @@ import {
   gaolerSealCount,
   gaolerSealsIntact,
 } from '../../shared/gaoler';
+import {
+  magnetPriorBar,
+  magnetPriorSealCount,
+  magnetPriorSealsIntact,
+} from '../../shared/magnetPrior';
 import { LEVELS, type LevelDef, type MechanicId } from '../../shared/levels';
 import {
   switchWeight,
@@ -590,6 +595,14 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   'brass-cannon': {
     title: 'Storm cannons',
     body: 'A cannon glows, then fires a bolt that kills you and snaps on stone and crates. A bolt crossing a chain charges it for 2 s: a socket on that chain is powered.',
+  },
+  magnetism: {
+    title: 'Magnetism',
+    body: 'Blue halo: he breathes in and iron leans to him. Arrows near him curve in, iron crates slide in, untied chains are torn away. Red: he breathes out and flings it all. Tied chains hold.',
+  },
+  'grounding-rod': {
+    title: 'Grounding rods',
+    body: 'Hold both copper plates while he pulses: arcs climb to his halo and his field collapses for 3 s. Then the rods overheat for 5 s.',
   },
   pendulum: {
     title: 'Pendulum blades',
@@ -1220,8 +1233,8 @@ export class GameUI {
                   ? stoneheartSealCount(lvl)
                   : lvl.shacklejaw
                     ? shacklejawSealCount(lvl)
-                    : lvl.gaoler
-                      ? gaolerSealCount(lvl)
+                    : lvl.gaoler || lvl.magnetPrior
+                      ? gaolerSealCount(lvl) + magnetPriorSealCount(lvl)
                       : lvl.exit.requiredSwitchIds.length +
                         (lvl.exit.requiresKey ? 1 : 0);
       const portrait = bossPreviewDataUrls[boss.id];
@@ -1336,6 +1349,10 @@ export class GameUI {
       this.updateGaolerBar(sim);
       return;
     }
+    if (sim.magnetPrior) {
+      this.updateMagnetPriorBar(sim);
+      return;
+    }
     const p = placement.boss.power;
     if (p.kind !== 'clone-freeze') return;
     const phase = bossPhaseAt(placement, sim.tick);
@@ -1394,6 +1411,21 @@ export class GameUI {
   private updateStoneheartBar(sim: SimulationState): void {
     const bar = stoneheartBar(sim);
     const intact = stoneheartSealsIntact(sim);
+    const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
+    if (key === this.bossBarState) return;
+    this.bossBarState = key;
+    this.bossBarEl.className = `rr-boss-bar state-${bar.state}`;
+    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
+    if (statusEl) statusEl.textContent = bar.status;
+    this.bossBarEl
+      .querySelectorAll('.rr-boss-bar-seals i')
+      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
+  }
+
+  /** Stage 51: 7 seals over three phases, and what the Prior's breath is doing. */
+  private updateMagnetPriorBar(sim: SimulationState): void {
+    const bar = magnetPriorBar(sim);
+    const intact = magnetPriorSealsIntact(sim);
     const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
     if (key === this.bossBarState) return;
     this.bossBarState = key;

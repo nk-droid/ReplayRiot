@@ -6,6 +6,8 @@ import type { OrreryPhaseDef } from './orrery';
 import type { StoneheartPhaseDef } from './stoneheart';
 import type { ShacklejawPhaseDef } from './shacklejaw';
 import type { GaolerPhaseDef } from './gaoler';
+import type { GroundRodDef } from './magnetism';
+import type { MagnetPhaseDef } from './magnetPrior';
 import type { ConveyorDef, CrusherDef } from './machines';
 import type { PendulumDef } from './pendulums';
 import type { RackDef } from './racks';
@@ -538,6 +540,10 @@ export type LevelDef = {
   shacklejaw?: ShacklejawPhaseDef[];
   /** Stage 44: the Ironchain Gaoler's phases, one per segment (`gaoler.ts`). */
   gaoler?: GaolerPhaseDef[];
+  /** Stage 51: the Magnet Prior's phases, one per segment (`magnetPrior.ts`). */
+  magnetPrior?: MagnetPhaseDef[];
+  /** Copper grounding rods (`magnetism.ts`). */
+  groundRods?: GroundRodDef[];
   /**
    * Echo Vault (jumping off an echo at the top of its own jump). Campaign
    * stages 1–58 and the dailies set it false: a rider can jump off a mount
@@ -621,6 +627,8 @@ export type MechanicId =
   | 'combined-strength'
   | 'brace-plate'
   | 'brass-cannon'
+  | 'magnetism'
+  | 'grounding-rod'
   | 'timer-switch';
 
 export const WORLD_WIDTH = 960;

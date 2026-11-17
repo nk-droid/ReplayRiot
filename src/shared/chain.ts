@@ -2021,6 +2021,26 @@ export const dropHeldChain = (state: SimulationState, c: ChainState): void => {
   state.events.push(`chain-released:${c.owner}`);
 };
 
+/**
+ * A magnet's pulse tears an untied chain away (`magnetism.ts`): a flying
+ * hook is knocked back, a held one ripped off. It zips home (no throw
+ * until it's back); a tied chain is never torn.
+ */
+export const tearHeldChain = (state: SimulationState, c: ChainState): void => {
+  const w = state.chain;
+  if (!w || (c.phase !== 'flying' && c.phase !== 'attached')) return;
+  const at =
+    c.phase === 'attached' && c.target
+      ? chainTargetPoint(state, c.target)
+      : null;
+  if (at) {
+    c.x = at.x;
+    c.y = at.y;
+  }
+  state.events.push(`chain-torn:${c.owner}`);
+  startRetract(w, c, true);
+};
+
 /** Cannons fire bolts that kill you, shoot echoes, snap on stone and charge chains. */
 const stepCannons = (state: SimulationState, ctx: ChainContext): void => {
   const w = state.chain!;

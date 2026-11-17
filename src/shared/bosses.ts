@@ -18,7 +18,49 @@ export type BossPower =
   /** Stage 41: Shacklejaw (`shacklejaw.ts`). */
   | HoundPower
   /** Stage 44: the Ironchain Gaoler (`gaoler.ts`). */
-  | GaolerPower;
+  | GaolerPower
+  /** Stage 51: the Magnet Prior (`magnetPrior.ts`, `magnetism.ts`). */
+  | MagnetPower;
+
+/**
+ * Stage 51: a monk whose halo magnet breathes in (attract) and out (repel)
+ * on a tick schedule (`magnetPrior.ts`; the iron rules in `magnetism.ts`).
+ */
+export type MagnetPower = {
+  kind: 'magnetism';
+  /** Each pulse's warning (halo blue or red, nails turning). */
+  telegraph: number;
+  /** Crates and chains feel him within this (in x); a phase may set its own. */
+  fieldPx: number;
+  /** Iron crates: pulled in (px/s²) up to a top speed, flung out, slowing. */
+  crateAccelPxPerSec2: number;
+  crateMaxPxPerSec: number;
+  /** This fast at impact (and it entered his field while he was staggered): a takedown. */
+  crateSlamMinPxPerSec: number;
+  repelPxPerSec: number;
+  crateFrictionPxPerSec2: number;
+  /** A sliding crate this fast kills whoever it hits. */
+  crateLethalPxPerSec: number;
+  /** Arrows within this of his keeper are bent toward it (or flung away). */
+  arrowSteerPx: number;
+  steerDegPerTick: number;
+  /** The repel's burst: nails along the 8 compass lines from his chest. */
+  nails: { count: number; pxPerSec: number; rangePx: number };
+  /** His orbiting nails snap arrows this close to his chest. */
+  shieldPx: number;
+  /** The keeper (the bar across his magnet's poles): up from his feet. */
+  keeper: { up: number; radius: number };
+  /** His chest (the nail burst's origin), up from his feet. */
+  chestUp: number;
+  /** His habit: lethal to touch, solid to crates. */
+  bodyW: number;
+  bodyH: number;
+  staggerTicks: number;
+  /** The white rim after a stagger: arrows snap off it. */
+  staggerCooldownTicks: number;
+  /** Grounding rods: arcs build, the field collapses, then they overheat. */
+  ground: { arcTicks: number; groundTicks: number; cooldownTicks: number };
+};
 
 /**
  * Stage 44: a jailer who throws two flails at the nearest actor and whose
@@ -440,6 +482,44 @@ export const IRONCHAIN_GAOLER: BossDef & { power: GaolerPower } = {
     staggerTicks: 120,
   },
   sheetUrl: 'assets/bosses/ironchain-gaoler.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
+};
+
+/**
+ * The Magnet Prior (stage 51): a hooded monk with an iron horseshoe magnet
+ * for a halo and nails in orbit. Standard 16-frame sheet; it faces right.
+ * Its 512 px cells hold a ≈ 460 px figure (halo included), so he stands
+ * 220 world px tall (≈ 0.48×) and his keeper sits 200 px above his feet.
+ */
+export const MAGNET_PRIOR: BossDef & { power: MagnetPower } = {
+  id: 'magnet-prior',
+  name: 'The Magnet Prior',
+  epithet: 'Keeper of the Lodestone Vigil',
+  powerText:
+    'He breathes in and every iron thing leans toward him, then breathes out and flings it away. Arrows, crates and chains are iron; tied chains hold.',
+  power: {
+    kind: 'magnetism',
+    telegraph: 45,
+    fieldPx: 480,
+    crateAccelPxPerSec2: 720,
+    crateMaxPxPerSec: 360,
+    crateSlamMinPxPerSec: 240,
+    repelPxPerSec: 300,
+    crateFrictionPxPerSec2: 600,
+    crateLethalPxPerSec: 120,
+    arrowSteerPx: 240,
+    steerDegPerTick: 3,
+    nails: { count: 8, pxPerSec: 360, rangePx: 720 },
+    shieldPx: 100,
+    keeper: { up: 200, radius: 22 },
+    chestUp: 100,
+    bodyW: 90,
+    bodyH: 180,
+    staggerTicks: 120,
+    staggerCooldownTicks: 240,
+    ground: { arcTicks: 30, groundTicks: 180, cooldownTicks: 300 },
+  },
+  sheetUrl: 'assets/bosses/magnet-prior.jpg',
   sheetGrid: { cols: 4, rows: 4 },
 };
 

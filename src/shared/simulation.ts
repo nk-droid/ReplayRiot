@@ -76,6 +76,13 @@ import {
   type GaolerState,
 } from './gaoler';
 import {
+  createMagnetPriorState,
+  magnetPriorExitOpen,
+  magnetPriorPhaseLevel,
+  stepMagnetPrior,
+  type MagnetPriorState,
+} from './magnetPrior';
+import {
   MITE_HEIGHT,
   MITE_HURT_HEIGHT,
   MITE_WIDTH,
@@ -283,6 +290,7 @@ export type FailCause =
   | 'knight'
   | 'shacklejaw'
   | 'gaoler'
+  | 'magnet'
   | 'blast';
 
 /**
@@ -519,6 +527,8 @@ export type SimulationState = {
   shacklejaw?: ShacklejawState | null;
   /** Stage 44: the Ironchain Gaoler, his flails, shears and keyhole (`gaoler.ts`). */
   gaoler?: GaolerState | null;
+  /** Stage 51: the Magnet Prior, his pulses, nails, keeper and rods (`magnetPrior.ts`). */
+  magnetPrior?: MagnetPriorState | null;
   /** Boss shackle points the chain can hook this tick (`chain.ts`). */
   shackles?: ShacklePoint[];
   /** Drifting rift wakes, by id. */
@@ -657,6 +667,8 @@ export const createInitialSimulation = (
   level = shacklejawPhaseLevel(level, segment);
   // Stage 44: and the Ironchain Gaoler's.
   level = gaolerPhaseLevel(level, segment);
+  // Stage 51: and the Magnet Prior's.
+  level = magnetPriorPhaseLevel(level, segment);
   const spawn = segmentSpawn(level, segment);
   const player = makeActor(
     {
@@ -835,6 +847,7 @@ export const createInitialSimulation = (
     stoneheart: createStoneheartState(level, segment),
     shacklejaw: createShacklejawState(level, segment),
     gaoler: createGaolerState(level, segment),
+    magnetPrior: createMagnetPriorState(level, segment),
     rifts: createRiftStates(level),
     lifts: createLiftStates(level),
     levers,
@@ -3225,6 +3238,23 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 51: the Magnet Prior's pulses, nails, keeper and grounding rods.
+  if (state.magnetPrior) {
+    stepMagnetPrior(state, {
+      actorWidth: ACTOR_WIDTH,
+      actorHeight: ACTOR_HEIGHT,
+      solidPlatforms,
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+    });
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // A cut key or gold fragment drops to the floor (`vault.ts`).
   if (state.keyFall) stepKeyFall(state, solidPlatforms, levelHeight(level));
   // Check Key collection (player or ghost can grab it)
@@ -3263,6 +3293,7 @@ export const stepSimulation = (
     (!state.stoneheart || stoneheartExitOpen(state.stoneheart)) &&
     (!state.shacklejaw || shacklejawExitOpen(state.shacklejaw)) &&
     (!state.gaoler || gaolerExitOpen(state.gaoler)) &&
+    (!state.magnetPrior || magnetPriorExitOpen(state.magnetPrior)) &&
     exitLive(state);
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');

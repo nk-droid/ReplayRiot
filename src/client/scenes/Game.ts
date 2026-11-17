@@ -68,6 +68,7 @@ import { OrreryStage } from './OrreryStage';
 import { StoneheartStage } from './StoneheartStage';
 import { ShacklejawStage } from './ShacklejawStage';
 import { GaolerStage } from './GaolerStage';
+import { MagnetPriorStage } from './MagnetPriorStage';
 import { WorldExtras } from './WorldExtras';
 import { GlassRenderer } from './GlassRenderer';
 import { TimerRenderer } from './TimerRenderer';
@@ -332,6 +333,8 @@ export class Game extends Scene {
   private shacklejawStage: ShacklejawStage | null = null;
   /** Stage 44: the Ironchain Gaoler, his flails, shears and keyhole. */
   private gaolerStage: GaolerStage | null = null;
+  /** Stage 51: the Magnet Prior, his breath, nails, keeper and copper rods. */
+  private magnetPriorStage: MagnetPriorStage | null = null;
   /** Glass, haste fields, rift wakes, bullseyes, ropes, lifts, beacons. */
   private worldExtras: WorldExtras | null = null;
   /** The Gaol Chain and its machines (`ChainRenderer`). */
@@ -671,6 +674,8 @@ export class Game extends Scene {
     this.shacklejawStage = null;
     this.gaolerStage?.destroy();
     this.gaolerStage = null;
+    this.magnetPriorStage?.destroy();
+    this.magnetPriorStage = null;
     if (this.worldExtras) {
       this.worldExtras.destroy();
       this.worldExtras = null;
@@ -971,6 +976,7 @@ export class Game extends Scene {
       !level.stoneheart &&
       !level.shacklejaw &&
       !level.gaoler &&
+      !level.magnetPrior &&
       this.textures.exists(`boss-${boss.boss.id}-f0`)
     ) {
       this.bossStage = new BossStage(this, boss, () => this.worldTextScale());
@@ -1105,6 +1111,20 @@ export class Game extends Scene {
         !gameController.isWatchingReplay
       ) {
         this.gaolerStage.awaitEntrance();
+      }
+    }
+
+    // Stage 51: the Magnet Prior breathes, bursts his nails and staggers himself.
+    if (level.magnetPrior) {
+      this.magnetPriorStage = new MagnetPriorStage(this, level, () =>
+        this.worldTextScale()
+      );
+      if (
+        this.bossIntroShownFor !== this.introKey() &&
+        gameController.mode === 'play' &&
+        !gameController.isWatchingReplay
+      ) {
+        this.magnetPriorStage.awaitEntrance();
       }
     }
 
@@ -1433,6 +1453,7 @@ export class Game extends Scene {
           this.stoneheartStage?.onEvent(ev, this.sim);
           this.shacklejawStage?.onEvent(ev, this.sim);
           this.gaolerStage?.onEvent(ev, this.sim);
+          this.magnetPriorStage?.onEvent(ev, this.sim);
           this.worldExtras?.onEvent(ev, this.sim);
           this.chainRenderer?.onEvent(ev, this.sim);
           this.glassRenderer?.onEvent(ev);
@@ -1541,6 +1562,7 @@ export class Game extends Scene {
     this.stoneheartStage?.taunt();
     this.shacklejawStage?.taunt();
     this.gaolerStage?.taunt();
+    this.magnetPriorStage?.taunt();
     const attemptNumber = gameController.ghostRuns.length + 1;
     const recordedGhost = buildGhostRunFromState(
       this.sim,
@@ -2311,6 +2333,7 @@ export class Game extends Scene {
     this.stoneheartStage?.update(this.sim, dtSec, this.viewRect);
     this.shacklejawStage?.update(this.sim, dtSec, this.viewRect);
     this.gaolerStage?.update(this.sim, dtSec, this.viewRect);
+    this.magnetPriorStage?.update(this.sim, dtSec, this.viewRect);
     this.drawEditorOverlay();
 
     // 10b. Clone-assist rings
@@ -3552,7 +3575,8 @@ export class Game extends Scene {
         Boolean(level.orrery) ||
         Boolean(level.stoneheart) ||
         Boolean(level.shacklejaw) ||
-        Boolean(level.gaoler)) &&
+        Boolean(level.gaoler) ||
+        Boolean(level.magnetPrior)) &&
       layout.stageWidth / frameWidth >= ARENA_MIN_CSS_PER_WORLD;
     const screenWidth =
       editing || wholeArena ? frameWidth : Math.min(frameWidth, WORLD_WIDTH);
@@ -3719,7 +3743,8 @@ export class Game extends Scene {
       this.orreryStage ||
       this.stoneheartStage ||
       this.shacklejawStage ||
-      this.gaolerStage
+      this.gaolerStage ||
+      this.magnetPriorStage
     ) {
       return 1700;
     }
@@ -3741,6 +3766,7 @@ export class Game extends Scene {
       this.stoneheartStage?.cancelEntrance();
       this.shacklejawStage?.cancelEntrance();
       this.gaolerStage?.cancelEntrance();
+      this.magnetPriorStage?.cancelEntrance();
       return;
     }
     if (
@@ -3830,6 +3856,20 @@ export class Game extends Scene {
         title: seg === 0 ? boss.boss.name : name,
         epithet: seg === 0 ? name : boss.boss.name,
         power: gaoler[seg]?.rule ?? boss.boss.powerText,
+      });
+      return;
+    }
+    const magnet = this.sim.level.magnetPrior;
+    if (magnet) {
+      // Stage 51: he rises in his vigil; each phase has a card.
+      this.magnetPriorStage?.playEntrance();
+      const seg = this.sim.segment;
+      const name = this.sim.level.segments?.[seg]?.title ?? '';
+      sharedGameUiInstance?.showBossIntro(boss.boss, {
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${magnet.length}`,
+        title: seg === 0 ? boss.boss.name : name,
+        epithet: seg === 0 ? name : boss.boss.name,
+        power: magnet[seg]?.rule ?? boss.boss.powerText,
       });
       return;
     }
@@ -3963,6 +4003,7 @@ export class Game extends Scene {
     this.stoneheartStage?.phaseBroken();
     this.shacklejawStage?.phaseBroken();
     this.gaolerStage?.phaseBroken();
+    this.magnetPriorStage?.phaseBroken();
     this.floatWorldLabel(
       sim.level.lastEcho ||
         sim.level.copycat ||
@@ -3970,7 +4011,8 @@ export class Game extends Scene {
         sim.level.orrery ||
         sim.level.stoneheart ||
         sim.level.shacklejaw ||
-        sim.level.gaoler
+        sim.level.gaoler ||
+        sim.level.magnetPrior
         ? 'Phase broken'
         : 'Beacon lit',
       sim.player.x + ACTOR_WIDTH / 2,
