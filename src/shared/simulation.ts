@@ -177,6 +177,19 @@ import {
   type PendulumState,
 } from './pendulums';
 import { stepIronPushes } from './ironCrates';
+import {
+  createWaterLevels,
+  stepWaterCrates,
+  stepWaterLevels,
+  stopFloatAtCrates,
+  swimFall,
+  swimInfo,
+  swimStroke,
+  swimVx,
+  waterMountRule,
+  type SwimInfo,
+  type WaterLevel,
+} from './water';
 import { counterweightsOnSwitch } from './pulleys';
 import {
   chainBridgePlatforms,
@@ -512,6 +525,8 @@ export type CrateState = {
   prevX?: number;
   /** Ticks of its current shove (+) or too-weak push (−) (`ironCrates.ts`). */
   push?: number;
+  /** Floating in water (`water.ts`): pushed, it stops at other crates. */
+  afloat?: boolean;
 };
 
 export type SentinelState = {
@@ -696,6 +711,8 @@ export type SimulationState = {
   crusherStrokes?: Record<string, CrusherStroke>;
   /** Pendulum blades: angle, and the stopper holding each (`pendulums.ts`). */
   pendulums: PendulumState[];
+  /** Each water volume's live surface (`water.ts`); null without water. */
+  waterLevels?: Record<string, WaterLevel> | null;
   /** Hot chains, lit fuses, blown barrels and walls (`fire.ts`). */
   fire?: FireState | null;
   /** Quiver racks' pegs, once someone has used one (`racks.ts`). */
@@ -1078,6 +1095,7 @@ export const createInitialSimulation = (
     mites: createMiteStates(level),
     chain: createChainState(level, ghostRuns.length),
     pendulums: createPendulumStates(level),
+    waterLevels: createWaterLevels(level, crates),
     fire: createFireState(level),
     recordedInputs: [],
     recordedKeyframes: [{ tick: 0, x: spawn.x, y: spawn.y }],
@@ -1313,7 +1331,8 @@ const stepActorPhysics = (
   bodies: readonly ActorState[],
   worldWidth: number,
   moveSpeed = MOVE_SPEED,
-  mountRule: MountRule = FREE_MOUNTS
+  mountRule: MountRule = FREE_MOUNTS,
+  swim: SwimInfo | null = null
 ): void => {
   if (!actor.alive) {
     return;
@@ -1359,6 +1378,8 @@ const stepActorPhysics = (
     actor.vx = actor.knockVx;
     actor.knockTicks -= 1;
   }
+  // In water you swim slower and currents push you (`water.ts`).
+  if (swim) actor.vx = swimVx(actor.vx, swim);
 
   // Coyote time & jump buffer (none while riding a mount in the air)
   if (actor.onGround && !actor.mountLocked) {
@@ -1379,6 +1400,8 @@ const stepActorPhysics = (
     actor.jumpBufferTicks -= 1;
   }
 
+  // In water a jump press is a stroke (`water.ts`).
+  if (swim) swimStroke(actor, swim);
   if (actor.jumpBufferTicks > 0 && actor.coyoteTicks > 0) {
     actor.vy = JUMP_VELOCITY;
     actor.onGround = false;
@@ -1392,8 +1415,10 @@ const stepActorPhysics = (
     actor.vy = JUMP_VELOCITY * 0.45;
   }
 
-  // Apply gravity
-  actor.vy = Math.min(actor.vy + GRAVITY * DT, MAX_FALL_SPEED);
+  // Apply gravity (water: ×0.4 and a slow sink)
+  actor.vy = swim?.swimming
+    ? swimFall(actor.vy)
+    : Math.min(actor.vy + GRAVITY * DT, MAX_FALL_SPEED);
 
   // Riders move with the clone under their feet.
   let carry = 0;
@@ -1452,10 +1477,12 @@ const stepActorPhysics = (
       if (actor.vx > 0) {
         crate.x = Math.min(worldWidth - 60 - crate.size, actor.x + ACTOR_WIDTH);
         stopCrateAtWalls(crate, solidPlatforms, 1);
+        if (crate.afloat) stopFloatAtCrates(crate, crates, 1);
         if (actor.x + ACTOR_WIDTH > crate.x) actor.x = crate.x - ACTOR_WIDTH;
       } else if (actor.vx < 0) {
         crate.x = Math.max(40, actor.x - crate.size);
         stopCrateAtWalls(crate, solidPlatforms, -1);
+        if (crate.afloat) stopFloatAtCrates(crate, crates, -1);
         if (actor.x < crate.x + crate.size) actor.x = crate.x + crate.size;
       }
     }
@@ -3057,6 +3084,8 @@ export const stepSimulation = (
   stepMovers(state);
   // Powered lifts run only while their circuit is on (`belfry.ts`).
   if (level.movers?.length) stepPoweredMovers(state);
+  // Water surfaces follow their tides or sluices (`water.ts`).
+  if (state.waterLevels) stepWaterLevels(state);
   if (
     gfMoverId &&
     gfPrev &&
@@ -3094,7 +3123,8 @@ export const stepSimulation = (
   if (level.conveyors?.length || level.movers?.some((m) => m.carriesCrates)) {
     stepMachines(state, solidPlatforms);
   }
-  const mountRule = mountRuleFor(state);
+  // A swimming echo is no launch pad (`water.ts`).
+  const mountRule = waterMountRule(state, mountRuleFor(state));
 
   // Tick mites walk (or wind up, spring, fall, lie stunned); riders move with them.
   if (state.mites.length > 0) {
@@ -3165,7 +3195,8 @@ export const stepSimulation = (
             ACTOR_WIDTH,
             ACTOR_HEIGHT
           ),
-          mountRule
+          mountRule,
+          swimInfo(state, ghost)
         );
       }
       if (ghost.strain !== 'feral') stepBow(state, ghost, ghostInput);
@@ -3203,7 +3234,8 @@ export const stepSimulation = (
       bodiesUnder(state, state.player),
       worldWidth,
       hastedSpeed(level, state.player, MOVE_SPEED, ACTOR_WIDTH, ACTOR_HEIGHT),
-      mountRule
+      mountRule,
+      swimInfo(state, state.player)
     );
   }
   stepBow(state, state.player, playerInput);
@@ -3216,8 +3248,10 @@ export const stepSimulation = (
 
   // Step crates gravity (a crate on a rope hangs until the rope is cut).
   // A sprung crate rises through one-way ledges and stops under stone.
+  // In water, wood floats and drifts and iron sinks (`water.ts`).
+  const inWaterCrates = stepWaterCrates(state, cratePlatforms);
   for (const crate of state.crates) {
-    if (crate.hung) continue;
+    if (crate.hung || inWaterCrates?.has(crate.id)) continue;
     const prevCrateBottom = crate.y + crate.size;
     const prevCrateTop = crate.y;
     crate.vy = Math.min(crate.vy + GRAVITY * DT, MAX_FALL_SPEED);

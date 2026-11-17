@@ -504,6 +504,22 @@ const CHAMBER_MECHANICS: Array<{
     ),
     count: (l) => (l.chainBridges ?? []).length,
   },
+  {
+    id: 'water',
+    label: 'Water',
+    icon: mechIcon(
+      '<path d="M1.5 6q2-1.5 4 0t4 0 5 0M1.5 10q2-1.5 4 0t4 0 5 0M1.5 14q2-1.5 4 0t4 0 5 0"/>'
+    ),
+    count: (l) =>
+      (l.water ?? []).filter((w) => w.lethal !== 'timesand' && !w.shallow)
+        .length,
+  },
+  {
+    id: 'current',
+    label: 'Currents',
+    icon: mechIcon('<path d="M1.5 8h11M9.5 4.5L13 8l-3.5 3.5"/>'),
+    count: (l) => (l.currents ?? []).length,
+  },
 ];
 
 /** The clone power or hazard a chamber introduces (briefing card). */
@@ -899,6 +915,26 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   hijack: {
     title: 'Hijack',
     body: 'The Echo Thief steals your newest echo he can see (slot 2 first) and walks it on a violet thread: its recording pauses. Stagger him and every thread snaps; his puppets stall where they stand. Out of his sight, an echo is safe.',
+  },
+  water: {
+    title: 'Water',
+    body: 'Jump to swim a stroke, as often as you like. Under water you fall slowly and move slower, and you never drown. A stroke at the surface lifts you onto a ledge about a crate’s height up, no higher.',
+  },
+  tide: {
+    title: 'The tide',
+    body: 'The water rises and falls on a steady clock, the same in every replay. The gauge shows where it is. Wait for high water to float up to a ledge.',
+  },
+  buoyancy: {
+    title: 'Wood floats, iron sinks',
+    body: 'A wooden crate floats on the surface and rides the tide, carrying whoever stands on it. Iron sinks to the bottom and holds a plate there; wood just floats off it.',
+  },
+  'chain-ii-strength': {
+    title: 'Longreach Links',
+    body: 'Chain II reaches 280 px and pulls with twice the strength: reel an iron crate and it comes to you, instead of hauling you to it.',
+  },
+  'water-current': {
+    title: 'Currents',
+    body: 'Flowing water pushes swimmers and floating crates along. A crate drifts until a wall stops it, carrying its riders. A current faster than you swim needs a haul on your chain.',
   },
   'gear-hound': {
     title: 'Gear hounds',

@@ -15,6 +15,7 @@ import type { GroundRodDef } from './magnetism';
 import type { MagnetPhaseDef } from './magnetPrior';
 import type { ConveyorDef, CrusherDef } from './machines';
 import type { PendulumDef } from './pendulums';
+import type { CurrentDef, TideDef } from './water';
 import type { RackDef } from './racks';
 import type { TimerSwitchDef } from './timers';
 import type { RiftZoneDef } from './corruption';
@@ -504,6 +505,12 @@ export type WaterDef = {
   width: number;
   height: number;
   lethal?: 'timesand';
+  /** The surface follows a tide (`water.ts`); y is its high water. */
+  tide?: TideDef;
+  /** The surface at the start (default y, full). Sluices: their first level. */
+  startY?: number;
+  /** A film you wade through: no swim physics for anyone (`water.ts`). */
+  shallow?: boolean;
 };
 
 /** One phase of a multi-phase chamber: a fresh two-clone puzzle of its own. */
@@ -596,6 +603,8 @@ export type LevelDef = {
   targets?: TargetDef[];
   lamps?: LampDef[];
   water?: WaterDef[];
+  /** Currents push whatever swims inside them (`water.ts`). */
+  currents?: CurrentDef[];
   hasteFields?: HasteFieldDef[];
   rifts?: RiftFieldDef[];
   /** Rift fields of static, with nodes and exposure rings (`corruption.ts`). */
@@ -810,7 +819,12 @@ export type MechanicId =
   | 'resonance-arrow'
   | 'chain-bridge'
   | 'gear-hound'
-  | 'hijack';
+  | 'hijack'
+  | 'water'
+  | 'tide'
+  | 'buoyancy'
+  | 'chain-ii-strength'
+  | 'water-current';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;

@@ -19,6 +19,7 @@ import {
   runIronWaypoint,
   type IronWaypoint,
 } from './ironCrates';
+import { isWaterWaypoint, runWaterWaypoint, type WaterWaypoint } from './water';
 import { LEVELS, type LevelDef } from './levels';
 import { gateLiftById } from './pulleys';
 import { bombFuse, wallBroken } from './fire';
@@ -172,7 +173,9 @@ export type WaypointAction =
   /** The Gaol Chain: throw, reel, release, tie, pump, wait (`chain.ts`). */
   | ChainWaypoint
   /** Idle until a storm cannon fires, or its bolts are gone (`ironCrates.ts`). */
-  | IronWaypoint;
+  | IronWaypoint
+  /** Wait for a tide or sluice level, or swim somewhere (`water.ts`). */
+  | WaterWaypoint;
 
 export type LevelSolutionScript = {
   clones: Array<{
@@ -239,6 +242,14 @@ const executeWaypointActions = (
 
     if (isChainWaypoint(action)) {
       const going = runChainWaypoint(sim, action, (inp) =>
+        advanceSim(sim, inp, stopOnEscape)
+      );
+      if (!going) return;
+      continue;
+    }
+
+    if (isWaterWaypoint(action)) {
+      const going = runWaterWaypoint(sim, action, (inp) =>
         advanceSim(sim, inp, stopOnEscape)
       );
       if (!going) return;

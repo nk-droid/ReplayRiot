@@ -78,6 +78,7 @@ import { WorldExtras } from './WorldExtras';
 import { GlassRenderer } from './GlassRenderer';
 import { TimerRenderer } from './TimerRenderer';
 import { PendulumRenderer } from './PendulumRenderer';
+import { WaterRenderer } from './WaterRenderer';
 import { BridgeRenderer } from './BridgeRenderer';
 import { CorruptionRenderer, levelShowsCorruption } from './CorruptionRenderer';
 import { MirrorRenderer, levelShowsMirrors } from './MirrorRenderer';
@@ -365,6 +366,8 @@ export class Game extends Scene {
   private timerRenderer: TimerRenderer | null = null;
   /** Pendulum blades (`PendulumRenderer`). */
   private pendulumRenderer: PendulumRenderer | null = null;
+  /** Water, tides and currents (`WaterRenderer`). */
+  private waterRenderer: WaterRenderer | null = null;
   /** Chain bridges (`BridgeRenderer`). */
   private bridgeRenderer: BridgeRenderer | null = null;
   /** Rift fields, exposure rings, stalls and lamps (`CorruptionRenderer`). */
@@ -730,6 +733,8 @@ export class Game extends Scene {
     this.timerRenderer = null;
     this.pendulumRenderer?.destroy();
     this.pendulumRenderer = null;
+    this.waterRenderer?.destroy();
+    this.waterRenderer = null;
     this.bridgeRenderer?.destroy();
     this.bridgeRenderer = null;
     this.corruptionRenderer?.destroy();
@@ -1079,6 +1084,9 @@ export class Game extends Scene {
     }
     if (level.pendulums?.length) {
       this.pendulumRenderer = new PendulumRenderer(this, level);
+    }
+    if (WaterRenderer.wanted(level)) {
+      this.waterRenderer = new WaterRenderer(this, level);
     }
     if (levelShowsCorruption(level)) {
       this.corruptionRenderer = new CorruptionRenderer(this, level);
@@ -2537,6 +2545,7 @@ export class Game extends Scene {
     this.glassRenderer?.update(this.sim, dtSec, this.viewRect);
     this.timerRenderer?.update(this.sim, dtSec, this.viewRect);
     this.pendulumRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.waterRenderer?.update(this.sim, dtSec, this.viewRect);
     this.bridgeRenderer?.update(this.sim, dtSec, this.viewRect);
     this.corruptionRenderer?.update(
       this.sim,

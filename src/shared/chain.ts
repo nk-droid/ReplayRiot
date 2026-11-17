@@ -47,6 +47,7 @@ import {
   feralChainWeight,
   leashFeral,
 } from './feralTether';
+import { actorInWater, floatPull } from './water';
 
 /**
  * The Gaol Chain (`plans/mechanics/chain_system.md`, Chain I subset).
@@ -1255,7 +1256,8 @@ export const chainStepActor = (
     held.reeling = press && !o.pressSpent && o.pressTicks > CHAIN_TAP_TICKS;
   }
 
-  if (o.swing && held?.phase === 'attached') {
+  // In water there's no swinging: you swim on the chain (`water.ts`).
+  if (o.swing && held?.phase === 'attached' && !actorInWater(state, actor)) {
     return stepSwing(
       state,
       actor,
@@ -1679,7 +1681,17 @@ const resolveReels = (state: SimulationState, ctx: ChainContext): void => {
       }
     }
 
-    const W = targetWeight(state, t);
+    // Reeled from no footing, a floating crate slides along the water (never
+    // up), and in a current it's an anchor you haul yourself to (`water.ts`).
+    const float =
+      t.kind === 'crate'
+        ? floatPull(
+            state,
+            t.id,
+            reelers.map((r) => r.actor)
+          )
+        : null;
+    const W = float === 'anchor' ? Infinity : targetWeight(state, t);
     let fx = 0;
     let fy = 0;
     for (const r of reelers) {
@@ -1716,11 +1728,12 @@ const resolveReels = (state: SimulationState, ctx: ChainContext): void => {
             if (st) st.reeledTick = state.tick;
           }
         } else {
+          const dy = (fy / net) * step;
           moveTarget(
             state,
             t,
             (fx / net) * step,
-            (fy / net) * step,
+            float === 'slide' ? Math.max(0, dy) : dy,
             ctx.platforms
           );
         }
@@ -1894,8 +1907,15 @@ const enforceLengths = (state: SimulationState, ctx: ChainContext): void => {
     const ny = (T.y - H.y) / d;
     const mT = (T.x - c.tx) * nx + (T.y - c.ty) * ny;
     const mH = -((H.x - c.hx) * nx + (H.y - c.hy) * ny);
-    const W = targetWeight(state, c.target);
     const actor = c.tie ? null : ownerActor(state, c.owner);
+    // Held from no footing, a floating crate is an anchor: it tows you and
+    // won't rise with you (`water.ts`).
+    const W =
+      actor &&
+      c.target.kind === 'crate' &&
+      floatPull(state, c.target.id, [actor])
+        ? Infinity
+        : targetWeight(state, c.target);
     // Standing on the crate you hold, you can't lift it (or yourself) with
     // it: the chain just waits until you step off (`fire.ts` barrels).
     if (actor && standsOnCrate(state, actor, c.target)) continue;
@@ -1979,6 +1999,7 @@ const enterSwings = (state: SimulationState): void => {
     if (o.swing || !c || c.phase !== 'attached' || !c.target) continue;
     if (!actor.alive || actor.onGround || o.steppedTick !== state.tick)
       continue;
+    if (actorInWater(state, actor)) continue;
     if (targetWeight(state, c.target) <= w.kit.strength) continue;
     const A = chainTargetPoint(state, c.target);
     if (!A) continue;
