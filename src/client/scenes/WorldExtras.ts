@@ -8,6 +8,7 @@ import {
   type SpringDef,
 } from '../../shared/levels';
 import { LATCHED_TICKS, type SimulationState } from '../../shared/simulation';
+import { RACK_PEGS, rackPegs } from '../../shared/racks';
 import { bossFrameMeta } from '../assets/AssetGenerator';
 import { soundManager } from '../audio/SoundManager';
 
@@ -58,6 +59,8 @@ export class WorldExtras {
   private miteImgs = new Map<string, Phaser.GameObjects.Image>();
   /** Chime bat sprites, by bat. */
   private batImgs = new Map<string, Phaser.GameObjects.Image>();
+  /** Each bat's last drawn position (a diving bat's streak). */
+  private batTrail = new Map<string, { x: number; y: number }>();
   /** Gear-platform sprites for movers. */
   private movers: Array<{
     def: MoverDef;
@@ -204,6 +207,12 @@ export class WorldExtras {
       case 'bat-rising':
         soundManager.playSentinelWake();
         break;
+      case 'bat-flare':
+        soundManager.playClockTick();
+        break;
+      case 'bat-dive':
+        soundManager.playHoundLeap();
+        break;
       case 'lever-flipped': {
         soundManager.playArrowStick();
         const lv = (this.level.levers ?? []).find((l) => l.id === a);
@@ -214,6 +223,12 @@ export class WorldExtras {
         // The segment-clear chime (Game.handlePhaseCleared) covers the sound.
         this.beaconFlash = 0;
         break;
+      case 'rack-used': {
+        soundManager.playKeyPickup();
+        const rack = (this.level.racks ?? []).find((r) => r.id === a);
+        if (rack) this.burst(rack.x, rack.y - 24, 10, GOLD, 100);
+        break;
+      }
       default:
         break;
     }
@@ -237,6 +252,7 @@ export class WorldExtras {
     this.drawLevers(sim, g, inView);
     this.drawMovers(sim, g);
     this.drawBats(sim, g);
+    this.drawRacks(sim, g, inView);
     this.drawSprings(g);
     this.drawMites(sim, g);
     this.drawBeacons(sim, g);
@@ -596,6 +612,51 @@ export class WorldExtras {
     }
   }
 
+  /**
+   * Quiver racks: a post with three pegs (you gold, echo 1 cyan, echo 2
+   * purple). A lit peg holds a bundle of arrows; a used one hangs empty.
+   */
+  private drawRacks(
+    sim: SimulationState,
+    g: Phaser.GameObjects.Graphics,
+    inView: (x: number, w: number) => boolean
+  ): void {
+    const pegColors = [GOLD, 0x00f5ff, 0xc77dff];
+    for (const rack of this.level.racks ?? []) {
+      if (!inView(rack.x - 24, 48)) continue;
+      const pegs = rackPegs(sim, rack.id);
+      const top = rack.y - 40;
+      const floor = rack.y + 40;
+      g.fillStyle(0x3a2a1c, 1);
+      g.fillRect(rack.x - 3, top, 6, floor - top);
+      g.fillRect(rack.x - 12, floor - 4, 24, 4);
+      g.fillStyle(0x5a4128, 1);
+      g.fillRect(rack.x - 21, top + 6, 42, 5);
+      for (let i = 0; i < RACK_PEGS; i += 1) {
+        const px = rack.x - 14 + i * 14;
+        const used = (pegs[i] ?? -1) >= 0;
+        g.fillStyle(used ? 0x2a2140 : 0x8a6a3a, 1);
+        g.fillCircle(px, top + 13, 2.5);
+        if (used) {
+          // An empty strap swinging from a dark peg.
+          g.lineStyle(1.5, 0x4a3f63, 0.9);
+          g.lineBetween(px, top + 14, px + Math.sin(this.clock * 2 + i) * 2, top + 26);
+          continue;
+        }
+        g.fillStyle(pegColors[i] ?? GOLD, 0.16 + 0.08 * Math.sin(this.clock * 3 + i));
+        g.fillEllipse(px, top + 28, 14, 32);
+        g.lineStyle(1.5, 0xd8c6a0, 1);
+        for (let k = -1; k <= 1; k += 1) {
+          g.lineBetween(px + k * 2, top + 18, px + k * 3, top + 10);
+        }
+        g.fillStyle(0x6b4a2a, 1);
+        g.fillRoundedRect(px - 4, top + 17, 8, 24, 2);
+        g.fillStyle(pegColors[i] ?? GOLD, 1);
+        g.fillRect(px - 4, top + 22, 8, 3);
+      }
+    }
+  }
+
   /** Spring pads: idle, then compress → flash → recoil when one fires. */
   private drawSprings(g: Phaser.GameObjects.Graphics): void {
     for (const sp of this.springs) {
@@ -644,6 +705,24 @@ export class WorldExtras {
         g.lineStyle(2, 0x9fd8ff, 0.6);
         g.strokeCircle(b.x, b.y - 4, 18);
       }
+      this.drawSwoop(g, b);
+    }
+  }
+
+  /** Swooping bats: the wing-flare tell (a closing ring) and the dive streak. */
+  private drawSwoop(g: Phaser.GameObjects.Graphics, b: SimulationState['bats'][number]): void {
+    const last = this.batTrail.get(b.id);
+    this.batTrail.set(b.id, { x: b.x, y: b.y });
+    if (b.mode === 'flare') {
+      const f = Math.min(1, (b.swoopTicks ?? 0) / 12);
+      g.lineStyle(3, CRIMSON, 0.5 + 0.5 * f);
+      g.strokeCircle(b.x, b.y, 34 - 16 * f);
+      g.lineStyle(2, AMBER, 0.9);
+      g.lineBetween(b.x - 22, b.y - 18, b.x - 12, b.y - 10);
+      g.lineBetween(b.x + 22, b.y - 18, b.x + 12, b.y - 10);
+    } else if (b.mode === 'dive' && last) {
+      g.lineStyle(4, CRIMSON, 0.35);
+      g.lineBetween(last.x - (b.x - last.x) * 3, last.y - (b.y - last.y) * 3, b.x, b.y);
     }
   }
 

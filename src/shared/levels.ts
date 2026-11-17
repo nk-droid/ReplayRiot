@@ -3,6 +3,7 @@ import type { BossDef, BossPlacement } from './bosses';
 import type { LagwardenPhaseDef } from './lagwarden';
 import type { OrreryPhaseDef } from './orrery';
 import type { ConveyorDef, CrusherDef } from './machines';
+import type { RackDef } from './racks';
 import type {
   ArcNodeDef,
   BraceDef,
@@ -268,6 +269,12 @@ export type BatDef = {
   startX: number;
   dir?: 1 | -1;
   phaseDeg?: number;
+  /**
+   * Swoops (`bats.ts`): dives at anyone in the air inside its zone (its span
+   * ± `margin` 24, from `above` 120 over its line to `below` 200 under it)
+   * after a 12-tick wing flare, then climbs back. Off unless set.
+   */
+  swoop?: true | { margin?: number; above?: number; below?: number };
 };
 
 /**
@@ -444,6 +451,8 @@ export type LevelDef = {
   levers?: LeverDef[];
   movers?: MoverDef[];
   bats?: BatDef[];
+  /** Quiver racks: refill each actor's Stun Arrows once (`racks.ts`). */
+  racks?: RackDef[];
   springs?: SpringDef[];
   mites?: MiteDef[];
   /** The Gaol Chain this chamber hands out (`chain.ts`); its objects below. */
@@ -510,7 +519,10 @@ export type MechanicId =
   | 'echo-scheduling'
   | 'chrono-key'
   | 'crate-push'
-  | 'spring-pad';
+  | 'spring-pad'
+  | 'bow'
+  | 'quiver-rack'
+  | 'chime-bat';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;

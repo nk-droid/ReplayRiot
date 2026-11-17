@@ -459,6 +459,18 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Spring pads',
     body: 'Anything that stands on a spring pad is thrown straight up: you, echoes, crates. Steer in the air.',
   },
+  bow: {
+    title: 'The Meridian Bow',
+    body: 'Tap Fire for a level shot; hold it, then let go, for 45° up. Arrows light bullseyes and stun sentinels. Echoes fire their own.',
+  },
+  'quiver-rack': {
+    title: 'Quiver racks',
+    body: 'Touch a rack to refill your quiver. Each peg serves one body once: you, echo 1, echo 2.',
+  },
+  'chime-bat': {
+    title: 'Chime bats',
+    body: 'Their touch kills, and a bat that flares its wings dives at anyone in the air below it: you can’t jump past one. A Stun Arrow drops it for 3 s (a step on a roof); into the fog, it’s gone 4 s.',
+  },
   'crate-push': {
     title: 'Crates',
     body: 'Walk into a crate to push it. A crate weighs down a plate and makes a step you can stand on.',

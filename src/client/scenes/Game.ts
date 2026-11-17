@@ -937,6 +937,7 @@ export class Game extends Scene {
       Boolean(level.lifts?.length) ||
       Boolean(level.levers?.length) ||
       Boolean(level.bats?.length) ||
+      Boolean(level.racks?.length) ||
       Boolean(level.springs?.length) ||
       Boolean(level.mites?.length) ||
       level.crates.some((c) => c.hangFrom || c.rope) ||

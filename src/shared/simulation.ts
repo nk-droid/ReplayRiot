@@ -85,6 +85,7 @@ import {
   stunBat,
   type BatState,
 } from './bats';
+import { stepRacks, type RackPegs } from './racks';
 import {
   createLeverStates,
   createLiftStates,
@@ -450,6 +451,8 @@ export type SimulationState = {
   chain: ChainWorldState | null;
   /** Crushers whose current slam is jammed (`machines.ts`). */
   jammedCrushers?: Record<string, boolean>;
+  /** Quiver racks' pegs, once someone has used one (`racks.ts`). */
+  racks?: Record<string, RackPegs>;
   recordedInputs: InputBitmask[];
   recordedKeyframes: GhostKeyframe[];
   activeSwitches: Record<string, boolean>;
@@ -2720,11 +2723,21 @@ export const stepSimulation = (
   if (state.status !== 'running') return;
   stepShots(state, solidPlatforms);
   stepPickups(state, solidPlatforms);
+  stepRacks(state, ACTOR_BOX);
 
   // Chime bats fly (or fall, lie as steps and rise); a flying one kills you
   // on contact and shoots an echo dead.
   if (state.bats.length > 0) {
-    stepBats(level, state.bats, state.tick + 1, solidPlatforms, levelHeight(level), state.events);
+    // Swooping bats dive at bodies in the air (you first, then echoes).
+    const batBodies = [state.player, ...state.ghosts].map((a) => ({
+      x: a.x,
+      y: a.y,
+      w: ACTOR_WIDTH,
+      h: ACTOR_HEIGHT,
+      airborne: !a.onGround,
+      alive: a.alive,
+    }));
+    stepBats(level, state.bats, state.tick + 1, solidPlatforms, levelHeight(level), state.events, batBodies);
     for (const bat of state.bats) {
       for (const g of state.ghosts) {
         if (g.alive && batTouches(bat, g.x, g.y, ACTOR_WIDTH, ACTOR_HEIGHT)) {
