@@ -264,6 +264,7 @@ import {
 } from './fields';
 import {
   createCorruptionState,
+  lampAimPoint,
   lampSwitchLit,
   mountInRift,
   stallPlatforms,
@@ -2468,15 +2469,9 @@ const stepShots = (
   state.shots = kept;
 };
 
-/** Where a lamp's sweeping cone points this tick (a ping-pong along aimY). */
-export const lampAimX = (lamp: LampDef, tick: number): number => {
-  if (!lamp.sweep) return lamp.x;
-  const period = Math.max(2, lamp.sweep.periodTicks);
-  const t = tick % period;
-  const half = period / 2;
-  const frac = t < half ? t / half : (period - t) / half;
-  return lamp.sweep.fromX + (lamp.sweep.toX - lamp.sweep.fromX) * frac;
-};
+/** Where a lamp's sweeping cone points this tick (`lampAimPoint`). */
+export const lampAimX = (lamp: LampDef, tick: number): number =>
+  lampAimPoint(lamp, tick).x;
 
 export const lampLit = (state: SimulationState, lamp: LampDef): boolean =>
   lampSwitchLit(state, lamp) ??
@@ -2484,12 +2479,12 @@ export const lampLit = (state: SimulationState, lamp: LampDef): boolean =>
 
 const insideLampCone = (
   lamp: LampDef,
-  aimX: number,
+  aim: Point,
   x: number,
   y: number
 ): boolean => {
-  const ux = aimX - lamp.x;
-  const uy = lamp.aimY - lamp.y;
+  const ux = aim.x - lamp.x;
+  const uy = aim.y - lamp.y;
   const px = x - lamp.x;
   const py = y - lamp.y;
   const dot = px * ux + py * uy;
@@ -2511,7 +2506,7 @@ const stepLampsAndTargets = (state: SimulationState): void => {
       const cx = g.x + ACTOR_WIDTH / 2;
       const cy = g.y + ACTOR_HEIGHT / 2;
       const inside = lamps.some((lamp) =>
-        insideLampCone(lamp, lampAimX(lamp, state.tick), cx, cy)
+        insideLampCone(lamp, lampAimPoint(lamp, state.tick), cx, cy)
       );
       g.lampTicks = inside ? g.lampTicks + 1 : 0;
       if (g.lampTicks >= LAMP_PURIFY_TICKS) purifyClone(state, i);

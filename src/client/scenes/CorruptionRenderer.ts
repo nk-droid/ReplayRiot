@@ -1,6 +1,8 @@
 import * as Phaser from 'phaser';
 import {
   RIFT_EXPOSURE_TICKS,
+  lampAimPoint,
+  lampAngleDeg,
   riftFieldLive,
   type RiftStrain,
   type RiftZoneDef,
@@ -10,7 +12,6 @@ import {
   ACTOR_HEIGHT,
   ACTOR_WIDTH,
   LAMP_PURIFY_TICKS,
-  lampAimX,
   lampLit,
   type SimulationState,
 } from '../../shared/simulation';
@@ -78,6 +79,8 @@ export class CorruptionRenderer {
   /** Ghost sprites this renderer tinted (cleared again when they wake). */
   private tinted = new Set<number>();
   private clock = 0;
+  /** The last tick a sweeping lamp chimed at the end of its sweep. */
+  private chimeTick = -1;
   /** Drift ghosts, Loop rings and trails, press plates (`StrainRenderer`). */
   private readonly strains: StrainRenderer;
   /** Rift motes, arrow-darkened nodes, ferals (`MoteFeralRenderer`). */
@@ -151,7 +154,8 @@ export class CorruptionRenderer {
     }
     if (!this.level.lastEcho) {
       for (const lamp of this.level.lamps ?? []) {
-        if (inView(lamp.x - 120, 240)) this.drawLamp(sim, lamp);
+        if (lamp.arc) this.drawSweepLamp(sim, lamp);
+        else if (inView(lamp.x - 120, 240)) this.drawLamp(sim, lamp);
       }
     }
     this.drawEchoes(sim, ghostSprites);
@@ -305,9 +309,9 @@ export class CorruptionRenderer {
   /** A brass lantern, its cone (faint while dark), and the pool it lights. */
   private drawLamp(sim: SimulationState, lamp: LampDef): void {
     const lit = lampLit(sim, lamp);
-    const aimX = lampAimX(lamp, sim.tick);
-    const ux = aimX - lamp.x;
-    const uy = lamp.aimY - lamp.y;
+    const aim = lampAimPoint(lamp, sim.tick);
+    const ux = aim.x - lamp.x;
+    const uy = aim.y - lamp.y;
     const norm = Math.max(1, Math.sqrt(ux * ux + uy * uy));
     const dx = ux / norm;
     const dy = uy / norm;
@@ -343,6 +347,87 @@ export class CorruptionRenderer {
     if (lit) {
       m.fillStyle(LAMP_LIGHT, 0.35 * flicker);
       m.fillCircle(lamp.x, lamp.y - 6, 14);
+    }
+  }
+
+  /**
+   * A sweeping lamp, angle form (stage 86's Keeper's Eye): the faint fan
+   * of its sweep painted on the wall, a white blade turning about a brass
+   * lens drum, and a low chime at each end of the sweep.
+   */
+  private drawSweepLamp(sim: SimulationState, lamp: LampDef): void {
+    const deg = lampAngleDeg(lamp, sim.tick);
+    if (deg === null || !lamp.arc) return;
+    const lit = lampLit(sim, lamp);
+    const rad = Math.PI / 180;
+    const half =
+      lamp.cone?.halfAngleDeg ?? Math.atan(lamp.halfWidthRatio) / rad;
+    const L = lamp.length;
+    const { x, y } = lamp;
+    const ray = (a: number, r: number): [number, number] => [
+      x + Math.cos(a * rad) * r,
+      y + Math.sin(a * rad) * r,
+    ];
+    const g = this.back;
+    // The painted fan: where the blade will pass, with its two end rays.
+    const lo = Math.min(lamp.arc.fromDeg, lamp.arc.toDeg) - half;
+    const hi = Math.max(lamp.arc.fromDeg, lamp.arc.toDeg) + half;
+    g.fillStyle(LAMP_LIGHT, 0.025);
+    g.slice(x, y, L, lo * rad, hi * rad, false);
+    g.fillPath();
+    g.lineStyle(1, LAMP_LIGHT, 0.12);
+    for (const a of [lamp.arc.fromDeg, lamp.arc.toDeg]) {
+      for (let r = 40; r < L; r += 36) {
+        const [x0, y0] = ray(a, r);
+        const [x1, y1] = ray(a, r + 16);
+        g.lineBetween(x0, y0, x1, y1);
+      }
+    }
+    // The blade: a soft outer cone, a brighter core.
+    const flicker = 0.92 + 0.08 * Math.sin(this.clock * 9 + x);
+    const layers: [number, number][] = lit
+      ? [
+          [1, 0.1 * flicker],
+          [0.6, 0.1 * flicker],
+          [0.25, 0.16 * flicker],
+        ]
+      : [[1, 0.03]];
+    for (const [k, alpha] of layers) {
+      const [ax, ay] = ray(deg - half * k, L);
+      const [bx, by] = ray(deg + half * k, L);
+      g.fillStyle(LAMP_LIGHT, alpha);
+      g.fillTriangle(x, y, ax, ay, bx, by);
+    }
+    const [ax, ay] = ray(deg - half, L);
+    const [bx, by] = ray(deg + half, L);
+    g.lineStyle(1.5, LAMP_LIGHT, lit ? 0.4 : 0.12);
+    g.lineBetween(x, y, ax, ay);
+    g.lineBetween(x, y, bx, by);
+    // The lens drum: brass, iron-rimmed, its glass face turned to the blade.
+    const m = this.mid;
+    m.fillStyle(BRASS_DARK, 1);
+    m.fillCircle(x, y, 17);
+    m.lineStyle(3, IRON, 1);
+    m.strokeCircle(x, y, 17);
+    m.fillStyle(BRASS, 1);
+    m.fillCircle(x, y, 9);
+    const [lx, ly] = ray(deg, 11);
+    m.fillStyle(lit ? 0xffffff : 0x6c6688, lit ? 1 : 0.9);
+    m.fillCircle(lx, ly, 6);
+    if (lit) {
+      m.fillStyle(LAMP_LIGHT, 0.3 * flicker);
+      m.fillCircle(lx, ly, 15);
+    }
+    // A low chime as it turns back at either end.
+    const period = Math.max(2, lamp.arc.periodTicks);
+    const phase = sim.tick % period;
+    if (
+      sim.tick > 0 &&
+      sim.tick !== this.chimeTick &&
+      (phase === 0 || phase === Math.floor(period / 2))
+    ) {
+      this.chimeTick = sim.tick;
+      if (lit) soundManager.playClockTick();
     }
   }
 

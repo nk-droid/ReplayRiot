@@ -1,4 +1,5 @@
 import type { LampDef, LevelDef, PlatformDef, Point } from './levels';
+import { turnCos, turnSin } from './fields';
 import { createMoteState, nodeSuppressed, type MoteState } from './motes';
 import type { ActorState, SimulationState, Strain } from './simulation';
 
@@ -257,6 +258,77 @@ export const coneLamp = (def: {
     aimY: def.floorY,
     ...(def.switchId ? { switchId: def.switchId } : {}),
     ...(def.offWhileHeld ? { offWhileHeld: true } : {}),
+  };
+};
+
+/**
+ * A sweeping clarity lamp, angle form (stage 86's Keeper's Eye): a cone
+ * `cone.lengthPx` long and `cone.halfAngleDeg` either side of its axis,
+ * turning about (x, y) from `sweep.fromDeg` to `sweep.toDeg` and back as a
+ * triangle wave over `sweep.periodTicks` (0° = right, 90° = straight down;
+ * at tick 0 it points at `fromDeg`). The same purify rule as every lamp:
+ * 30 consecutive ticks inside a lit cone. Angles go through `turnSin` /
+ * `turnCos`, so every engine computes the same cone.
+ */
+export const sweepLamp = (def: {
+  id: string;
+  x: number;
+  y: number;
+  cone: { lengthPx: number; halfAngleDeg: number };
+  sweep: { fromDeg: number; toDeg: number; periodTicks: number };
+  switchId?: string;
+  offWhileHeld?: boolean;
+}): LampDef => {
+  const half = def.cone.halfAngleDeg / 360;
+  return {
+    id: def.id,
+    x: def.x,
+    y: def.y,
+    length: def.cone.lengthPx,
+    halfWidthRatio: turnSin(half) / turnCos(half),
+    aimY: def.y + def.cone.lengthPx,
+    arc: { ...def.sweep },
+    cone: { ...def.cone },
+    ...(def.switchId ? { switchId: def.switchId } : {}),
+    ...(def.offWhileHeld ? { offWhileHeld: true } : {}),
+  };
+};
+
+/** How far through a sweep a lamp is: 0 → 1 → 0 over the period. */
+const sweepFrac = (periodTicks: number, tick: number): number => {
+  const period = Math.max(2, periodTicks);
+  const t = tick % period;
+  const half = period / 2;
+  return t < half ? t / half : (period - t) / half;
+};
+
+/** A lamp's cone axis angle this tick, in degrees (angle form only). */
+export const lampAngleDeg = (lamp: LampDef, tick: number): number | null =>
+  lamp.arc
+    ? lamp.arc.fromDeg +
+      (lamp.arc.toDeg - lamp.arc.fromDeg) *
+        sweepFrac(lamp.arc.periodTicks, tick)
+    : null;
+
+/**
+ * Where a lamp's cone points this tick: the axis runs from (x, y) through
+ * this point. The floor-width form aims along `aimY` (sweeping between
+ * `sweep.fromX` and `toX`); the angle form aims `length` px out at its
+ * angle.
+ */
+export const lampAimPoint = (lamp: LampDef, tick: number): Point => {
+  const deg = lampAngleDeg(lamp, tick);
+  if (deg !== null) {
+    return {
+      x: lamp.x + turnCos(deg / 360) * lamp.length,
+      y: lamp.y + turnSin(deg / 360) * lamp.length,
+    };
+  }
+  if (!lamp.sweep) return { x: lamp.x, y: lamp.aimY };
+  const frac = sweepFrac(lamp.sweep.periodTicks, tick);
+  return {
+    x: lamp.sweep.fromX + (lamp.sweep.toX - lamp.sweep.fromX) * frac,
+    y: lamp.aimY,
   };
 };
 

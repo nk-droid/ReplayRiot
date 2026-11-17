@@ -830,6 +830,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Resume late',
     body: 'A woken echo carries on its recording from where it stands, as late as it was frozen. Freeze it now, wake it when you need it.',
   },
+  'sweeping-lamp': {
+    title: 'Sweeping lamp',
+    body: 'This lamp turns on a clock, the same every attempt. Its blade wakes a frozen echo it rests on for half a second. Freeze an echo just after the blade passes and it stays a step until the blade comes back.',
+  },
   'paradox-snag': {
     title: 'Paradox snag',
     body: 'Hold an echo off the path it remembers and after a second it snags: it turns to stone right there. Block it with a crate exactly where you want the stone.',

@@ -509,6 +509,14 @@ export type LampDef = {
   halfWidthRatio: number;
   aimY: number;
   sweep?: { fromX: number; toX: number; periodTicks: number };
+  /**
+   * The angle form (stage 86, `sweepLamp` in `corruption.ts`): the cone
+   * turns about (x, y) from `fromDeg` to `toDeg` and back (0° = right,
+   * 90° = straight down), a triangle wave over `periodTicks`. It wins over
+   * `sweep`; `cone` is what the builder was given (length, half-angle).
+   */
+  arc?: { fromDeg: number; toDeg: number; periodTicks: number };
+  cone?: { lengthPx: number; halfAngleDeg: number };
   /** Lit only while this timer target is lit (always lit without one). */
   targetId?: string;
   /** Lit only while this plate, lever or bullseye circuit is on. */
@@ -863,7 +871,8 @@ export type MechanicId =
   | 'buoyancy'
   | 'chain-ii-strength'
   | 'water-current'
-  | 'anchor-arrow';
+  | 'anchor-arrow'
+  | 'sweeping-lamp';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;
