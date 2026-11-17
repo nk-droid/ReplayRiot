@@ -26,7 +26,8 @@ export type PlatformDef = {
   y: number;
   width: number;
   height: number;
-  style: 'stone' | 'ledge' | 'bridge';
+  /** `glass`: solid like stone, but cracks under weight and breaks (`glass.ts`). */
+  style: 'stone' | 'ledge' | 'bridge' | 'glass';
   controlledBySwitchId?: string;
   behavior?: 'extend' | 'retract';
   /** Gives way shortly after anyone stands on it, then grows back. */
@@ -491,6 +492,7 @@ export type MechanicId =
   | 'sentinel-feed'
   | 'heavy-plate'
   | 'crumble'
+  | 'glass'
   | 'pulse-laser'
   | 'tripwire'
   | 'arrow-steps'

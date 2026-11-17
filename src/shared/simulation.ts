@@ -61,6 +61,12 @@ import {
 } from './chain';
 import { stepCrushers, stepMachines } from './machines';
 import {
+  createGlassStates,
+  glassSolid,
+  stepGlass,
+  type GlassState,
+} from './glass';
+import {
   BAT_HIT_RADIUS,
   batHittable,
   batSteps,
@@ -442,6 +448,8 @@ export type SimulationState = {
   /** Ticks left on each laser's short circuit. */
   laserShorts: Record<string, number>;
   crumbles: Record<string, CrumbleState>;
+  /** Cracking glass panes' weight timers (`glass.ts`). */
+  glass: Record<string, GlassState>;
   arrows: ArrowState[];
   stuckArrows: StuckArrowState[];
   pickups: PickupState[];
@@ -712,6 +720,7 @@ export const createInitialSimulation = (
     activeLasers,
     laserShorts,
     crumbles,
+    glass: createGlassStates(level),
     arrows: [],
     stuckArrows: [],
     pickups: [],
@@ -2377,7 +2386,9 @@ export const stepSimulation = (
   // clones, now glass only you; crates fall through both.
   const solidPlatforms = [
     ...level.platforms.filter((p) => {
-      const solid = isPlatformSolid(p, state.activeSwitches, state.crumbles);
+      const solid =
+        isPlatformSolid(p, state.activeSwitches, state.crumbles) &&
+        glassSolid(state.glass, p);
       // Stage 8: the Copycat holds dead hatches shut and sinks its fence.
       return state.copycat ? copycatSolid(state.copycat, p, solid) : solid;
     }),
@@ -2568,6 +2579,8 @@ export const stepSimulation = (
   }
 
   stepCrumbles(state);
+  // Cracking glass counts its weight, cracks, breaks and regrows.
+  stepGlass(state);
 
   // Evaluate switches: a plate switches on once enough bodies weigh it down.
   const bodies = [state.player, ...state.ghosts];

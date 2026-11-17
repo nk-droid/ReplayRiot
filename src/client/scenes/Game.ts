@@ -64,6 +64,7 @@ import { LastEchoStage } from './LastEchoStage';
 import { CopycatStage } from './CopycatStage';
 import { LagwardenStage } from './LagwardenStage';
 import { WorldExtras } from './WorldExtras';
+import { GlassRenderer } from './GlassRenderer';
 import { ChainRenderer } from './ChainRenderer';
 import { levelUsesChain } from '../../shared/chain';
 import { levelHasMachines } from '../../shared/machines';
@@ -313,6 +314,8 @@ export class Game extends Scene {
   private worldExtras: WorldExtras | null = null;
   /** The Gaol Chain and its machines (`ChainRenderer`). */
   private chainRenderer: ChainRenderer | null = null;
+  /** Cracking glass panes (`GlassRenderer`). */
+  private glassRenderer: GlassRenderer | null = null;
   /** The boss title card plays once per visit to a boss chamber (and once per phase). */
   private bossIntroShownFor: string | null = null;
   private bossIntroUntil = 0;
@@ -634,6 +637,8 @@ export class Game extends Scene {
     }
     this.chainRenderer?.destroy();
     this.chainRenderer = null;
+    this.glassRenderer?.destroy();
+    this.glassRenderer = null;
 
     for (const img of this.panelSprites) img.destroy();
     this.panelSprites = [];
@@ -715,6 +720,8 @@ export class Game extends Scene {
       }
       // Echo glass and now glass are drawn by WorldExtras.
       if (plat.solidFor) continue;
+      // Cracking glass is drawn by GlassRenderer.
+      if (plat.style === 'glass') continue;
       // The Copycat's fence and gear hatches are drawn by CopycatStage.
       if (level.copycat && COPYCAT_PROP_IDS.has(plat.id)) continue;
       if (plat.style === 'bridge') {
@@ -928,6 +935,9 @@ export class Game extends Scene {
       Boolean(level.segments?.some((sg) => sg.beacon)) ||
       (!level.lastEcho && Boolean(level.targets?.length));
     if (hasMachines) this.worldExtras = new WorldExtras(this, level);
+    if (level.platforms.some((p) => p.style === 'glass')) {
+      this.glassRenderer = new GlassRenderer(this, level);
+    }
     if (levelUsesChain(level) || levelHasMachines(level)) {
       this.chainRenderer = new ChainRenderer(this, level);
     }
@@ -1276,6 +1286,7 @@ export class Game extends Scene {
           this.lagwardenStage?.onEvent(ev, this.sim);
           this.worldExtras?.onEvent(ev, this.sim);
           this.chainRenderer?.onEvent(ev, this.sim);
+          this.glassRenderer?.onEvent(ev);
           this.focusLastEchoAction(ev);
           if (ev.startsWith('seal-broken:')) {
             this.bossStage?.sealBroken('', this.sim.level);
@@ -2114,6 +2125,7 @@ export class Game extends Scene {
     );
     this.worldExtras?.update(this.sim, dtSec, this.viewRect);
     this.chainRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.glassRenderer?.update(this.sim, dtSec, this.viewRect);
     this.lastEchoStage?.update(
       this.sim,
       dtSec,

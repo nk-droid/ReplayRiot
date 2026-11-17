@@ -3322,6 +3322,9 @@ button {
 .rr-car-mech.m-crumble {
   --mech: #ffa45c;
 }
+.rr-car-mech.m-glass {
+  --mech: #9ff3ea;
+}
 
 .rr-car-mech.m-tripwire {
   --mech: #ff8a3d;

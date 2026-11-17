@@ -9,127 +9,6 @@ import { EARLY_CAMPAIGN } from './chambers';
  */
 
 /**
- * Stage 9 · The Celestial Observatory. Tripwires fire gargoyles; the
- * ladder volley sticks in wood for 4 s, so a clone has to trip it while you
- * wait below; an arrow drops the drawbridge; the sentinel has to eat a
- * clone right before you cross.
- */
-export const CELESTIAL_OBSERVATORY: LevelDef = {
-  id: 'starlight-observatory',
-  dayLabel: 'Lv 9 • Observatory',
-  title: 'The Celestial Observatory',
-  subtitle:
-    'Tripwires fire the gargoyles. Their arrows build a ladder, but only for a moment.',
-  bgKey: 'bg-starlight-observatory',
-  bgAssetUrl: 'assets/backgrounds/starlight-observatory.jpg',
-  width: 2880,
-  maxClones: 2,
-  parAttempts: 3,
-  parTimeMs: 27000,
-  parMoves: 20,
-  rewardRelicId: 'astral-compass',
-  teaches: ['tripwire', 'arrow-steps', 'sentinel-feed'],
-  spawn: spawnOn(60, 420),
-  platforms: [
-    // Screen 1: the corridor, with the ladder wire at the bottom of a pit
-    // too deep to climb out of (whoever trips it stays there).
-    block('ob-floor1', 25, 420, 235),
-    block('ob-wire-pit', 260, 530, 80, 10),
-    block('ob-floor1b', 340, 420, 620),
-    // Screen 2: the ladder gallery and the chasm's near side.
-    block('ob-floor2', 960, 340, 540),
-    block('ob-column-left', 1000, 60, 40, 220),
-    block('ob-column-right', 1300, 60, 40, 230),
-    block('ob-bridge-mount', 1420, 20, 40, 60),
-    ledge('ob-key-ledge', 1104, 110, 100),
-    // Screen 3: far side, sentinel walkway, exit.
-    block('ob-floor3', 1800, 340, 300),
-    block('ob-walkway', 2100, 340, 500, 40),
-    block('ob-ceiling', 2100, 240, 500, 40),
-    block('ob-exit', 2600, 340, 255),
-  ],
-  switches: [],
-  lasers: [],
-  spikes: [],
-  crates: [],
-  sentinels: [
-    {
-      id: 'ob-sentinel',
-      x: 2350,
-      y: 314,
-      minX: 2150,
-      maxX: 2550,
-      speed: 110,
-      radius: 22,
-    },
-  ],
-  key: { id: 'ob-key', x: 1154, y: 86 },
-  tripwires: [
-    {
-      id: 'ob-wire-ladder',
-      x1: 266,
-      x2: 334,
-      y: 520,
-      trapIds: ['ob-gargoyle-low', 'ob-gargoyle-mid', 'ob-gargoyle-high'],
-    },
-    {
-      id: 'ob-wire-corridor',
-      x1: 560,
-      x2: 600,
-      y: 410,
-      trapIds: ['ob-gargoyle-corridor'],
-    },
-    {
-      id: 'ob-wire-bridge',
-      x1: 1400,
-      x2: 1440,
-      y: 330,
-      trapIds: ['ob-gargoyle-bridge'],
-    },
-  ],
-  arrowTraps: [
-    { id: 'ob-gargoyle-corridor', x: 940, y: 395, dir: -1 },
-    { id: 'ob-gargoyle-low', x: 1290, y: 260, dir: -1 },
-    { id: 'ob-gargoyle-mid', x: 1290, y: 210, dir: -1 },
-    { id: 'ob-gargoyle-high', x: 1290, y: 160, dir: -1 },
-    { id: 'ob-gargoyle-bridge', x: 1460, y: 60, dir: 1 },
-  ],
-  panels: [
-    { id: 'ob-panel-corridor', x: 25, y: 330, width: 20, height: 90 },
-    {
-      id: 'ob-panel-ladder',
-      x: 1040,
-      y: 140,
-      width: 24,
-      height: 140,
-      stuckTicks: 240,
-    },
-  ],
-  drawbridges: [
-    {
-      id: 'ob-drawbridge',
-      hingeX: 1800,
-      y: 340,
-      length: 300,
-      side: -1,
-      anchor: { x: 1720, y: 78 },
-    },
-  ],
-  exit: {
-    x: 2760,
-    y: 340,
-    width: 68,
-    height: 86,
-    requiredSwitchIds: [],
-    requiresKey: true,
-  },
-  hints: [
-    'Jump over tripwires, unless you want the trap to fire.',
-    'The arrow ladder only lasts a few seconds. Have a clone trip it while you wait below.',
-  ],
-};
-
-/**
  * Stage 150 · The Last Echo (plans/campaign/stages/stage_150.md). Two
  * screens wide and two tall: the Hall of the Overwritten above (phases 1
  * and 2) and the Undertime Sea below (phase 3). Each phase is committed on
@@ -527,7 +406,6 @@ export const THE_LONG_WAY_ROUND: LevelDef = {
 /** The campaign, in play order. */
 export const CAMPAIGN_CHAMBERS: LevelDef[] = [
   ...EARLY_CAMPAIGN,
-  CELESTIAL_OBSERVATORY,
   THE_LONG_WAY_ROUND,
   THE_LAST_ECHO_CHAMBER,
 ];

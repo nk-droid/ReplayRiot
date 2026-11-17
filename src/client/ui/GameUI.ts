@@ -319,6 +319,14 @@ const CHAMBER_MECHANICS: Array<{
     count: (l) => l.platforms.filter((p) => p.crumble).length,
   },
   {
+    id: 'glass',
+    label: 'Cracking glass',
+    icon: mechIcon(
+      '<rect x="1.5" y="6" width="13" height="4" rx="1"/><path d="M8 6l-1 2 2 .5-1 1.5"/>'
+    ),
+    count: (l) => l.platforms.filter((p) => p.style === 'glass').length,
+  },
+  {
     id: 'crate',
     label: 'Crates',
     icon: mechIcon(
@@ -393,6 +401,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   crumble: {
     title: 'Crumbling ledges',
     body: 'They fall half a second after anyone lands, clones too, and grow back 5 seconds later.',
+  },
+  glass: {
+    title: 'Cracking glass',
+    body: 'Glass cracks after 1.5 s under anyone, echoes too, and breaks at 2.5 s. Step off and it resets; broken, it regrows 6 s later.',
   },
   'pulse-laser': {
     title: 'Pulsing lasers',

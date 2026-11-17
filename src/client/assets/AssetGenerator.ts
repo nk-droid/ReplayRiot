@@ -689,6 +689,13 @@ const ARTIFACT_FRAMES: Record<string, [number, number]> = {
   'art-gear-3': [6, 3],
   'art-gear-4': [6, 4],
   'art-gear-5': [6, 5],
+  // Glass pane: intact, cracking ×3, shatter, ghost regrow (GlassRenderer).
+  'art-glass-0': [11, 0],
+  'art-glass-1': [11, 1],
+  'art-glass-2': [11, 2],
+  'art-glass-3': [11, 3],
+  'art-glass-4': [11, 4],
+  'art-glass-5': [11, 5],
 };
 
 /**

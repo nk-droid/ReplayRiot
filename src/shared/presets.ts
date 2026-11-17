@@ -651,56 +651,6 @@ export const LEVEL_SOLUTIONS: Record<string, LevelSolutionScript> = {
       },
     ],
   },
-  'starlight-observatory': {
-    clones: [
-      {
-        roleLabel: 'Trips the arrow ladder',
-        actions: [
-          // Drop onto the ladder wire just before you reach the panel.
-          { kind: 'runTo', x: 230 },
-          { kind: 'waitUntil', tick: 230 },
-          { kind: 'runTo', x: 300 },
-          { kind: 'wait', ticks: 20 },
-        ],
-      },
-      {
-        roleLabel: 'Feeds the sentinel',
-        actions: [
-          { kind: 'runTo', x: 240 },
-          { kind: 'jumpTo', x: 360 },
-          { kind: 'runTo', x: 520 },
-          { kind: 'jumpTo', x: 640 },
-          { kind: 'runTo', x: 930 },
-          { kind: 'jumpTo', x: 1000 },
-          { kind: 'runTo', x: 1460 },
-          { kind: 'waitForDrawbridge', id: 'ob-drawbridge' },
-          { kind: 'runTo', x: 2060 },
-          { kind: 'waitUntil', tick: 620 },
-          { kind: 'runTo', x: 2300 },
-        ],
-      },
-    ],
-    finalPlayer: [
-      { kind: 'runTo', x: 240 },
-      { kind: 'jumpTo', x: 360 },
-      { kind: 'runTo', x: 520 },
-      { kind: 'jumpTo', x: 640 },
-      { kind: 'runTo', x: 930 },
-      { kind: 'jumpTo', x: 1000 },
-      { kind: 'runTo', x: 1084 },
-      { kind: 'waitForArrowSteps', panelId: 'ob-panel-ladder', count: 3 },
-      { kind: 'jumpTo', x: 1084 },
-      { kind: 'jumpTo', x: 1084 },
-      { kind: 'jumpTo', x: 1084 },
-      { kind: 'jumpTo', x: 1150 },
-      { kind: 'runTo', x: 1220 },
-      { kind: 'runTo', x: 1480 },
-      { kind: 'waitForDrawbridge', id: 'ob-drawbridge' },
-      { kind: 'runTo', x: 2080 },
-      { kind: 'waitForSentinel', sentinelId: 'ob-sentinel', asleep: true },
-      { kind: 'runTo', x: 2760 },
-    ],
-  },
 };
 
 export type ScriptedSolution = {
