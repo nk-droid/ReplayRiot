@@ -44,6 +44,7 @@ import {
   type BellringerWait,
 } from './bellringer';
 import { cloneStrainIs } from './corruption';
+import { iceStopDistance } from './ice';
 import {
   ACTOR_WIDTH,
   beaconCarriedCrates,
@@ -218,7 +219,16 @@ export type WaypointAction =
   /** Hold left or right for a number of ticks (e.g. through a portal ring). */
   | { kind: 'walk'; dir: -1 | 1; ticks: number }
   /** Loose an arrow: level, or 45° up (hold then release). */
-  | { kind: 'fire'; up?: boolean; arrow?: 'stun' | 'resonance' | 'anchor' }
+  | {
+      kind: 'fire';
+      up?: boolean;
+      arrow?: 'stun' | 'resonance' | 'anchor' | 'heavy';
+    }
+  /**
+   * Run toward centre x and, on ice, let go in time to slide to a stop
+   * there (`ice.ts`); off ice it is `runTo`. Ends once you've stopped.
+   */
+  | { kind: 'slideTo'; x: number; maxTicks?: number }
   /** The Gaol Chain: throw, reel, release, tie, pump, wait (`chain.ts`). */
   | ChainWaypoint
   /** Idle until a storm cannon fires, or its bolts are gone (`ironCrates.ts`). */
@@ -735,10 +745,10 @@ const executeWaypointActions = (
     if (action.kind === 'fire') {
       const want = action.arrow ?? 'stun';
       const bow = sim.player.bow;
-      // SWAP cycles Stun → Resonance → Anchor: up to two presses.
+      // SWAP cycles Stun → Resonance → Anchor → Heavy: up to three presses.
       for (
         let k = 0;
-        k < 2 && bow && bow.nocked !== want && bow[want] > 0;
+        k < 3 && bow && bow.nocked !== want && bow[want] > 0;
         k += 1
       ) {
         if (!advanceSim(sim, INPUT_SWAP, stopOnEscape)) return;
@@ -749,6 +759,27 @@ const executeWaypointActions = (
         if (!advanceSim(sim, INPUT_FIRE, stopOnEscape)) return;
       }
       if (!advanceSim(sim, INPUT_NONE, stopOnEscape)) return;
+      continue;
+    }
+
+    if (action.kind === 'slideTo') {
+      const limit = action.maxTicks ?? 400;
+      for (let i = 0; i < limit; i += 1) {
+        if (sim.status !== 'running') return;
+        const p = sim.player;
+        const ahead = action.x - (p.x + ACTOR_WIDTH / 2);
+        const v = p.iceVx ?? 0;
+        if (p.onGround && Math.abs(ahead) <= 3 && Math.abs(v) < 0.01) break;
+        const dir = ahead > 2 ? 1 : ahead < -2 ? -1 : 0;
+        // Moving toward it: let go once the slide would carry you there.
+        const coast =
+          p.iceVx !== undefined &&
+          v * dir > 0 &&
+          iceStopDistance(v) >= Math.abs(ahead) - 1.5;
+        const inp: InputBitmask =
+          coast || dir === 0 ? INPUT_NONE : dir > 0 ? INPUT_RIGHT : INPUT_LEFT;
+        if (!advanceSim(sim, inp, stopOnEscape)) return;
+      }
       continue;
     }
 

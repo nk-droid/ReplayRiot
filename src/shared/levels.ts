@@ -39,6 +39,7 @@ import type { RookDef } from './rooks';
 import type { TurretDef } from './turrets';
 import type { ChainBridgeDef } from './chainBridges';
 import type { BombDef, BrazierDef, BreakableDef } from './fire';
+import type { ArrowShrineDef, IceBlockDef, IceWallDef } from './ice';
 import type {
   ArcNodeDef,
   BraceDef,
@@ -97,6 +98,16 @@ export type PlatformDef = {
    * step, and arrows and chains pass it. A bell's ring still breaks it.
    */
   solid?: false;
+  /**
+   * `'ice'`: an ice floor (`ice.ts`): whoever stands on it slides (speed
+   * changes 5 px/s a tick), and crates on it keep their speed.
+   */
+  surface?: 'ice';
+  /**
+   * A door held by several switches: switched only while every one is on
+   * (keep `controlledBySwitchId` as the first, for wires and colour).
+   */
+  controlledBySwitchIds?: string[];
 };
 
 export type SwitchDef = {
@@ -643,6 +654,8 @@ export type QuiverDef = {
   resonance: number;
   /** Anchor Arrows (stage 83, `anchorArrow.ts`): never recovered or refilled. */
   anchor?: number;
+  /** Heavy Arrows (stage 111, `heavyArrow.ts`); an altar can grant more. */
+  heavy?: number;
   /**
    * Whether spent arrows come back as pickups (default true). A chamber that
    * counts arrows (every shot is a body's job) turns it off.
@@ -777,6 +790,12 @@ export type LevelDef = {
   rooks?: RookDef[];
   /** Bolt turrets: track the nearest body, chain-lockable (`turrets.ts`). */
   turrets?: TurretDef[];
+  /** Ice blocks: Light 40 × 40 crates that slide on ice (`ice.ts`). */
+  iceBlocks?: IceBlockDef[];
+  /** Cracked ice walls: solid until a Heavy Arrow breaks them (`ice.ts`). */
+  iceWalls?: IceWallDef[];
+  /** Altars that fill a toucher's quiver once (stage 111's Heavy Arrows). */
+  arrowShrines?: ArrowShrineDef[];
   /** Walkable sagging chain spans between rings (`chainBridges.ts`). */
   chainBridges?: ChainBridgeDef[];
   /** Braziers, clock-bomb barrels and breakable walls (`fire.ts`). */
@@ -988,7 +1007,11 @@ export type MechanicId =
   | 'gloom'
   | 'lantern-crystal'
   | 'crystal-prism'
-  | 'beam-receiver';
+  | 'beam-receiver'
+  | 'ice-floor'
+  | 'ice-block'
+  | 'curling'
+  | 'heavy-arrow';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;

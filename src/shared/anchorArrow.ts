@@ -70,11 +70,12 @@ export type AnchorState = {
   next: number;
 };
 
-/** The order SWAP cycles in. */
+/** The order SWAP cycles in (Heavy: stage 111, `heavyArrow.ts`). */
 export const ARROW_CYCLE: readonly ArrowKind[] = [
   'stun',
   'resonance',
   'anchor',
+  'heavy',
 ];
 
 /**

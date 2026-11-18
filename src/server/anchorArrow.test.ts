@@ -145,6 +145,7 @@ const bow = (
   stun,
   resonance,
   anchor,
+  heavy: 0,
   nocked,
   heldTicks: 0,
   cooldown: 0,

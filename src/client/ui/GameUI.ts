@@ -606,6 +606,28 @@ const CHAMBER_MECHANICS: Array<{
     ),
     count: (l) => (l.turrets ?? []).length,
   },
+  {
+    id: 'ice',
+    label: 'Ice',
+    icon: mechIcon(
+      '<path d="M1.5 12.5h13M3 10l2-2M7 10l2-2M11 10l2-2"/><rect x="5" y="2.5" width="6" height="5" rx="1"/>'
+    ),
+    count: (l) =>
+      l.platforms.filter((p) => p.surface === 'ice').length +
+      (l.iceBlocks ?? []).length,
+  },
+  {
+    id: 'heavy',
+    label: 'Heavy Arrows',
+    icon: mechIcon(
+      '<path d="M2 14L11 5M8.5 3.5L12.5 3.5 12.5 7.5M3.5 10.5l2 2"/><path d="M11 2l3 3-2 2-3-3z"/>'
+    ),
+    count: (l) =>
+      Math.max(
+        l.quiver?.heavy ?? 0,
+        ...(l.arrowShrines ?? []).map((s) => s.grants.heavy ?? 0)
+      ),
+  },
 ];
 
 /** The clone power or hazard a chamber introduces (briefing card). */
@@ -1094,6 +1116,22 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Bolt turrets',
     body: 'A turret shoots the nearest body it can see inside its red circle: its sight holds 1 s, then the bolt follows its mark. A Stun Arrow on it darkens it 2.5 s. Wood stops bolts but not sight. Hook its tail ring while it watches someone else and tie it to a post: it fires along that line every 2.5 s.',
   },
+  'ice-floor': {
+    title: 'Black ice',
+    body: 'On ice you speed up and slow down slowly: let go at a run and you slide about two tiles. You can not feather an edge. Commit to the jump. A wall stops you dead.',
+  },
+  'ice-block': {
+    title: 'Ice blocks',
+    body: 'A block of ice weighs a plate like a body. Push it on ice and it leaves at your speed and keeps going until something stops it. Off the ice it stops dead.',
+  },
+  curling: {
+    title: 'Curling',
+    body: 'A sliding block that strikes a resting one stops dead, and the one it hit slides on at the same speed. The block you push is not the one that ends up on the plate.',
+  },
+  'heavy-arrow': {
+    title: 'Heavy Arrow',
+    body: 'Q swaps to the iron-headed arrow. It shatters ice, glass and cracked walls, and knocks small and medium foes back two tiles: on ice they keep sliding. One that breaks something is spent.',
+  },
 };
 
 /** How a clone died, for its HUD slot. */
@@ -1578,14 +1616,20 @@ export class GameUI {
     this.fireBtnEl.classList.toggle('hidden', !show);
     this.swapBtnEl.classList.toggle('hidden', !show);
     if (!show || !bow) return;
-    // SWAP shows what it nocks next (Stun → Resonance → Anchor).
+    // SWAP shows what it nocks next (Stun → Resonance → Anchor → Heavy).
     const next = nextArrowKind(bow);
     const other =
       next !== bow.nocked ? next : bow.nocked === 'stun' ? 'resonance' : 'stun';
-    const letter = { stun: 'S', resonance: 'R', anchor: 'A' }[other];
-    // Anchors: a brass count chip.
+    const letter = { stun: 'S', resonance: 'R', anchor: 'A', heavy: 'H' }[
+      other
+    ];
+    // Anchors: a brass count chip; Heavy Arrows: blue-black iron.
     const brass = (kind: string): string =>
-      kind === 'anchor' ? ' style="background:#e3b85a"' : '';
+      kind === 'anchor'
+        ? ' style="background:#e3b85a"'
+        : kind === 'heavy'
+          ? ' style="background:#5b7894;color:#eef6ff"'
+          : '';
     const fireHtml = `${SVG_ICONS.bow}<span class="rr-bow-count"${brass(bow.nocked)}>${bow[bow.nocked]}</span>`;
     const swapHtml = `${SVG_ICONS.swap}<span class="rr-bow-count"${brass(other)}>${letter}${bow[other]}</span>`;
     if (this.fireBtnEl.dataset.html !== fireHtml) {
@@ -1598,6 +1642,7 @@ export class GameUI {
     }
     this.fireBtnEl.classList.toggle('resonance', bow.nocked === 'resonance');
     this.fireBtnEl.classList.toggle('anchor', bow.nocked === 'anchor');
+    this.fireBtnEl.classList.toggle('heavy', bow.nocked === 'heavy');
     this.fireBtnEl.classList.toggle('drawn', bow.heldTicks >= 15);
   }
 

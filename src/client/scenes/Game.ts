@@ -84,6 +84,7 @@ import { WorldExtras } from './WorldExtras';
 import { GlassRenderer } from './GlassRenderer';
 import { BellRenderer } from './BellRenderer';
 import { TurretRenderer } from './TurretRenderer';
+import { IceRenderer } from './IceRenderer';
 import { GloomRenderer } from './GloomRenderer';
 import { TimerRenderer } from './TimerRenderer';
 import { PendulumRenderer } from './PendulumRenderer';
@@ -100,6 +101,7 @@ import { FireRenderer } from './FireRenderer';
 import { HoundRenderer, houndFrame } from './HoundRenderer';
 import { RookRenderer } from './RookRenderer';
 import { isBomb, levelUsesFire } from '../../shared/fire';
+import { isIceBlock } from '../../shared/ice';
 import { ChainRenderer } from './ChainRenderer';
 import { levelUsesChain } from '../../shared/chain';
 import { levelHasMachines } from '../../shared/machines';
@@ -396,6 +398,8 @@ export class Game extends Scene {
   private bellRenderer: BellRenderer | null = null;
   /** Bolt turrets and their bolts (`TurretRenderer`). */
   private turretRenderer: TurretRenderer | null = null;
+  /** Ice floors, ice blocks, ice walls, the Heavy Arrow altar (`IceRenderer`). */
+  private iceRenderer: IceRenderer | null = null;
   /** Gloom zones and lantern crystals (`GloomRenderer`). */
   private gloomRenderer: GloomRenderer | null = null;
   /** Hourglass buttons and their slits (`TimerRenderer`). */
@@ -787,6 +791,8 @@ export class Game extends Scene {
     this.bellRenderer = null;
     this.turretRenderer?.destroy();
     this.turretRenderer = null;
+    this.iceRenderer?.destroy();
+    this.iceRenderer = null;
     this.gloomRenderer?.destroy();
     this.gloomRenderer = null;
     this.timerRenderer?.destroy();
@@ -1001,7 +1007,9 @@ export class Game extends Scene {
     );
     // Clock-bomb barrels are drawn by FireRenderer.
     this.sim.crates.forEach((c, i) => {
-      if (isBomb(level, c.id)) this.crateSprites[i]?.setVisible(false);
+      if (isBomb(level, c.id) || isIceBlock(level, c.id)) {
+        this.crateSprites[i]?.setVisible(false);
+      }
     });
 
     // 6. Create Mechanical Laser Turret, Floor Receiver & Plasma Beam Sprites (depth 14–15)
@@ -1161,6 +1169,19 @@ export class Game extends Scene {
     }
     if (TurretRenderer.wanted(level)) {
       this.turretRenderer = new TurretRenderer(this, level);
+    }
+    if (IceRenderer.wanted(level)) {
+      this.iceRenderer = new IceRenderer(this, level, () => {
+        if (gameController.isWatchingReplay || gameController.mode !== 'play') {
+          return;
+        }
+        sharedGameUiInstance?.showTitleCard({
+          kicker: 'Winter shrine',
+          title: 'Heavy Arrow',
+          epithet: 'Arrows that break what stands in your way',
+          power: 'SWAP (Q) to nock it. F fires.',
+        });
+      });
     }
     if (GloomRenderer.wanted(level)) {
       this.gloomRenderer = new GloomRenderer(this, level);
@@ -1802,6 +1823,7 @@ export class Game extends Scene {
           this.glassRenderer?.onEvent(ev);
           this.bellRenderer?.onEvent(ev);
           this.turretRenderer?.onEvent(ev, this.sim);
+          this.iceRenderer?.onEvent(ev);
           this.gloomRenderer?.onEvent(ev);
           this.timerRenderer?.onEvent(ev);
           this.pendulumRenderer?.onEvent(ev, this.sim);
@@ -2726,6 +2748,7 @@ export class Game extends Scene {
     this.glassRenderer?.update(this.sim, dtSec, this.viewRect);
     this.bellRenderer?.update(this.sim, dtSec, this.viewRect);
     this.turretRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.iceRenderer?.update(this.sim, dtSec, this.viewRect);
     this.gloomRenderer?.update(this.sim, dtSec, this.viewRect);
     this.timerRenderer?.update(this.sim, dtSec, this.viewRect);
     this.pendulumRenderer?.update(this.sim, dtSec, this.viewRect);

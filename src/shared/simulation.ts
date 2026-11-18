@@ -246,6 +246,18 @@ import {
   type TurretWorldState,
 } from './turrets';
 import {
+  createIceState,
+  iceActorVx,
+  iceAfterLanding,
+  iceAfterMove,
+  iceBlockCrates,
+  iceShove,
+  iceWallPlatforms,
+  stepIce,
+  type IceState,
+} from './ice';
+import { heavyShotHit } from './heavyArrow';
+import {
   createWaterLevels,
   stepWaterCrates,
   stepWaterLevels,
@@ -536,7 +548,7 @@ export type FailCause =
  */
 export type Strain = 'none' | 'stall' | 'loop' | 'mirror' | 'feral';
 
-export type ArrowKind = 'stun' | 'resonance' | 'anchor';
+export type ArrowKind = 'stun' | 'resonance' | 'anchor' | 'heavy';
 
 /** What an actor carries for the Meridian Bow. */
 export type BowState = {
@@ -544,6 +556,8 @@ export type BowState = {
   resonance: number;
   /** Anchor Arrows (`anchorArrow.ts`). */
   anchor: number;
+  /** Heavy Arrows (`heavyArrow.ts`). */
+  heavy: number;
   nocked: ArrowKind;
   heldTicks: number;
   cooldown: number;
@@ -625,6 +639,8 @@ export type ActorState = {
   aegisCharges?: number;
   aegisIframes?: number;
   bow: BowState | null;
+  /** On ice (or airborne off it): the slide speed, px/s (`ice.ts`). */
+  iceVx?: number;
 };
 
 export type CrateState = {
@@ -643,6 +659,10 @@ export type CrateState = {
   push?: number;
   /** Floating in water (`water.ts`): pushed, it stops at other crates. */
   afloat?: boolean;
+  /** Resting on ice: its slide speed, px/s (`ice.ts`); unset off ice. */
+  slideVx?: number;
+  /** A pushed block that just curled into this one (`ice.ts`, one tick). */
+  curledBy?: string;
 };
 
 export type SentinelState = {
@@ -868,6 +888,8 @@ export type SimulationState = {
   rooks?: RookState[] | null;
   /** Bolt turrets: aim, lock, stun, tie, and their bolts (`turrets.ts`). */
   turrets?: TurretWorldState | null;
+  /** Ice: broken ice walls, altars, knockbacks (`ice.ts`). */
+  ice?: IceState | null;
   /** Sanctum bells: queued strikes, who's inside, last rings (`bells.ts`). */
   bells?: BellsState | null;
   /** Gloom flags and lantern crystals (`gloom.ts`). */
@@ -951,6 +973,7 @@ const freshBow = (level: LevelDef, loadout?: Loadout): BowState | null =>
         stun: level.quiver.stun + extraQuiverArrows(loadout),
         resonance: level.quiver.resonance,
         anchor: level.quiver.anchor ?? 0,
+        heavy: level.quiver.heavy ?? 0,
         nocked: 'stun',
         heldTicks: 0,
         cooldown: 0,
@@ -1170,6 +1193,8 @@ export const createInitialSimulation = (
   }));
   // Clock-bomb barrels are Light crates too (`fire.ts`).
   crates.push(...bombCrates(level));
+  // Ice blocks are Light crates too (`ice.ts`).
+  crates.push(...iceBlockCrates(level));
   if (options.carriedCrates) {
     for (const cc of options.carriedCrates) {
       const existing = crates.find((c) => c.id === cc.id);
@@ -1324,6 +1349,7 @@ export const createInitialSimulation = (
     bells: createBellsState(level),
     rooks: createRookStates(level),
     turrets: createTurretState(level),
+    ice: createIceState(level),
     gloom: createGloomState(level),
     prisms: createPrismState(level),
     arrows: [],
@@ -1448,10 +1474,13 @@ export const isPlatformSolid = (
   if (platform.crumble && crumbles?.[platform.id]?.phase === 'gone') {
     return false;
   }
-  if (!platform.controlledBySwitchId) {
+  if (!platform.controlledBySwitchId && !platform.controlledBySwitchIds) {
     return true;
   }
-  const swActive = Boolean(activeSwitches[platform.controlledBySwitchId]);
+  // A door on several switches needs every one of them (stage 111).
+  const swActive = platform.controlledBySwitchIds
+    ? platform.controlledBySwitchIds.every((id) => Boolean(activeSwitches[id]))
+    : Boolean(activeSwitches[platform.controlledBySwitchId ?? '']);
   if (platform.behavior === 'retract') {
     return !swActive;
   }
@@ -1585,6 +1614,8 @@ const stepActorPhysics = (
   }
 
   actor.vx = moveDir * moveSpeed;
+  // On ice your speed changes only 5 px/s a tick (`ice.ts`).
+  if (actor.iceVx !== undefined) actor.vx = iceActorVx(actor, actor.vx);
   if (knocked) {
     if (actor.swingLaunched) {
       const rawDir =
@@ -1702,15 +1733,19 @@ const stepActorPhysics = (
         crate.x = Math.min(worldWidth - 60 - crate.size, actor.x + ACTOR_WIDTH);
         stopCrateAtWalls(crate, solidPlatforms, 1);
         if (crate.afloat) stopFloatAtCrates(crate, crates, 1);
+        if (crate.slideVx !== undefined) iceShove(crate, crates, actor.vx);
         if (actor.x + ACTOR_WIDTH > crate.x) actor.x = crate.x - ACTOR_WIDTH;
       } else if (actor.vx < 0) {
         crate.x = Math.max(40, actor.x - crate.size);
         stopCrateAtWalls(crate, solidPlatforms, -1);
         if (crate.afloat) stopFloatAtCrates(crate, crates, -1);
+        if (crate.slideVx !== undefined) iceShove(crate, crates, actor.vx);
         if (actor.x < crate.x + crate.size) actor.x = crate.x + crate.size;
       }
     }
   }
+  // On ice a wall stops you dead; otherwise you keep the speed (`ice.ts`).
+  iceAfterMove(actor, nextX);
 
   // Vertical movement & landing
   const prevBottom = actor.y + ACTOR_HEIGHT;
@@ -1836,6 +1871,8 @@ const stepActorPhysics = (
       }
     }
   }
+  // Ice mode starts on an ice floor and ends on anything else (`ice.ts`).
+  iceAfterLanding(actor, solidPlatforms, Boolean(swim?.swimming));
 };
 
 /**
@@ -2501,6 +2538,16 @@ const stepShots = (
       // ...and through a hanging key's or gold fragment's rope (`vault.ts`).
       cutKeyRope(state, x, y);
       cutGoldFragmentRope(state, x, y);
+      // A Heavy Arrow breaks ice, glass and cracked walls, and throws Light
+      // and Medium bodies (`heavyArrow.ts`).
+      if (
+        heavyShotHit(state, shot, x, y, (k, px, py) =>
+          dropPickup(state, k, px, py)
+        )
+      ) {
+        done = true;
+        break;
+      }
       const bell = bellShotHit(level, x, y);
       if (bell) {
         // A sanctum bell rings once everything has moved (`bells.ts`).
@@ -3000,6 +3047,8 @@ const dynamicPlatforms = (state: SimulationState): PlatformDef[] => {
   if (state.rooks) out.push(...rookPlatforms(state));
   // Bolt turrets' housings: solid metal (`turrets.ts`).
   if (state.turrets) out.push(...turretPlatforms(state.level));
+  // Cracked ice walls still standing (`ice.ts`).
+  if (state.ice) out.push(...iceWallPlatforms(state));
   return out;
 };
 
@@ -3581,6 +3630,9 @@ export const stepSimulation = (
       }
     }
   }
+  // Crates on ice slide and curl; knocked bodies slide; altars fill
+  // quivers (`ice.ts`).
+  if (state.ice) stepIce(state, cratePlatforms);
 
   // Portal rings carry bodies and crates to their twins (`portals.ts`).
   if (level.portals?.length) stepPortals(state);
