@@ -612,6 +612,14 @@ const CHAMBER_MECHANICS: Array<{
     count: (l) => (l.water ?? []).filter((w) => w.rise).length,
   },
   {
+    id: 'updraft',
+    label: 'Updrafts',
+    icon: mechIcon(
+      '<path d="M3 14.5h10M5 12V4.5M5 4.5L3 6.5M5 4.5l2 2M11 12V4.5M11 4.5L9 6.5M11 4.5l2 2"/>'
+    ),
+    count: (l) => (l.vents ?? []).filter((v) => !v.hidden).length,
+  },
+  {
     id: 'turret',
     label: 'Bolt turrets',
     icon: mechIcon(
@@ -1152,6 +1160,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   'iron-rook': {
     title: 'Iron rooks',
     body: 'A rook marches and turns at walls. Anyone in front of it, or over it, sees the mace glow for 0.75 s, then it falls. One chain on its back ring parks it until the chain snaps. Two chains pulling from behind topple it: for 5 s it lies as a block you can climb, and it weighs two bodies on a plate.',
+  },
+  'updraft-vent': {
+    title: 'Updraft vents',
+    body: 'Walk onto a grate and the warm air lifts you to the top of its column, where you bob. You can’t jump while you float: step sideways to leave it. It lifts wooden crates and loose arrows too, but not iron, stone or anything Medium, like a feral. Your chain can’t hoist a load from the air: what you hook below you holds you at the chain’s length.',
   },
   'rolling-boulder': {
     title: 'Rolling boulders',

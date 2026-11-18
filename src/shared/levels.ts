@@ -42,6 +42,7 @@ import type { TurretDef } from './turrets';
 import type { BoulderDef } from './boulders';
 import type { BindMarkDef } from './bind';
 import type { BloomDef } from './blooms';
+import type { VentDef } from './vents';
 import type { ChainBridgeDef } from './chainBridges';
 import type { BombDef, BrazierDef, BreakableDef } from './fire';
 import type { ArrowShrineDef, IceBlockDef, IceWallDef } from './ice';
@@ -825,6 +826,8 @@ export type LevelDef = {
   arrowShrines?: ArrowShrineDef[];
   /** Bloom platforms: open petals, closed buds, snapped by arrows (`blooms.ts`). */
   blooms?: BloomDef[];
+  /** Updraft vents: columns of rising air that lift Light things (`vents.ts`). */
+  vents?: VentDef[];
   /** Walkable sagging chain spans between rings (`chainBridges.ts`). */
   chainBridges?: ChainBridgeDef[];
   /** Braziers, clock-bomb barrels and breakable walls (`fire.ts`). */
@@ -1042,6 +1045,7 @@ export type MechanicId =
   | 'bolt-turret'
   | 'rolling-boulder'
   | 'bloom-platform'
+  | 'updraft-vent'
   | 'gloom'
   | 'lantern-crystal'
   | 'crystal-prism'

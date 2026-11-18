@@ -20,6 +20,7 @@ import {
   type IronWaypoint,
 } from './ironCrates';
 import { isWaterWaypoint, runWaterWaypoint, type WaterWaypoint } from './water';
+import { isVentWaypoint, runVentWaypoint, type VentWaypoint } from './vents';
 import { LEVELS, type LevelDef } from './levels';
 import { gateLiftById } from './pulleys';
 import { normAngle } from './prisms';
@@ -247,7 +248,9 @@ export type WaypointAction =
   /** Idle until a storm cannon fires, or its bolts are gone (`ironCrates.ts`). */
   | IronWaypoint
   /** Wait for a tide or sluice level, or swim somewhere (`water.ts`). */
-  | WaterWaypoint;
+  | WaterWaypoint
+  /** Ride a vent's draft up to its top (`vents.ts`). */
+  | VentWaypoint;
 
 export type LevelSolutionScript = {
   clones: Array<{
@@ -323,6 +326,14 @@ const executeWaypointActions = (
 
     if (isWaterWaypoint(action)) {
       const going = runWaterWaypoint(sim, action, (inp) =>
+        advanceSim(sim, inp, stopOnEscape)
+      );
+      if (!going) return;
+      continue;
+    }
+
+    if (isVentWaypoint(action)) {
+      const going = runVentWaypoint(sim, action, (inp) =>
         advanceSim(sim, inp, stopOnEscape)
       );
       if (!going) return;

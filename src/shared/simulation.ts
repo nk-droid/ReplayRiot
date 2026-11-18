@@ -292,6 +292,7 @@ import {
   stepBlooms,
   type BloomWorldState,
 } from './blooms';
+import { actorDraft, crateDraft, draftVy, liftPickup } from './vents';
 import {
   createWaterLevels,
   stepWaterCrates,
@@ -1639,7 +1640,8 @@ const stepActorPhysics = (
   worldWidth: number,
   moveSpeed = MOVE_SPEED,
   mountRule: MountRule = FREE_MOUNTS,
-  swim: SwimInfo | null = null
+  swim: SwimInfo | null = null,
+  draft: number | null = null
 ): void => {
   if (!actor.alive) {
     return;
@@ -1724,10 +1726,12 @@ const stepActorPhysics = (
     actor.vy = JUMP_VELOCITY * 0.45;
   }
 
-  // Apply gravity (water: ×0.4 and a slow sink)
+  // Apply gravity (water: ×0.4 and a slow sink; a vent's draft: −0.6)
   actor.vy = swim?.swimming
     ? swimFall(actor.vy)
-    : Math.min(actor.vy + GRAVITY * DT, MAX_FALL_SPEED);
+    : draft !== null
+      ? draftVy(actor.vy, draft)
+      : Math.min(actor.vy + GRAVITY * DT, MAX_FALL_SPEED);
 
   // Riders move with the clone under their feet.
   let carry = 0;
@@ -2198,8 +2202,11 @@ const stepPickups = (state: SimulationState, solidPlatforms: PlatformDef[]): voi
       continue;
     }
     const prevY = pk.y;
-    pk.vy = Math.min(pk.vy + GRAVITY * DT, MAX_FALL_SPEED);
-    pk.y += pk.vy * DT;
+    // A vent's draft lifts a loose arrow (`vents.ts`).
+    if (!liftPickup(state, pk, solidPlatforms)) {
+      pk.vy = Math.min(pk.vy + GRAVITY * DT, MAX_FALL_SPEED);
+      pk.y += pk.vy * DT;
+    }
     for (const p of solidPlatforms) {
       if (pk.x >= p.x && pk.x <= p.x + p.width && prevY <= p.y && pk.y >= p.y) {
         pk.y = p.y;
@@ -3629,7 +3636,8 @@ export const stepSimulation = (
             ACTOR_HEIGHT
           ),
           mountRule,
-          swimInfo(state, ghost)
+          swimInfo(state, ghost),
+          actorDraft(state, ghost)
         );
       }
       if (ghost.strain !== 'feral') stepBow(state, ghost, ghostInput);
@@ -3668,7 +3676,8 @@ export const stepSimulation = (
       worldWidth,
       hastedSpeed(level, state.player, MOVE_SPEED, ACTOR_WIDTH, ACTOR_HEIGHT),
       mountRule,
-      swimInfo(state, state.player)
+      swimInfo(state, state.player),
+      actorDraft(state, state.player)
     );
   }
   stepBow(state, state.player, playerInput);
@@ -3694,7 +3703,12 @@ export const stepSimulation = (
     }
     const prevCrateBottom = crate.y + crate.size;
     const prevCrateTop = crate.y;
-    crate.vy = Math.min(crate.vy + GRAVITY * DT, MAX_FALL_SPEED);
+    // A vent's draft lifts a wooden crate (`vents.ts`).
+    const ventCap = crateDraft(state, crate);
+    crate.vy =
+      ventCap !== null
+        ? draftVy(crate.vy, ventCap)
+        : Math.min(crate.vy + GRAVITY * DT, MAX_FALL_SPEED);
     crate.y += crate.vy * DT;
     for (const plat of cratePlatforms) {
       const overX = crate.x + crate.size > plat.x && crate.x < plat.x + plat.width;

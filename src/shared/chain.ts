@@ -60,6 +60,7 @@ import {
 } from './feralTether';
 import { reelSluice, sluiceRingPoint, sluiceRings } from './sluices';
 import { actorInWater, floatPull, waterSurfaceY } from './water';
+import { draftAnchors } from './vents';
 import { heavySlideDx, isHeavyCrate } from './heavyCrates';
 import { bellBox, bellChainYank, sanctumBells } from './bells';
 import { rookRingPoint, rookRings, stepRookChains } from './rooks';
@@ -1873,7 +1874,16 @@ const resolveReels = (state: SimulationState, ctx: ChainContext): void => {
             reelers.map((r) => r.actor)
           )
         : null;
-    const W = float === 'anchor' ? Infinity : targetWeight(state, t);
+    // From a vent's draft a target below you is an anchor (`vents.ts`).
+    const aloft =
+      float === null &&
+      draftAnchors(
+        state,
+        reelers.map((r) => ({ actor: r.actor, handY: chainHand(r.actor).y })),
+        T0.y
+      );
+    const W =
+      float === 'anchor' || aloft ? Infinity : targetWeight(state, t);
     let fx = 0;
     let fy = 0;
     for (const r of reelers) {
@@ -2093,11 +2103,12 @@ const enforceLengths = (state: SimulationState, ctx: ChainContext): void => {
     const mH = -((H.x - c.hx) * nx + (H.y - c.hy) * ny);
     const actor = c.tie ? null : ownerActor(state, c.owner);
     // Held from no footing, a floating crate is an anchor: it tows you and
-    // won't rise with you (`water.ts`).
+    // won't rise with you (`water.ts`). From a vent's draft, nor will
+    // anything below your hand: the draft never hoists a load (`vents.ts`).
     const W =
       actor &&
-      c.target.kind === 'crate' &&
-      floatPull(state, c.target.id, [actor])
+      ((c.target.kind === 'crate' && floatPull(state, c.target.id, [actor])) ||
+        draftAnchors(state, [{ actor, handY: H.y }], T.y))
         ? Infinity
         : targetWeight(state, c.target);
     // Standing on the crate you hold, you can't lift it (or yourself) with

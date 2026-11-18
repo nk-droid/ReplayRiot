@@ -89,6 +89,7 @@ import { TurretRenderer } from './TurretRenderer';
 import { BoulderRenderer } from './BoulderRenderer';
 import { BloomRenderer } from './BloomRenderer';
 import { IceRenderer } from './IceRenderer';
+import { VentRenderer } from './VentRenderer';
 import { GloomRenderer } from './GloomRenderer';
 import { TimerRenderer } from './TimerRenderer';
 import { PendulumRenderer } from './PendulumRenderer';
@@ -412,6 +413,8 @@ export class Game extends Scene {
   private bloomRenderer: BloomRenderer | null = null;
   /** Ice floors, ice blocks, ice walls, the Heavy Arrow altar (`IceRenderer`). */
   private iceRenderer: IceRenderer | null = null;
+  /** Updraft vents (`VentRenderer`). */
+  private ventRenderer: VentRenderer | null = null;
   /** Gloom zones and lantern crystals (`GloomRenderer`). */
   private gloomRenderer: GloomRenderer | null = null;
   /** Hourglass buttons and their slits (`TimerRenderer`). */
@@ -813,6 +816,8 @@ export class Game extends Scene {
     this.bloomRenderer = null;
     this.iceRenderer?.destroy();
     this.iceRenderer = null;
+    this.ventRenderer?.destroy();
+    this.ventRenderer = null;
     this.gloomRenderer?.destroy();
     this.gloomRenderer = null;
     this.timerRenderer?.destroy();
@@ -1210,6 +1215,9 @@ export class Game extends Scene {
           power: 'SWAP (Q) to nock it. F fires.',
         });
       });
+    }
+    if (VentRenderer.wanted(level)) {
+      this.ventRenderer = new VentRenderer(this, level);
     }
     if (GloomRenderer.wanted(level)) {
       this.gloomRenderer = new GloomRenderer(this, level);
@@ -2818,6 +2826,7 @@ export class Game extends Scene {
     this.boulderRenderer?.update(this.sim, dtSec, this.viewRect);
     this.bloomRenderer?.update(this.sim, dtSec, this.viewRect);
     this.iceRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.ventRenderer?.update(this.sim, dtSec, this.viewRect);
     this.gloomRenderer?.update(this.sim, dtSec, this.viewRect);
     this.timerRenderer?.update(this.sim, dtSec, this.viewRect);
     this.pendulumRenderer?.update(this.sim, dtSec, this.viewRect);
