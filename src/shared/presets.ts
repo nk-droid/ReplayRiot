@@ -29,6 +29,7 @@ import { crusherSlamming, crusherTelegraph } from './machines';
 import { timerWaitDone, type TimerWait } from './timers';
 import { houndWaitDone, type HoundWait } from './hounds';
 import { rookWaitDone, type RookWait } from './rooks';
+import { boulderWaitDone, type BoulderWait } from './boulders';
 import { turretWaitDone, type TurretWait } from './turrets';
 import { leechWaitDone, type LeechWait } from './hourglassLeech';
 import { bishopWaitDone, type BishopWait } from './graveboundBishop';
@@ -147,6 +148,8 @@ export type WaypointAction =
   | ({ kind: 'waitForHound'; maxTicks?: number } & HoundWait)
   /** Idle until an iron rook walks, tells, lies, tilts or passes an x. */
   | ({ kind: 'waitForRook'; maxTicks?: number } & RookWait)
+  /** Idle until a boulder is released, stopped or past an x (`boulders.ts`). */
+  | ({ kind: 'waitForBoulder'; maxTicks?: number } & BoulderWait)
   /** Idle until a bolt turret is awake, stunned, aiming, locked or fires. */
   | ({ kind: 'waitForTurret'; maxTicks?: number } & TurretWait)
   /**
@@ -422,6 +425,17 @@ const executeWaypointActions = (
       const ok = idleUntil(
         sim,
         () => timerWaitDone(sim, action),
+        action.maxTicks ?? 900,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'waitForBoulder') {
+      const ok = idleUntil(
+        sim,
+        () => boulderWaitDone(sim, action),
         action.maxTicks ?? 900,
         stopOnEscape
       );

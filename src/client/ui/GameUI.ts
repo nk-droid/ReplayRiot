@@ -1113,6 +1113,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Iron rooks',
     body: 'A rook marches and turns at walls. Anyone in front of it, or over it, sees the mace glow for 0.75 s, then it falls. One chain on its back ring parks it until the chain snaps. Two chains pulling from behind topple it: for 5 s it lies as a block you can climb, and it weighs two bodies on a plate.',
   },
+  'rolling-boulder': {
+    title: 'Rolling boulders',
+    body: 'Walk through its wire and the boulder rolls after you at a little under your speed: any wait is fatal. Jump the wire to leave it be. It stops for good at a wall, a shut gate, a statue, a frozen echo or iron, and then it is a block you can climb. Wood it crushes. Nothing lives under it, unless you are in a pit it rolls over.',
+  },
   'bolt-turret': {
     title: 'Bolt turrets',
     body: 'A turret shoots the nearest body it can see inside its red circle: its sight holds 1 s, then the bolt follows its mark. A Stun Arrow on it darkens it 2.5 s. Wood stops bolts but not sight. Hook its tail ring while it watches someone else and tie it to a post: it fires along that line every 2.5 s.',

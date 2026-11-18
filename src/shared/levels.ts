@@ -37,6 +37,7 @@ import type { GateDef, PulleyDef } from './pulleys';
 import type { CageLiftDef, WinchDef } from './lifts';
 import type { RookDef } from './rooks';
 import type { TurretDef } from './turrets';
+import type { BoulderDef } from './boulders';
 import type { BindMarkDef } from './bind';
 import type { ChainBridgeDef } from './chainBridges';
 import type { BombDef, BrazierDef, BreakableDef } from './fire';
@@ -800,6 +801,8 @@ export type LevelDef = {
   rooks?: RookDef[];
   /** Bolt turrets: track the nearest body, chain-lockable (`turrets.ts`). */
   turrets?: TurretDef[];
+  /** Rolling boulders: released by wires, plates or the clock (`boulders.ts`). */
+  boulders?: BoulderDef[];
   /** Ice blocks: Light 40 × 40 crates that slide on ice (`ice.ts`). */
   iceBlocks?: IceBlockDef[];
   /** Cracked ice walls: solid until a Heavy Arrow breaks them (`ice.ts`). */
@@ -1014,6 +1017,7 @@ export type MechanicId =
   | 'bell'
   | 'iron-rook'
   | 'bolt-turret'
+  | 'rolling-boulder'
   | 'gloom'
   | 'lantern-crystal'
   | 'crystal-prism'

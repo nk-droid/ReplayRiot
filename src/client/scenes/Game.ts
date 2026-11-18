@@ -84,6 +84,7 @@ import { WorldExtras } from './WorldExtras';
 import { GlassRenderer } from './GlassRenderer';
 import { BellRenderer } from './BellRenderer';
 import { TurretRenderer } from './TurretRenderer';
+import { BoulderRenderer } from './BoulderRenderer';
 import { IceRenderer } from './IceRenderer';
 import { GloomRenderer } from './GloomRenderer';
 import { TimerRenderer } from './TimerRenderer';
@@ -398,6 +399,8 @@ export class Game extends Scene {
   private bellRenderer: BellRenderer | null = null;
   /** Bolt turrets and their bolts (`TurretRenderer`). */
   private turretRenderer: TurretRenderer | null = null;
+  /** Rolling boulders (`BoulderRenderer`). */
+  private boulderRenderer: BoulderRenderer | null = null;
   /** Ice floors, ice blocks, ice walls, the Heavy Arrow altar (`IceRenderer`). */
   private iceRenderer: IceRenderer | null = null;
   /** Gloom zones and lantern crystals (`GloomRenderer`). */
@@ -791,6 +794,8 @@ export class Game extends Scene {
     this.bellRenderer = null;
     this.turretRenderer?.destroy();
     this.turretRenderer = null;
+    this.boulderRenderer?.destroy();
+    this.boulderRenderer = null;
     this.iceRenderer?.destroy();
     this.iceRenderer = null;
     this.gloomRenderer?.destroy();
@@ -1169,6 +1174,9 @@ export class Game extends Scene {
     }
     if (TurretRenderer.wanted(level)) {
       this.turretRenderer = new TurretRenderer(this, level);
+    }
+    if (BoulderRenderer.wanted(level)) {
+      this.boulderRenderer = new BoulderRenderer(this, level);
     }
     if (IceRenderer.wanted(level)) {
       this.iceRenderer = new IceRenderer(this, level, () => {
@@ -1823,6 +1831,7 @@ export class Game extends Scene {
           this.glassRenderer?.onEvent(ev);
           this.bellRenderer?.onEvent(ev);
           this.turretRenderer?.onEvent(ev, this.sim);
+          this.boulderRenderer?.onEvent(ev, this.sim);
           this.iceRenderer?.onEvent(ev);
           this.gloomRenderer?.onEvent(ev);
           this.timerRenderer?.onEvent(ev);
@@ -2748,6 +2757,7 @@ export class Game extends Scene {
     this.glassRenderer?.update(this.sim, dtSec, this.viewRect);
     this.bellRenderer?.update(this.sim, dtSec, this.viewRect);
     this.turretRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.boulderRenderer?.update(this.sim, dtSec, this.viewRect);
     this.iceRenderer?.update(this.sim, dtSec, this.viewRect);
     this.gloomRenderer?.update(this.sim, dtSec, this.viewRect);
     this.timerRenderer?.update(this.sim, dtSec, this.viewRect);

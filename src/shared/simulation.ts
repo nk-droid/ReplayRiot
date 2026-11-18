@@ -239,6 +239,13 @@ import {
   type RookState,
 } from './rooks';
 import {
+  boulderPlatforms,
+  createBoulderStates,
+  releaseBouldersOnWire,
+  stepBoulders,
+  type BoulderState,
+} from './boulders';
+import {
   createTurretState,
   stepTurrets,
   turretPlatforms,
@@ -539,6 +546,7 @@ export type FailCause =
   | 'collector'
   | 'bellringer'
   | 'rook'
+  | 'boulder'
   | 'shepherd';
 
 /**
@@ -887,6 +895,8 @@ export type SimulationState = {
   glass: Record<string, GlassState>;
   /** Iron rooks: walk, tell, blow, tilt, lie and rise (`rooks.ts`). */
   rooks?: RookState[] | null;
+  /** Rolling boulders: rest, roll, drop, stop (`boulders.ts`). */
+  boulders?: BoulderState[] | null;
   /** Bolt turrets: aim, lock, stun, tie, and their bolts (`turrets.ts`). */
   turrets?: TurretWorldState | null;
   /** Ice: broken ice walls, altars, knockbacks (`ice.ts`). */
@@ -1349,6 +1359,7 @@ export const createInitialSimulation = (
     glass: createGlassStates(level),
     bells: createBellsState(level),
     rooks: createRookStates(level),
+    boulders: createBoulderStates(level),
     turrets: createTurretState(level),
     ice: createIceState(level),
     gloom: createGloomState(level),
@@ -3048,6 +3059,8 @@ const dynamicPlatforms = (state: SimulationState): PlatformDef[] => {
   if (state.rooks) out.push(...rookPlatforms(state));
   // Bolt turrets' housings: solid metal (`turrets.ts`).
   if (state.turrets) out.push(...turretPlatforms(state.level));
+  // Boulders lying still: 80 px stone blocks (`boulders.ts`).
+  if (state.boulders) out.push(...boulderPlatforms(state));
   // Cracked ice walls still standing (`ice.ts`).
   if (state.ice) out.push(...iceWallPlatforms(state));
   return out;
@@ -3097,6 +3110,8 @@ const stepTripwires = (state: SimulationState): void => {
       state.events.push(`tripwire:${tw.id}`);
       if (byPlayer) state.playerTrips += 1;
       for (const trapId of tw.trapIds) fireTrap(state, trapId);
+      // Ankle-wires on the Frozen Spire let boulders go (`boulders.ts`).
+      if (state.boulders) releaseBouldersOnWire(state, tw);
     }
   }
 };
@@ -3694,6 +3709,19 @@ export const stepSimulation = (
       failRun: (cause, reason) => failRun(state, cause, reason),
       endClone: (ghost, fate) => endClone(state, ghost, fate),
       worldHeight: levelHeight(level),
+    });
+    if (state.status !== 'running') return;
+  }
+  // Boulders roll, drop, stop against stone and crush (`boulders.ts`).
+  if (state.boulders) {
+    stepBoulders(state, {
+      platforms: solidPlatforms,
+      gravity: GRAVITY,
+      maxFallSpeed: MAX_FALL_SPEED,
+      worldWidth,
+      worldHeight: levelHeight(level),
+      failRun: (reason) => failRun(state, 'boulder', reason),
+      endClone: (ghost) => endClone(state, ghost, 'shattered'),
     });
     if (state.status !== 'running') return;
   }
