@@ -223,6 +223,14 @@ import {
 import { stepIronPushes } from './ironCrates';
 import { plateBodiesOf, stepHeavyCrates } from './heavyCrates';
 import {
+  createRookStates,
+  rookLoad,
+  rookPlatforms,
+  rookShotHit,
+  stepRooks,
+  type RookState,
+} from './rooks';
+import {
   createWaterLevels,
   stepWaterCrates,
   stepWaterLevels,
@@ -501,7 +509,8 @@ export type FailCause =
   | 'abbot'
   | 'bell'
   | 'collector'
-  | 'bellringer';
+  | 'bellringer'
+  | 'rook';
 
 /**
  * Corruption (`plans/mechanics/corrupted_clones.md`). Stall freezes a clone
@@ -837,6 +846,8 @@ export type SimulationState = {
   crumbles: Record<string, CrumbleState>;
   /** Cracking glass panes' weight timers (`glass.ts`). */
   glass: Record<string, GlassState>;
+  /** Iron rooks: walk, tell, blow, tilt, lie and rise (`rooks.ts`). */
+  rooks?: RookState[] | null;
   /** Sanctum bells: queued strikes, who's inside, last rings (`bells.ts`). */
   bells?: BellsState | null;
   /** Gloom flags and lantern crystals (`gloom.ts`). */
@@ -1288,6 +1299,7 @@ export const createInitialSimulation = (
     crumbles,
     glass: createGlassStates(level),
     bells: createBellsState(level),
+    rooks: createRookStates(level),
     gloom: createGloomState(level),
     prisms: createPrismState(level),
     arrows: [],
@@ -2522,6 +2534,16 @@ const stepShots = (
         done = true;
         break;
       }
+      // An iron rook: its back stuns it 1 s, its shield snaps it (`rooks.ts`).
+      if (
+        state.rooks &&
+        rookShotHit(state, shot, x, y, (k, px, py) =>
+          dropPickup(state, k, px, py)
+        )
+      ) {
+        done = true;
+        break;
+      }
       // Stun arrows put awake sentinels and hounds to sleep.
       const sleeper =
         shot.kind === 'stun' && !level.classicClones
@@ -2935,6 +2957,8 @@ const dynamicPlatforms = (state: SimulationState): PlatformDef[] => {
   if (state.orrery) out.push(...orreryPlatforms(state));
   // Mirror blocks are stone to bodies (arrows and beams turn: `mirrors.ts`).
   if (state.level.mirrors) out.push(...mirrorPlatforms(state.level));
+  // Iron rooks: standing or lying, solid metal (`rooks.ts`).
+  if (state.rooks) out.push(...rookPlatforms(state));
   return out;
 };
 
@@ -3560,6 +3584,15 @@ export const stepSimulation = (
     });
     if (state.status !== 'running') return;
   }
+  // Iron rooks lie or rise, tip over, raise the mace or walk (`rooks.ts`).
+  if (state.rooks) {
+    stepRooks(state, {
+      platforms: solidPlatforms,
+      failRun: (reason) => failRun(state, 'rook', reason),
+      endClone: (ghost) => endClone(state, ghost, 'shot'),
+    });
+    if (state.status !== 'running') return;
+  }
 
   // Crushers slam: they kill, flatten wooden crates and cut chains.
   if (level.crushers?.length) {
@@ -3608,6 +3641,8 @@ export const stepSimulation = (
     }
     // A counterweight pulled down onto a plate weighs it (`pulleys.ts`).
     if (!sw.bellows) load += counterweightsOnSwitch(state, sw);
+    // A toppled iron rook weighs two bodies (`rooks.ts`).
+    if (!stoneOnly && state.rooks) load += rookLoad(state, sw);
     const nowActive = load >= switchWeight(sw);
     state.switchLoad[sw.id] = load;
     state.activeSwitches[sw.id] = nowActive;

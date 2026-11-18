@@ -62,6 +62,7 @@ import { reelSluice, sluiceRingPoint, sluiceRings } from './sluices';
 import { actorInWater, floatPull, waterSurfaceY } from './water';
 import { heavySlideDx, isHeavyCrate } from './heavyCrates';
 import { bellBox, bellChainYank, sanctumBells } from './bells';
+import { rookRingPoint, rookRings, stepRookChains } from './rooks';
 import { prismCollarPoint, prismCollars, reelPrism } from './prisms';
 import {
   cageLiftPlatforms,
@@ -322,7 +323,9 @@ export type ChainTargetKind =
   /** A sanctum bell's crown ring: each reel rings it (`bells.ts`). */
   | 'bell'
   /** A crystal prism's collar ring: a reel turns it (`prisms.ts`). */
-  | 'prism';
+  | 'prism'
+  /** An iron rook's back ring: Fixed; strength 4 topples it (`rooks.ts`). */
+  | 'rook';
 
 /** What a hook bit. `ox`/`oy`: the bite on a crate, from its top-left. */
 export type ChainTarget = {
@@ -770,6 +773,8 @@ export const chainTargetPoint = (
     }
     case 'prism':
       return prismCollarPoint(level, t.id);
+    case 'rook':
+      return rookRingPoint(state, t.id);
   }
 };
 
@@ -1564,6 +1569,7 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
     for (const pl of level.pulleys ?? []) point('pulley', pl.id, pl);
     for (const r of sluiceRings(state)) point('sluice', r.id, r);
     for (const r of cageLiftRings(state)) point('lift', r.id, r);
+    for (const r of rookRings(state)) point('rook', r.id, r);
     for (const r of prismCollars(level)) point('prism', r.id, r);
     // A sanctum bell catches the hook anywhere on its body (`bells.ts`).
     for (const bell of sanctumBells(level)) {
@@ -2595,6 +2601,8 @@ export const stepChains = (state: SimulationState, ctx: ChainContext): void => {
   stepPulleys(state);
   // Counterweight lifts and winches (`lifts.ts`).
   stepCageLifts(state);
+  // Iron rooks: strength from behind topples one (`rooks.ts`).
+  if (state.rooks) stepRookChains(state);
   resolveReels(state, ctx);
   enforceLengths(state, ctx);
   enterSwings(state);

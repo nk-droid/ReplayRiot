@@ -28,6 +28,7 @@ import { bombFuse, wallBroken } from './fire';
 import { crusherSlamming, crusherTelegraph } from './machines';
 import { timerWaitDone, type TimerWait } from './timers';
 import { houndWaitDone, type HoundWait } from './hounds';
+import { rookWaitDone, type RookWait } from './rooks';
 import { leechWaitDone, type LeechWait } from './hourglassLeech';
 import { bishopWaitDone, type BishopWait } from './graveboundBishop';
 import { matronWaitDone, type MatronWait } from './mirrorMatron';
@@ -141,6 +142,8 @@ export type WaypointAction =
   | ({ kind: 'waitForTimer'; maxTicks?: number } & TimerWait)
   /** Idle until a gear hound growls, charges, is dazed, or passes an x. */
   | ({ kind: 'waitForHound'; maxTicks?: number } & HoundWait)
+  /** Idle until an iron rook walks, tells, lies, tilts or passes an x. */
+  | ({ kind: 'waitForRook'; maxTicks?: number } & RookWait)
   /**
    * Idle until the Hourglass Leech is in a state: telegraphing, its ring
    * hookable, swollen, exposed, muzzled, staggered, lurching or calm.
@@ -399,6 +402,17 @@ const executeWaypointActions = (
       const ok = idleUntil(
         sim,
         () => timerWaitDone(sim, action),
+        action.maxTicks ?? 900,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'waitForRook') {
+      const ok = idleUntil(
+        sim,
+        () => rookWaitDone(sim, action),
         action.maxTicks ?? 900,
         stopOnEscape
       );

@@ -244,7 +244,9 @@ const winchOf = (
 
 /**
  * Whether a winch is turning: its plate is held and a chain tied to it
- * runs to a lift ring (a bare spindle spins too; this says it bites).
+ * runs to a lift ring or an iron rook's ring (`rooks.ts`: it pulls a rook
+ * over with strength 4, and keeps it down) (a bare spindle spins too; this
+ * says it bites).
  */
 export const winchTurning = (
   state: SimulationState,
@@ -257,7 +259,7 @@ export const winchTurning = (
       c.phase === 'tied' &&
       c.tie?.kind === 'winch' &&
       c.tie.id === winchId &&
-      c.target?.kind === 'lift'
+      (c.target?.kind === 'lift' || c.target?.kind === 'rook')
   );
 };
 

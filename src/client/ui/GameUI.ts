@@ -1069,6 +1069,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Gear hounds',
     body: 'A hound sees along its red wedge. It growls for half a second, then charges: wood smashes, iron and stone daze it for 1.5 s. It leaps at anyone above and ahead of it, so stay behind its back. Tied to a post, it gnaws free only while it strains. It ignores corrupted echoes.',
   },
+  'iron-rook': {
+    title: 'Iron rooks',
+    body: 'A rook marches and turns at walls. Anyone in front of it, or over it, sees the mace glow for 0.75 s, then it falls. One chain on its back ring parks it until the chain snaps. Two chains pulling from behind topple it: for 5 s it lies as a block you can climb, and it weighs two bodies on a plate.',
+  },
 };
 
 /** How a clone died, for its HUD slot. */

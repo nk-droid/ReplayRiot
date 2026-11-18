@@ -96,6 +96,7 @@ import { AnchorRenderer, levelShowsAnchors } from './AnchorRenderer';
 import { HoistRenderer } from './HoistRenderer';
 import { FireRenderer } from './FireRenderer';
 import { HoundRenderer, houndFrame } from './HoundRenderer';
+import { RookRenderer } from './RookRenderer';
 import { isBomb, levelUsesFire } from '../../shared/fire';
 import { ChainRenderer } from './ChainRenderer';
 import { levelUsesChain } from '../../shared/chain';
@@ -417,6 +418,8 @@ export class Game extends Scene {
   private fireRenderer: FireRenderer | null = null;
   /** Gear hounds' sight wedges, charges, dazes (`HoundRenderer`). */
   private houndRenderer: HoundRenderer | null = null;
+  /** Iron rooks: sprite, mace tell, topple and lying block (`RookRenderer`). */
+  private rookRenderer: RookRenderer | null = null;
   /** The boss title card plays once per visit to a boss chamber (and once per phase). */
   private bossIntroShownFor: string | null = null;
   private bossIntroUntil = 0;
@@ -802,6 +805,8 @@ export class Game extends Scene {
     this.fireRenderer = null;
     this.houndRenderer?.destroy();
     this.houndRenderer = null;
+    this.rookRenderer?.destroy();
+    this.rookRenderer = null;
 
     for (const img of this.panelSprites) img.destroy();
     this.panelSprites = [];
@@ -1188,6 +1193,9 @@ export class Game extends Scene {
     if (levelUsesFire(level)) this.fireRenderer = new FireRenderer(this, level);
     if (HoundRenderer.wanted(level)) {
       this.houndRenderer = new HoundRenderer(this, level);
+    }
+    if (RookRenderer.wanted(level)) {
+      this.rookRenderer = new RookRenderer(this, level);
     }
     if (level.chainBridges?.length) {
       this.bridgeRenderer = new BridgeRenderer(this, level);
@@ -1778,6 +1786,7 @@ export class Game extends Scene {
           this.hoistRenderer?.onEvent(ev);
           this.fireRenderer?.onEvent(ev, this.sim);
           this.houndRenderer?.onEvent(ev, this.sim);
+          this.rookRenderer?.onEvent(ev, this.sim);
           this.focusLastEchoAction(ev);
           if (ev.startsWith('seal-broken:')) {
             this.bossStage?.sealBroken('', this.sim.level);
@@ -2701,6 +2710,7 @@ export class Game extends Scene {
     this.hoistRenderer?.update(this.sim, dtSec, this.viewRect);
     this.fireRenderer?.update(this.sim, dtSec, this.viewRect);
     this.houndRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.rookRenderer?.update(this.sim, dtSec, this.viewRect);
     this.mirrorRenderer?.update(this.sim, dtSec, this.viewRect);
     this.resonanceRenderer?.update(this.sim, dtSec, this.viewRect);
     this.anchorRenderer?.update(this.sim, dtSec, this.viewRect);
