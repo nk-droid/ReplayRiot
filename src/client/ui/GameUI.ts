@@ -543,6 +543,14 @@ const CHAMBER_MECHANICS: Array<{
     ),
     count: (l) => (l.water ?? []).filter((w) => w.lethal === 'electric').length,
   },
+  {
+    id: 'rising-water',
+    label: 'Rising water',
+    icon: mechIcon(
+      '<path d="M8 1.5v7M5 5.5l3-3.5 3 3.5"/><path d="M1.5 13q2-1.5 4 0t4 0 5 0"/>'
+    ),
+    count: (l) => (l.water ?? []).filter((w) => w.rise).length,
+  },
 ];
 
 /** The clone power or hazard a chamber introduces (briefing card). */
@@ -978,6 +986,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   'water-current': {
     title: 'Currents',
     body: 'Flowing water pushes swimmers and floating crates along. A crate drifts until a wall stops it, carrying its riders. A current faster than you swim needs a haul on your chain.',
+  },
+  'rising-water-escape': {
+    title: 'Rising water',
+    body: 'The flood climbs at a steady speed, the same in every replay: the marks on the wall show where it will be each second. Live water shatters any echo it reaches, so a job low down lasts only until the water gets there. A floating crate rides it up, and whoever stands on it stays dry.',
   },
   'gear-hound': {
     title: 'Gear hounds',

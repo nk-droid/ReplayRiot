@@ -2,7 +2,11 @@ import * as Phaser from 'phaser';
 import type { LevelDef, WaterDef } from '../../shared/levels';
 import { ACTOR_WIDTH, type SimulationState } from '../../shared/simulation';
 import {
+  RISE_WARN_TICKS,
   actorInWater,
+  riseBaseY,
+  riseStopY,
+  waterActive,
   waterBedY,
   waterSurfaceY,
   type CurrentDef,
@@ -32,6 +36,21 @@ const BRASS = 0xb8893a;
 const BRASS_LIGHT = 0xe0b45c;
 const GAUGE = 0x2a2238;
 
+// Rising water (stage 92): the painted wall scale and the warning.
+const SCALE_PLATE = 0x0b0719;
+const SCALE_MARK = 0xffd166;
+const SCALE_WET = 0x5fd8e8;
+const WARN = 0xffb03a;
+
+/** A rising volume's wall scale: one mark per second of climb. */
+type RiseScale = {
+  def: WaterDef;
+  /** The marks' y (1 s, 2 s, … of climb). */
+  marks: number[];
+  labels: Phaser.GameObjects.Text[];
+  countdown: Phaser.GameObjects.Text;
+};
+
 /** Bubbles kept per 100 px of water width. */
 const BUBBLES_PER_100PX = 1.4;
 
@@ -39,8 +58,9 @@ const BUBBLES_PER_100PX = 1.4;
  * Water volumes (`shared/water.ts`), drawn: a translucent teal body in
  * front of whatever is under it, down to the bed; a wavy surface line that
  * follows the live level (tide, sluice); bubbles rising off the bed; flow
- * streaks in currents; a brass tide gauge on tidal volumes; and splashes
- * where bodies go in. Time-sand is drawn by `LastEchoStage`, not here.
+ * streaks in currents; a brass tide gauge on tidal volumes; a wall scale
+ * and a start warning on rising ones (stage 92); and splashes where bodies
+ * go in. Time-sand is drawn by `LastEchoStage`, not here.
  * Presentation only: the engine owns every rule.
  */
 export class WaterRenderer {
@@ -53,6 +73,8 @@ export class WaterRenderer {
   /** Who was in water last frame (splashes on the way in). */
   private wasIn = new Map<string, boolean>();
   private clock = 0;
+  /** Rising volumes' wall scales (`WaterDef.rise`). */
+  private scales: RiseScale[] = [];
 
   constructor(scene: Phaser.Scene, level: LevelDef) {
     this.defs = (level.water ?? []).filter((w) => w.lethal !== 'timesand');
@@ -67,6 +89,9 @@ export class WaterRenderer {
         list.push(this.newBubble(w, w.y + Math.random() * w.height));
       }
       this.bubbles.set(w.id, list);
+      if (w.rise && w.rise.pxPerSec > 0) {
+        this.scales.push(makeRiseScale(scene, w));
+      }
     }
   }
 
@@ -90,6 +115,9 @@ export class WaterRenderer {
     const g = this.front;
     back.clear();
     g.clear();
+    for (const scale of this.scales) {
+      this.drawRiseScale(back, g, sim, scale, view);
+    }
     for (const w of this.defs) {
       const surface = waterSurfaceY(sim, w.id) ?? w.y;
       const bed = waterBedY(w);
@@ -238,6 +266,81 @@ export class WaterRenderer {
     g.fillTriangle(x + 4, surface, x + 11, surface - 5, x + 11, surface + 5);
   }
 
+  /**
+   * Rising water: a scale painted on the volume's left wall, one mark per
+   * second of climb labelled with the segment second the flood reaches it
+   * (flooded marks dim, the next one glows); before the flood starts, a
+   * pulsing hazard line on its start level and a countdown; while it
+   * climbs, foam and arrows riding the surface.
+   */
+  private drawRiseScale(
+    back: Phaser.GameObjects.Graphics,
+    g: Phaser.GameObjects.Graphics,
+    sim: SimulationState,
+    scale: RiseScale,
+    view: ViewRect
+  ): void {
+    const w = scale.def;
+    const rise = w.rise;
+    const active = rise !== undefined && waterActive(w, sim.segment);
+    const onScreen =
+      w.x <= view.x + view.width + 40 && w.x + w.width >= view.x - 40;
+    for (const t of scale.labels) t.setVisible(active && onScreen);
+    scale.countdown.setVisible(false);
+    if (!rise || !active || !onScreen) return;
+    const base = riseBaseY(w);
+    const stop = riseStopY(w);
+    const surface = waterSurfaceY(sim, w.id) ?? base;
+    const x = w.x + 2;
+    back.fillStyle(SCALE_PLATE, 0.6);
+    back.fillRect(x, stop - 6, 10, base - stop + 12);
+    let next = true;
+    const pulse = 0.5 + 0.5 * Math.sin(this.clock * 6);
+    scale.marks.forEach((y, i) => {
+      const wet = y >= surface - 0.5;
+      const glow = !wet && next;
+      if (!wet) next = false;
+      const color = wet ? SCALE_WET : SCALE_MARK;
+      const alpha = wet ? 0.35 : glow ? 0.6 + 0.4 * pulse : 0.8;
+      back.lineStyle(glow ? 3 : 2, color, alpha);
+      back.lineBetween(x, y, x + (glow ? 14 : 10), y);
+      const label = scale.labels[i];
+      if (label) label.setAlpha(wet ? 0.35 : glow ? alpha : 0.85);
+    });
+    const tick = sim.tick;
+    const warn = rise.warnTicks ?? RISE_WARN_TICKS;
+    if (tick < rise.startTick) {
+      if (tick < rise.startTick - warn) return;
+      // The warning: a pulsing hazard line on the start level, a countdown.
+      const a = 0.35 + 0.55 * pulse;
+      g.lineStyle(3, WARN, a);
+      for (let sx = w.x; sx < w.x + w.width; sx += 28) {
+        g.lineBetween(sx, base - 2, Math.min(sx + 16, w.x + w.width), base - 2);
+      }
+      g.fillStyle(WARN, 0.12 * a);
+      g.fillRect(w.x, base - 14, w.width, 14);
+      const secs = (rise.startTick - tick) / 60;
+      const cy = Math.max(stop, base - rise.pxPerSec);
+      scale.countdown
+        .setText(`FLOOD ${secs.toFixed(1)}`)
+        .setPosition(w.x + 56, cy)
+        .setAlpha(0.6 + 0.4 * pulse)
+        .setVisible(true);
+      return;
+    }
+    if (surface <= stop + 0.5 || base - surface < 0.5) return;
+    // Climbing: foam on the surface and arrows riding up the wall.
+    g.fillStyle(FOAM, 0.22 + 0.1 * Math.sin(this.clock * 11));
+    g.fillRect(w.x, surface - 3, w.width, 3);
+    const lift = (this.clock * 18) % 12;
+    g.lineStyle(2, FOAM, 0.75);
+    for (const ax of [w.x + 24, w.x + w.width - 24]) {
+      const ay = surface - 6 - lift;
+      g.lineBetween(ax - 5, ay + 5, ax, ay);
+      g.lineBetween(ax + 5, ay + 5, ax, ay);
+    }
+  }
+
   /** A burst of drops where a body's centre crosses into the water. */
   private splashes(sim: SimulationState): void {
     const bodies = [sim.player, ...sim.ghosts];
@@ -290,6 +393,11 @@ export class WaterRenderer {
   }
 
   public destroy(): void {
+    for (const scale of this.scales) {
+      for (const t of scale.labels) t.destroy();
+      scale.countdown.destroy();
+    }
+    this.scales = [];
     this.back.destroy();
     this.front.destroy();
     this.bubbles.clear();
@@ -297,6 +405,50 @@ export class WaterRenderer {
     this.wasIn.clear();
   }
 }
+
+/** A rising volume's wall scale and its (hidden) countdown label. */
+const makeRiseScale = (scene: Phaser.Scene, w: WaterDef): RiseScale => {
+  const rise = w.rise;
+  const base = riseBaseY(w);
+  const stop = riseStopY(w);
+  const px = rise?.pxPerSec ?? 0;
+  const startSec = (rise?.startTick ?? 0) / 60;
+  const marks: number[] = [];
+  for (let k = 1; px > 0 && base - k * px >= stop - 0.5; k += 1) {
+    marks.push(base - k * px);
+  }
+  // Every mark is labelled unless they sit closer than 22 px.
+  const every = px < 22 ? Math.ceil(22 / px) : 1;
+  const labels = marks.map((y, i) => {
+    const sec = startSec + i + 1;
+    const text = Number.isInteger(sec) ? `${sec}s` : `${sec.toFixed(1)}s`;
+    return scene.add
+      .text(w.x + 16, y, (i + 1) % every === 0 ? text : '', {
+        fontFamily: 'Inter, system-ui, sans-serif',
+        fontSize: '10px',
+        fontStyle: '800',
+        color: '#ffd166',
+      })
+      .setOrigin(0, 0.5)
+      .setDepth(9)
+      .setResolution(2)
+      .setVisible(false);
+  });
+  const countdown = scene.add
+    .text(w.x + 56, base, '', {
+      fontFamily: 'Inter, system-ui, sans-serif',
+      fontSize: '13px',
+      fontStyle: '900',
+      color: '#0b0719',
+      backgroundColor: '#ffb03a',
+      padding: { x: 6, y: 2 },
+    })
+    .setOrigin(0, 0.5)
+    .setDepth(22)
+    .setResolution(2)
+    .setVisible(false);
+  return { def: w, marks, labels, countdown };
+};
 
 /**
  * Electric water (`electricWater.ts`): live, it glows and crackles cyan;

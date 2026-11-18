@@ -16,7 +16,7 @@ import type { GroundRodDef } from './magnetism';
 import type { MagnetPhaseDef } from './magnetPrior';
 import type { ConveyorDef, CrusherDef } from './machines';
 import type { PendulumDef } from './pendulums';
-import type { CurrentDef, TideDef } from './water';
+import type { CurrentDef, RiseDef, TideDef } from './water';
 import type { SluiceDef } from './sluices';
 import type { RackDef } from './racks';
 import type { TimerSwitchDef } from './timers';
@@ -552,6 +552,13 @@ export type WaterDef = {
   slow?: number;
   /** A film you wade through: no swim physics for anyone (`water.ts`). */
   shallow?: boolean;
+  /**
+   * Stage 92: the surface climbs steadily from `startY` (default: the bed,
+   * dry) once the segment's clock reaches `rise.startTick` (`water.ts`).
+   */
+  rise?: RiseDef;
+  /** The segment(s) this volume is wet in; dry in every other one. */
+  segment?: number | number[];
 };
 
 /** One phase of a multi-phase chamber: a fresh two-clone puzzle of its own. */
@@ -882,6 +889,7 @@ export type MechanicId =
   | 'buoyancy'
   | 'chain-ii-strength'
   | 'water-current'
+  | 'rising-water-escape'
   | 'slow-field'
   | 'sluice-gate'
   | 'anchor-arrow'

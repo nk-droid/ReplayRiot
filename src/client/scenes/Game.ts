@@ -178,6 +178,13 @@ const levelBand = (
 ): { top: number; bottom: number } | null => {
   // Stage 23's phases share one 1440 x 810 arena (no bands).
   if (!level.segments || level.orrery) return null;
+  // Tall beacon chambers (92, 99) scroll like any tall chamber.
+  if (
+    levelHeight(level) > WORLD_HEIGHT &&
+    level.segments.some((s) => s.beacon)
+  ) {
+    return null;
+  }
   const top =
     Math.floor(segmentSpawn(level, segment).y / WORLD_HEIGHT) * WORLD_HEIGHT;
   return { top, bottom: top + WORLD_HEIGHT };

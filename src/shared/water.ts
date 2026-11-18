@@ -44,6 +44,26 @@ export type TideDef = {
   phaseTicks?: number;
 };
 
+/**
+ * Rising water (stage 92): the surface climbs steadily from `startY`
+ * (default: the bed, dry) once the segment's clock reaches `startTick`, at
+ * `pxPerSec`, until `toY` (default: the rect's top). Every segment is a
+ * fresh run from tick 0, so `startTick` counts from the segment's start.
+ */
+export type RiseDef = {
+  /** Climb speed (px/s, > 0). */
+  pxPerSec: number;
+  /** The segment tick it starts climbing on. */
+  startTick: number;
+  /** Where it stops (default: the rect's top); clamped into the rect. */
+  toY?: number;
+  /** Client only: the warning look runs this long before it starts (120). */
+  warnTicks?: number;
+};
+
+/** Default `RiseDef.warnTicks`. */
+export const RISE_WARN_TICKS = 120;
+
 /** A current: pushes whatever swims inside its rect along x. */
 export type CurrentDef = {
   id?: string;
@@ -126,12 +146,75 @@ export const tideSurfaceY = (tide: TideDef, tick: number): number => {
 const clampToRect = (def: WaterDef, y: number): number =>
   Math.max(def.y, Math.min(waterBedY(def), y));
 
+/**
+ * Whether a volume is wet in this segment (`WaterDef.segment`); in every
+ * other segment it is dry and inert (its surface held at the bed).
+ */
+export const waterActive = (def: WaterDef, segment: number): boolean => {
+  const only = def.segment;
+  if (only === undefined) return true;
+  return typeof only === 'number' ? only === segment : only.includes(segment);
+};
+
+/** Where a rising volume starts (its `startY`, else the bed: dry). */
+export const riseBaseY = (def: WaterDef): number =>
+  clampToRect(def, def.startY ?? waterBedY(def));
+
+/** Where a rising volume stops (its `toY`, else the rect's top). */
+export const riseStopY = (def: WaterDef): number =>
+  Math.min(riseBaseY(def), clampToRect(def, def.rise?.toY ?? def.y));
+
+/**
+ * A rising volume's surface at a segment tick: `base` until `startTick`,
+ * then `pxPerSec` higher each second, up to its stop. (No `rise`: `base`.)
+ */
+export const riseSurfaceY = (def: WaterDef, tick: number): number => {
+  const base = riseBaseY(def);
+  const rise = def.rise;
+  if (!rise || rise.pxPerSec <= 0) return base;
+  const climbed = (rise.pxPerSec * Math.max(0, tick - rise.startTick)) / 60;
+  return Math.max(riseStopY(def), base - climbed);
+};
+
+/**
+ * The first segment tick a rising volume's surface is at or above `y`
+ * (y ≤ the surface), or null if it never gets there.
+ */
+export const riseTickAt = (def: WaterDef, y: number): number | null => {
+  const rise = def.rise;
+  if (riseSurfaceY(def, 0) <= y) return 0;
+  if (!rise || rise.pxPerSec <= 0 || riseStopY(def) > y) return null;
+  let t =
+    rise.startTick + Math.ceil(((riseBaseY(def) - y) * 60) / rise.pxPerSec);
+  while (t > 0 && riseSurfaceY(def, t - 1) <= y) t -= 1;
+  while (riseSurfaceY(def, t) > y) t += 1;
+  return t;
+};
+
 /** A volume's surface at a tick if nothing drives it. */
-const restingSurface = (def: WaterDef, tick: number): number =>
-  clampToRect(
+const restingSurface = (
+  def: WaterDef,
+  tick: number,
+  segment: number
+): number => {
+  if (!waterActive(def, segment)) return waterBedY(def);
+  if (def.rise) return riseSurfaceY(def, tick);
+  return clampToRect(
     def,
     def.tide ? tideSurfaceY(def.tide, tick) : (def.startY ?? def.y)
   );
+};
+
+/** Whether a surface is at its bed (an empty volume touches nothing). */
+const isDry = (def: WaterDef, surfaceY: number): boolean =>
+  surfaceY >= waterBedY(def);
+
+/** Whether water at `surfaceY` already reaches a crate's bottom. */
+const wetsCrate = (
+  def: WaterDef,
+  surfaceY: number,
+  crate: CrateState
+): boolean => !isDry(def, surfaceY) && crate.y + crate.size > surfaceY;
 
 /**
  * The surfaces at tick 0 (null without any non-time-sand water). Wooden
@@ -139,18 +222,20 @@ const restingSurface = (def: WaterDef, tick: number): number =>
  */
 export const createWaterLevels = (
   level: LevelDef,
-  crates: CrateState[]
+  crates: CrateState[],
+  segment = 0
 ): Record<string, WaterLevel> | null => {
   const defs = (level.water ?? []).filter(hasLevel);
   if (defs.length === 0) return null;
   const levels: Record<string, WaterLevel> = {};
   for (const def of defs) {
-    const y = restingSurface(def, 0);
+    const y = restingSurface(def, 0, segment);
     levels[def.id] = { surfaceY: y, prevY: y, targetY: null, rate: 0 };
   }
   for (const crate of crates) {
     if (crate.heavy || crate.hung) continue;
-    // Placed anywhere in a volume's rect, it starts on its float line.
+    // Placed anywhere in a volume's rect, it starts on its float line
+    // (a rising or inactive volume's only once its water reaches it).
     const cx = crate.x + crate.size / 2;
     const def = defs.find(
       (d) =>
@@ -158,7 +243,9 @@ export const createWaterLevels = (
         cx >= d.x &&
         cx < d.x + d.width &&
         crate.y + crate.size > d.y &&
-        crate.y < waterBedY(d)
+        crate.y < waterBedY(d) &&
+        ((!d.rise && waterActive(d, segment)) ||
+          wetsCrate(d, levels[d.id]?.surfaceY ?? d.y, crate))
     );
     const lv = def ? levels[def.id] : undefined;
     if (!def || !lv) continue;
@@ -177,13 +264,15 @@ export const stepWaterLevels = (state: SimulationState): void => {
     const lv = levels[def.id];
     if (!lv) continue;
     lv.prevY = lv.surfaceY;
+    // Out of its segment a volume stays dry, whatever drives it.
+    if (!waterActive(def, state.segment)) continue;
     if (lv.targetY !== null) {
       const goal = clampToRect(def, lv.targetY);
       const d = goal - lv.surfaceY;
       lv.surfaceY =
         Math.abs(d) <= lv.rate ? goal : lv.surfaceY + Math.sign(d) * lv.rate;
-    } else if (def.tide) {
-      lv.surfaceY = restingSurface(def, tick);
+    } else if (def.tide || def.rise) {
+      lv.surfaceY = restingSurface(def, tick, state.segment);
     }
   }
 };
@@ -274,7 +363,7 @@ export const boxTouchesWater = (
   h: number
 ): boolean => {
   const lv = state.waterLevels?.[def.id];
-  if (!lv) return false;
+  if (!lv || isDry(def, lv.surfaceY)) return false;
   return (
     x + w > def.x &&
     x < def.x + def.width &&
@@ -314,7 +403,7 @@ export const swimInfo = (
   let wet = false;
   for (const def of state.level.water ?? []) {
     const lv = levels[def.id];
-    if (!lv || !waterSwims(def)) continue;
+    if (!lv || !waterSwims(def) || isDry(def, lv.surfaceY)) continue;
     if (cx < def.x || cx >= def.x + def.width) continue;
     const bed = waterBedY(def);
     if (cy > lv.surfaceY && cy < bed) {
@@ -398,7 +487,7 @@ const crateVolume = (
   const cx = crate.x + crate.size / 2;
   for (const def of level.water ?? []) {
     const lv = levels[def.id];
-    if (!lv || !waterSwims(def)) continue;
+    if (!lv || !waterSwims(def) || isDry(def, lv.surfaceY)) continue;
     if (cx < def.x || cx >= def.x + def.width) continue;
     if (crate.y + crate.size > lv.surfaceY && crate.y < waterBedY(def)) {
       return { def, surfaceY: lv.surfaceY };

@@ -1150,7 +1150,7 @@ export const createInitialSimulation = (
     mites: createMiteStates(level),
     chain: createChainState(level, ghostRuns.length),
     pendulums: createPendulumStates(level),
-    waterLevels: createWaterLevels(level, crates),
+    waterLevels: createWaterLevels(level, crates, segment),
     sluices: createSluiceState(level, activeSwitches, levers),
     fire: createFireState(level),
     recordedInputs: [],
