@@ -197,6 +197,7 @@ import {
   type PendulumState,
 } from './pendulums';
 import { stepIronPushes } from './ironCrates';
+import { plateBodiesOf, stepHeavyCrates } from './heavyCrates';
 import {
   createWaterLevels,
   stepWaterCrates,
@@ -3382,6 +3383,8 @@ export const stepSimulation = (
   if (state.anchors) stepAnchors(state, solidPlatforms);
   // The Gaol Chain's turn: hooks, reels, lengths, swings, weights, cannons.
   if (state.chain) {
+    // A falling stone block tears every chain off it (`heavyCrates.ts`).
+    stepHeavyCrates(state);
     stepChains(state, {
       platforms: solidPlatforms,
       failRun: (cause, reason) => failRun(state, cause, reason),
@@ -3425,7 +3428,10 @@ export const stepSimulation = (
     for (const crate of state.crates) {
       if (stoneOnly && !crateIsStone(level, crate.id)) continue;
       // A bellows pedal needs treading: crates and barrels don't work it.
-      if (!sw.bellows && crateOnSwitch(crate, sw)) load += 1;
+      // A stone block weighs two bodies (`heavyCrates.ts`).
+      if (!sw.bellows && crateOnSwitch(crate, sw)) {
+        load += plateBodiesOf(level, crate.id);
+      }
     }
     // A sleeping or tethered sentinel, a tick mite (`enemyChain.ts`).
     if (!stoneOnly) {

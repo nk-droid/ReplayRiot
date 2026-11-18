@@ -29,13 +29,16 @@ const LINE_MARK_TICKS = 120;
  * The Belfry's iron (`shared/ironCrates.ts`), drawn: storm cannons' 0.5 s
  * charge glow and their bolt lines for the first 2 s, bolted cover crates'
  * floor brackets, and the two-pusher rule (a "needs two" tag on a lone
- * push, scraping dust while two shove). Presentation only: the engine owns
+ * push, scraping dust while two shove). Stone blocks (`heavyCrates.ts`)
+ * get a chain collar and a four-link Heavy mark, and spark as they topple. Presentation only: the engine owns
  * every rule. Hooked from `ChainRenderer`.
  */
 export class IronRenderer {
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly cannons: Array<{ def: CannonDef; endX: number }>;
   private readonly bolted: Array<{ id: string; size: number }>;
+  /** Stone blocks (`heavyCrates.ts`): a chain collar and a Heavy mark. */
+  private readonly stones: string[];
   private sparks: Spark[] = [];
   private labels: Phaser.GameObjects.Text[] = [];
   private clock = 0;
@@ -62,6 +65,9 @@ export class IronRenderer {
     this.bolted = level.crates
       .filter((c) => c.fixed)
       .map((c) => ({ id: c.id, size: c.size }));
+    this.stones = level.crates
+      .filter((c) => c.material === 'stone' && !c.hangFrom && !c.rope)
+      .map((c) => c.id);
   }
 
   public onEvent(ev: string, sim: SimulationState): void {
@@ -76,6 +82,22 @@ export class IronRenderer {
     } else if (kind === 'iron-shove') {
       soundManager.playArrowSnap();
       this.dust(crate.x + crate.size / 2, crate.y + crate.size, 8);
+    } else if (kind === 'heavy-topple') {
+      // Too heavy to hold: the hooks rip out with a spark as it tips.
+      soundManager.playRopeSnap();
+      this.dust(crate.x + crate.size / 2, crate.y + crate.size, 10);
+      for (let i = 0; i < 8; i += 1) {
+        const a = -Math.PI / 2 + (i - 3.5) * 0.35;
+        this.sparks.push({
+          x: crate.x + crate.size / 2,
+          y: crate.y + 6,
+          vx: Math.cos(a) * 90,
+          vy: Math.sin(a) * 90,
+          age: 0,
+          life: 0.35,
+          color: ORANGE,
+        });
+      }
     }
   }
 
@@ -126,6 +148,23 @@ export class IronRenderer {
         g.fillStyle(BRASS, 1);
         g.fillCircle(x + w / 2, base - 8, 1.6);
         g.fillCircle(x + w / 2, base - 3, 1.6);
+      }
+    }
+
+    // Stone blocks: an iron collar band and the four-link Heavy mark.
+    for (const id of this.stones) {
+      const c = sim.crates.find((x) => x.id === id);
+      if (!c || !inView(c.x, c.x + c.size)) continue;
+      const s = c.size;
+      g.fillStyle(IRON_DARK, 0.9);
+      g.fillRect(c.x + 1, c.y + s * 0.22, s - 2, 5);
+      g.fillStyle(BRASS, 1);
+      g.fillCircle(c.x + 5, c.y + s * 0.22 + 2.5, 1.4);
+      g.fillCircle(c.x + s - 5, c.y + s * 0.22 + 2.5, 1.4);
+      g.lineStyle(1.5, BRASS, 0.95);
+      for (let k = 0; k < 4; k += 1) {
+        const lx = c.x + s / 2 + (k - 1.5) * 7;
+        g.strokeEllipse(lx, c.y + s * 0.62, 6, 9);
       }
     }
 

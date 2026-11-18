@@ -59,6 +59,7 @@ import {
 } from './feralTether';
 import { reelSluice, sluiceRingPoint, sluiceRings } from './sluices';
 import { actorInWater, floatPull } from './water';
+import { heavySlideDx, isHeavyCrate } from './heavyCrates';
 
 /**
  * The Gaol Chain (`plans/mechanics/chain_system.md`, Chain I subset).
@@ -938,6 +939,12 @@ const moveTarget = (
   platforms: readonly PlatformDef[]
 ): void => {
   if (t.kind === 'crate') {
+    // A Heavy block only slides, and stops at bodies (`heavyCrates.ts`).
+    if (isHeavyCrate(state.level, t.id)) {
+      const hx = heavySlideDx(state, t.id, dx, platforms);
+      moveCrate(state, t.id, hx, 0, platforms);
+      return;
+    }
     moveCrate(state, t.id, dx, dy, platforms);
   } else if (t.kind === 'weight') {
     const def = (state.level.counterweights ?? []).find((c) => c.id === t.id);
@@ -2194,6 +2201,22 @@ export const tearHeldChain = (state: SimulationState, c: ChainState): void => {
     c.phase === 'attached' && c.target
       ? chainTargetPoint(state, c.target)
       : null;
+  if (at) {
+    c.x = at.x;
+    c.y = at.y;
+  }
+  state.events.push(`chain-torn:${c.owner}`);
+  startRetract(w, c, true);
+};
+
+/**
+ * A Heavy block toppling tears a chain off it, tied ones too
+ * (`heavyCrates.ts`). It zips home (no throw until it's back).
+ */
+export const tearChainOff = (state: SimulationState, c: ChainState): void => {
+  const w = state.chain;
+  if (!w || (c.phase !== 'attached' && c.phase !== 'tied')) return;
+  const at = c.target ? chainTargetPoint(state, c.target) : null;
   if (at) {
     c.x = at.x;
     c.y = at.y;

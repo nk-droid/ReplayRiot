@@ -13,8 +13,8 @@ import type { CrateState, SimulationState } from './simulation';
  * - **Two-pusher rule.** One body can't shove an iron crate: it stops you
  *   like a wall (`simulation.ts`). Two bodies walking into the same face at
  *   once (they overlap; actors pass through each other) move it their way
- *   at 120 px/s. Pushers on opposite faces cancel. Stone needs four, so
- *   never under the clone cap. A shoved crate stops at walls, other crates
+ *   at 120 px/s. Pushers on opposite faces cancel. Stone is never shoved
+ *   (`heavyCrates.ts`). A shoved crate stops at walls, other crates
  *   and bodies in its way, carries whoever stands on it, and falls off
  *   edges like any crate.
  * - **Bolted crates** (`CrateDef.fixed`) never move: nobody can shove
@@ -31,12 +31,15 @@ const ACTOR_H = 38;
 
 type Box = { x: number; y: number; w: number; h: number };
 
-/** Bodies that must push a crate the same way at once to move it. */
+/**
+ * Bodies that must push a crate the same way at once to move it. A stone
+ * block is Heavy and never shoved: only chains move it (`heavyCrates.ts`).
+ */
 export const pushersNeeded = (def: CrateDef | undefined): number =>
   def?.fixed
     ? Infinity
     : def?.material === 'stone'
-      ? 4
+      ? Infinity
       : def?.material === 'iron'
         ? 2
         : 1;
