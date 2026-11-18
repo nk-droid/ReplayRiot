@@ -59,7 +59,7 @@ export const STAGE_111: LevelDef = {
   echoVault: true,
   corruption: true,
   quiver: { stun: 5, resonance: 2, anchor: 2, heavy: 0 },
-  chain: { tier: 3, ratchet: true, tempered: true },
+  chain: { tier: 3, ratchet: true, tempered: true, bind: true },
   spawn: spawnOn(60, 420),
   platforms: [
     // Screen 1: Shrine Steps.

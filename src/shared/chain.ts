@@ -74,6 +74,17 @@ import {
   winchKnots,
   type CageLiftState,
 } from './lifts';
+import {
+  bindEndNear,
+  bindInput,
+  bindSkips,
+  fireBindHook,
+  hookReach,
+  solveBinds,
+  stepBindHooks,
+  syncBinds,
+  type BindLink,
+} from './bind';
 
 /**
  * The Gaol Chain (`plans/mechanics/chain_system.md`, Chain I subset).
@@ -172,6 +183,8 @@ export type ChainKitDef = {
   showArc?: boolean;
   /** Stage 37: the chain is the chamber's key; it works once picked up. */
   fromKey?: boolean;
+  /** Binding Clasp (Chain III): tap again while hooked to bind (`bind.ts`). */
+  bind?: boolean;
 };
 
 /** A brass chain ring: Fixed hook point and tie point. */
@@ -339,8 +352,8 @@ export type ChainTarget = {
 };
 
 export type ChainTie = {
-  /** `winch`: a winch post (`lifts.ts`). */
-  kind: 'post' | 'ring' | 'socket' | 'winch';
+  /** `winch`: a winch post (`lifts.ts`). `bind`: a bind's B end (`bind.ts`). */
+  kind: 'post' | 'ring' | 'socket' | 'winch' | 'bind';
   id: string;
   x: number;
   y: number;
@@ -389,6 +402,10 @@ export type ChainState = {
   hy: number;
   tx: number;
   ty: number;
+  /** A bind: end B (`target` is A; `tie` rides B). See `bind.ts`. */
+  bind?: BindLink;
+  /** A bind's second hook in flight: the id of the chain it binds. */
+  bindFor?: number;
 };
 
 export type SwingState = {
@@ -421,6 +438,8 @@ export type ChainOwnerState = {
   swing: SwingState | null;
   /** Flying from a swing release (no air control until it lands or hooks). */
   launched: boolean;
+  /** The current press aims a bind's second hook 45° up (`bind.ts`). */
+  bindUp?: boolean;
 };
 
 export type BoltState = {
@@ -449,6 +468,8 @@ export type ChainKit = {
   reelPx: number;
   overTicks: number;
   showArc: boolean;
+  /** Binding Clasp: a tap while hooked fires a second hook (`bind.ts`). */
+  bind: boolean;
 };
 
 export type ChainWorldState = {
@@ -493,6 +514,7 @@ export const chainKitFor = (level: LevelDef): ChainKit => {
     reelPx: (def?.ratchet ? CHAIN_RATCHET_REEL_SPEED : CHAIN_REEL_SPEED) / 60,
     overTicks: def?.tempered ? CHAIN_TEMPERED_OVER_TICKS : CHAIN_OVER_TICKS,
     showArc: Boolean(def?.showArc),
+    bind: Boolean(def?.bind),
   };
 };
 
@@ -808,7 +830,10 @@ export const chainEnds = (
 };
 
 /** How much a target weighs to a reel (Infinity = Fixed). */
-const targetWeight = (state: SimulationState, t: ChainTarget): number => {
+export const targetWeight = (
+  state: SimulationState,
+  t: ChainTarget
+): number => {
   if (t.kind === 'crate') {
     const crate = state.crates.find((c) => c.id === t.id);
     if (!crate || crate.hung) return Infinity;
@@ -987,7 +1012,7 @@ const moveCrate = (
 };
 
 /** Moves a chain's target (crate, counterweight, mite) by (dx, dy). */
-const moveTarget = (
+export const moveTarget = (
   state: SimulationState,
   t: ChainTarget,
   dx: number,
@@ -1060,7 +1085,7 @@ export const chainOwner = (
   actor: ActorState
 ): ChainOwnerState | null => state.chain?.owners[slotOf(actor)] ?? null;
 
-const startRetract = (
+export const startRetract = (
   w: ChainWorldState,
   c: ChainState,
   blocking: boolean
@@ -1080,7 +1105,7 @@ const startRetract = (
   }
 };
 
-const breakChain = (
+export const breakChain = (
   state: SimulationState,
   c: ChainState,
   reason: 'tension' | 'chew' | 'cut' | 'lost'
@@ -1193,6 +1218,8 @@ const tapHeldChain = (
     state.events.push(`chain-tied:${c.owner}:${tie.kind}:${tie.id}`);
     return;
   }
+  // Binding Clasp: the tap fires a second hook instead (`bind.ts`).
+  if (fireBindHook(state, actor, o, c)) return;
   if (o.swing) launchFromSwing(state, actor, o, c);
   startRetract(w, c, false);
   state.events.push(`chain-released:${c.owner}`);
@@ -1298,12 +1325,13 @@ export const chainStepActor = (
       o.pressSpent = false;
     } else if (!held) {
       const h = chainHand(actor);
-      const knot = w.chains.find(
-        (c) =>
-          c.phase === 'tied' &&
-          c.tie !== null &&
-          dist(h, c.tie) <= CHAIN_TIE_RANGE
-      );
+      const knot =
+        w.chains.find(
+          (c) =>
+            c.phase === 'tied' &&
+            c.tie !== null &&
+            dist(h, c.tie) <= CHAIN_TIE_RANGE
+        ) ?? bindEndNear(state, h);
       if (knot) {
         // Untie: the chain zips back to whoever owns it.
         const owner = ownerState(w, knot.owner);
@@ -1328,6 +1356,8 @@ export const chainStepActor = (
   } else if (press) {
     o.pressTicks += 1;
   }
+  // Binding Clasp: Jump with the press aims the second hook (`bind.ts`).
+  if (w.kit.bind) bindInput(state, actor, o, input, rising, falling);
 
   if (falling) {
     if (
@@ -1544,6 +1574,8 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
       crystal = false
     ): void => {
       if (t === Infinity) return;
+      // A bind's second hook flies past its own A (`bind.ts`).
+      if (target && c.bindFor && bindSkips(w, c, target)) return;
       // Hookables win ties with stone.
       if (!best || t < best.t || (t === best.t && target && !best.target)) {
         best = { t, target, bite, crystal };
@@ -1677,7 +1709,7 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
       // Over a wheel the far side counts too, and the wheel must be free.
       const far =
         hit.target.kind === 'pulley' ? pulleyFarReach(state, hit.target.id) : 0;
-      if (L + far > w.kit.maxLength + 0.5) {
+      if (L + far > hookReach(w, c) + 0.5) {
         c.x = hit.bite.x;
         c.y = hit.bite.y;
         startRetract(w, c, true);
@@ -1717,7 +1749,7 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
     }
     c.x = p1.x;
     c.y = p1.y;
-    if (dist(h, p1) >= w.kit.maxLength) {
+    if (dist(h, p1) >= hookReach(w, c)) {
       startRetract(w, c, true);
       state.events.push(`chain-short:${c.owner}`);
     }
@@ -1971,7 +2003,7 @@ const holdBack = (
 };
 
 /** Pulls a target back to within `length` of `H` (along the chain, or its track). */
-const pullTargetTo = (
+export const pullTargetTo = (
   state: SimulationState,
   t: ChainTarget,
   H: Point,
@@ -2047,6 +2079,8 @@ const enforceLengths = (state: SimulationState, ctx: ChainContext): void => {
   const S = w.kit.strength;
   for (const c of w.chains) {
     if ((c.phase !== 'attached' && c.phase !== 'tied') || !c.target) continue;
+    // A bind holds both its ends itself (`bind.ts`).
+    if (c.bind) continue;
     const H = chainHolderPoint(state, c);
     const T = chainTargetPoint(state, c.target);
     if (!H || !T) continue;
@@ -2599,10 +2633,14 @@ export const stepChains = (state: SimulationState, ctx: ChainContext): void => {
       breakChain(state, c, 'lost');
     }
   }
+  // A bind's knot rides its B end (`bind.ts`).
+  syncBinds(state);
 
   // Buoy rings ride their water; knots tied at them ride along.
   syncFloatingTies(state);
   stepHooks(state, ctx);
+  // A bind's second hook bit (a bind) or missed (it all comes home).
+  stepBindHooks(state);
   // Loads over pulley wheels rise, hang and fall back (`pulleys.ts`).
   stepPulleys(state);
   // Counterweight lifts and winches (`lifts.ts`).
@@ -2613,6 +2651,8 @@ export const stepChains = (state: SimulationState, ctx: ChainContext): void => {
   enforceLengths(state, ctx);
   enterSwings(state);
   stepCounterweights(state);
+  // Binds hold both their ends (`bind.ts`).
+  solveBinds(state, ctx);
   stepMiteChains(state);
   stepSentinelChains(state, (c) => chainHolderPoint(state, c));
   stepCannons(state, ctx);
@@ -2864,7 +2904,8 @@ export type ChainWaypoint =
    */
   | {
       kind: 'chain';
-      action: 'fire' | 'reel' | 'release' | 'tie' | 'untie';
+      /** bind: tap (Jump with it if `up`) for a bind's second hook (`bind.ts`). */
+      action: 'fire' | 'reel' | 'release' | 'tie' | 'untie' | 'bind';
       up?: boolean;
       ticks?: number;
       maxTicks?: number;
@@ -2878,7 +2919,14 @@ export type ChainWaypoint =
   /** Idle until your chain is in this state. */
   | {
       kind: 'waitForChain';
-      until: 'attached' | 'stowed' | 'tied' | 'swinging' | 'still' | 'taut';
+      until:
+        | 'attached'
+        | 'stowed'
+        | 'tied'
+        | 'swinging'
+        | 'still'
+        | 'taut'
+        | 'bound';
       maxTicks?: number;
     }
   /** Idle until the swing heads `dir`, past `angleDeg` on that side (a release cue). */
@@ -2934,6 +2982,15 @@ export const runChainWaypoint = (
       if (!advance(INPUT_CHAIN | (a.up ? INPUT_JUMP : 0))) return false;
       return idle(
         () => heldChain(sim, sim.player)?.phase !== 'flying',
+        a.maxTicks ?? 40
+      );
+    }
+    if (a.action === 'bind') {
+      // Tap (Jump with the press aims 45°), then wait for the bite or miss.
+      if (!advance(INPUT_CHAIN | (a.up ? INPUT_JUMP : 0))) return false;
+      if (!advance(0)) return false;
+      return idle(
+        () => !sim.chain?.chains.some((c) => (c.bindFor ?? 0) > 0),
         a.maxTicks ?? 40
       );
     }
@@ -2993,6 +3050,11 @@ export const runChainWaypoint = (
           return Boolean(o?.swing?.still);
         case 'taut':
           return c?.phase === 'attached' && c.tension !== 'slack';
+        case 'bound':
+          return Boolean(
+            o?.status === 'tied' &&
+            sim.chain?.chains.some((x) => x.id === o.chainId && x.bind)
+          );
       }
     }, a.maxTicks ?? 600);
   }

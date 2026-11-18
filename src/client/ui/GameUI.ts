@@ -124,6 +124,7 @@ import {
   type SimulationState,
 } from '../../shared/simulation';
 import { CHAIN_REFORGE_TICKS, chainOwner, heldChain } from '../../shared/chain';
+import { paidOut } from '../../shared/bind';
 import { nextArrowKind } from '../../shared/anchorArrow';
 import { keyPartsNeeded, keyPartsTaken } from '../../shared/keyParts';
 import {
@@ -1132,6 +1133,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Heavy Arrow',
     body: 'Q swaps to the iron-headed arrow. It shatters ice, glass and cracked walls, and knocks small and medium foes back two tiles: on ice they keep sliding. One that breaks something is spent.',
   },
+  'chain-bind': {
+    title: 'Bind',
+    body: 'Hook one thing, then tap again: a second hook flies (Jump aims it 45° up) and binds the two. The link is as long as the chain you paid out, so stand between them for a taut link. It holds on its own, and your chain is spent until anyone taps at either end.',
+  },
 };
 
 /** How a clone died, for its HUD slot. */
@@ -1603,6 +1608,16 @@ export class GameUI {
         : '0%';
     if (this.chainBtnEl.style.getPropertyValue('--forge') !== forge) {
       this.chainBtnEl.style.setProperty('--forge', forge);
+    }
+    // Binding Clasp: the chain paid out, live while you hold it (`bind.ts`).
+    const paid = sim.chain?.kit.bind ? paidOut(sim, sim.player) : null;
+    const chainHtml =
+      paid === null
+        ? SVG_ICONS.chain
+        : `${SVG_ICONS.chain}<span class="rr-bow-count">${Math.round(paid)}</span>`;
+    if (this.chainBtnEl.dataset.html !== chainHtml) {
+      this.chainBtnEl.innerHTML = chainHtml;
+      this.chainBtnEl.dataset.html = chainHtml;
     }
   }
 

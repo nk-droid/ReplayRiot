@@ -256,6 +256,7 @@ import {
   stepIce,
   type IceState,
 } from './ice';
+import { crateBound } from './bind';
 import { heavyShotHit } from './heavyArrow';
 import {
   createWaterLevels,
@@ -3715,12 +3716,16 @@ export const stepSimulation = (
       if (stoneOnly && !actorIsStone(actor)) continue;
       // A tether plate feels only a tethered or stunned feral.
       if (sw.tetherPlate && !feralRestrained(state, actor)) continue;
+      // A block plate feels only crates and blocks (stage 112).
+      if (sw.blocksOnly) continue;
       // A bellows pedal is worked standing on it, not by jumping past.
       const treads = actor.onGround || actor.fate === 'petrified';
       if (pressesSwitch(actor, sw) && (!sw.bellows || treads)) load += 1;
     }
     for (const crate of state.crates) {
       if (stoneOnly && !crateIsStone(level, crate.id)) continue;
+      // A brake plate feels only a block a chain holds (`bind.ts`).
+      if (sw.blocksOnly === 'bound' && !crateBound(state, crate.id)) continue;
       // A bellows pedal needs treading: crates and barrels don't work it.
       // A stone block weighs two bodies (`heavyCrates.ts`).
       if (!sw.bellows && crateOnSwitch(crate, sw)) {

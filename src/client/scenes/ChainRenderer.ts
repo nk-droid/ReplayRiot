@@ -141,6 +141,8 @@ export class ChainRenderer {
     this.back = scene.add.graphics().setDepth(12.5);
     this.front = scene.add.graphics().setDepth(17.5);
     this.iron = new IronRenderer(scene, level);
+    drawBindMarks(scene, level);
+    drawBlockPlates(scene, level);
     this.hasArt = scene.textures.exists(ATLAS);
     if (!this.hasArt) return;
     const prop = (
@@ -240,7 +242,24 @@ export class ChainRenderer {
     const kind = parts[0];
     switch (kind) {
       case 'chain-fired':
+      case 'bind-fired':
         soundManager.playArrowFire();
+        break;
+      case 'chain-bound': {
+        // Both ends click shut (`bind.ts`).
+        soundManager.playArrowStick();
+        const c = sim.chain?.chains.find(
+          (x) => x.bind && x.owner === Number(parts[1])
+        );
+        const ends = c ? chainEnds(sim, c) : null;
+        if (ends) {
+          this.burst(ends.holder.x, ends.holder.y, 6, AMBER, 70);
+          this.burst(ends.target.x, ends.target.y, 6, AMBER, 70);
+        }
+        break;
+      }
+      case 'bind-missed':
+        soundManager.playUiClick();
         break;
       case 'chain-hooked':
       case 'chain-tied': {
@@ -805,7 +824,7 @@ export class ChainRenderer {
         ? 'link-charged'
         : taut || over
           ? 'link-taut'
-          : c.owner >= 0
+          : c.owner >= 0 && !c.bind
             ? 'link-echo'
             : 'link-slack';
       const tint = over ? RED : 0xffffff;
@@ -845,6 +864,15 @@ export class ChainRenderer {
       if (c.phase === 'tied') h.setTint(AMBER);
       else if (live) h.setTint(0xdff9ff);
       else h.clearTint();
+      // A bind (`bind.ts`): a hook on each end, a brass clasp mid-link.
+      if (c.bind) {
+        const h2 = takeHook();
+        h2.setFrame(CELL['hook-attached'].frame);
+        h2.setScale(scaleFor('hook-attached', HOOK_WIDTH));
+        h2.setRotation(ang + Math.PI).setPosition(a.x, a.y);
+        h2.setTint(AMBER);
+        drawBindClasp(f, a.x + dx / 2, a.y + dy / 2 + sag, ang, over);
+      }
       // A knot at its tie point.
       if (c.tie) {
         f.fillStyle(AMBER, 0.9);
@@ -1013,3 +1041,79 @@ export class ChainRenderer {
     this.cannons.clear();
   }
 }
+
+/**
+ * A bind's brass clasp (`bind.ts`): a small rhombus across the link at its
+ * midpoint, red while the link is strained.
+ */
+const drawBindClasp = (
+  f: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  ang: number,
+  over: boolean
+): void => {
+  const ux = Math.cos(ang);
+  const uy = Math.sin(ang);
+  const pts = [
+    new Phaser.Math.Vector2(x + ux * 6, y + uy * 6),
+    new Phaser.Math.Vector2(x - uy * 4, y + ux * 4),
+    new Phaser.Math.Vector2(x - ux * 6, y - uy * 6),
+    new Phaser.Math.Vector2(x + uy * 4, y - ux * 4),
+  ];
+  f.fillStyle(over ? RED : BRASS, 1);
+  f.fillPoints(pts, true);
+  f.lineStyle(1.5, 0x3a2410, 0.9);
+  f.strokePoints(pts, true);
+  f.fillStyle(0x3a2410, 0.9);
+  f.fillCircle(x, y, 1.5);
+};
+
+/**
+ * Chalk hook-from marks (`LevelDef.bindMarks`): a pale tick on the floor, a
+ * small chevron above it and its note. Drawn once; they never change.
+ */
+const drawBindMarks = (scene: Phaser.Scene, level: LevelDef): void => {
+  const marks = level.bindMarks ?? [];
+  if (marks.length === 0) return;
+  const g = scene.add.graphics().setDepth(11.5);
+  for (const m of marks) {
+    g.lineStyle(2, 0xf4f1e8, 0.8);
+    g.lineBetween(m.x, m.y - 1, m.x, m.y + 7);
+    g.lineBetween(m.x - 6, m.y + 3, m.x + 6, m.y + 3);
+    g.lineStyle(1.5, 0xf4f1e8, 0.55);
+    g.lineBetween(m.x - 4, m.y - 12, m.x, m.y - 7);
+    g.lineBetween(m.x + 4, m.y - 12, m.x, m.y - 7);
+    if (m.label) {
+      scene.add
+        .text(m.x, m.y + 9, m.label, {
+          fontFamily: 'Inter, system-ui, sans-serif',
+          fontSize: '9px',
+          fontStyle: '800',
+          color: '#f4f1e8',
+        })
+        .setOrigin(0.5, 0)
+        .setAlpha(0.75)
+        .setDepth(11.5)
+        .setResolution(2);
+    }
+  }
+};
+
+/**
+ * Block plates (`SwitchDef.blocksOnly`): a small crate glyph etched in the
+ * plate, so it reads as "a block, not a body". Drawn once.
+ */
+const drawBlockPlates = (scene: Phaser.Scene, level: LevelDef): void => {
+  const plates = level.switches.filter((sw) => sw.blocksOnly);
+  if (plates.length === 0) return;
+  const g = scene.add.graphics().setDepth(11.6);
+  for (const sw of plates) {
+    const cx = sw.x + sw.width / 2;
+    const top = sw.y - 15;
+    g.lineStyle(1.5, 0xf4f1e8, 0.7);
+    g.strokeRect(cx - 6, top, 12, 10);
+    g.lineBetween(cx - 6, top, cx + 6, top + 10);
+    g.lineBetween(cx + 6, top, cx - 6, top + 10);
+  }
+};

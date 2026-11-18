@@ -37,6 +37,7 @@ import type { GateDef, PulleyDef } from './pulleys';
 import type { CageLiftDef, WinchDef } from './lifts';
 import type { RookDef } from './rooks';
 import type { TurretDef } from './turrets';
+import type { BindMarkDef } from './bind';
 import type { ChainBridgeDef } from './chainBridges';
 import type { BombDef, BrazierDef, BreakableDef } from './fire';
 import type { ArrowShrineDef, IceBlockDef, IceWallDef } from './ice';
@@ -144,6 +145,13 @@ export type SwitchDef = {
    * (a feral echo tethered to a post or stunned), and crates.
    */
   tetherPlate?: boolean;
+  /**
+   * A block plate (stage 112): only crates and ice blocks weigh it, never a
+   * body. `'bound'`: a brake plate, weighed only by a block a tied chain or
+   * a bind holds (`bind.ts`). Pair it with `enemyWeight: 'none'` where
+   * enemies roam.
+   */
+  blocksOnly?: boolean | 'bound';
 };
 
 export type LaserDef = {
@@ -768,6 +776,8 @@ export type LevelDef = {
   mites?: MiteDef[];
   /** The Gaol Chain this chamber hands out (`chain.ts`); its objects below. */
   chain?: ChainKitDef;
+  /** Chalk hook-from marks for binds (drawn only; `bind.ts`). */
+  bindMarks?: BindMarkDef[];
   rings?: ChainRingDef[];
   posts?: ChainPostDef[];
   braces?: BraceDef[];
@@ -1011,7 +1021,8 @@ export type MechanicId =
   | 'ice-floor'
   | 'ice-block'
   | 'curling'
-  | 'heavy-arrow';
+  | 'heavy-arrow'
+  | 'chain-bind';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;
