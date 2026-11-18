@@ -26,6 +26,7 @@ import type { TimerSwitchDef } from './timers';
 import type { RiftZoneDef } from './corruption';
 import type { MirrorDef } from './mirrors';
 import type { PrismDef, RayDef, ReceiverDef } from './prisms';
+import type { GloomZoneDef, LanternDef } from './gloom';
 import type { PortalDef } from './portals';
 import type { MoteDef } from './motes';
 import type { HoundDef } from './hounds';
@@ -728,6 +729,10 @@ export type LevelDef = {
   prisms?: PrismDef[];
   /** Beam receivers: held switches while a ray lights them (`prisms.ts`). */
   receivers?: ReceiverDef[];
+  /** Gloom zones: hazards and enemies show only near a light (`gloom.ts`). */
+  gloom?: GloomZoneDef[];
+  /** Lantern crystals: an arrow lights one for 6 s (`gloom.ts`). */
+  lanterns?: LanternDef[];
   /** Portal ring pairs: bodies and arrows pass through (`portals.ts`). */
   portals?: PortalDef[];
   /**
@@ -968,6 +973,8 @@ export type MechanicId =
   | 'item-theft'
   | 'reversal'
   | 'bell'
+  | 'gloom'
+  | 'lantern-crystal'
   | 'crystal-prism'
   | 'beam-receiver';
 

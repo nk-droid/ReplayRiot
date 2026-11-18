@@ -82,6 +82,7 @@ import { MirrorMatronStage } from './MirrorMatronStage';
 import { WorldExtras } from './WorldExtras';
 import { GlassRenderer } from './GlassRenderer';
 import { BellRenderer } from './BellRenderer';
+import { GloomRenderer } from './GloomRenderer';
 import { TimerRenderer } from './TimerRenderer';
 import { PendulumRenderer } from './PendulumRenderer';
 import { WaterRenderer } from './WaterRenderer';
@@ -388,6 +389,8 @@ export class Game extends Scene {
   private glassRenderer: GlassRenderer | null = null;
   /** Sanctum bells (`BellRenderer`). */
   private bellRenderer: BellRenderer | null = null;
+  /** Gloom zones and lantern crystals (`GloomRenderer`). */
+  private gloomRenderer: GloomRenderer | null = null;
   /** Hourglass buttons and their slits (`TimerRenderer`). */
   private timerRenderer: TimerRenderer | null = null;
   /** Pendulum blades (`PendulumRenderer`). */
@@ -771,6 +774,8 @@ export class Game extends Scene {
     this.glassRenderer = null;
     this.bellRenderer?.destroy();
     this.bellRenderer = null;
+    this.gloomRenderer?.destroy();
+    this.gloomRenderer = null;
     this.timerRenderer?.destroy();
     this.timerRenderer = null;
     this.pendulumRenderer?.destroy();
@@ -1137,6 +1142,9 @@ export class Game extends Scene {
     }
     if (BellRenderer.wanted(level)) {
       this.bellRenderer = new BellRenderer(this, level);
+    }
+    if (GloomRenderer.wanted(level)) {
+      this.gloomRenderer = new GloomRenderer(this, level);
     }
     if (level.timerSwitches?.length) {
       this.timerRenderer = new TimerRenderer(this, level);
@@ -1756,6 +1764,7 @@ export class Game extends Scene {
           this.chainRenderer?.onEvent(ev, this.sim);
           this.glassRenderer?.onEvent(ev);
           this.bellRenderer?.onEvent(ev);
+          this.gloomRenderer?.onEvent(ev);
           this.timerRenderer?.onEvent(ev);
           this.pendulumRenderer?.onEvent(ev, this.sim);
           this.bridgeRenderer?.onEvent(ev);
@@ -2676,6 +2685,7 @@ export class Game extends Scene {
     this.chainRenderer?.update(this.sim, dtSec, this.viewRect);
     this.glassRenderer?.update(this.sim, dtSec, this.viewRect);
     this.bellRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.gloomRenderer?.update(this.sim, dtSec, this.viewRect);
     this.timerRenderer?.update(this.sim, dtSec, this.viewRect);
     this.pendulumRenderer?.update(this.sim, dtSec, this.viewRect);
     this.waterRenderer?.update(this.sim, dtSec, this.viewRect);

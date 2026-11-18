@@ -514,6 +514,14 @@ const CHAMBER_MECHANICS: Array<{
     count: (l) => (l.receivers ?? []).length,
   },
   {
+    id: 'lantern',
+    label: 'Lantern crystals',
+    icon: mechIcon(
+      '<path d="M8 1.5v2M5.5 3.5h5M8 5.5l3 4-3 4-3-4z"/><path d="M2 9.5h1.5M12.5 9.5H14"/>'
+    ),
+    count: (l) => (l.lanterns ?? []).length,
+  },
+  {
     id: 'mirror',
     label: 'Mirrors',
     icon: mechIcon(
@@ -1048,6 +1056,14 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   'beam-receiver': {
     title: 'Beam receivers',
     body: 'A brass lens holds its circuit while a live beam shines into its face, like a plate held down. Short the beam and it goes dark.',
+  },
+  gloom: {
+    title: 'Gloom',
+    body: 'In the dark you see the rock but not what kills you: spikes, beams and enemies show only near a light. You and every echo carry a small glow. A sentinel shows only its red eye, which shuts while it sleeps. Anything you have lit once stays chalked.',
+  },
+  'lantern-crystal': {
+    title: 'Lantern crystals',
+    body: 'Shoot a lantern crystal and it lights everything around it for 6 s. Shoot it again to restart the 6 s. The arrow drops beneath it, and an echo that shoots one lights the way for everyone after it.',
   },
   'gear-hound': {
     title: 'Gear hounds',

@@ -265,6 +265,12 @@ import {
   type BellsState,
 } from './bells';
 import {
+  createGloomState,
+  lanternShotHit,
+  stepGloom,
+  type GloomState,
+} from './gloom';
+import {
   BAT_HIT_RADIUS,
   batHittable,
   batSteps,
@@ -833,6 +839,8 @@ export type SimulationState = {
   glass: Record<string, GlassState>;
   /** Sanctum bells: queued strikes, who's inside, last rings (`bells.ts`). */
   bells?: BellsState | null;
+  /** Gloom flags and lantern crystals (`gloom.ts`). */
+  gloom?: GloomState | null;
   arrows: ArrowState[];
   stuckArrows: StuckArrowState[];
   pickups: PickupState[];
@@ -1280,6 +1288,7 @@ export const createInitialSimulation = (
     crumbles,
     glass: createGlassStates(level),
     bells: createBellsState(level),
+    gloom: createGloomState(level),
     prisms: createPrismState(level),
     arrows: [],
     stuckArrows: [],
@@ -2484,6 +2493,15 @@ const stepShots = (
           ? LATCHED_TICKS
           : target.ticks;
         state.events.push(`target-lit:${target.id}`);
+        done = true;
+        break;
+      }
+      // A lantern crystal lights for 6 s; the arrow drops (`gloom.ts`).
+      if (
+        lanternShotHit(state, shot, x, y, (k, px, py) =>
+          dropPickup(state, k, px, py)
+        )
+      ) {
         done = true;
         break;
       }
@@ -3721,6 +3739,8 @@ export const stepSimulation = (
   stepArrows(state, solidPlatforms);
   if (state.status !== 'running') return;
   stepShots(state, solidPlatforms);
+  // Lantern crystals whose 6 s are up go dark (`gloom.ts`).
+  stepGloom(state);
   // Rays bounce through prisms (turned this tick) to receivers (`prisms.ts`).
   if (state.prisms) {
     stepRayLasers(state, solidPlatforms, worldWidth, levelHeight(level), {
