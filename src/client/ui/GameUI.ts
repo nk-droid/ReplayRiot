@@ -972,6 +972,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Sweeping lamp',
     body: 'This lamp turns on a clock, the same every attempt. Its blade wakes a frozen echo it rests on for half a second. Freeze an echo just after the blade passes and it stays a step until the blade comes back.',
   },
+  'drifting-rift-field': {
+    title: 'Drifting static',
+    body: 'This static rides a brass carriage along its rail. Meet it head-on and an echo passes clean; walk with it or stand under it and the ring fills. A carriage waits against an echo in its way, and dies against stone: a crate or a frozen echo.',
+  },
   bell: {
     title: 'Sanctum bells',
     body: 'Jump up into a bell, shoot it, yank its crown ring with the chain, or let a chime bat fly through it. One stroke does three things inside its ring: it stuns enemies for 1.5 s, shatters glass (which regrows 6 s later) and wakes frozen echoes. The bat that rings it is never stunned by its own stroke.',

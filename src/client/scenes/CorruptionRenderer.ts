@@ -1,13 +1,18 @@
 import * as Phaser from 'phaser';
 import {
+  CARRIAGE_H,
+  CARRIAGE_W,
   RIFT_EXPOSURE_TICKS,
+  carriageAt,
   lampAimPoint,
   lampAngleDeg,
   riftFieldLive,
+  riftFieldRect,
+  riftNodeAt,
   type RiftStrain,
   type RiftZoneDef,
 } from '../../shared/corruption';
-import type { LampDef, LevelDef } from '../../shared/levels';
+import type { LampDef, LevelDef, Point } from '../../shared/levels';
 import {
   ACTOR_HEIGHT,
   ACTOR_WIDTH,
@@ -128,8 +133,17 @@ export class CorruptionRenderer {
       case 'rift-node-smothered': {
         soundManager.playCrumbleFall();
         const def = (this.level.riftFields ?? []).find((f) => f.id === a);
-        if (def)
-          this.flash(def.nodeAt.x, def.nodeAt.y, STRAIN_COLOR[def.strain]);
+        if (def) {
+          const n = riftNodeAt(sim, def);
+          this.flash(n.x, n.y, STRAIN_COLOR[def.strain]);
+        }
+        break;
+      }
+      case 'rift-carriage-halted': {
+        // A drifting field's carriage bumps into something on its rail.
+        const def = (this.level.riftFields ?? []).find((f) => f.id === a);
+        const c = def ? carriageAt(sim, def) : null;
+        if (c) this.flash(c.x, c.y - CARRIAGE_H / 2, BRASS);
         break;
       }
       default:
@@ -150,7 +164,15 @@ export class CorruptionRenderer {
     const inView = (x: number, w: number): boolean =>
       x + w > view.x - 60 && x < view.x + view.width + 60;
     for (const def of this.level.riftFields ?? []) {
-      if (inView(def.rect.x, def.rect.w)) this.drawField(sim, def);
+      if (def.rail) {
+        // Stage 130: a drifting field, its rail and its carriage.
+        const lo = Math.min(def.rail.from.x, def.rail.to.x) - def.rect.w / 2;
+        const hi = Math.max(def.rail.from.x, def.rail.to.x) + def.rect.w / 2;
+        if (!inView(lo, hi - lo)) continue;
+        this.drawRail(def);
+        this.drawField(sim, def);
+        this.drawCarriage(sim, def);
+      } else if (inView(def.rect.x, def.rect.w)) this.drawField(sim, def);
     }
     if (!this.level.lastEcho) {
       for (const lamp of this.level.lamps ?? []) {
@@ -193,7 +215,7 @@ export class CorruptionRenderer {
 
   /** A box of grey static: scan-line crackle, a dashed rim, its node. */
   private drawField(sim: SimulationState, def: RiftZoneDef): void {
-    const { x, y, w, h } = def.rect;
+    const { x, y, w, h } = riftFieldRect(sim, def);
     const color = STRAIN_COLOR[def.strain];
     const live = riftFieldLive(sim, def);
     const g = this.back;
@@ -237,13 +259,82 @@ export class CorruptionRenderer {
       g.lineBetween(x, y + d, x, y + Math.min(h, d + dash));
       g.lineBetween(x + w, y + d, x + w, y + Math.min(h, d + dash));
     }
-    this.drawNode(def, live);
+    this.drawNode(def, live, riftNodeAt(sim, def));
+  }
+
+  /**
+   * A drifting field's rail (stage 130): a brass track inlaid in the floor,
+   * worn grooves where the sled runs, and an iron stop at each end.
+   */
+  private drawRail(def: RiftZoneDef): void {
+    const rail = def.rail;
+    if (!rail) return;
+    const g = this.back;
+    const a = rail.from.x <= rail.to.x ? rail.from : rail.to;
+    const b = rail.from.x <= rail.to.x ? rail.to : rail.from;
+    const x0 = a.x - CARRIAGE_W / 2 - 8;
+    const x1 = b.x + CARRIAGE_W / 2 + 8;
+    const y = a.y;
+    g.fillStyle(BRASS_DARK, 0.95);
+    g.fillRect(x0, y - 3, x1 - x0, 5);
+    g.lineStyle(1.2, BRASS, 0.9);
+    g.lineBetween(x0, y - 3, x1, y - 3);
+    // Worn grooves where the sled runs.
+    g.lineStyle(1, 0x2a2238, 0.6);
+    for (let gx = a.x - CARRIAGE_W / 2; gx < b.x + CARRIAGE_W / 2; gx += 14) {
+      g.lineBetween(gx, y - 1, gx + 7, y - 1);
+    }
+    // End-stops.
+    for (const sx of [x0, x1 - 8]) {
+      g.fillStyle(IRON, 1);
+      g.fillRect(sx, y - 14, 8, 14);
+      g.lineStyle(1.2, BRASS, 0.8);
+      g.strokeRect(sx, y - 14, 8, 14);
+    }
+  }
+
+  /**
+   * The carriage: a brass sled under the node crystal, its runners turning
+   * as it moves; dull and dark once stone holds it (smothered).
+   */
+  private drawCarriage(sim: SimulationState, def: RiftZoneDef): void {
+    const c = carriageAt(sim, def);
+    if (!c) return;
+    const st = sim.corruption?.drift[def.id];
+    const dead = st?.halt === 'stone';
+    const g = this.mid;
+    const x = c.x - CARRIAGE_W / 2;
+    const y = c.y - CARRIAGE_H;
+    g.fillStyle(dead ? 0x3d3528 : BRASS_DARK, 1);
+    g.fillRoundedRect(x, y + 4, CARRIAGE_W, CARRIAGE_H - 8, 4);
+    g.fillStyle(dead ? 0x5b5040 : BRASS, 1);
+    g.fillRect(x + 3, y + 4, CARRIAGE_W - 6, 4);
+    g.lineStyle(1.2, IRON, 1);
+    g.strokeRoundedRect(x, y + 4, CARRIAGE_W, CARRIAGE_H - 8, 4);
+    // Two runners whose spokes turn with the distance travelled.
+    const turn = st && !st.halt && !st.dwell ? (c.x / 6) % (Math.PI * 2) : 0;
+    for (const wx of [x + 9, x + CARRIAGE_W - 9]) {
+      g.fillStyle(IRON, 1);
+      g.fillCircle(wx, c.y - 4, 4);
+      g.lineStyle(1, dead ? 0x5b5040 : BRASS, 1);
+      g.lineBetween(
+        wx - 3 * Math.cos(turn),
+        c.y - 4 - 3 * Math.sin(turn),
+        wx + 3 * Math.cos(turn),
+        c.y - 4 + 3 * Math.sin(turn)
+      );
+    }
+    if (st?.halt === 'body' && !dead) {
+      // Straining against whoever stands in its way.
+      g.lineStyle(1.5, BRASS, 0.5 + 0.4 * Math.sin(this.clock * 20));
+      g.strokeRoundedRect(x - 2, y + 2, CARRIAGE_W + 4, CARRIAGE_H - 4, 5);
+    }
   }
 
   /** The emitter crystal, its strain icon, and a grille if it can't be covered. */
-  private drawNode(def: RiftZoneDef, live: boolean): void {
+  private drawNode(def: RiftZoneDef, live: boolean, at: Point): void {
     const g = this.mid;
-    const { x, y } = def.nodeAt;
+    const { x, y } = at;
     const color = STRAIN_COLOR[def.strain];
     const pulse = 0.5 + 0.5 * Math.sin(this.clock * 5);
     if (live) {

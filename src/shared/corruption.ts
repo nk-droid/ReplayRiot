@@ -36,9 +36,17 @@ export type RiftZoneDef = {
   id: string;
   rect: { x: number; y: number; w: number; h: number };
   strain: RiftStrain;
-  /** `static` is always on; `pulse` follows `pulse` like a pulsing laser. */
-  mode: 'static' | 'pulse';
+  /**
+   * `static` is always on; `pulse` follows `pulse` like a pulsing laser;
+   * `drifting` (stage 130) rides a carriage along `rail` (always on).
+   */
+  mode: 'static' | 'pulse' | 'drifting';
   pulse?: { onTicks: number; offTicks: number; offsetTicks?: number };
+  /**
+   * Drifting fields only: the rail its carriage runs. `rect` and `nodeAt`
+   * are then where it starts (build it with `driftingRiftField`).
+   */
+  rail?: RiftRailDef;
   /** The emitter crystal. Anything covering this point smothers the field. */
   nodeAt: Point;
   /** False: the node sits behind a grille and nothing can cover it. */
@@ -64,6 +72,224 @@ export type CorruptionState = {
   smothered: Record<string, boolean>;
   /** Rift motes and arrow-darkened nodes (`motes.ts`). */
   motes: MoteState;
+  /** Drifting fields' carriages, by field id (stage 130). */
+  drift: Record<string, DriftCarriageState>;
+};
+
+/**
+ * Drifting rift fields (stage 130, `corrupted_clones.md` §3.1): a field box
+ * and its node carried by a carriage, a 40 × 20 brass sled on a floor
+ * rail. The box sits on the rail centred on the sled, the node on the
+ * sled's top. Exposure is the usual 60-tick ring, so relative motion
+ * decides: met head-on an echo passes clean; walked with or stood under,
+ * it fractures.
+ *
+ * The sled is solid to nothing and pushes nothing. It halts against a body
+ * on its rail: a live actor (you or any echo, clean or corrupted) it would
+ * run into, where the field stays on; or stone (a resting crate, a statue,
+ * a stalled echo), where its node is smothered and the field dies for as
+ * long as it is held there. A body already inside the sled (you walked into
+ * it) doesn't hold it. You halt it exactly like an echo would, so a
+ * recording matches its replay. Enemies don't.
+ */
+export const CARRIAGE_W = 40;
+export const CARRIAGE_H = 20;
+
+/**
+ * A carriage's rail: its centre runs between `from` and `to` (y = the floor
+ * top it rides) at `speed` px/s, resting `dwellTicks` at each end. It
+ * starts at `startAt` (default `from`) heading for the other end, moving
+ * from tick 0. Only `pingpong` is built.
+ */
+export type RiftRailDef = {
+  from: Point;
+  to: Point;
+  speed: number;
+  mode?: 'pingpong';
+  dwellTicks?: number;
+  startAt?: 'from' | 'to';
+};
+
+export type DriftCarriageState = {
+  /** Distance from `rail.from` along the rail (px). */
+  along: number;
+  /** 1: heading for `to`; −1: heading for `from`. */
+  dir: 1 | -1;
+  /** Ticks left resting at a rail end. */
+  dwell: number;
+  /** What holds it this tick: nothing, a live body, or stone (smothered). */
+  halt: '' | 'body' | 'stone';
+};
+
+/** The doc's form: a `size` box carried along `rail` (stage 130). */
+export const driftingRiftField = (def: {
+  id: string;
+  size: { w: number; h: number };
+  strain: RiftStrain;
+  rail: RiftRailDef;
+}): RiftZoneDef => {
+  const at = def.rail.startAt === 'to' ? def.rail.to : def.rail.from;
+  return {
+    id: def.id,
+    rect: {
+      x: at.x - def.size.w / 2,
+      y: at.y - def.size.h,
+      w: def.size.w,
+      h: def.size.h,
+    },
+    strain: def.strain,
+    mode: 'drifting',
+    rail: { ...def.rail },
+    nodeAt: { x: at.x, y: at.y - CARRIAGE_H },
+    // Arrows on a moving node aren't built: it never darkens.
+    nodeShielded: true,
+  };
+};
+
+const railLength = (rail: RiftRailDef): number => {
+  const dx = rail.to.x - rail.from.x;
+  const dy = rail.to.y - rail.from.y;
+  return Math.sqrt(dx * dx + dy * dy);
+};
+
+const railPoint = (rail: RiftRailDef, along: number): Point => {
+  const len = railLength(rail);
+  const f = len > 0 ? along / len : 0;
+  return {
+    x: rail.from.x + (rail.to.x - rail.from.x) * f,
+    y: rail.from.y + (rail.to.y - rail.from.y) * f,
+  };
+};
+
+const createDrift = (level: LevelDef): Record<string, DriftCarriageState> => {
+  const out: Record<string, DriftCarriageState> = {};
+  for (const f of level.riftFields ?? []) {
+    if (!f.rail) continue;
+    const atTo = f.rail.startAt === 'to';
+    out[f.id] = {
+      along: atTo ? railLength(f.rail) : 0,
+      dir: atTo ? -1 : 1,
+      dwell: 0,
+      halt: '',
+    };
+  }
+  return out;
+};
+
+/** Where a drifting field's carriage is (its sled's bottom centre). */
+export const carriageAt = (
+  state: SimulationState,
+  def: RiftZoneDef
+): Point | null => {
+  if (!def.rail) return null;
+  const st = state.corruption?.drift[def.id];
+  if (!st) return def.rail.startAt === 'to' ? def.rail.to : def.rail.from;
+  return railPoint(def.rail, st.along);
+};
+
+/** A field's box this tick (a drifting one rides its carriage). */
+export const riftFieldRect = (
+  state: SimulationState,
+  def: RiftZoneDef
+): RiftZoneDef['rect'] => {
+  const c = carriageAt(state, def);
+  if (!c) return def.rect;
+  const { w, h } = def.rect;
+  return { x: c.x - w / 2, y: c.y - h, w, h };
+};
+
+/** A field's node this tick (a drifting one's is on its sled). */
+export const riftNodeAt = (state: SimulationState, def: RiftZoneDef): Point => {
+  const c = carriageAt(state, def);
+  return c ? { x: c.x, y: c.y - CARRIAGE_H } : def.nodeAt;
+};
+
+type Box = { x: number; y: number; w: number; h: number };
+
+const boxesOverlap = (a: Box, b: Box): boolean =>
+  a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+const sledBox = (rail: RiftRailDef, along: number): Box => {
+  const c = railPoint(rail, along);
+  return {
+    x: c.x - CARRIAGE_W / 2,
+    y: c.y - CARRIAGE_H,
+    w: CARRIAGE_W,
+    h: CARRIAGE_H,
+  };
+};
+
+/**
+ * What would stop a sled moving from `cur` to `next`: stone in the way, or
+ * a live body in the way that is neither inside it already, walking into
+ * it head-on nor outrunning it (those pass through).
+ */
+const sledBlocker = (
+  state: SimulationState,
+  cur: Box,
+  next: Box
+): DriftCarriageState['halt'] => {
+  if (
+    state.crates.some(
+      (c) =>
+        !c.hung && boxesOverlap(next, { x: c.x, y: c.y, w: c.size, h: c.size })
+    )
+  ) {
+    return 'stone';
+  }
+  let halt: DriftCarriageState['halt'] = '';
+  for (const a of [state.player, ...state.ghosts]) {
+    const stone =
+      a.fate === 'petrified' || (a.isGhost && a.alive && a.strain === 'stall');
+    if (!stone && !a.alive) continue;
+    const box = { x: a.x, y: a.y, w: ACTOR_W, h: ACTOR_H };
+    if (!boxesOverlap(next, box)) continue;
+    if (stone) return 'stone';
+    const sx = next.x - cur.x;
+    const along = sx > 0 ? a.x - a.prevX : sx < 0 ? a.prevX - a.x : 0;
+    if (!boxesOverlap(cur, box) && along >= 0 && along < Math.abs(sx)) {
+      halt = 'body';
+    }
+  }
+  return halt;
+};
+
+/**
+ * Carriages advance one tick along their rails (after everyone moved),
+ * unless a body holds them; reaching an end they rest, then turn.
+ */
+const stepCarriages = (state: SimulationState): void => {
+  const cor = state.corruption;
+  if (!cor) return;
+  for (const def of state.level.riftFields ?? []) {
+    const rail = def.rail;
+    const st = cor.drift[def.id];
+    if (!rail || !st) continue;
+    if (st.dwell > 0) {
+      st.dwell -= 1;
+      st.halt = '';
+      continue;
+    }
+    const len = railLength(rail);
+    let along = st.along + (st.dir * rail.speed) / 60;
+    const end = st.dir > 0 ? along >= len : along <= 0;
+    if (end) along = st.dir > 0 ? len : 0;
+    const halt = sledBlocker(
+      state,
+      sledBox(rail, st.along),
+      sledBox(rail, along)
+    );
+    if (halt && !st.halt) {
+      state.events.push(`rift-carriage-halted:${def.id}:${halt}`);
+    }
+    st.halt = halt;
+    if (halt) continue;
+    st.along = along;
+    if (end) {
+      st.dir = st.dir > 0 ? -1 : 1;
+      st.dwell = Math.max(0, rail.dwellTicks ?? 0);
+    }
+  }
 };
 
 export const createCorruptionState = (
@@ -86,6 +312,7 @@ export const createCorruptionState = (
     runnerExposure: 0,
     smothered,
     motes: createMoteState(level),
+    drift: createDrift(level),
   };
 };
 
@@ -108,11 +335,8 @@ export const riftFieldLive = (
   !state.corruption?.smothered[def.id] &&
   !nodeSuppressed(state, def);
 
-const inRect = (def: RiftZoneDef, x: number, y: number): boolean =>
-  x >= def.rect.x &&
-  x <= def.rect.x + def.rect.w &&
-  y >= def.rect.y &&
-  y <= def.rect.y + def.rect.h;
+const inRect = (r: RiftZoneDef['rect'], x: number, y: number): boolean =>
+  x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 
 /** The live field whose box holds this point, if any (first listed wins). */
 export const liveFieldAt = (
@@ -124,7 +348,9 @@ export const liveFieldAt = (
     ...(state.level.riftFields ?? []),
     // Stage 62: the Hollow Twin's puddles (`hollowTwin.ts`).
     ...(state.hollowTwin?.puddles ?? []),
-  ].find((f) => riftFieldLive(state, f) && inRect(f, x, y)) ?? null;
+  ].find(
+    (f) => riftFieldLive(state, f) && inRect(riftFieldRect(state, f), x, y)
+  ) ?? null;
 
 const centreField = (
   state: SimulationState,
@@ -141,6 +367,8 @@ export const nodeCovered = (
   def: RiftZoneDef
 ): boolean => {
   if (def.nodeCoverable === false) return false;
+  // A drifting field's node is smothered while stone holds its carriage.
+  if (def.rail) return state.corruption?.drift[def.id]?.halt === 'stone';
   const { x, y } = def.nodeAt;
   const holds = (bx: number, by: number, bw: number, bh: number): boolean =>
     x >= bx && x <= bx + bw && y >= by && y <= by + bh;
@@ -167,6 +395,8 @@ export const stepRiftFields = (
 ): void => {
   const cor = state.corruption;
   if (!cor) return;
+  // Drifting fields' carriages move first (stage 130).
+  stepCarriages(state);
   for (const def of state.level.riftFields ?? []) {
     const covered = nodeCovered(state, def);
     if (covered !== Boolean(cor.smothered[def.id])) {

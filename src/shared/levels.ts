@@ -1051,6 +1051,7 @@ export type MechanicId =
   | 'sluice-gate'
   | 'anchor-arrow'
   | 'sweeping-lamp'
+  | 'drifting-rift-field'
   | 'item-theft'
   | 'feral-beam'
   | 'stutter'
