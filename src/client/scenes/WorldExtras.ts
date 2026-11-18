@@ -1,5 +1,10 @@
 import * as Phaser from 'phaser';
-import { LIFT_THICKNESS, riftBox } from '../../shared/fields';
+import {
+  LIFT_THICKNESS,
+  hasteFieldOn,
+  hasteScale,
+  riftBox,
+} from '../../shared/fields';
 import {
   crateRope,
   type LevelDef,
@@ -33,6 +38,8 @@ type Spark = {
 
 const CYAN = 0x7fe7ff;
 const GOLD = 0xffd166;
+/** Haste lanes: gold-white shimmer. */
+const HASTE_WHITE = 0xfff3cf;
 const GREY = 0xb9b4cc;
 const CRIMSON = 0xff3d5a;
 const AMBER = 0xffbe0b;
@@ -296,7 +303,7 @@ export class WorldExtras {
       x + w > view.x - 40 && x < view.x + view.width + 40;
 
     this.drawGlass(g, inView);
-    this.drawHaste(g, inView);
+    this.drawHaste(sim, g, inView);
     this.drawRifts(sim, f, inView);
     this.drawTargets(sim, g, inView);
     this.drawRopes(sim, g);
@@ -546,14 +553,22 @@ export class WorldExtras {
   }
 
   private drawHaste(
+    sim: SimulationState,
     g: Phaser.GameObjects.Graphics,
     inView: (x: number, w: number) => boolean
   ): void {
     for (const h of this.level.hasteFields ?? []) {
       if (!inView(h.x, h.width)) continue;
-      // A long processional field stays a whisper; a short lane reads clearly.
+      // A switched field that is off is only its frame (`switchId`).
+      if (!hasteFieldOn(sim, h)) {
+        g.lineStyle(1, GOLD, 0.14);
+        g.strokeRect(h.x, h.y, h.width, h.height);
+        continue;
+      }
+      // A long processional field stays a whisper; a short lane reads
+      // clearly, gold-white (cyan is echo glass).
       const express = h.width > 1920;
-      const color = express ? GOLD : CYAN;
+      const color = express ? GOLD : HASTE_WHITE;
       g.fillStyle(color, express ? 0.025 : 0.05);
       g.fillRect(h.x, h.y, h.width, h.height);
       const lanes = express ? 2 : 4;
@@ -569,8 +584,21 @@ export class WorldExtras {
         }
       }
       if (!express) {
-        g.lineStyle(1, color, 0.22);
+        g.lineStyle(1, GOLD, 0.3);
         g.strokeRect(h.x, h.y, h.width, h.height);
+      }
+    }
+    // Anyone on the faster clock trails gold behind them.
+    for (const a of [sim.player, ...sim.ghosts]) {
+      if (!a.alive || (a.onGround && Math.abs(a.vx) < 1)) continue;
+      if (hasteScale(sim, a, 28, 38) <= 1) continue;
+      const dir = a.vx !== 0 ? Math.sign(a.vx) : a.facing;
+      const tail = a.x + 14 - dir * 12;
+      for (let k = 0; k < 3; k += 1) {
+        const y = a.y + 10 + k * 9;
+        const len = 16 + ((Math.floor(this.clock * 30) + k * 7) % 3) * 6;
+        g.lineStyle(2, GOLD, 0.5 - k * 0.12);
+        g.lineBetween(tail, y, tail - dir * len, y);
       }
     }
   }

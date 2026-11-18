@@ -392,7 +392,7 @@ import {
   createMoverStates,
   createRiftStates,
   flipLever,
-  hastedSpeed,
+  hasteSteps,
   leverZoneHit,
   liftPlatforms,
   moverPlatforms,
@@ -2126,6 +2126,56 @@ const stepBow = (
   bow.prevSwap = swap;
 };
 
+/**
+ * Haste fields (stage 129, `fields.ts`): the extra steps an actor whose
+ * centre is inside one takes this tick, on the same input, chain, body and
+ * bow alike. Its clock is the recording index it plays: yours is the tick,
+ * a clean echo's its recording clock (a corrupted one counts its strain).
+ */
+const stepHaste = (
+  state: SimulationState,
+  actor: ActorState,
+  input: InputBitmask,
+  platforms: PlatformDef[],
+  worldWidth: number,
+  mountRule: MountRule
+): void => {
+  const i = actor.ghostIndex;
+  const clock = !actor.isGhost
+    ? state.tick
+    : actor.strain === 'none' || actor.strain === 'mirror'
+      ? (state.ghostClocks[i] ?? state.ghostClock)
+      : actor.strainTicks;
+  const steps = hasteSteps(state, actor, clock, ACTOR_WIDTH, ACTOR_HEIGHT);
+  const speed =
+    actor.strain === 'feral'
+      ? FERAL_SPEED
+      : actor.hijack
+        ? PUPPET_SPEED
+        : MOVE_SPEED;
+  for (let k = 1; k < steps; k += 1) {
+    // Whoever it stands on has already carried it this tick.
+    actor.rideIdx = -1;
+    const hanging =
+      state.chain !== null && chainStepActor(state, actor, input, platforms);
+    if (!hanging) {
+      stepActorPhysics(
+        actor,
+        input,
+        platforms,
+        state.crates,
+        bodiesUnder(state, actor),
+        worldWidth,
+        speed,
+        mountRule,
+        swimInfo(state, actor),
+        actorDraft(state, actor)
+      );
+    }
+    if (actor.strain !== 'feral') stepBow(state, actor, input);
+  }
+};
+
 /** Corrupts a clean clone with a strain; its recording pauses (not Mirror). */
 const fractureClone = (
   state: SimulationState,
@@ -3643,23 +3693,28 @@ export const stepSimulation = (
           state.crates,
           bodiesUnder(state, ghost),
           worldWidth,
-          hastedSpeed(
-            level,
-            ghost,
-            ghost.strain === 'feral'
-              ? FERAL_SPEED
-              : ghost.hijack
-                ? PUPPET_SPEED
-                : MOVE_SPEED,
-            ACTOR_WIDTH,
-            ACTOR_HEIGHT
-          ),
+          ghost.strain === 'feral'
+            ? FERAL_SPEED
+            : ghost.hijack
+              ? PUPPET_SPEED
+              : MOVE_SPEED,
           mountRule,
           swimInfo(state, ghost),
           actorDraft(state, ghost)
         );
       }
       if (ghost.strain !== 'feral') stepBow(state, ghost, ghostInput);
+      // Stage 129: inside a haste field an echo runs on a 1.5× clock.
+      if (level.hasteFields) {
+        stepHaste(
+          state,
+          ghost,
+          ghostInput,
+          echoPlatforms,
+          worldWidth,
+          mountRule
+        );
+      }
       // A puppet's recording pauses while it is hijacked (stage 80).
       if (
         (ghost.strain === 'none' && !ghost.hijack) ||
@@ -3693,13 +3748,24 @@ export const stepSimulation = (
       state.crates,
       bodiesUnder(state, state.player),
       worldWidth,
-      hastedSpeed(level, state.player, MOVE_SPEED, ACTOR_WIDTH, ACTOR_HEIGHT),
+      MOVE_SPEED,
       mountRule,
       swimInfo(state, state.player),
       actorDraft(state, state.player)
     );
   }
   stepBow(state, state.player, playerInput);
+  // Stage 129: inside a haste field you run on a 1.5× clock.
+  if (level.hasteFields) {
+    stepHaste(
+      state,
+      state.player,
+      playerInput,
+      runnerPlatforms,
+      worldWidth,
+      mountRule
+    );
+  }
   // Stage 118: arrows a stutter looses again share a key.
   if (state.choir) choirKeyShots(state);
 

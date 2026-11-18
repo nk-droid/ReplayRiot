@@ -1,4 +1,5 @@
 import type {
+  HasteFieldDef,
   LeverDef,
   LevelDef,
   MoverDef,
@@ -20,7 +21,7 @@ import { pointAlongPath, stepSwitchMover } from './switchMovers';
  * replay on the server lands on exactly the same frames.
  */
 
-/** Anyone moving inside a haste field runs this much faster. */
+/** An actor inside a haste field runs on a clock this much faster. */
 export const HASTE_MULTIPLIER = 1.5;
 
 const TAU = 6.283185307179586;
@@ -325,24 +326,57 @@ export const riftBox = (def: RiftFieldDef, st: RiftState): Box => ({
   h: def.height,
 });
 
-/** An actor's top speed: half again inside a haste field. */
-export const hastedSpeed = (
-  level: LevelDef,
+/** Whether a haste field is running: always, or while its switch is on. */
+export const hasteFieldOn = (
+  state: SimulationState,
+  f: HasteFieldDef
+): boolean => !f.switchId || Boolean(state.activeSwitches[f.switchId]);
+
+/**
+ * The clock an actor runs on: that of the fastest running haste field its
+ * centre is inside (1.5× unless `boost`, at most 3×), else 1.
+ */
+export const hasteScale = (
+  state: SimulationState,
   actor: ActorState,
-  base: number,
   actorWidth: number,
   actorHeight: number
 ): number => {
-  const fields = level.hasteFields;
-  if (!fields || fields.length === 0) return base;
-  const body = { x: actor.x, y: actor.y, w: actorWidth, h: actorHeight };
-  let boost = 1;
+  const fields = state.level.hasteFields;
+  if (!fields || fields.length === 0 || !actor.alive) return 1;
+  const cx = actor.x + actorWidth / 2;
+  const cy = actor.y + actorHeight / 2;
+  let scale = 1;
   for (const f of fields) {
-    if (overlaps(body, { x: f.x, y: f.y, w: f.width, h: f.height })) {
-      boost = Math.max(boost, f.boost ?? HASTE_MULTIPLIER);
-    }
+    if (cx < f.x || cx >= f.x + f.width) continue;
+    if (cy < f.y || cy >= f.y + f.height) continue;
+    if (!hasteFieldOn(state, f)) continue;
+    scale = Math.max(scale, Math.min(3, f.boost ?? HASTE_MULTIPLIER));
   }
-  return base * boost;
+  return scale;
+};
+
+/**
+ * Haste fields (stage 129): how many steps an actor takes this tick on its
+ * one input. Its clock `k` is the recording index it plays (`state.tick`
+ * for you, `ghostClocks[i]` for an echo); at scale s it takes
+ * ⌊(k+1)s⌋ − ⌊ks⌋ steps, so 1.5× is an extra step every other tick. Jump
+ * arcs keep their shape (only faster), so haste never adds reach. You and
+ * the echo you become count the same clock in the same place, so a
+ * recording replays on exactly the same steps; an echo hasted where its
+ * recording wasn't runs ahead of its memory (the paradox snag still counts
+ * world ticks, so it covers half again the ground before it snags).
+ */
+export const hasteSteps = (
+  state: SimulationState,
+  actor: ActorState,
+  clock: number,
+  actorWidth: number,
+  actorHeight: number
+): number => {
+  const s = hasteScale(state, actor, actorWidth, actorHeight);
+  if (s <= 1) return 1;
+  return Math.floor((clock + 1) * s) - Math.floor(clock * s);
 };
 
 /** Each lift's deck at its current height (solid like stone). */

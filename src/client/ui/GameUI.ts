@@ -734,7 +734,7 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   },
   'haste-field': {
     title: 'Haste fields',
-    body: 'Anyone running inside one runs faster. Race a timer along it.',
+    body: 'Inside the gold shimmer you and your echoes run on a faster clock: same jumps, half again as fast. A hasted echo outruns its own snag.',
   },
   'rift-wake': {
     title: 'Rift wakes',

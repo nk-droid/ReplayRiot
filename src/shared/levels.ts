@@ -381,14 +381,27 @@ export type TargetDef = {
   facing?: 'up' | 'down' | 'left' | 'right';
 };
 
-/** A haste field: anyone moving inside it runs faster (1.5× unless `boost`). */
+/**
+ * A haste field: an actor (you or an echo) whose centre is inside runs on a
+ * faster clock, 1.5× unless `boost` (`fields.ts`): more steps a tick on the
+ * same input, so it runs, falls, reels and draws faster on the same jump
+ * arcs. Enemies, timers and arrows in flight keep the world's clock.
+ */
 export type HasteFieldDef = {
   id: string;
   x: number;
   y: number;
   width: number;
   height: number;
+  /** The clock scale, 1–3 (default 1.5). */
   boost?: number;
+  /**
+   * Running only while this switch (plate, lever, target) is on. A field
+   * that was off when an echo was recorded and is on as it replays runs
+   * that echo ahead of its memory, so it drifts (and snags in rift-touched
+   * chambers).
+   */
+  switchId?: string;
 };
 
 /**
