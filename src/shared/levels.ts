@@ -85,6 +85,11 @@ export type PlatformDef = {
    * never cracks it, only a bell's ring breaks it.
    */
   contains?: 'gold';
+  /**
+   * `false`: a glass pane that's never solid (stage 100's lantern case): no
+   * step, and arrows and chains pass it. A bell's ring still breaks it.
+   */
+  solid?: false;
 };
 
 export type SwitchDef = {
@@ -384,6 +389,18 @@ export type GoldFragmentDef = {
   insideBreakableId?: string;
   /** Hidden inside a wooden crate until crushed open by a crusher. */
   insideCrateId?: string;
+};
+
+/**
+ * Stage 100's Memory Echo: a recording the chamber locks into clone slot 1
+ * (`withLockedSlots` in `simulation.ts`). Run-length inputs, [mask, ticks].
+ */
+export type MemoryEchoDef = {
+  /** Where the recording comes from, e.g. 'preset:clocktower-tutorial'. */
+  from: string;
+  /** Its HUD and role name ('First Echo'). */
+  label: string;
+  inputs: Array<[number, number]>;
 };
 
 /** In-chamber Spirit Ink cache (25 ink by default), granted once on escape. */
@@ -805,6 +822,13 @@ export type LevelDef = {
    * solution's first clone is the bot fallback). Relay days only.
    */
   relay?: boolean;
+  /**
+   * Stage 100: clone slot 1 is locked to the Memory Echo. The simulation
+   * puts it ahead of the submitted clones, so the client, the solver and
+   * the server's `verifyRun` replay it alike; it takes one of `maxClones`
+   * and players record into the slots after it.
+   */
+  memoryEcho?: MemoryEchoDef;
   /**
    * Player chambers published before clones became solid and mortal keep
    * the original rules (intangible, unkillable clones) so their stored

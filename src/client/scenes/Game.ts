@@ -19,6 +19,7 @@ import {
   isPlatformSolid,
   LASER_SHORT_TICKS,
   laserPulseOn,
+  lockedSlotCount,
   SENTINEL_STUN_TICKS,
   stepSimulation,
   switchWeight,
@@ -1013,10 +1014,11 @@ export class Game extends Scene {
     });
 
     // 7. Create Ghost Sprites (depth 16) — clean, no floating text boxes.
-    // On the daily chamber, slot 1 is the community relay ghost (gold).
+    // On the daily chamber, slot 1 is the community relay ghost (gold);
+    // on stage 100 it's the Memory Echo, drawn the same way.
     // The relay uses the white runner art so a gold tint reads as gold (tinting
     // the cyan ghost art would turn it green).
-    const relaySlot = gameController.isRelayRun() ? 0 : -1;
+    const relaySlot = gameController.lockedSlotIndex();
     this.ghostSprites = this.sim.ghosts.map((_, idx) => {
       const sprite = this.add
         .image(0, 0, `char-${this.ghostVariant(idx, relaySlot)}-idle-0`)
@@ -1884,7 +1886,8 @@ export class Game extends Scene {
     if (gameController.isWatchingReplay) {
       // Show the clear (time, clones, stars), then loop the replay.
       const sim = this.sim;
-      const attempts = sim.ghostRuns.length + 1;
+      // (stage 100's Memory Echo is the chamber's, not an attempt)
+      const attempts = sim.ghostRuns.length + 1 - lockedSlotCount(sim.level);
       const timeMs = ticksToMs(sim.tick);
       sharedGameUiInstance?.setReplayResult({
         escaped: true,
@@ -2065,7 +2068,7 @@ export class Game extends Scene {
     if (actor.rideIdx < 0 || depth > 4) return 0;
     const mount = this.sim.ghosts[actor.rideIdx];
     if (!mount) return 0;
-    const relaySlot = gameController.isRelayRun() ? 0 : -1;
+    const relaySlot = gameController.lockedSlotIndex();
     const mountVariant: CharacterVariant =
       mount.fate === 'petrified'
         ? 'hooded-runner'
@@ -2162,7 +2165,7 @@ export class Game extends Scene {
       fx.fillCircle(mote.x, mote.y, mote.size);
     }
 
-    const relaySlot = gameController.isRelayRun() ? 0 : -1;
+    const relaySlot = gameController.lockedSlotIndex();
 
     // 3. Embedded Neon Circuit Wires Inside Stone Platforms
     for (const sw of level.switches) {
@@ -3462,7 +3465,7 @@ export class Game extends Scene {
   private celebrateEchoStep(ghostIdx: number): void {
     const ghost = this.sim.ghosts[ghostIdx];
     if (!ghost) return;
-    const relaySlot = gameController.isRelayRun() ? 0 : -1;
+    const relaySlot = gameController.lockedSlotIndex();
     const color =
       ghost.fate === 'petrified' ? 0xd9d4e8 : cloneColor(ghostIdx, relaySlot);
     const x = ghost.x + ACTOR_WIDTH / 2;
@@ -3484,7 +3487,7 @@ export class Game extends Scene {
   /** Clone deaths, short circuits, crumbling ledges and waking sentinels. */
   private showWorldEvent(ev: string): void {
     const [kind, a, b] = ev.split(':');
-    const relaySlot = gameController.isRelayRun() ? 0 : -1;
+    const relaySlot = gameController.lockedSlotIndex();
     const cloneAt = (
       idx: string | undefined
     ): { ghost: ActorState; i: number } | null => {
@@ -3869,7 +3872,7 @@ export class Game extends Scene {
   private celebrateGhostAssist(switchId: string, ghostIdx: number): void {
     const sw = this.sim.level.switches.find((s) => s.id === switchId);
     if (!sw) return;
-    const isRelay = gameController.isRelayRun() && ghostIdx === 0;
+    const isRelay = ghostIdx === gameController.lockedSlotIndex();
     const color = isRelay
       ? RELAY_TINT
       : ghostIdx % 2 === 0
@@ -3896,7 +3899,7 @@ export class Game extends Scene {
     }
 
     const label = this.add
-      .text(x, y - 44, isRelay ? 'RELAY!' : 'CLONE!', {
+      .text(x, y - 44, isRelay ? this.lockedSlotTag() : 'CLONE!', {
         fontFamily: 'Inter, system-ui, sans-serif',
         fontSize: '13px',
         fontStyle: '900',
@@ -4578,6 +4581,11 @@ export class Game extends Scene {
         gameController.commitSegment(sim);
       }
     });
+  }
+
+  /** The assist tag over the locked slot's clone. */
+  private lockedSlotTag(): string {
+    return gameController.currentLevel.memoryEcho ? 'MEMORY!' : 'RELAY!';
   }
 
   private ghostVariant(idx: number, relaySlot: number): CharacterVariant {

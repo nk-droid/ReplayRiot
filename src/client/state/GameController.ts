@@ -59,6 +59,7 @@ import {
 import {
   beaconCarriedCrates,
   carriedCratesInto,
+  lockedSlotCount,
   ticksToMs,
   type CarriedCrate,
   type SimulationState,
@@ -352,8 +353,14 @@ export class GameController {
     return Math.max(
       0,
       segmentMaxClones(this.currentLevel, this.currentSegment) -
-        (this.isRelayRun() ? 1 : 0)
+        (this.isRelayRun() ? 1 : 0) -
+        lockedSlotCount(this.currentLevel)
     );
+  }
+
+  /** The locked, gold slot (relay ghost or stage 100's Memory Echo), or -1. */
+  public lockedSlotIndex(): number {
+    return this.isRelayRun() || lockedSlotCount(this.currentLevel) > 0 ? 0 : -1;
   }
 
   // ── Multi-phase chambers (stage 150) ─────────────────────────────────────
@@ -634,7 +641,9 @@ export class GameController {
     };
     this.addRecordedGhostAndContinue(ghost);
     this.recordUndo = undo;
-    return { slot: Math.min(own + 1, Math.max(1, cap)), replaced };
+    // Stage 100: the Memory Echo is slot 1, so your clones start at slot 2.
+    const memory = lockedSlotCount(this.currentLevel);
+    return { slot: Math.min(own + 1, Math.max(1, cap)) + memory, replaced };
   }
 
   public canUndoRecord(): boolean {
@@ -698,7 +707,8 @@ export class GameController {
       this.currentLevel = this.resolveLevel(cg.levelId);
       this.ghostRuns = [cg.ghostRun];
     } else {
-      const maxClones = this.currentLevel.maxClones;
+      const maxClones =
+        this.currentLevel.maxClones - lockedSlotCount(this.currentLevel);
       if (this.ghostRuns.length >= maxClones) {
         this.ghostRuns = [
           cg.ghostRun,

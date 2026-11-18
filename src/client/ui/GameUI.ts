@@ -106,8 +106,10 @@ import {
 import { LEVELS, type LevelDef, type MechanicId } from '../../shared/levels';
 import { regionGoldCount, vaultOpenFor } from '../../shared/campaign';
 import {
+  lockedSlotCount,
   switchWeight,
   ticksToMs,
+  withLockedSlots,
   type CloneFate,
   type SimulationState,
 } from '../../shared/simulation';
@@ -1530,9 +1532,14 @@ export class GameUI {
   public refreshStaticHud(): void {
     const lvl = gameController.currentLevel;
     const mode = gameController.mode;
-    const ghosts = gameController.isWatchingReplay
-      ? gameController.replayGhostRuns
-      : gameController.ghostRuns;
+    // Stage 100: slot 1 shows the Memory Echo, as the simulation plays it.
+    const ghosts = withLockedSlots(
+      lvl,
+      gameController.isWatchingReplay
+        ? gameController.replayGhostRuns
+        : gameController.ghostRuns
+    );
+    const memorySlots = lockedSlotCount(lvl);
     const relayRun = gameController.isRelayRun();
 
     const editing = mode === 'edit';
@@ -1632,10 +1639,12 @@ export class GameUI {
     for (let i = 0; i < lvl.maxClones; i += 1) {
       const ghost = ghosts[i];
       const slot = document.createElement('div');
-      const isRelay = relayRun && i === 0;
+      const isMemory = i < memorySlots;
+      const isRelay = (relayRun && i === 0) || isMemory;
       slot.className = `rr-runner-slot ghost-${i + 1} ${ghost ? 'filled' : 'empty'}${isRelay ? ' relay' : ''}`;
-      slot.title =
-        isRelay && gameController.relayGhost
+      slot.title = isMemory
+        ? `${ghost?.roleLabel ?? 'First Echo'} (locked): your first echo, from stage 1`
+        : isRelay && gameController.relayGhost
           ? `Relay ghost by ${gameController.relayGhost.username} (${ghost?.roleLabel ?? ''})`
           : ghost
             ? ghost.roleLabel
@@ -1644,9 +1653,11 @@ export class GameUI {
       if ((this.slotAssistUntil.get(i) ?? 0) > performance.now()) {
         slot.classList.add('assist');
       }
-      slot.innerHTML = isRelay
-        ? SVG_ICONS.link
-        : ghost
+      slot.innerHTML = isMemory
+        ? SVG_ICONS.lock
+        : isRelay
+          ? SVG_ICONS.link
+          : ghost
           ? SVG_ICONS.ghost
           : SVG_ICONS.runner;
       this.clonePillsEl.appendChild(slot);

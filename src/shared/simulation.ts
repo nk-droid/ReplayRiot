@@ -899,6 +899,56 @@ const freshBow = (level: LevelDef, loadout?: Loadout): BowState | null =>
       }
     : null;
 
+/** The run id of stage 100's Memory Echo (the chamber's locked slot 1). */
+export const MEMORY_ECHO_ID = 'memory-echo';
+
+/** Clone slots the chamber fills itself (stage 100's Memory Echo). */
+export const lockedSlotCount = (level: LevelDef): number =>
+  level.memoryEcho ? 1 : 0;
+
+/** One run object per chamber, so cached echo paths keep finding it. */
+const MEMORY_RUNS = new WeakMap<LevelDef, GhostRun>();
+
+/** The chamber's Memory Echo as a replayable run, if it has one. */
+export const memoryEchoRun = (level: LevelDef): GhostRun | null => {
+  const memo = level.memoryEcho;
+  if (!memo) return null;
+  const cached = MEMORY_RUNS.get(level);
+  if (cached) return cached;
+  const inputs = memo.inputs.flatMap(([mask, ticks]) =>
+    Array.from({ length: ticks }, () => mask)
+  );
+  const run: GhostRun = {
+    id: MEMORY_ECHO_ID,
+    author: memo.label,
+    levelId: level.id,
+    attemptNumber: 0,
+    inputs,
+    keyframes: [],
+    durationTicks: inputs.length,
+    moves: 1,
+    roleLabel: memo.label,
+    skinId: 'hooded-runner',
+  };
+  MEMORY_RUNS.set(level, run);
+  return run;
+};
+
+/**
+ * The clones a run replays: the chamber's locked slot first, then the
+ * submitted clones in the slots left (extras, or a forged copy of the
+ * locked run, are dropped). Idempotent; a no-op without a Memory Echo.
+ */
+export const withLockedSlots = (
+  level: LevelDef,
+  ghostRuns: GhostRun[]
+): GhostRun[] => {
+  const memory = memoryEchoRun(level);
+  if (!memory) return ghostRuns;
+  const own = ghostRuns.filter((run) => run.id !== MEMORY_ECHO_ID);
+  return [memory, ...own.slice(0, Math.max(0, level.maxClones - 1))];
+};
+
 export type SimulationOptions = {
   /** The phase of a multi-phase chamber to play (stage 150). */
   segment?: number;
@@ -908,6 +958,8 @@ export type SimulationOptions = {
   carriedCrates?: Array<{ id: string; x: number; y: number }>;
   /** Equipped Satchel spoil and/or weekly Boss Relic for this run. */
   loadout?: Loadout;
+  /** Stage 100: play without the Memory Echo (its own recording). */
+  noMemoryEcho?: boolean;
 };
 
 export const createInitialSimulation = (
@@ -919,6 +971,8 @@ export const createInitialSimulation = (
   // Paradox snags re-record each echo in this chamber as given (`strains.ts`).
   const chamber = level;
   const segment = options.segment ?? 0;
+  // Stage 100: the chamber's Memory Echo takes clone slot 1.
+  if (!options.noMemoryEcho) ghostRuns = withLockedSlots(level, ghostRuns);
   // Stage 16: each of the Lagwarden's phases has its own floor layer.
   level = lagwardenPhaseLevel(level, segment);
   // Stage 30: so do the Rewind Wraith's (and their quivers).
@@ -1254,11 +1308,12 @@ const recordingPath = (
       options.loadout,
     ],
     () => {
+      // Stage 100: the Memory Echo was recorded alone (not behind itself).
       const sim = createInitialSimulation(
         level,
         prior,
         'hooded-runner',
-        options
+        run.id === MEMORY_ECHO_ID ? { ...options, noMemoryEcho: true } : options
       );
       const n = Math.min(run.inputs.length, MAX_RUN_TICKS);
       const out = new Float64Array(2 * (n + 1));

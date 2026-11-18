@@ -75,11 +75,15 @@ export const goldCaseClosed = (state: SimulationState): boolean =>
       state.glass[p.id]?.phase !== 'broken'
   );
 
-/** Whether a platform is there to stand on (only a broken pane isn't). */
+/**
+ * Whether a platform is there to stand on (not a broken pane, nor a pane
+ * that's never solid).
+ */
 export const glassSolid = (
   glass: Record<string, GlassState>,
   p: PlatformDef
-): boolean => !isGlass(p) || glass[p.id]?.phase !== 'broken';
+): boolean =>
+  !isGlass(p) || (p.solid !== false && glass[p.id]?.phase !== 'broken');
 
 /** A box whose bottom rests on the pane's top and that overlaps it. */
 const restsOn = (
