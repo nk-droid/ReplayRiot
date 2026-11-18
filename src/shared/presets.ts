@@ -37,6 +37,7 @@ import { twinWaitDone, type TwinWait } from './hollowTwin';
 import { thiefWaitDone, type ThiefWait } from './echoThief';
 import { abbotWaitDone, type AbbotWait } from './slowtideAbbot';
 import { collectorWaitDone, type CollectorWait } from './leadenCollector';
+import { shepherdWaitDone, type ShepherdWait } from './lanternShepherd';
 import {
   bellringerKeys,
   bellringerWaitDone,
@@ -185,6 +186,12 @@ export type WaypointAction =
    * valve-wheel ring offered, or wading again.
    */
   | ({ kind: 'waitForCollector'; maxTicks?: number } & CollectorWait)
+  /**
+   * Idle until the Lantern Shepherd is lit, Kindling, in Darkness, seeking
+   * a light or a feral, arrived beside it, Bound, or calling his herd (the
+   * telegraph) or the herd is charging.
+   */
+  | ({ kind: 'waitForShepherd'; maxTicks?: number } & ShepherdWait)
   /**
    * Idle until the Bellringer is winding up a ring (shackles offered), the
    * bell is hushed, the crack takes an arrow, he's idle, or defeated.
@@ -482,6 +489,17 @@ const executeWaypointActions = (
       const ok = idleUntil(
         sim,
         () => collectorWaitDone(sim, action),
+        action.maxTicks ?? 900,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'waitForShepherd') {
+      const ok = idleUntil(
+        sim,
+        () => shepherdWaitDone(sim, action),
         action.maxTicks ?? 900,
         stopOnEscape
       );

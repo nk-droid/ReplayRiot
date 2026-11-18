@@ -77,6 +77,7 @@ import { EchoThiefStage } from './EchoThiefStage';
 import { SlowWaterLayer, SlowtideAbbotStage } from './SlowtideAbbotStage';
 import { LeadenCollectorStage } from './LeadenCollectorStage';
 import { BellringerStage } from './BellringerStage';
+import { LanternShepherdStage } from './LanternShepherdStage';
 import { slowFieldsIn } from '../../shared/slowField';
 import { MirrorMatronStage } from './MirrorMatronStage';
 import { WorldExtras } from './WorldExtras';
@@ -379,6 +380,8 @@ export class Game extends Scene {
   private collectorStage: LeadenCollectorStage | null = null;
   /** Stage 102: the Bellringer of Reversal, his bell, rings and great weight. */
   private bellringerStage: BellringerStage | null = null;
+  /** Stage 110: the Lantern Shepherd, his beam, antler rings and herd. */
+  private shepherdStage: LanternShepherdStage | null = null;
   /** Slow water (`WaterDef.slow`) and the echoes on a half clock in it. */
   private slowWater: SlowWaterLayer | null = null;
   /** Stage 73: the Mirror Matron, her Reflections, shards, Waltz and pools. */
@@ -766,6 +769,8 @@ export class Game extends Scene {
     this.collectorStage = null;
     this.bellringerStage?.destroy();
     this.bellringerStage = null;
+    this.shepherdStage?.destroy();
+    this.shepherdStage = null;
     this.slowWater?.destroy();
     this.slowWater = null;
     this.matronStage?.destroy();
@@ -1114,6 +1119,7 @@ export class Game extends Scene {
       !level.abbot &&
       !level.collector &&
       !level.bellringer &&
+      !level.shepherd &&
       !level.matron &&
       this.textures.exists(`boss-${boss.boss.id}-f0`)
     ) {
@@ -1424,6 +1430,20 @@ export class Game extends Scene {
         !gameController.isWatchingReplay
       ) {
         this.bellringerStage.awaitEntrance();
+      }
+    }
+
+    // Stage 110: the Lantern Shepherd's beam, Darkness, Bind and herd.
+    if (level.shepherd) {
+      this.shepherdStage = new LanternShepherdStage(this, level, () =>
+        this.worldTextScale()
+      );
+      if (
+        this.bossIntroShownFor !== this.introKey() &&
+        gameController.mode === 'play' &&
+        !gameController.isWatchingReplay
+      ) {
+        this.shepherdStage.awaitEntrance();
       }
     }
     if (slowFieldsIn(level)) this.slowWater = new SlowWaterLayer(this, level);
@@ -1775,6 +1795,7 @@ export class Game extends Scene {
           this.abbotStage?.onEvent(ev, this.sim);
           this.collectorStage?.onEvent(ev, this.sim);
           this.bellringerStage?.onEvent(ev, this.sim);
+          this.shepherdStage?.onEvent(ev, this.sim);
           this.matronStage?.onEvent(ev, this.sim);
           this.worldExtras?.onEvent(ev, this.sim);
           this.chainRenderer?.onEvent(ev, this.sim);
@@ -1912,6 +1933,7 @@ export class Game extends Scene {
     this.abbotStage?.taunt();
     this.collectorStage?.taunt();
     this.bellringerStage?.taunt();
+    this.shepherdStage?.taunt();
     this.matronStage?.taunt();
     const attemptNumber = gameController.ghostRuns.length + 1;
     const recordedGhost = buildGhostRunFromState(
@@ -2747,6 +2769,7 @@ export class Game extends Scene {
     this.abbotStage?.update(this.sim, dtSec, this.viewRect);
     this.collectorStage?.update(this.sim, dtSec, this.viewRect);
     this.bellringerStage?.update(this.sim, dtSec, this.viewRect);
+    this.shepherdStage?.update(this.sim, dtSec, this.viewRect);
     this.slowWater?.update(this.sim, dtSec);
     this.matronStage?.update(
       this.sim,
@@ -4064,6 +4087,7 @@ export class Game extends Scene {
         Boolean(level.abbot) ||
         Boolean(level.collector) ||
         Boolean(level.bellringer) ||
+        Boolean(level.shepherd) ||
         Boolean(level.matron)) &&
       layout.stageWidth / frameWidth >= ARENA_MIN_CSS_PER_WORLD;
     const screenWidth =
@@ -4240,6 +4264,7 @@ export class Game extends Scene {
       this.abbotStage ||
       this.collectorStage ||
       this.bellringerStage ||
+      this.shepherdStage ||
       this.matronStage
     ) {
       return 1700;
@@ -4270,6 +4295,7 @@ export class Game extends Scene {
       this.abbotStage?.cancelEntrance();
       this.collectorStage?.cancelEntrance();
       this.bellringerStage?.cancelEntrance();
+      this.shepherdStage?.cancelEntrance();
       this.matronStage?.cancelEntrance();
       return;
     }
@@ -4475,6 +4501,20 @@ export class Game extends Scene {
       });
       return;
     }
+    const shepherd = this.sim.level.shepherd;
+    if (shepherd) {
+      // Stage 110: he rises behind his lantern; each phase has a card.
+      this.shepherdStage?.playEntrance();
+      const seg = this.sim.segment;
+      const name = this.sim.level.segments?.[seg]?.title ?? '';
+      sharedGameUiInstance?.showBossIntro(boss.boss, {
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${shepherd.length}`,
+        title: seg === 0 ? boss.boss.name : name,
+        epithet: seg === 0 ? name : boss.boss.name,
+        power: shepherd[seg]?.rule ?? boss.boss.powerText,
+      });
+      return;
+    }
     const matron = this.sim.level.matron;
     if (matron) {
       // Stage 73: she rises out of her dais inlay; each phase has a card.
@@ -4627,6 +4667,7 @@ export class Game extends Scene {
     this.abbotStage?.phaseBroken();
     this.collectorStage?.phaseBroken();
     this.bellringerStage?.phaseBroken();
+    this.shepherdStage?.phaseBroken();
     this.matronStage?.phaseBroken();
     this.floatWorldLabel(
       sim.level.lastEcho ||
@@ -4644,6 +4685,7 @@ export class Game extends Scene {
         sim.level.abbot ||
         sim.level.collector ||
         sim.level.bellringer ||
+        sim.level.shepherd ||
         sim.level.matron
         ? 'Phase broken'
         : 'Beacon lit',

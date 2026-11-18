@@ -36,7 +36,59 @@ export type BossPower =
   /** Stage 95: the Leaden Collector (`leadenCollector.ts`). */
   | CollectorPower
   /** Stage 102: the Bellringer of Reversal (`bellringer.ts`). */
-  | ReversalPower;
+  | ReversalPower
+  /** Stage 110: the Lantern Shepherd (`lanternShepherd.ts`). */
+  | FeralBeamPower;
+
+/**
+ * Stage 110: an antlered, skull-faced shepherd whose eye-lantern turns
+ * echoes Feral (the Feral Beam). Put the lantern out and he walks blind to
+ * a lit crystal or to his feral flock, where his antlers can be tied
+ * (`lanternShepherd.ts`). Offsets are from his feet, `ahead` along his
+ * facing.
+ */
+export type FeralBeamPower = {
+  kind: 'feral-beam';
+  /** His figure (feet-anchored); arrows pass through his robe. */
+  body: { w: number; h: number };
+  /** The band: from the lantern along the floor; exposure ticks to Feral. */
+  beam: {
+    length: number;
+    height: number;
+    exposureTicks: number;
+    swingTicks: number;
+    lanternAhead: number;
+  };
+  /** The eye-lantern held low, and raised (exposed) while he Kindles. */
+  lantern: {
+    held: { ahead: number; up: number };
+    raised: { ahead: number; up: number };
+    radius: number;
+  };
+  kindleTicks: number;
+  darknessTicks: number;
+  relightTicks: number;
+  /** Search speed (px per tick); a feral is approached to this distance. */
+  search: { speed: number; feralStop: number };
+  /** Brass rings on the antler tips (shackle points while searching). */
+  antlers: {
+    front: { ahead: number; up: number };
+    rear: { ahead: number; up: number };
+  };
+  /** P1's Bound target and P3's dark lantern (from in front of him). */
+  skull: { ahead: number; up: number; radius: number };
+  darkLantern: { ahead: number; up: number; radius: number };
+  /** Bound (Tempered Links: doubled). */
+  tetherTicks: number;
+  /** A knot nobody keeps (24 px) longer than this is wrenched off. */
+  guard: { graceTicks: number };
+  /** Herd Call: the red-line telegraph and the longest charge. */
+  herd: { telegraph: number; chargeTicks: number };
+  /** P2: the tip crystal's flare reaches his head within this. */
+  flareRange: number;
+  /** In his Darkness a feral senses bodies only this near (or in a light). */
+  sense: number;
+};
 
 /**
  * Stage 102: a hunched bell-forger who rings the cracked bell on his back on
@@ -1098,6 +1150,58 @@ export const BELLRINGER_OF_REVERSAL: BossDef & { power: ReversalPower } = {
     weightFall: { accel: 1.42, maxSpeed: 24 },
   },
   sheetUrl: 'assets/bosses/bellringer-of-reversal-clean.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
+};
+
+/**
+ * The Lantern Shepherd (stage 110): antlered, skull-faced, in a tattered
+ * violet robe, with a black crook and an iron lantern caging a magenta eye.
+ * Standard 16-frame sheet facing right (`lantern-shepherd-clean.jpg`: grid
+ * lines and cell 15's watermark painted out, cell 4's black field keyed to
+ * green around the lantern). Its 512 px cells hold a ≈ 474 px figure
+ * (antlers included), so 210 world px is ≈ 0.44×. The supplementary sheet
+ * in art-source is another character (a pixel-art hooded lamplighter) and
+ * isn't used: antler rings, the beam, the herd line and the Bound strain
+ * are code-drawn.
+ */
+export const LANTERN_SHEPHERD: BossDef & { power: FeralBeamPower } = {
+  id: 'lantern-shepherd',
+  name: 'The Lantern Shepherd',
+  epithet: 'Who Keeps the Lost Flock',
+  powerText:
+    'His eye-lantern turns anything that stands in its light Feral. Put it out and he walks blind to the nearest light, or to his flock: tie his antlers there.',
+  power: {
+    kind: 'feral-beam',
+    body: { w: 110, h: 210 },
+    beam: {
+      length: 480,
+      height: 80,
+      exposureTicks: 45,
+      swingTicks: 20,
+      lanternAhead: 30,
+    },
+    lantern: {
+      held: { ahead: 22, up: 75 },
+      raised: { ahead: 30, up: 200 },
+      radius: 22,
+    },
+    kindleTicks: 60,
+    darknessTicks: 360,
+    relightTicks: 40,
+    search: { speed: 1.5, feralStop: 40 },
+    antlers: {
+      front: { ahead: 40, up: 140 },
+      rear: { ahead: -10, up: 150 },
+    },
+    skull: { ahead: 20, up: 180, radius: 22 },
+    darkLantern: { ahead: 30, up: 90, radius: 22 },
+    tetherTicks: 240,
+    guard: { graceTicks: 4 },
+    herd: { telegraph: 45, chargeTicks: 120 },
+    flareRange: 200,
+    sense: 80,
+  },
+  sheetUrl: 'assets/bosses/lantern-shepherd-clean.jpg',
   sheetGrid: { cols: 4, rows: 4 },
 };
 

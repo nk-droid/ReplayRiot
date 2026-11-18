@@ -151,6 +151,14 @@ import {
   type BellringerState,
 } from './bellringer';
 import {
+  createShepherdState,
+  shepherdExitOpen,
+  shepherdPhaseLevel,
+  shepherdShotHit,
+  stepShepherd,
+  type ShepherdState,
+} from './lanternShepherd';
+import {
   createSlowFieldState,
   slowFieldRests,
   slowFieldSettle,
@@ -384,7 +392,7 @@ import {
   type SnagState,
 } from './strains';
 import { moteShotHit, stepMotes } from './motes';
-import { feralHuntInput, feralTearing } from './feral';
+import { feralHuntInput, feralTarget, feralTearing } from './feral';
 import { feralRestrained } from './feralTether';
 import {
   crateRope,
@@ -517,7 +525,8 @@ export type FailCause =
   | 'bell'
   | 'collector'
   | 'bellringer'
-  | 'rook';
+  | 'rook'
+  | 'shepherd';
 
 /**
  * Corruption (`plans/mechanics/corrupted_clones.md`). Stall freezes a clone
@@ -791,6 +800,8 @@ export type SimulationState = {
   collector?: CollectorState | null;
   /** Stage 102: the Bellringer of Reversal, his rings and reversals (`bellringer.ts`). */
   bellringer?: BellringerState | null;
+  /** Stage 110: the Lantern Shepherd, his beam, Darkness and Bind (`lanternShepherd.ts`). */
+  shepherd?: ShepherdState | null;
   /** Boss shackle points the chain can hook this tick (`chain.ts`). */
   shackles?: ShacklePoint[];
   /** Anchor Arrows' live rings (`anchorArrow.ts`); unset until one bites. */
@@ -1052,6 +1063,8 @@ export const createInitialSimulation = (
   level = collectorPhaseLevel(level, segment);
   // Stage 102: and the Bellringer of Reversal's.
   level = bellringerPhaseLevel(level, segment);
+  // Stage 110: and the Lantern Shepherd's.
+  level = shepherdPhaseLevel(level, segment);
   const spawn = segmentSpawn(level, segment);
   const player = makeActor(
     {
@@ -1282,6 +1295,7 @@ export const createInitialSimulation = (
     abbot: createAbbotState(level, segment),
     collector: createCollectorState(level, segment),
     bellringer: createBellringerState(level, segment),
+    shepherd: createShepherdState(level, segment),
     rifts: createRiftStates(level),
     corruption: createCorruptionState(level, ghostRuns.length),
     snag: createSnagState(level, ghostRuns, (prior, run) =>
@@ -2441,6 +2455,11 @@ const stepShots = (
       }
       // Stage 102: the hemp lashing, the Bellringer's crack, his bronze.
       if (state.bellringer && bellringerShotHit(state, shot, x, y)) {
+        done = true;
+        break;
+      }
+      // Stage 110: the Shepherd's raised lantern, bound skull, dark lantern.
+      if (state.shepherd && shepherdShotHit(state, shot, x, y)) {
         done = true;
         break;
       }
@@ -4372,6 +4391,23 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 110: the Lantern Shepherd's beam, Kindle, Darkness and Bind.
+  if (state.shepherd) {
+    stepShepherd(state, {
+      failRun: (cause, reason) => failRun(state, cause, reason),
+      fracture: (idx, strain) => fractureClone(state, idx, strain),
+      purify: (idx) => purifyClone(state, idx),
+      feralTarget: (feral) => feralTarget(state, feral),
+      solidPlatforms,
+    });
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // A cut key or gold fragment drops to the floor (`vault.ts`).
   if (state.keyFall) stepKeyFall(state, solidPlatforms, levelHeight(level));
   if (state.goldFragmentFall) {
@@ -4512,6 +4548,7 @@ export const stepSimulation = (
     (!state.abbot || abbotExitOpen(state.abbot)) &&
     (!state.collector || collectorExitOpen(state.collector)) &&
     (!state.bellringer || bellringerExitOpen(state.bellringer)) &&
+    (!state.shepherd || shepherdExitOpen(state.shepherd)) &&
     exitLive(state);
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');

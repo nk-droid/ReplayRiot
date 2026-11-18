@@ -104,6 +104,11 @@ import {
   bellringerSealsIntact,
 } from '../../shared/bellringer';
 import {
+  shepherdBar,
+  shepherdSealCount,
+  shepherdSealsIntact,
+} from '../../shared/lanternShepherd';
+import {
   matronBar,
   matronSealCount,
   matronSealsIntact,
@@ -1021,6 +1026,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Item theft',
     body: 'In his water the Leaden Collector takes anything loose within his reach: an arrow flying in, an arrow lying there, the key from whoever carries it, a chain you hold untied. Stand in his reach and he picks your quiver. Tied chains are safe. Stagger him and his ledger spills it all back.',
   },
+  'feral-beam': {
+    title: 'Feral Beam',
+    body: 'The Shepherd’s eye-lantern lights a band along the floor. Stand in it for ¾ s and you’re taken: an echo turns Feral and hunts, and you lose the attempt (that echo turns there). A ring fills while you’re in it. Leave it, get 80 px up (a perch, a jump) or behind stone and it empties. Put the lantern out and the beam goes dark.',
+  },
   'slow-field': {
     title: 'Slow pools',
     body: 'Violet water runs echoes on a half clock: one step every second tick. A wading echo falls behind its own memory; its drift ghost shows, and a second later it stalls where it is. You are the present: you wade at full speed. Keep echoes on the banks, over beams or in drained basins.',
@@ -1669,8 +1678,8 @@ export class GameUI {
                             matronSealCount(lvl)
                           : lvl.abbot || lvl.bellringer
                             ? abbotSealCount(lvl) + bellringerSealCount(lvl)
-                            : lvl.collector
-                              ? collectorSealCount(lvl)
+                            : lvl.collector || lvl.shepherd
+                              ? collectorSealCount(lvl) + shepherdSealCount(lvl)
                               : lvl.exit.requiredSwitchIds.length +
                                 (lvl.exit.requiresKey ? 1 : 0);
       const portrait = bossPreviewDataUrls[boss.id];
@@ -1834,6 +1843,10 @@ export class GameUI {
       this.updateCollectorBar(sim);
       return;
     }
+    if (sim.shepherd) {
+      this.updateShepherdBar(sim);
+      return;
+    }
     if (sim.matron) {
       this.updateMatronBar(sim);
       return;
@@ -1956,6 +1969,21 @@ export class GameUI {
   private updateCollectorBar(sim: SimulationState): void {
     const bar = collectorBar(sim);
     const intact = collectorSealsIntact(sim);
+    const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
+    if (key === this.bossBarState) return;
+    this.bossBarState = key;
+    this.bossBarEl.className = `rr-boss-bar state-${bar.state}`;
+    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
+    if (statusEl) statusEl.textContent = bar.status;
+    this.bossBarEl
+      .querySelectorAll('.rr-boss-bar-seals i')
+      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
+  }
+
+  /** Stage 110: 9 seals over three phases, and what the Shepherd is doing. */
+  private updateShepherdBar(sim: SimulationState): void {
+    const bar = shepherdBar(sim);
+    const intact = shepherdSealsIntact(sim);
     const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
     if (key === this.bossBarState) return;
     this.bossBarState = key;

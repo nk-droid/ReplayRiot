@@ -14,6 +14,7 @@ import type { ThiefPhaseDef } from './echoThief';
 import type { AbbotPhaseDef } from './slowtideAbbot';
 import type { CollectorPhaseDef } from './leadenCollector';
 import type { BellringerPhaseDef } from './bellringer';
+import type { ShepherdPhaseDef } from './lanternShepherd';
 import type { GroundRodDef } from './magnetism';
 import type { MagnetPhaseDef } from './magnetPrior';
 import type { ConveyorDef, CrusherDef } from './machines';
@@ -816,6 +817,8 @@ export type LevelDef = {
   collector?: CollectorPhaseDef[];
   /** Stage 102: the Bellringer of Reversal's phases, one per segment (`bellringer.ts`). */
   bellringer?: BellringerPhaseDef[];
+  /** Stage 110: the Lantern Shepherd's phases, one per segment (`lanternShepherd.ts`). */
+  shepherd?: ShepherdPhaseDef[];
   /** Stage 51: the Magnet Prior's phases, one per segment (`magnetPrior.ts`). */
   magnetPrior?: MagnetPhaseDef[];
   /** Copper grounding rods (`magnetism.ts`). */
@@ -977,6 +980,7 @@ export type MechanicId =
   | 'anchor-arrow'
   | 'sweeping-lamp'
   | 'item-theft'
+  | 'feral-beam'
   | 'reversal'
   | 'bell'
   | 'iron-rook'

@@ -6,6 +6,7 @@ import {
   type InputBitmask,
 } from './api';
 import type { PlatformDef, Point } from './levels';
+import { shepherdFeralSenses, shepherdHerdInput } from './lanternShepherd';
 import { PORTAL_RADIUS } from './portals';
 import type { ActorState, SimulationState } from './simulation';
 import { swimInfo, waterBedY, waterSurfaceY, waterSwims } from './water';
@@ -73,6 +74,8 @@ export const feralTarget = (
   ];
   for (const c of candidates) {
     if (!c.alive || c === feral) continue;
+    // Stage 110: in the Shepherd's Darkness it senses only what's near or lit.
+    if (!shepherdFeralSenses(state, feral, c)) continue;
     const dx = c.x + ACTOR_W / 2 - cx;
     const dy = c.y + ACTOR_H / 2 - cy;
     const d = dx * dx + dy * dy;
@@ -153,6 +156,9 @@ export const feralHuntInput = (
   platforms: readonly PlatformDef[]
 ): InputBitmask => {
   if (feralTearing(feral)) return INPUT_NONE;
+  // Stage 110: answering the Shepherd's Herd Call, it charges its spot.
+  const herd = shepherdHerdInput(state, feral);
+  if (herd !== null) return herd;
   const target = feralTarget(state, feral);
   if (!target) return INPUT_NONE;
   // Stage 90: swimming, it heads for its target and strokes only to get out.
