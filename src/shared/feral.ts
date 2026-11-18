@@ -5,6 +5,7 @@ import {
   INPUT_RIGHT,
   type InputBitmask,
 } from './api';
+import { actorOnIce } from './ice';
 import type { PlatformDef, Point } from './levels';
 import { shepherdFeralSenses, shepherdHerdInput } from './lanternShepherd';
 import { PORTAL_RADIUS } from './portals';
@@ -33,6 +34,9 @@ import { swimInfo, waterBedY, waterSurfaceY, waterSwims } from './water';
  *   117 px/s, pushed by currents): it walks off a bank into water wider
  *   than its gap, and strokes only to climb out where you could or up to
  *   a target right above it (`feralSwimInput`).
+ * - On ice (stage 115) it moves at ice speed like every actor (`ice.ts`,
+ *   `ICE_ACCEL`) and can't brake: at a gap it decides at the lip, hopping
+ *   one ≤ 120 px and sliding into anything wider (`feralIceBrink`).
  *
  * Every rule reads positions only, so the server replays it exactly.
  */
@@ -210,6 +214,9 @@ const stride = (
     // Stage 90: water below. It walks in, unless the far bank is a jump.
     const wade = feralWadesIn(state, feral, dir, platforms);
     if (wade !== null) return wade ? run : run | INPUT_JUMP;
+    // Stage 115: on ice it can't brake. It hops at the lip or slides in.
+    const ice = feralIceBrink(feral, dir, platforms);
+    if (ice !== null) return ice;
     return brinkCrossable(state, feral, dir, platforms)
       ? run | INPUT_JUMP
       : INPUT_NONE;
@@ -366,4 +373,43 @@ const feralSwimInput = (
   if (!above && !exit) return run;
   // A fresh press: Jump is let go for a tick after each stroke.
   return feral.prevJumpPressed ? run : run | INPUT_JUMP;
+};
+
+/** On ice a feral decides at the lip: its centre within this of it. */
+export const FERAL_ICE_EDGE = 4;
+
+/**
+ * At a brink on ice (stage 115, `stage_115.md` AI rule); null off ice.
+ * Ice sets its speed there (`ice.ts`: 5 px/s a tick toward 180, as for
+ * every actor), and it doesn't brake: it runs on until its centre is over
+ * the lip and decides there, by the gap's width alone. A far rim (a top
+ * within its 106 px leap of its feet, up or down) ≤ 120 px past the lip:
+ * it hops. Anything wider, a bottomless pit or a pen deeper than its leap,
+ * it runs off the edge and falls in.
+ */
+const feralIceBrink = (
+  feral: ActorState,
+  dir: -1 | 1,
+  platforms: readonly PlatformDef[]
+): InputBitmask | null => {
+  if (!actorOnIce(feral)) return null;
+  const run = dir > 0 ? INPUT_RIGHT : INPUT_LEFT;
+  const cx = feral.x + ACTOR_W / 2;
+  const feet = feral.y + ACTOR_H;
+  const floorAt = (x: number): boolean =>
+    surfaceIn(platforms, x, feet - 2, feet + 40);
+  if (floorAt(cx + dir * FERAL_ICE_EDGE)) return run;
+  // The lip: just past the last column under its body that has floor.
+  let last = -ACTOR_W / 2;
+  for (let d = -ACTOR_W / 2; d <= FERAL_ICE_EDGE; d += 1) {
+    if (floorAt(cx + dir * d)) last = d;
+  }
+  const lip = cx + dir * (last + 1);
+  for (let g = 2; g <= FERAL_GAP; g += 2) {
+    const x = lip + dir * g;
+    if (surfaceIn(platforms, x, feet - FERAL_CLIMB, feet + FERAL_CLIMB)) {
+      return run | INPUT_JUMP;
+    }
+  }
+  return run;
 };

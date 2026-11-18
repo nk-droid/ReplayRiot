@@ -2513,6 +2513,11 @@ export class Game extends Scene {
             : 0xffbe0b;
       fx.fillStyle(swGlowCol, isPressed ? 0.26 : 0.1);
       fx.fillEllipse(sw.x + sw.width / 2, sw.y - 4, sw.width + 12, 16);
+      // A feral plate (stage 115's pen) wears a crimson rim.
+      if (sw.feralOnly) {
+        fx.lineStyle(2, 0xe0303a, 0.9);
+        fx.strokeEllipse(sw.x + sw.width / 2, sw.y - 4, sw.width + 12, 16);
+      }
 
       // Heavy plates: one pip per body they need, lit as bodies arrive.
       const weight = switchWeight(sw);

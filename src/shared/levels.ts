@@ -154,6 +154,12 @@ export type SwitchDef = {
    * enemies roam.
    */
   blocksOnly?: boolean | 'bound';
+  /**
+   * A feral plate (stage 115's pen): you and clean echoes don't weigh it;
+   * only feral echoes do (crates as usual). Pair it with
+   * `enemyWeight: 'none'` where enemies roam.
+   */
+  feralOnly?: boolean;
 };
 
 export type LaserDef = {
