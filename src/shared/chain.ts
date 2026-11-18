@@ -1685,6 +1685,8 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
     // A boss's shackle points: its body (`catchBox`) bites the hook onto
     // the ring while exposed, and clanks it off while not.
     for (const s of state.shackles ?? []) {
+      // Stage 126: a layered point is passed through by the other layer.
+      if (s.layer && s.layer !== (c.owner < 0 ? 'now' : 'echo')) continue;
       const target: ChainTarget = { kind: 'shackle', id: s.id, ox: 0, oy: 0 };
       if (!s.catchBox) {
         if (s.hookable) point('shackle', s.id, s);
@@ -2908,6 +2910,11 @@ export type ShacklePoint = {
   y: number;
   hookable: boolean;
   catchBox?: Box;
+  /**
+   * Stage 126 (`phaseDuchess.ts`): only hooks of this layer see it (yours
+   * are 'now', an echo's 'echo'); the other layer's fly through.
+   */
+  layer?: 'now' | 'echo';
 };
 
 /** Chains hooked (attached) or tied to a shackle point, oldest first. */

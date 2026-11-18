@@ -42,6 +42,7 @@ import { abbotWaitDone, type AbbotWait } from './slowtideAbbot';
 import { collectorWaitDone, type CollectorWait } from './leadenCollector';
 import { shepherdWaitDone, type ShepherdWait } from './lanternShepherd';
 import { jestersWaitDone, type JestersWait } from './jesters';
+import { duchessWaitDone, type DuchessWait } from './phaseDuchess';
 import {
   bellringerKeys,
   bellringerWaitDone,
@@ -207,6 +208,12 @@ export type WaypointAction =
    * they just swapped, or the chandelier is down.
    */
   | ({ kind: 'waitForJesters'; maxTicks?: number } & JestersWait)
+  /**
+   * Idle until the Phase Duchess is in a layer, a pin is open to a layer,
+   * her train ring is offered to a layer, she is torn or rung out, she
+   * waltzes, or she has taken a partner.
+   */
+  | ({ kind: 'waitForDuchess'; maxTicks?: number } & DuchessWait)
   /**
    * Idle until the Bellringer is winding up a ring (shackles offered), the
    * bell is hushed, the crack takes an arrow, he's idle, or defeated.
@@ -567,6 +574,17 @@ const executeWaypointActions = (
       const ok = idleUntil(
         sim,
         () => jestersWaitDone(sim, action),
+        action.maxTicks ?? 900,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'waitForDuchess') {
+      const ok = idleUntil(
+        sim,
+        () => duchessWaitDone(sim, action),
         action.maxTicks ?? 900,
         stopOnEscape
       );

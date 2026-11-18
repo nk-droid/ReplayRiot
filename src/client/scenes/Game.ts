@@ -80,6 +80,7 @@ import { BellringerStage } from './BellringerStage';
 import { LanternShepherdStage } from './LanternShepherdStage';
 import { JestersStage } from './JestersStage';
 import { StutterChoirStage } from './StutterChoirStage';
+import { PhaseDuchessStage } from './PhaseDuchessStage';
 import { slowFieldsIn } from '../../shared/slowField';
 import { MirrorMatronStage } from './MirrorMatronStage';
 import { WorldExtras } from './WorldExtras';
@@ -393,6 +394,8 @@ export class Game extends Scene {
   private jestersStage: JestersStage | null = null;
   /** Stage 118: the Stutter Choir, its masks, visors, shards and skips. */
   private choirStage: StutterChoirStage | null = null;
+  /** Stage 126: the Phase Duchess, her layers, orbs, wail and dance. */
+  private duchessStage: PhaseDuchessStage | null = null;
   /** Slow water (`WaterDef.slow`) and the echoes on a half clock in it. */
   private slowWater: SlowWaterLayer | null = null;
   /** Stage 73: the Mirror Matron, her Reflections, shards, Waltz and pools. */
@@ -794,6 +797,8 @@ export class Game extends Scene {
     this.jestersStage = null;
     this.choirStage?.destroy();
     this.choirStage = null;
+    this.duchessStage?.destroy();
+    this.duchessStage = null;
     this.slowWater?.destroy();
     this.slowWater = null;
     this.matronStage?.destroy();
@@ -1155,6 +1160,7 @@ export class Game extends Scene {
       !level.shepherd &&
       !level.jesters &&
       !level.choir &&
+      !level.duchess &&
       !level.matron &&
       this.textures.exists(`boss-${boss.boss.id}-f0`)
     ) {
@@ -1531,6 +1537,20 @@ export class Game extends Scene {
         this.choirStage.awaitEntrance();
       }
     }
+
+    // Stage 126: the Phase Duchess, her layers, orbs, wail and Last Dance.
+    if (level.duchess) {
+      this.duchessStage = new PhaseDuchessStage(this, level, () =>
+        this.worldTextScale()
+      );
+      if (
+        this.bossIntroShownFor !== this.introKey() &&
+        gameController.mode === 'play' &&
+        !gameController.isWatchingReplay
+      ) {
+        this.duchessStage.awaitEntrance();
+      }
+    }
     if (slowFieldsIn(level)) this.slowWater = new SlowWaterLayer(this, level);
 
     // Stage 73: the Mirror Matron watches, hexes, waltzes and guards her pools.
@@ -1883,6 +1903,7 @@ export class Game extends Scene {
           this.shepherdStage?.onEvent(ev, this.sim);
           this.jestersStage?.onEvent(ev, this.sim);
           this.choirStage?.onEvent(ev, this.sim);
+          this.duchessStage?.onEvent(ev, this.sim);
           this.matronStage?.onEvent(ev, this.sim);
           this.worldExtras?.onEvent(ev, this.sim);
           this.chainRenderer?.onEvent(ev, this.sim);
@@ -2026,6 +2047,7 @@ export class Game extends Scene {
     this.shepherdStage?.taunt();
     this.jestersStage?.taunt();
     this.choirStage?.taunt();
+    this.duchessStage?.taunt();
     this.matronStage?.taunt();
     const attemptNumber = gameController.ghostRuns.length + 1;
     const recordedGhost = buildGhostRunFromState(
@@ -2873,6 +2895,7 @@ export class Game extends Scene {
     this.shepherdStage?.update(this.sim, dtSec, this.viewRect);
     this.jestersStage?.update(this.sim, dtSec, this.viewRect);
     this.choirStage?.update(this.sim, dtSec, this.viewRect);
+    this.duchessStage?.update(this.sim, dtSec, this.viewRect);
     this.slowWater?.update(this.sim, dtSec);
     this.matronStage?.update(
       this.sim,
@@ -4193,6 +4216,7 @@ export class Game extends Scene {
         Boolean(level.shepherd) ||
         Boolean(level.jesters) ||
         Boolean(level.choir) ||
+        Boolean(level.duchess) ||
         Boolean(level.matron)) &&
       layout.stageWidth / frameWidth >= ARENA_MIN_CSS_PER_WORLD;
     const screenWidth =
@@ -4372,6 +4396,7 @@ export class Game extends Scene {
       this.shepherdStage ||
       this.jestersStage ||
       this.choirStage ||
+      this.duchessStage ||
       this.matronStage
     ) {
       return 1700;
@@ -4405,6 +4430,7 @@ export class Game extends Scene {
       this.shepherdStage?.cancelEntrance();
       this.jestersStage?.cancelEntrance();
       this.choirStage?.cancelEntrance();
+      this.duchessStage?.cancelEntrance();
       this.matronStage?.cancelEntrance();
       return;
     }
@@ -4652,6 +4678,20 @@ export class Game extends Scene {
       });
       return;
     }
+    const duchess = this.sim.level.duchess;
+    if (duchess) {
+      // Stage 126: she glides in, cyan then solid; each phase has a card.
+      this.duchessStage?.playEntrance();
+      const seg = this.sim.segment;
+      const name = this.sim.level.segments?.[seg]?.title ?? '';
+      sharedGameUiInstance?.showBossIntro(boss.boss, {
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${duchess.length}`,
+        title: seg === 0 ? boss.boss.name : name,
+        epithet: seg === 0 ? name : boss.boss.name,
+        power: duchess[seg]?.rule ?? boss.boss.powerText,
+      });
+      return;
+    }
     const matron = this.sim.level.matron;
     if (matron) {
       // Stage 73: she rises out of her dais inlay; each phase has a card.
@@ -4807,6 +4847,7 @@ export class Game extends Scene {
     this.shepherdStage?.phaseBroken();
     this.jestersStage?.phaseBroken();
     this.choirStage?.phaseBroken();
+    this.duchessStage?.phaseBroken();
     this.matronStage?.phaseBroken();
     this.floatWorldLabel(
       sim.level.lastEcho ||
@@ -4827,6 +4868,7 @@ export class Game extends Scene {
         sim.level.shepherd ||
         sim.level.jesters ||
         sim.level.choir ||
+        sim.level.duchess ||
         sim.level.matron
         ? 'Phase broken'
         : 'Beacon lit',

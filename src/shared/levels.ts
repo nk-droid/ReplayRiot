@@ -17,6 +17,7 @@ import type { BellringerPhaseDef } from './bellringer';
 import type { ShepherdPhaseDef } from './lanternShepherd';
 import type { JestersPhaseDef } from './jesters';
 import type { ChoirPhaseDef } from './stutterChoir';
+import type { DuchessPhaseDef } from './phaseDuchess';
 import type { GroundRodDef } from './magnetism';
 import type { MagnetPhaseDef } from './magnetPrior';
 import type { ConveyorDef, CrusherDef } from './machines';
@@ -874,6 +875,8 @@ export type LevelDef = {
   jesters?: JestersPhaseDef[];
   /** Stage 118: the Stutter Choir's verses, one per segment (`stutterChoir.ts`). */
   choir?: ChoirPhaseDef[];
+  /** Stage 126: the Phase Duchess's phases, one per segment (`phaseDuchess.ts`). */
+  duchess?: DuchessPhaseDef[];
   /** Stage 51: the Magnet Prior's phases, one per segment (`magnetPrior.ts`). */
   magnetPrior?: MagnetPhaseDef[];
   /** Copper grounding rods (`magnetism.ts`). */
@@ -1057,7 +1060,11 @@ export type MechanicId =
   | 'curling'
   | 'heavy-arrow'
   | 'chain-bind'
-  | 'quick-release';
+  | 'quick-release'
+  | 'phase-layers'
+  | 'layer-matched-hits'
+  | 'torn-state'
+  | 'bell-ring-out';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;

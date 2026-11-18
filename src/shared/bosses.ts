@@ -42,7 +42,52 @@ export type BossPower =
   /** Stage 114: the Twinswap Jesters (`jesters.ts`). */
   | TwinSwapPower
   /** Stage 118: the Stutter Choir (`stutterChoir.ts`). */
-  | StutterPower;
+  | StutterPower
+  /** Stage 126: the Phase Duchess (`phaseDuchess.ts`). */
+  | PhaseLayersPower;
+
+/**
+ * Stage 126: a bride split between the now-layer (only you touch her) and
+ * the echo-layer (only your echoes do). World-owned chains and the bell
+ * reach both (`phaseDuchess.ts`). Points are from her feet (hem).
+ */
+export type PhaseLayersPower = {
+  kind: 'phase-layers';
+  openingTicks: number;
+  /** Her figure (matching arrows snap on it; bodies pass through). */
+  body: { w: number; h: number };
+  /** The veil-pin (weak point) above her feet. */
+  pin: { up: number; radius: number };
+  /** The brass train ring (shackle point): behind her, above the floor. */
+  ring: { behind: number; up: number };
+  /** Torn: her echo-self stands this far ahead of her solid self. */
+  ghostOffset: number;
+  /** A tether's hold once she's torn (Tempered Links double it). */
+  tetherTicks: number;
+  /** An untied hook on her train is shaken off after this. */
+  shakeTicks: number;
+  /** A layer's pin is armoured this long after a stagger. */
+  armourTicks: number;
+  reelTicks: number;
+  /** Both halves of a paired strike must land within this. */
+  strikeWindow: number;
+  /** Bell ring-out: reach from the bell to her body's centre, and hold. */
+  ringOut: { radius: number; ticks: number };
+  /** Veil orb (now-layer): wind-up, px per tick, radius, range. */
+  orb: { windup: number; speed: number; radius: number; range: number };
+  /** Wail (echo-layer): telegraph, cone range and half-angle (deg). */
+  wail: { telegraph: number; range: number; halfAngle: number };
+  /** Last Dance (echo-layer): telegraph, waltz, orbit radius and turn. */
+  dance: {
+    telegraph: number;
+    waltzTicks: number;
+    pxPerTick: number;
+    orbitR: number;
+    orbitTicks: number;
+  };
+  /** Both brides tied (phase 3): torn for this long. */
+  tornTicks: number;
+};
 
 /**
  * Stage 118: three stitched porcelain masks on an organ. Every note they
@@ -1320,6 +1365,47 @@ export const STUTTER_CHOIR: BossDef & { power: StutterPower } = {
     amen: { ticks: 120, every: 30, telegraph: 60, stitches: 4 },
   },
   sheetUrl: 'assets/bosses/stutter-choir-clean.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
+};
+
+/**
+ * The Phase Duchess (stage 126): a ghost bride in a ball gown who flickers
+ * between the now-layer (solid violet) and the echo-layer (translucent
+ * cyan); `PhaseDuchessStage` draws the echo-layer look over the same cells.
+ */
+export const PHASE_DUCHESS: BossDef & { power: PhaseLayersPower } = {
+  id: 'phase-duchess',
+  name: 'The Phase Duchess',
+  epithet: 'The Bride Between Moments',
+  powerText:
+    'In the now-layer only you can touch her. In the echo-layer only your echoes can.',
+  power: {
+    kind: 'phase-layers',
+    openingTicks: 90,
+    body: { w: 100, h: 170 },
+    pin: { up: 160, radius: 16 },
+    ring: { behind: 64, up: 15 },
+    ghostOffset: 24,
+    tetherTicks: 90,
+    shakeTicks: 20,
+    armourTicks: 240,
+    reelTicks: 30,
+    strikeWindow: 30,
+    ringOut: { radius: 160, ticks: 120 },
+    orb: { windup: 36, speed: 6, radius: 16, range: 720 },
+    wail: { telegraph: 45, range: 360, halfAngle: 20 },
+    dance: {
+      telegraph: 45,
+      waltzTicks: 100,
+      pxPerTick: 6,
+      orbitR: 70,
+      orbitTicks: 50,
+    },
+    tornTicks: 180,
+  },
+  // The 2k sheet with its grid lines and sparkle watermark painted out:
+  // ≈ 470 px figures drawn 180 px tall (≈ 0.38×).
+  sheetUrl: 'assets/bosses/phase-duchess-clean.jpg',
   sheetGrid: { cols: 4, rows: 4 },
 };
 

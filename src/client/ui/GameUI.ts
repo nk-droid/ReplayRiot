@@ -121,6 +121,12 @@ import {
   choirStaff,
 } from '../../shared/stutterChoir';
 import {
+  duchessBar,
+  duchessChip,
+  duchessSealCount,
+  duchessSealsIntact,
+} from '../../shared/phaseDuchess';
+import {
   matronBar,
   matronSealCount,
   matronSealsIntact,
@@ -1206,6 +1212,22 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Quick-Release',
     body: 'Hold CHAIN for half a second with nothing in hand and your tied or bound chain lets go wherever it is and zips home. A tap still unties a knot beside you.',
   },
+  'phase-layers': {
+    title: 'Phase layers',
+    body: 'She lives in two layers. NOW (solid, violet): only you can touch her, and her orbs hunt only you. ECHO (see-through, cyan): only your echoes can touch her, and her wail takes only echoes. The chip under the boss bar and the ring under her say which. A run you record is NOW while you play it and ECHO when it replays.',
+  },
+  'layer-matched-hits': {
+    title: 'Layer-matched hits',
+    body: 'Your arrows and hooks touch her only in the NOW layer; your echoes’ only in the ECHO layer. The other layer’s pass straight through her with a shimmer. Recording an echo, a shot that would land on her echo-self flashes cyan: on replay it will.',
+  },
+  'torn-state': {
+    title: 'The torn state',
+    body: 'Chains, binds, posts and the bell belong to the world, so to both layers. Tie her train ring to a post and she can’t change layer: at her next phase change she is torn, her solid self and her echo-self side by side, both veil-pins open. You hit the solid pin, an echo the ghost pin, within half a second.',
+  },
+  'bell-ring-out': {
+    title: 'Bell ring-out',
+    body: 'Ring the wedding bell (an arrow, a chain yank or a jump into it) while her ECHO self is within 160 px of it and the ring calls her into the NOW layer with her veil torn away: 2 s for your shot. It snaps her dance partner’s thread too. Too far, and the bell’s reach flashes on the floor.',
+  },
 };
 
 /** How a clone died, for its HUD slot. */
@@ -1814,11 +1836,13 @@ export class GameUI {
                             : lvl.collector ||
                                 lvl.shepherd ||
                                 lvl.jesters ||
-                                lvl.choir
+                                lvl.choir ||
+                                lvl.duchess
                               ? collectorSealCount(lvl) +
                                 shepherdSealCount(lvl) +
                                 jestersSealCount(lvl) +
-                                choirSealCount(lvl)
+                                choirSealCount(lvl) +
+                                duchessSealCount(lvl)
                               : lvl.exit.requiredSwitchIds.length +
                                 (lvl.exit.requiresKey ? 1 : 0);
       const portrait = bossPreviewDataUrls[boss.id];
@@ -1828,6 +1852,7 @@ export class GameUI {
         <div class="rr-boss-bar-info">
           <div class="rr-boss-bar-top">
             <strong>${escapeHtml(boss.name)}</strong>
+            ${lvl.duchess ? '<span class="rr-duchess-chip" style="font-size:10px;font-weight:900;letter-spacing:.08em;padding:1px 6px;border-radius:8px;margin-left:4px;color:#0b0719"></span>' : ''}
             <span class="rr-boss-bar-status"></span>
           </div>
           <div class="rr-boss-bar-seals">${'<i class="on"></i>'.repeat(seals)}</div>
@@ -1993,6 +2018,10 @@ export class GameUI {
     }
     if (sim.choir) {
       this.updateChoirBar(sim);
+      return;
+    }
+    if (sim.duchess) {
+      this.updateDuchessBar(sim);
       return;
     }
     if (sim.matron) {
@@ -2233,6 +2262,37 @@ export class GameUI {
       ctx.fillStyle = '#ffd166';
       ctx.fillRect(x - 1.5, 0, 3, h);
     }
+  }
+
+  /** Stage 126: 12 seals over three phases, and the NOW / ECHO chip. */
+  private updateDuchessBar(sim: SimulationState): void {
+    const bar = duchessBar(sim);
+    const intact = duchessSealsIntact(sim);
+    const chip = duchessChip(sim);
+    const key = `${bar.state}|${bar.status}|${chip}|${intact.map(Number).join('')}`;
+    if (key === this.bossBarState) return;
+    this.bossBarState = key;
+    this.bossBarEl.className = `rr-boss-bar state-${bar.state}`;
+    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
+    if (statusEl) statusEl.textContent = bar.status;
+    const chipEl =
+      this.bossBarEl.querySelector<HTMLElement>('.rr-duchess-chip');
+    if (chipEl) {
+      const look: Record<string, [string, string]> = {
+        now: ['NOW', '#b38cff'],
+        echo: ['ECHO', '#38e0ff'],
+        sweep: ['PHASING', '#9aa3b5'],
+        torn: ['TORN', 'linear-gradient(90deg,#b38cff,#38e0ff)'],
+        both: ['NOW · ECHO', 'linear-gradient(90deg,#b38cff 50%,#38e0ff 50%)'],
+      };
+      const [text, bg] = chip ? (look[chip] ?? ['', 'none']) : ['', 'none'];
+      chipEl.textContent = text;
+      chipEl.style.background = bg;
+      chipEl.style.display = text ? 'inline-block' : 'none';
+    }
+    this.bossBarEl
+      .querySelectorAll('.rr-boss-bar-seals i')
+      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
   }
 
   private updateJestersBar(sim: SimulationState): void {

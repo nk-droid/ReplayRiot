@@ -177,6 +177,14 @@ import {
   type ChoirState,
 } from './stutterChoir';
 import {
+  createDuchessState,
+  duchessExitOpen,
+  duchessPhaseLevel,
+  duchessShotHit,
+  stepDuchess,
+  type DuchessState,
+} from './phaseDuchess';
+import {
   createSlowFieldState,
   slowFieldRests,
   slowFieldSettle,
@@ -577,7 +585,8 @@ export type FailCause =
   | 'boulder'
   | 'shepherd'
   | 'jesters'
-  | 'choir';
+  | 'choir'
+  | 'duchess';
 
 /**
  * Corruption (`plans/mechanics/corrupted_clones.md`). Stall freezes a clone
@@ -664,7 +673,7 @@ export type ActorState = {
   /** Consecutive ticks inside a lit clarity lamp cone. */
   lampTicks: number;
   /** Stage 80: hijacked by the Echo Thief, walking this script (`echoThief.ts`). */
-  hijack?: HijackScript;
+  hijack?: HijackScript | 'dance';
   /** Ticks left thrown by a shove (inputs ignored) and the throw's speed. */
   knockTicks: number;
   knockVx: number;
@@ -865,6 +874,8 @@ export type SimulationState = {
   jesters?: JestersState | null;
   /** Stage 118: the Stutter Choir, its notes, stutters and shards (`stutterChoir.ts`). */
   choir?: ChoirState | null;
+  /** Stage 126: the Phase Duchess, her layers, tethers and dance (`phaseDuchess.ts`). */
+  duchess?: DuchessState | null;
   /** Boss shackle points the chain can hook this tick (`chain.ts`). */
   shackles?: ShacklePoint[];
   /** Anchor Arrows' live rings (`anchorArrow.ts`); unset until one bites. */
@@ -1139,6 +1150,8 @@ export const createInitialSimulation = (
   level = jestersPhaseLevel(level, segment);
   // Stage 118: and the Stutter Choir's.
   level = choirPhaseLevel(level, segment);
+  // Stage 126: and the Phase Duchess's.
+  level = duchessPhaseLevel(level, segment);
   const spawn = segmentSpawn(level, segment);
   const player = makeActor(
     {
@@ -1374,6 +1387,7 @@ export const createInitialSimulation = (
     shepherd: createShepherdState(level, segment),
     jesters: createJestersState(level, segment),
     choir: createChoirState(level, segment, ghostRuns.length),
+    duchess: createDuchessState(level, segment),
     rifts: createRiftStates(level),
     corruption: createCorruptionState(level, ghostRuns.length),
     snag: createSnagState(level, ghostRuns, (prior, run) =>
@@ -2569,6 +2583,11 @@ const stepShots = (
       }
       // Stage 118: the Stutter Choir's mouths, visors and porcelain.
       if (state.choir && choirShotHit(state, shot, x, y)) {
+        done = true;
+        break;
+      }
+      // Stage 126: the Phase Duchess's pins and selves, by layer.
+      if (state.duchess && duchessShotHit(state, shot, x, y)) {
         done = true;
         break;
       }
@@ -4617,6 +4636,22 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 126: the Phase Duchess sweeps, tears, dances and is rung out.
+  if (state.duchess) {
+    stepDuchess(state, {
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+      fracture: (idx, strain) => fractureClone(state, idx, strain),
+      solidPlatforms,
+    });
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // A cut key or gold fragment drops to the floor (`vault.ts`).
   if (state.keyFall) stepKeyFall(state, solidPlatforms, levelHeight(level));
   if (state.goldFragmentFall) {
@@ -4760,6 +4795,7 @@ export const stepSimulation = (
     (!state.shepherd || shepherdExitOpen(state.shepherd)) &&
     (!state.jesters || jestersExitOpen(state.jesters)) &&
     (!state.choir || choirExitOpen(state.choir)) &&
+    (!state.duchess || duchessExitOpen(state.duchess)) &&
     exitLive(state);
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');
