@@ -114,6 +114,13 @@ import {
   jestersSealsIntact,
 } from '../../shared/jesters';
 import {
+  CHOIR_GLYPH_ICON,
+  choirBar,
+  choirSealCount,
+  choirSealsIntact,
+  choirStaff,
+} from '../../shared/stutterChoir';
+import {
   matronBar,
   matronSealCount,
   matronSealsIntact,
@@ -1066,6 +1073,18 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Feral Beam',
     body: 'The Shepherd’s eye-lantern lights a band along the floor. Stand in it for ¾ s and you’re taken: an echo turns Feral and hunts, and you lose the attempt (that echo turns there). A ring fills while you’re in it. Leave it, get 80 px up (a perch, a jump) or behind stone and it empties. Put the lantern out and the beam goes dark.',
   },
+  stutter: {
+    title: 'Stutter',
+    body: 'Every note the masks sing snaps each echo back half a second, and it replays it: 0.5 s of its schedule gone per note (a chord, 1 s). An echo that steps on a plate less than 0.5 s before a note is pulled off it. An echo that fires less than 0.5 s before a note fires again. You are the present: you never stutter.',
+  },
+  'hymn-order': {
+    title: 'Hymn order',
+    body: 'The wall shows the verse. A singing mouth takes an arrow only if it is the next glyph: it falls silent. Hit the wrong one and it’s a Discord: the silenced masks wake and shards fly. Once one is silent the hymn won’t wait: miss the next line’s note and the verse starts over. Double stitches take an arrow and its echo.',
+  },
+  'hymn-staff': {
+    title: 'The Hymn Staff',
+    body: 'Under the boss bar: this bar’s 8 beats and who sings them. While you can still record, the ▼ marks show the same notes in that recording’s own clock, each one earlier by every snap before it. Stand still on your plate by its ▼, and loose just before it for a double shot.',
+  },
   'slow-field': {
     title: 'Slow pools',
     body: 'Violet water runs echoes on a half clock: one step every second tick. A wading echo falls behind its own memory; its drift ghost shows, and a second later it stalls where it is. You are the present: you wade at full speed. Keep echoes on the banks, over beams or in drained basins.',
@@ -1755,10 +1774,14 @@ export class GameUI {
                             matronSealCount(lvl)
                           : lvl.abbot || lvl.bellringer
                             ? abbotSealCount(lvl) + bellringerSealCount(lvl)
-                            : lvl.collector || lvl.shepherd || lvl.jesters
+                            : lvl.collector ||
+                                lvl.shepherd ||
+                                lvl.jesters ||
+                                lvl.choir
                               ? collectorSealCount(lvl) +
                                 shepherdSealCount(lvl) +
-                                jestersSealCount(lvl)
+                                jestersSealCount(lvl) +
+                                choirSealCount(lvl)
                               : lvl.exit.requiredSwitchIds.length +
                                 (lvl.exit.requiresKey ? 1 : 0);
       const portrait = bossPreviewDataUrls[boss.id];
@@ -1771,6 +1794,7 @@ export class GameUI {
             <span class="rr-boss-bar-status"></span>
           </div>
           <div class="rr-boss-bar-seals">${'<i class="on"></i>'.repeat(seals)}</div>
+          ${lvl.choir ? '<canvas class="rr-choir-staff" width="480" height="56" style="width:240px;height:28px;display:block;margin-top:3px"></canvas>' : ''}
         </div>`;
     } else if (!boss) {
       this.bossBarFor = null;
@@ -1930,6 +1954,10 @@ export class GameUI {
       this.updateJestersBar(sim);
       return;
     }
+    if (sim.choir) {
+      this.updateChoirBar(sim);
+      return;
+    }
     if (sim.matron) {
       this.updateMatronBar(sim);
       return;
@@ -2079,6 +2107,97 @@ export class GameUI {
   }
 
   /** Stage 114: 12 seals over three phases, and what the Jesters are doing. */
+  /** Stage 118: 12 seals over three verses, and the Hymn Staff. */
+  private updateChoirBar(sim: SimulationState): void {
+    this.drawHymnStaff(sim);
+    const bar = choirBar(sim);
+    const intact = choirSealsIntact(sim);
+    const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
+    if (key === this.bossBarState) return;
+    this.bossBarState = key;
+    this.bossBarEl.className = `rr-boss-bar state-${bar.state}`;
+    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
+    if (statusEl) statusEl.textContent = bar.status;
+    this.bossBarEl
+      .querySelectorAll('.rr-boss-bar-seals i')
+      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
+  }
+
+  /** Stage 118: the last ▼ the playhead passed (a soft tick on each). */
+  private choirMarkTick = -1;
+
+  /**
+   * Stage 118's Hymn Staff: the bar's 8 beats with their glyphs and a
+   * playhead; while you can still record, ▼ marks put each note where an
+   * echo recorded now will hear it (its own clock), with a soft tick.
+   */
+  private drawHymnStaff(sim: SimulationState): void {
+    const canvas = this.bossBarEl.querySelector<HTMLCanvasElement>(
+      '.rr-choir-staff'
+    );
+    const ctx = canvas?.getContext('2d');
+    const staff = choirStaff(sim);
+    if (!canvas || !ctx || !staff) return;
+    const w = canvas.width;
+    const h = canvas.height;
+    const cell = w / staff.beats.length;
+    ctx.clearRect(0, 0, w, h);
+    staff.beats.forEach((b, k) => {
+      const x = k * cell;
+      ctx.fillStyle =
+        b.kind === 'amen'
+          ? 'rgba(255,209,102,0.45)'
+          : b.kind === 'chorus'
+            ? 'rgba(255,48,72,0.35)'
+            : b.kind === 'refrain'
+              ? 'rgba(255,176,46,0.35)'
+              : b.kind === 'rest' || b.kind === 'silent'
+                ? 'rgba(255,255,255,0.06)'
+                : 'rgba(56,224,255,0.22)';
+      ctx.fillRect(x + 2, 2, cell - 4, 30);
+      ctx.font = 'bold 20px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = b.kind === 'silent' ? 'rgba(255,255,255,0.3)' : '#fff';
+      const text =
+        b.kind === 'chorus'
+          ? '✕'
+          : b.glyphs.map((g) => CHOIR_GLYPH_ICON[g]).join('');
+      ctx.fillText(text, x + cell / 2, 18);
+    });
+    const span = cell * staff.beats.length;
+    const toX = (tick: number): number =>
+      ((tick - staff.barAt) / staff.barTicks) * span;
+    const recording =
+      !gameController.isWatchingReplay && gameController.ownCloneSlots() > 0;
+    // A new attempt starts its clock over.
+    if (staff.playhead < this.choirMarkTick) this.choirMarkTick = -1;
+    if (recording) {
+      ctx.fillStyle = '#ff6fcf';
+      for (const m of staff.echoMarks) {
+        if (m.at < staff.barAt || m.at >= staff.barAt + staff.barTicks) continue;
+        const x = toX(m.at);
+        ctx.beginPath();
+        ctx.moveTo(x - 7, 36);
+        ctx.lineTo(x + 7, 36);
+        ctx.lineTo(x, 50);
+        ctx.closePath();
+        ctx.fill();
+      }
+      const passed = staff.echoMarks.filter((m) => m.at <= staff.playhead);
+      const last = passed.length ? passed[passed.length - 1]!.at : -1;
+      if (last > this.choirMarkTick && staff.playhead - last < 3) {
+        soundManager.playClockTick();
+      }
+      this.choirMarkTick = Math.max(this.choirMarkTick, last);
+    }
+    if (staff.playhead >= staff.barAt) {
+      const x = toX(staff.playhead);
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(x - 1.5, 0, 3, h);
+    }
+  }
+
   private updateJestersBar(sim: SimulationState): void {
     const bar = jestersBar(sim);
     const intact = jestersSealsIntact(sim);

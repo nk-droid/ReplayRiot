@@ -167,6 +167,16 @@ import {
   type JestersState,
 } from './jesters';
 import {
+  choirExitOpen,
+  choirKeyShots,
+  choirPhaseLevel,
+  choirShotHit,
+  choirTickStart,
+  createChoirState,
+  stepChoir,
+  type ChoirState,
+} from './stutterChoir';
+import {
   createSlowFieldState,
   slowFieldRests,
   slowFieldSettle,
@@ -556,7 +566,8 @@ export type FailCause =
   | 'rook'
   | 'boulder'
   | 'shepherd'
-  | 'jesters';
+  | 'jesters'
+  | 'choir';
 
 /**
  * Corruption (`plans/mechanics/corrupted_clones.md`). Stall freezes a clone
@@ -842,6 +853,8 @@ export type SimulationState = {
   shepherd?: ShepherdState | null;
   /** Stage 114: the Twinswap Jesters, their swaps and strikes (`jesters.ts`). */
   jesters?: JestersState | null;
+  /** Stage 118: the Stutter Choir, its notes, stutters and shards (`stutterChoir.ts`). */
+  choir?: ChoirState | null;
   /** Boss shackle points the chain can hook this tick (`chain.ts`). */
   shackles?: ShacklePoint[];
   /** Anchor Arrows' live rings (`anchorArrow.ts`); unset until one bites. */
@@ -1112,6 +1125,8 @@ export const createInitialSimulation = (
   level = shepherdPhaseLevel(level, segment);
   // Stage 114: and the Twinswap Jesters'.
   level = jestersPhaseLevel(level, segment);
+  // Stage 118: and the Stutter Choir's.
+  level = choirPhaseLevel(level, segment);
   const spawn = segmentSpawn(level, segment);
   const player = makeActor(
     {
@@ -1346,6 +1361,7 @@ export const createInitialSimulation = (
     bellringer: createBellringerState(level, segment),
     shepherd: createShepherdState(level, segment),
     jesters: createJestersState(level, segment),
+    choir: createChoirState(level, segment, ghostRuns.length),
     rifts: createRiftStates(level),
     corruption: createCorruptionState(level, ghostRuns.length),
     snag: createSnagState(level, ghostRuns, (prior, run) =>
@@ -2531,6 +2547,11 @@ const stepShots = (
         done = true;
         break;
       }
+      // Stage 118: the Stutter Choir's mouths, visors and porcelain.
+      if (state.choir && choirShotHit(state, shot, x, y)) {
+        done = true;
+        break;
+      }
       // A rift mote disperses; a rift node goes dark (`motes.ts`).
       if (
         moteShotHit(state, shot, x, y, (k, px, py) =>
@@ -3535,6 +3556,8 @@ export const stepSimulation = (
   state.player.prevX = state.player.x;
   for (const crate of state.crates) crate.prevX = crate.x;
   for (const ghost of state.ghosts) ghost.prevX = ghost.x;
+  // Stage 118: a note snaps echoes back half a second (`stutterChoir.ts`).
+  if (state.choir) choirTickStart(state);
 
   // Step all ghosts along their recorded input timeline. A boss can freeze
   // them: frozen clones hold their exact state and their recording pauses,
@@ -3626,6 +3649,8 @@ export const stepSimulation = (
     );
   }
   stepBow(state, state.player, playerInput);
+  // Stage 118: arrows a stutter looses again share a key.
+  if (state.choir) choirKeyShots(state);
 
   // Stage 58: during a drink lurch, only bodies advance while the world freezes.
   if (state.leech && leechLurchTick(state)) return;
@@ -4531,6 +4556,22 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 118: the Stutter Choir's notes end, its Chorus and Refrain.
+  if (state.choir) {
+    stepChoir(state, {
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+      fracture: (idx, strain) => fractureClone(state, idx, strain),
+      solidPlatforms,
+    });
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // A cut key or gold fragment drops to the floor (`vault.ts`).
   if (state.keyFall) stepKeyFall(state, solidPlatforms, levelHeight(level));
   if (state.goldFragmentFall) {
@@ -4673,6 +4714,7 @@ export const stepSimulation = (
     (!state.bellringer || bellringerExitOpen(state.bellringer)) &&
     (!state.shepherd || shepherdExitOpen(state.shepherd)) &&
     (!state.jesters || jestersExitOpen(state.jesters)) &&
+    (!state.choir || choirExitOpen(state.choir)) &&
     exitLive(state);
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');

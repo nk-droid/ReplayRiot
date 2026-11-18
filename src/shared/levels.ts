@@ -16,6 +16,7 @@ import type { CollectorPhaseDef } from './leadenCollector';
 import type { BellringerPhaseDef } from './bellringer';
 import type { ShepherdPhaseDef } from './lanternShepherd';
 import type { JestersPhaseDef } from './jesters';
+import type { ChoirPhaseDef } from './stutterChoir';
 import type { GroundRodDef } from './magnetism';
 import type { MagnetPhaseDef } from './magnetPrior';
 import type { ConveyorDef, CrusherDef } from './machines';
@@ -860,6 +861,8 @@ export type LevelDef = {
   shepherd?: ShepherdPhaseDef[];
   /** Stage 114: the Twinswap Jesters' phases, one per segment (`jesters.ts`). */
   jesters?: JestersPhaseDef[];
+  /** Stage 118: the Stutter Choir's verses, one per segment (`stutterChoir.ts`). */
+  choir?: ChoirPhaseDef[];
   /** Stage 51: the Magnet Prior's phases, one per segment (`magnetPrior.ts`). */
   magnetPrior?: MagnetPhaseDef[];
   /** Copper grounding rods (`magnetism.ts`). */
@@ -1022,6 +1025,9 @@ export type MechanicId =
   | 'sweeping-lamp'
   | 'item-theft'
   | 'feral-beam'
+  | 'stutter'
+  | 'hymn-order'
+  | 'hymn-staff'
   | 'reversal'
   | 'bell'
   | 'iron-rook'

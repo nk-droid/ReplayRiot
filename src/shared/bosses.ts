@@ -40,7 +40,38 @@ export type BossPower =
   /** Stage 110: the Lantern Shepherd (`lanternShepherd.ts`). */
   | FeralBeamPower
   /** Stage 114: the Twinswap Jesters (`jesters.ts`). */
-  | TwinSwapPower;
+  | TwinSwapPower
+  /** Stage 118: the Stutter Choir (`stutterChoir.ts`). */
+  | StutterPower;
+
+/**
+ * Stage 118: three stitched porcelain masks on an organ. Every note they
+ * sing snaps each echo back half a second to replay it; they fall silent
+ * only in the hymn's order (`stutterChoir.ts`). Mask boxes are from the
+ * organ's foot (the console top, centre): `dx`/`dy` the face's top left,
+ * `mouth` the band from the face's top.
+ */
+export type StutterPower = {
+  kind: 'stutter';
+  beatTicks: number;
+  /** Snap-back per singing mask (a chord: per singer). */
+  stutterTicks: number;
+  /** A note's red-stitch wind-up (drawn; the Hymn Staff shows it too). */
+  windupTicks: number;
+  masks: Record<
+    'crescent' | 'star' | 'bell',
+    { dx: number; dy: number; w: number; h: number; mouth: [number, number] }
+  >;
+  /** Shard Chorus: aim-line telegraph and shard speed (px per tick). */
+  chorus: { telegraph: number; shardSpeed: number };
+  /** Refrain: its ring's telegraph; the console edge it measures from. */
+  refrain: { telegraph: number; consoleDx: number };
+  discord: { screamTicks: number };
+  /** A chord's two masks must be hit within this. */
+  chordWindow: number;
+  /** The Amen: note length, a snap every `every`, its glow, its stitches. */
+  amen: { ticks: number; every: number; telegraph: number; stitches: number };
+};
 
 /**
  * Stage 114: two jesters joined at the wrists who never walk: they trade
@@ -1252,6 +1283,43 @@ export const LANTERN_SHEPHERD: BossDef & { power: FeralBeamPower } = {
     sense: 80,
   },
   sheetUrl: 'assets/bosses/lantern-shepherd-clean.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
+};
+
+/**
+ * The Stutter Choir (stage 118): three stitched porcelain masks (Crescent,
+ * Star, Bell) on a fan of organ pipes. Standard 16-frame sheet
+ * (`stutter-choir-clean.jpg`: the baked "1. Idle A" labels, grid lines and
+ * the sparkle painted out). The masks sing apart, so in the arena each is
+ * drawn on its own from `stutter-choir-masks.png` (cut from the sheet's
+ * idle, emerge, roar, wind-up, charged, hit and enraged cells; drawn at
+ * 0.5×, 64 × 80 world px) in front of a code-drawn organ; the whole figure
+ * is the intro card and the defeat. Each mouth band meets one loft's
+ * level shot.
+ */
+export const STUTTER_CHOIR: BossDef & { power: StutterPower } = {
+  id: 'stutter-choir',
+  name: 'The Stutter Choir',
+  epithet: 'The Hymn That Never Ends',
+  powerText:
+    'Every note makes your echoes repeat their last half-second. Silence the masks in the order of the hymn.',
+  power: {
+    kind: 'stutter',
+    beatTicks: 60,
+    stutterTicks: 30,
+    windupTicks: 36,
+    masks: {
+      crescent: { dx: -110, dy: -115, w: 60, h: 78, mouth: [45, 67] },
+      star: { dx: -30, dy: -272, w: 60, h: 78, mouth: [45, 67] },
+      bell: { dx: 50, dy: -193, w: 60, h: 78, mouth: [45, 67] },
+    },
+    chorus: { telegraph: 36, shardSpeed: 8 },
+    refrain: { telegraph: 45, consoleDx: -140 },
+    discord: { screamTicks: 20 },
+    chordWindow: 30,
+    amen: { ticks: 120, every: 30, telegraph: 60, stitches: 4 },
+  },
+  sheetUrl: 'assets/bosses/stutter-choir-clean.jpg',
   sheetGrid: { cols: 4, rows: 4 },
 };
 
