@@ -776,6 +776,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Counterweights',
     body: 'Hook a hanging weight and reel: it slides down its rail and raises its gate. On its plate it holds the plate too. Tie it, or it climbs back.',
   },
+  'winch-post': {
+    title: 'Winch posts',
+    body: 'Tie your chain to the capstan, then stand on its treadle: it winds with the strength of four and drags a cage down as its bell rises. Off the treadle it holds. Untie it and the lift runs home.',
+  },
   'clock-bomb': {
     title: 'Clock-bomb barrels',
     body: 'Fire lights the fuse: 3 s, then a blast that breaks cracked walls and kills anyone within 80 px. Push it or reel it into place, then get clear.',

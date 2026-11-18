@@ -61,6 +61,15 @@ import { reelSluice, sluiceRingPoint, sluiceRings } from './sluices';
 import { actorInWater, floatPull, waterSurfaceY } from './water';
 import { heavySlideDx, isHeavyCrate } from './heavyCrates';
 import { bellBox, bellChainYank, sanctumBells } from './bells';
+import {
+  cageLiftPlatforms,
+  cageLiftRingPoint,
+  cageLiftRings,
+  createCageLiftStates,
+  stepCageLifts,
+  winchKnots,
+  type CageLiftState,
+} from './lifts';
 
 /**
  * The Gaol Chain (`plans/mechanics/chain_system.md`, Chain I subset).
@@ -306,6 +315,8 @@ export type ChainTargetKind =
   | 'shackle'
   /** A sluice's handle ring, sliding in its slot (`sluices.ts`). */
   | 'sluice'
+  /** A counterweight lift's cage ring (`lifts.ts`). */
+  | 'lift'
   /** A sanctum bell's crown ring: each reel rings it (`bells.ts`). */
   | 'bell';
 
@@ -318,7 +329,8 @@ export type ChainTarget = {
 };
 
 export type ChainTie = {
-  kind: 'post' | 'ring' | 'socket';
+  /** `winch`: a winch post (`lifts.ts`). */
+  kind: 'post' | 'ring' | 'socket' | 'winch';
   id: string;
   x: number;
   y: number;
@@ -442,6 +454,8 @@ export type ChainWorldState = {
   powered: Record<string, boolean>;
   /** Each pulley wheel's far segment (`pulleys.ts`). */
   pulleys?: Record<string, PulleyState>;
+  /** Each counterweight lift's travel (`lifts.ts`). */
+  cageLifts?: Record<string, CageLiftState>;
 };
 
 const freshOwner = (): ChainOwnerState => ({
@@ -480,7 +494,9 @@ export const levelUsesChain = (level: LevelDef): boolean =>
     level.cannons?.length ||
     level.sockets?.length ||
     level.arcNodes?.length ||
-    level.pulleys?.length
+    level.pulleys?.length ||
+    level.cageLifts?.length ||
+    level.winches?.length
   );
 
 export const createChainState = (
@@ -544,6 +560,7 @@ export const createChainState = (
     nextBoltId: 1,
     powered,
     pulleys: createPulleyStates(level),
+    cageLifts: createCageLiftStates(level),
   };
 };
 
@@ -740,6 +757,8 @@ export const chainTargetPoint = (
     }
     case 'sluice':
       return sluiceRingPoint(state, t.id);
+    case 'lift':
+      return cageLiftRingPoint(state, t.id);
     case 'bell': {
       const b = sanctumBells(level).find((x) => x.id === t.id);
       const box = b ? bellBox(b) : null;
@@ -1085,6 +1104,10 @@ const tiePointNear = (
     if (near(k.x, k.y) && !same('post', post.id)) {
       return { kind: 'post', id: post.id, x: k.x, y: k.y };
     }
+  }
+  // Winch posts (`lifts.ts`).
+  for (const k of winchKnots(level)) {
+    if (near(k.x, k.y)) return { kind: 'winch', id: k.id, x: k.x, y: k.y };
   }
   const rings = (level.rings ?? []).map((r) => ({
     ...ringPoint(state, r),
@@ -1531,6 +1554,7 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
     }
     for (const pl of level.pulleys ?? []) point('pulley', pl.id, pl);
     for (const r of sluiceRings(state)) point('sluice', r.id, r);
+    for (const r of cageLiftRings(state)) point('lift', r.id, r);
     // A sanctum bell catches the hook anywhere on its body (`bells.ts`).
     for (const bell of sanctumBells(level)) {
       const box = bellBox(bell);
@@ -2540,6 +2564,8 @@ export const stepChains = (state: SimulationState, ctx: ChainContext): void => {
   stepHooks(state, ctx);
   // Loads over pulley wheels rise, hang and fall back (`pulleys.ts`).
   stepPulleys(state);
+  // Counterweight lifts and winches (`lifts.ts`).
+  stepCageLifts(state);
   resolveReels(state, ctx);
   enforceLengths(state, ctx);
   enterSwings(state);
@@ -2645,6 +2671,8 @@ export const chainPlatforms = (state: SimulationState): PlatformDef[] => {
   }
   // Portcullises lifted by pulleys or counterweights (`pulleys.ts`).
   out.push(...gatePlatforms(state));
+  // Counterweight lifts' cages and bells (`lifts.ts`).
+  out.push(...cageLiftPlatforms(state));
   return out;
 };
 

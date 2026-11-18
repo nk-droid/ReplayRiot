@@ -30,6 +30,7 @@ import type { HoundDef } from './hounds';
 import type { ResonanceShrineDef } from './resonance';
 import type { PlatformMaterial } from './anchorArrow';
 import type { GateDef, PulleyDef } from './pulleys';
+import type { CageLiftDef, WinchDef } from './lifts';
 import type { ChainBridgeDef } from './chainBridges';
 import type { BombDef, BrazierDef, BreakableDef } from './fire';
 import type {
@@ -731,6 +732,9 @@ export type LevelDef = {
   /** Pulley wheels and the portcullises they lift (`pulleys.ts`). */
   pulleys?: PulleyDef[];
   gates?: GateDef[];
+  /** Counterweight cage lifts and the winch posts that work them (`lifts.ts`). */
+  cageLifts?: CageLiftDef[];
+  winches?: WinchDef[];
   /** Walkable sagging chain spans between rings (`chainBridges.ts`). */
   chainBridges?: ChainBridgeDef[];
   /** Braziers, clock-bomb barrels and breakable walls (`fire.ts`). */
@@ -860,6 +864,7 @@ export type MechanicId =
   | 'clock-hand'
   | 'pulley'
   | 'counterweight'
+  | 'winch-post'
   | 'clock-bomb'
   | 'breakable-wall'
   | 'brazier'

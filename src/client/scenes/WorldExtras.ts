@@ -13,6 +13,7 @@ import { pathUpTo } from '../../shared/switchMovers';
 import { beaconReady, goldFragmentRope, keyRope } from '../../shared/vault';
 import { keyPartsBeaconReady } from '../../shared/keyParts';
 import { KeyPartRenderer } from './KeyPartRenderer';
+import { LiftRenderer } from './LiftRenderer';
 import { bossFrameMeta } from '../assets/AssetGenerator';
 import { soundManager } from '../audio/SoundManager';
 
@@ -56,6 +57,8 @@ export class WorldExtras {
   private tallyLabel: Phaser.GameObjects.Text | null = null;
   /** Stage 85: chrono-key shards and the exit's sockets (`keyParts.ts`). */
   private keyParts: KeyPartRenderer | null = null;
+  /** Stage 98: counterweight lifts and winch posts (`lifts.ts`). */
+  private cageLifts: LiftRenderer | null = null;
   /** Spring pads: sprite and the clock time it last fired. */
   private springs: Array<{
     def: SpringDef;
@@ -88,6 +91,9 @@ export class WorldExtras {
     this.front = scene.add.graphics().setDepth(22);
     if (KeyPartRenderer.wanted(level)) {
       this.keyParts = new KeyPartRenderer(scene, level);
+    }
+    if (LiftRenderer.wanted(level)) {
+      this.cageLifts = new LiftRenderer(scene, level);
     }
     for (const def of level.springs ?? []) {
       const w = def.width ?? 40;
@@ -162,6 +168,7 @@ export class WorldExtras {
   /** Effects and sounds for this tick's engine events. */
   public onEvent(ev: string, sim: SimulationState): void {
     this.keyParts?.onEvent(ev, sim);
+    this.cageLifts?.onEvent(ev, sim);
     const [kind, a] = ev.split(':');
     switch (kind) {
       case 'target-lit': {
@@ -298,6 +305,7 @@ export class WorldExtras {
     this.drawSecretsAndVault(sim, g, f, inView);
     this.drawSparks(f, dtSec);
     this.keyParts?.update(sim, dtSec, view);
+    this.cageLifts?.update(sim, dtSec, view);
   }
 
   /**
@@ -1084,6 +1092,7 @@ export class WorldExtras {
     this.front.destroy();
     this.tallyLabel?.destroy();
     this.keyParts?.destroy();
+    this.cageLifts?.destroy();
     for (const lv of this.levers) lv.img?.destroy();
   }
 }
