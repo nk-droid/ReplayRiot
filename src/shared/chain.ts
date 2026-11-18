@@ -121,6 +121,8 @@ export const MITE_STOP_LENGTH = 30;
 export const CHAIN_TIE_RANGE = 24;
 /** A press this short (ticks) is a tap; holding longer reels from the next tick. */
 export const CHAIN_TAP_TICKS = 8;
+/** Quick-Release: a dry press held this long recalls your tied chain. */
+export const QUICK_RELEASE_TICKS = 30;
 /** Red (over-tension) this long, then it snaps (120 with Tempered Links). */
 export const CHAIN_OVER_TICKS = 60;
 export const CHAIN_TEMPERED_OVER_TICKS = 120;
@@ -186,6 +188,8 @@ export type ChainKitDef = {
   fromKey?: boolean;
   /** Binding Clasp (Chain III): tap again while hooked to bind (`bind.ts`). */
   bind?: boolean;
+  /** Quick-Release (stage 126's grant): hold CHAIN 0.5 s to recall a tie. */
+  quickRelease?: boolean;
 };
 
 /** A brass chain ring: Fixed hook point and tie point. */
@@ -441,6 +445,8 @@ export type ChainOwnerState = {
   launched: boolean;
   /** The current press aims a bind's second hook 45° up (`bind.ts`). */
   bindUp?: boolean;
+  /** This dry press recalls your tie if held on (Quick-Release). */
+  recall?: boolean;
 };
 
 export type BoltState = {
@@ -471,6 +477,8 @@ export type ChainKit = {
   showArc: boolean;
   /** Binding Clasp: a tap while hooked fires a second hook (`bind.ts`). */
   bind: boolean;
+  /** Quick-Release: a 0.5 s dry hold recalls your tied or bound chain. */
+  quickRelease: boolean;
 };
 
 export type ChainWorldState = {
@@ -516,6 +524,7 @@ export const chainKitFor = (level: LevelDef): ChainKit => {
     overTicks: def?.tempered ? CHAIN_TEMPERED_OVER_TICKS : CHAIN_OVER_TICKS,
     showArc: Boolean(def?.showArc),
     bind: Boolean(def?.bind),
+    quickRelease: Boolean(def?.quickRelease),
   };
 };
 
@@ -1274,6 +1283,50 @@ const fireHook = (
 };
 
 // ---------------------------------------------------------------------------
+// Quick-Release (`chain_system.md` §3.5, §8; `QUICKRELEASE_API.md`)
+// ---------------------------------------------------------------------------
+
+/** Whether a chamber hands out Quick-Release. */
+export const levelUsesQuickRelease = (level: LevelDef): boolean =>
+  Boolean(level.chain?.quickRelease);
+
+/**
+ * A dry press held on (nothing in hand, no knot in reach): on its 30th
+ * tick your tied or bound chain zips home from wherever it is, as an untie
+ * would. Letting go sooner cancels it; the recalling press is spent.
+ */
+const stepQuickRelease = (
+  state: SimulationState,
+  o: ChainOwnerState,
+  press: boolean
+): void => {
+  const w = state.chain;
+  if (!press || !w) {
+    o.recall = false;
+    return;
+  }
+  if (o.pressTicks < QUICK_RELEASE_TICKS) return;
+  o.recall = false;
+  const c = chainById(w, o.chainId);
+  if (o.status !== 'tied' || !c || c.phase !== 'tied') return;
+  const at = c.tie ?? c;
+  startRetract(w, c, false);
+  state.events.push(
+    `chain-recalled:${c.owner}:${c.id}:${Math.round(at.x)}:${Math.round(at.y)}`
+  );
+};
+
+/** 0..1 while a Quick-Release hold builds (the HUD fill), else null. */
+export const recallProgress = (
+  state: SimulationState,
+  actor: ActorState
+): number | null => {
+  const o = state.chain?.owners[slotOf(actor)];
+  if (!o?.recall || o.status !== 'tied') return null;
+  return Math.min(1, o.pressTicks / QUICK_RELEASE_TICKS);
+};
+
+// ---------------------------------------------------------------------------
 // Per-actor turn (before its physics)
 // ---------------------------------------------------------------------------
 
@@ -1310,6 +1363,7 @@ export const chainStepActor = (
     }
     o.prevPress = false;
     o.pressTicks = 0;
+    o.recall = false;
     return false;
   }
 
@@ -1322,6 +1376,7 @@ export const chainStepActor = (
   if (rising) {
     o.pressTicks = 1;
     o.pressSpent = true;
+    o.recall = false;
     if (held?.phase === 'attached') {
       o.pressSpent = false;
     } else if (!held) {
@@ -1352,11 +1407,14 @@ export const chainStepActor = (
         fireHook(state, actor, o, up);
       } else {
         state.events.push(`chain-dry:${ownerOf(actor)}`);
+        // Quick-Release: held on, this dry press recalls your tie.
+        o.recall = w.kit.quickRelease && o.status === 'tied';
       }
     }
   } else if (press) {
     o.pressTicks += 1;
   }
+  if (o.recall) stepQuickRelease(state, o, press);
   // Binding Clasp: Jump with the press aims the second hook (`bind.ts`).
   if (w.kit.bind) bindInput(state, actor, o, input, rising, falling);
 
@@ -2915,11 +2973,16 @@ export type ChainWaypoint =
    */
   | {
       kind: 'chain';
-      /** bind: tap (Jump with it if `up`) for a bind's second hook (`bind.ts`). */
-      action: 'fire' | 'reel' | 'release' | 'tie' | 'untie' | 'bind';
+      /**
+       * bind: tap (Jump with it if `up`) for a bind's second hook (`bind.ts`).
+       * recall: hold 30 ticks (walking `dir` if set), then let go
+       * (Quick-Release).
+       */
+      action: 'fire' | 'reel' | 'release' | 'tie' | 'untie' | 'bind' | 'recall';
       up?: boolean;
       ticks?: number;
       maxTicks?: number;
+      dir?: -1 | 1;
     }
   /**
    * Pump a swing `times` times: once per half swing, toward the motion
@@ -3011,6 +3074,13 @@ export const runChainWaypoint = (
         if (!advance(INPUT_CHAIN)) return false;
       }
       return advance(0);
+    }
+    if (a.action === 'recall') {
+      const walk = a.dir ? (a.dir > 0 ? INPUT_RIGHT : INPUT_LEFT) : 0;
+      for (let i = 0; i < QUICK_RELEASE_TICKS; i += 1) {
+        if (!advance(INPUT_CHAIN | walk)) return false;
+      }
+      return advance(walk);
     }
     if (!advance(INPUT_CHAIN)) return false;
     return advance(0);

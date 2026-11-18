@@ -1056,7 +1056,8 @@ export type MechanicId =
   | 'ice-block'
   | 'curling'
   | 'heavy-arrow'
-  | 'chain-bind';
+  | 'chain-bind'
+  | 'quick-release';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;

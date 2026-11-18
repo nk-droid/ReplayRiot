@@ -135,7 +135,12 @@ import {
   type CloneFate,
   type SimulationState,
 } from '../../shared/simulation';
-import { CHAIN_REFORGE_TICKS, chainOwner, heldChain } from '../../shared/chain';
+import {
+  CHAIN_REFORGE_TICKS,
+  chainOwner,
+  heldChain,
+  recallProgress,
+} from '../../shared/chain';
 import { paidOut } from '../../shared/bind';
 import { nextArrowKind } from '../../shared/anchorArrow';
 import { keyPartsNeeded, keyPartsTaken } from '../../shared/keyParts';
@@ -1197,6 +1202,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Bind',
     body: 'Hook one thing, then tap again: a second hook flies (Jump aims it 45° up) and binds the two. The link is as long as the chain you paid out, so stand between them for a taut link. It holds on its own, and your chain is spent until anyone taps at either end.',
   },
+  'quick-release': {
+    title: 'Quick-Release',
+    body: 'Hold CHAIN for half a second with nothing in hand and your tied or bound chain lets go wherever it is and zips home. A tap still unties a knot beside you.',
+  },
 };
 
 /** How a clone died, for its HUD slot. */
@@ -1662,10 +1671,14 @@ export class GameUI {
     if (this.chainBtnEl.dataset.state !== state) {
       this.chainBtnEl.dataset.state = state;
     }
+    // Quick-Release: tied, the fill climbs while you hold to recall.
+    const recall = recallProgress(sim, sim.player);
     const forge =
       owner.status === 'broken'
         ? `${Math.round((1 - owner.reforge / CHAIN_REFORGE_TICKS) * 100)}%`
-        : '0%';
+        : recall !== null
+          ? `${Math.round(recall * 100)}%`
+          : '0%';
     if (this.chainBtnEl.style.getPropertyValue('--forge') !== forge) {
       this.chainBtnEl.style.setProperty('--forge', forge);
     }

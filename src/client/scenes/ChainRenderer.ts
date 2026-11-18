@@ -7,6 +7,7 @@ import {
   chainLive,
   chainPlatforms,
   postKnot,
+  recallProgress,
   type ChainState,
 } from '../../shared/chain';
 import { nodeBodyRadius } from '../../shared/belfry';
@@ -280,6 +281,15 @@ export class ChainRenderer {
       case 'chain-untied':
         soundManager.playUiClick();
         break;
+      case 'chain-recalled': {
+        // Quick-Release: the knot springs open and the chain zips home.
+        soundManager.playUiClick();
+        this.burst(Number(parts[3]), Number(parts[4]), 8, BRASS, 90);
+        const o = Number(parts[1]);
+        const a = o < 0 ? sim.player : sim.ghosts[o];
+        if (a) this.burst(a.x + 14, a.y + 19, 6, AMBER, 60);
+        break;
+      }
       case 'chain-strain':
         soundManager.playClockTick();
         break;
@@ -358,6 +368,7 @@ export class ChainRenderer {
     this.drawCollars(sim, f);
     this.drawChains(sim, f);
     this.drawSwingGuide(sim, f);
+    this.drawRecallHolds(sim, f);
     this.drawBursts(dtSec);
     this.drawSparks(f, dtSec);
     this.iron.update(sim, dtSec, view);
@@ -667,6 +678,28 @@ export class ChainRenderer {
   }
 
   /** Swing pump prompt & cap flash when the live player is swinging on a chain. */
+  /** Quick-Release: an amber ring closes round the hand as the hold builds. */
+  private drawRecallHolds(
+    sim: SimulationState,
+    f: Phaser.GameObjects.Graphics
+  ): void {
+    if (!sim.chain?.kit.quickRelease) return;
+    for (const a of [sim.player, ...sim.ghosts]) {
+      const p = a.alive ? recallProgress(sim, a) : null;
+      if (p === null || p <= 0) continue;
+      f.lineStyle(2.5, AMBER, 0.9);
+      f.beginPath();
+      f.arc(
+        a.x + 14,
+        a.y + 19,
+        16,
+        -Math.PI / 2,
+        -Math.PI / 2 + p * Math.PI * 2
+      );
+      f.strokePath();
+    }
+  }
+
   private drawSwingGuide(
     sim: SimulationState,
     f: Phaser.GameObjects.Graphics
