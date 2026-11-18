@@ -73,6 +73,11 @@ export type CurrentDef = {
   height: number;
   /** px/s; + pushes right. */
   vx: number;
+  /**
+   * A water id: the current pushes only on ticks that volume's surface rose
+   * (a guide channel while a cistern fills, stage 94: `currentFlows`).
+   */
+  activeWhileFilling?: string;
 };
 
 /** One volume's surface this tick. */
@@ -375,6 +380,20 @@ export const boxTouchesWater = (
 const insideCurrent = (c: CurrentDef, x: number, y: number): boolean =>
   x >= c.x && x < c.x + c.width && y >= c.y && y < c.y + c.height;
 
+/**
+ * Whether a current pushes this tick: always, or (`activeWhileFilling`)
+ * only on ticks that volume's surface rose.
+ */
+export const currentFlows = (
+  state: SimulationState,
+  c: CurrentDef
+): boolean => {
+  const id = c.activeWhileFilling;
+  if (id === undefined) return true;
+  const lv = state.waterLevels?.[id];
+  return lv !== undefined && lv.surfaceY < lv.prevY - 1e-9;
+};
+
 /** The currents' push at a point in swim water (px/s), else 0. */
 export const currentAt = (
   state: SimulationState,
@@ -384,7 +403,9 @@ export const currentAt = (
   const currents = state.level.currents;
   if (!currents?.length || !pointInWater(state, x, y)) return 0;
   let vx = 0;
-  for (const c of currents) if (insideCurrent(c, x, y)) vx += c.vx;
+  for (const c of currents) {
+    if (insideCurrent(c, x, y) && currentFlows(state, c)) vx += c.vx;
+  }
   return vx;
 };
 
@@ -642,7 +663,7 @@ const crateCurrent = (state: SimulationState, crate: CrateState): number => {
   const cy = crate.y + crate.size / 2;
   let vx = 0;
   for (const c of state.level.currents ?? []) {
-    if (insideCurrent(c, cx, cy)) vx += c.vx;
+    if (insideCurrent(c, cx, cy) && currentFlows(state, c)) vx += c.vx;
   }
   return vx;
 };

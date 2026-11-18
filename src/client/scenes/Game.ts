@@ -83,6 +83,7 @@ import { PendulumRenderer } from './PendulumRenderer';
 import { WaterRenderer } from './WaterRenderer';
 import { BridgeRenderer } from './BridgeRenderer';
 import { SluiceRenderer } from './SluiceRenderer';
+import { CisternRenderer } from './CisternRenderer';
 import { CorruptionRenderer, levelShowsCorruption } from './CorruptionRenderer';
 import { MirrorRenderer, levelShowsMirrors } from './MirrorRenderer';
 import { ResonanceRenderer, levelShowsResonance } from './ResonanceRenderer';
@@ -387,6 +388,8 @@ export class Game extends Scene {
   private bridgeRenderer: BridgeRenderer | null = null;
   /** Sluice handles, gauges and interlock lamps (`SluiceRenderer`). */
   private sluiceRenderer: SluiceRenderer | null = null;
+  /** Cistern valve plates, gauges and live water (`CisternRenderer`). */
+  private cisternRenderer: CisternRenderer | null = null;
   /** Rift fields, exposure rings, stalls and lamps (`CorruptionRenderer`). */
   private corruptionRenderer: CorruptionRenderer | null = null;
   /** Mirrors, folded beams, portal rings, glass cases (`MirrorRenderer`). */
@@ -762,6 +765,8 @@ export class Game extends Scene {
     this.bridgeRenderer = null;
     this.sluiceRenderer?.destroy();
     this.sluiceRenderer = null;
+    this.cisternRenderer?.destroy();
+    this.cisternRenderer = null;
     this.corruptionRenderer?.destroy();
     this.corruptionRenderer = null;
     this.mirrorRenderer?.destroy();
@@ -1156,6 +1161,9 @@ export class Game extends Scene {
     }
     if (SluiceRenderer.wanted(level)) {
       this.sluiceRenderer = new SluiceRenderer(this, level);
+    }
+    if (CisternRenderer.wanted(level)) {
+      this.cisternRenderer = new CisternRenderer(this, level);
     }
     if (levelUsesChain(level) || levelHasMachines(level)) {
       this.chainRenderer = new ChainRenderer(this, level);
@@ -1691,6 +1699,7 @@ export class Game extends Scene {
           this.pendulumRenderer?.onEvent(ev, this.sim);
           this.bridgeRenderer?.onEvent(ev);
           this.sluiceRenderer?.onEvent(ev);
+          this.cisternRenderer?.onEvent(ev);
           this.corruptionRenderer?.onEvent(ev, this.sim);
           this.mirrorRenderer?.onEvent(ev, this.sim);
           this.resonanceRenderer?.onEvent(ev, this.sim);
@@ -2602,6 +2611,7 @@ export class Game extends Scene {
     this.waterRenderer?.update(this.sim, dtSec, this.viewRect);
     this.bridgeRenderer?.update(this.sim, dtSec, this.viewRect);
     this.sluiceRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.cisternRenderer?.update(this.sim, dtSec, this.viewRect);
     this.corruptionRenderer?.update(
       this.sim,
       dtSec,

@@ -4,6 +4,7 @@ import { ACTOR_WIDTH, type SimulationState } from '../../shared/simulation';
 import {
   RISE_WARN_TICKS,
   actorInWater,
+  currentFlows,
   riseBaseY,
   riseStopY,
   waterActive,
@@ -127,7 +128,7 @@ export class WaterRenderer {
       if (w.tide) this.drawGauge(back, w, surface);
       if (bed - surface < 0.5) continue;
       this.drawBody(g, w, surface, bed);
-      this.drawCurrents(g, w, surface, bed);
+      this.drawCurrents(sim, g, w, surface, bed);
       this.drawBubbles(g, w, surface, bed, dtSec);
       this.drawSurface(g, w, surface);
       if (isElectricWater(w)) drawCharge(g, sim, w, surface, bed, this.clock);
@@ -205,12 +206,15 @@ export class WaterRenderer {
   }
 
   private drawCurrents(
+    sim: SimulationState,
     g: Phaser.GameObjects.Graphics,
     w: WaterDef,
     surface: number,
     bed: number
   ): void {
     for (const c of this.currents) {
+      // A current that runs only while a cistern fills (stage 94).
+      if (!currentFlows(sim, c)) continue;
       const x0 = Math.max(c.x, w.x);
       const x1 = Math.min(c.x + c.width, w.x + w.width);
       const y0 = Math.max(c.y, surface + 4);

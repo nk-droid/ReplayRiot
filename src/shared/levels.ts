@@ -18,6 +18,7 @@ import type { ConveyorDef, CrusherDef } from './machines';
 import type { PendulumDef } from './pendulums';
 import type { CurrentDef, RiseDef, TideDef } from './water';
 import type { SluiceDef } from './sluices';
+import type { CisternDef, CisternLoadDef, ValveDef } from './cisterns';
 import type { RackDef } from './racks';
 import type { TimerSwitchDef } from './timers';
 import type { RiftZoneDef } from './corruption';
@@ -666,6 +667,12 @@ export type LevelDef = {
   currents?: CurrentDef[];
   /** Sluices: chain, lever or switch driven water levels (`sluices.ts`). */
   sluices?: SluiceDef[];
+  /** Linked cisterns: water volumes that hold a load or don't (`cisterns.ts`). */
+  cisterns?: CisternDef[];
+  /** Cistern loads, clean or live, and where each starts (`cisterns.ts`). */
+  loads?: CisternLoadDef[];
+  /** Valves: a lever flip moves a load between two cisterns (`cisterns.ts`). */
+  valves?: ValveDef[];
   hasteFields?: HasteFieldDef[];
   rifts?: RiftFieldDef[];
   /** Rift fields of static, with nodes and exposure rings (`corruption.ts`). */

@@ -144,6 +144,12 @@ import {
   stepSluices,
   type SluiceWorldState,
 } from './sluices';
+import {
+  createCisternState,
+  stepCisternCharge,
+  stepCisterns,
+  type CisternWorldState,
+} from './cisterns';
 import { extraQuiverArrows, hasAegisShield } from './satchel';
 import {
   MITE_HEIGHT,
@@ -740,6 +746,8 @@ export type SimulationState = {
   slowField?: SlowFieldState | null;
   /** Sluices: each ring's pull and open/shut (`sluices.ts`). */
   sluices?: SluiceWorldState | null;
+  /** Linked cisterns: which load each holds, valve levers (`cisterns.ts`). */
+  cisterns?: CisternWorldState | null;
   /** Each lift's deck height, by id. */
   lifts: Record<string, number>;
   levers: Record<string, LeverState>;
@@ -1152,6 +1160,7 @@ export const createInitialSimulation = (
     pendulums: createPendulumStates(level),
     waterLevels: createWaterLevels(level, crates, segment),
     sluices: createSluiceState(level, activeSwitches, levers),
+    cisterns: createCisternState(level, levers),
     fire: createFireState(level),
     recordedInputs: [],
     recordedKeyframes: [{ tick: 0, x: spawn.x, y: spawn.y }],
@@ -3470,6 +3479,8 @@ export const stepSimulation = (
   }
   // Sluices open or shut, publish their circuits, drive water (`sluices.ts`).
   if (state.sluices) stepSluices(state);
+  // Valve levers move loads between cisterns, which drain and fill.
+  if (state.cisterns) stepCisterns(state);
 
   // Braziers heat chains (hot chains burn ropes) and light clock-bombs;
   // fuses run out and blasts break walls (`fire.ts`).
@@ -3780,6 +3791,14 @@ export const stepSimulation = (
   // Live water kills, shatters echoes and fizzes enemies (`electricWater.ts`).
   if (hasElectricWater(state)) {
     stepElectricWater(state, {
+      failRun: (cause, reason) => failRun(state, cause, reason),
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+    });
+    if (state.status !== 'running') return;
+  }
+  // A cistern holding (or draining) a live load is live water too.
+  if (state.cisterns) {
+    stepCisternCharge(state, {
       failRun: (cause, reason) => failRun(state, cause, reason),
       endClone: (ghost, fate) => endClone(state, ghost, fate),
     });
