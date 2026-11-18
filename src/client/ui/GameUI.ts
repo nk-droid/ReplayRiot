@@ -500,6 +500,20 @@ const CHAMBER_MECHANICS: Array<{
     count: (l) => (l.bells ?? []).filter((b) => b.size).length,
   },
   {
+    id: 'prism',
+    label: 'Crystal prisms',
+    icon: mechIcon('<path d="M8 2l4 4-4 8-4-8z"/><path d="M1 6h3M12 6l3 3"/>'),
+    count: (l) => (l.prisms ?? []).length,
+  },
+  {
+    id: 'receiver',
+    label: 'Beam receivers',
+    icon: mechIcon(
+      '<circle cx="9" cy="8" r="4"/><circle cx="9" cy="8" r="1.5" fill="currentColor"/><path d="M1 8h4"/>'
+    ),
+    count: (l) => (l.receivers ?? []).length,
+  },
+  {
     id: 'mirror',
     label: 'Mirrors',
     icon: mechIcon(
@@ -1026,6 +1040,14 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   'rising-water-escape': {
     title: 'Rising water',
     body: 'The flood climbs at a steady speed, the same in every replay: the marks on the wall show where it will be each second. Live water shatters any echo it reaches, so a job low down lasts only until the water gets there. A floating crate rides it up, and whoever stands on it stays dry.',
+  },
+  'crystal-prism': {
+    title: 'Crystal prisms',
+    body: 'A beam that reaches a prism leaves along its bright spoke. Every arrow turns it one spoke clockwise. A chain reel on its brass collar turns it one spoke toward you: from the left, counter-clockwise. Turned toward whoever shot it, it shoots back.',
+  },
+  'beam-receiver': {
+    title: 'Beam receivers',
+    body: 'A brass lens holds its circuit while a live beam shines into its face, like a plate held down. Short the beam and it goes dark.',
   },
   'gear-hound': {
     title: 'Gear hounds',

@@ -340,6 +340,12 @@ import {
   type MirrorDef,
 } from './mirrors';
 import {
+  createPrismState,
+  prismShotHit,
+  stepRayLasers,
+  type PrismWorldState,
+} from './prisms';
+import {
   nearestPortalCrossing,
   stepPortals,
   portalShot,
@@ -777,6 +783,8 @@ export type SimulationState = {
   chainBridges?: Record<string, ChainBridgeState>;
   /** Each reflecting laser's folded path this tick (`mirrors.ts`). */
   foldedBeams?: Record<string, Point[]>;
+  /** Prism facings, ray paths and lit receivers (`prisms.ts`). */
+  prisms?: PrismWorldState | null;
   /** Paradox snags: each echo's drift count (`strains.ts`). */
   snag?: SnagState | null;
   /** Stage 88: echoes' half-steps and lag in slow water (`slowField.ts`). */
@@ -1272,6 +1280,7 @@ export const createInitialSimulation = (
     crumbles,
     glass: createGlassStates(level),
     bells: createBellsState(level),
+    prisms: createPrismState(level),
     arrows: [],
     stuckArrows: [],
     pickups: [],
@@ -2452,6 +2461,11 @@ const stepShots = (
         } else {
           ringBell(state, bell);
         }
+        done = true;
+        break;
+      }
+      // A crystal prism turns 45° clockwise; the arrow snaps (`prisms.ts`).
+      if (state.prisms && prismShotHit(state, x, y)) {
         done = true;
         break;
       }
@@ -3642,7 +3656,7 @@ export const stepSimulation = (
 
   // Check laser collisions (beams folded by mirrors after: `mirrors.ts`)
   for (const ls of level.lasers) {
-    if (!state.activeLasers[ls.id] || ls.reflect) continue;
+    if (!state.activeLasers[ls.id] || ls.reflect || ls.ray) continue;
     const minX = Math.min(ls.x1, ls.x2) - 5;
     const maxX = Math.max(ls.x1, ls.x2) + 5;
     const minY = Math.min(ls.y1, ls.y2) - 4;
@@ -3707,6 +3721,15 @@ export const stepSimulation = (
   stepArrows(state, solidPlatforms);
   if (state.status !== 'running') return;
   stepShots(state, solidPlatforms);
+  // Rays bounce through prisms (turned this tick) to receivers (`prisms.ts`).
+  if (state.prisms) {
+    stepRayLasers(state, solidPlatforms, worldWidth, levelHeight(level), {
+      shortTicks: LASER_SHORT_TICKS,
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+    });
+    if (state.status !== 'running') return;
+  }
   stepPickups(state, solidPlatforms);
   stepRacks(state, ACTOR_BOX);
   stepResonanceRacks(state, ACTOR_BOX);

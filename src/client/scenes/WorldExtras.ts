@@ -14,6 +14,7 @@ import { beaconReady, goldFragmentRope, keyRope } from '../../shared/vault';
 import { keyPartsBeaconReady } from '../../shared/keyParts';
 import { KeyPartRenderer } from './KeyPartRenderer';
 import { LiftRenderer } from './LiftRenderer';
+import { PrismRenderer } from './PrismRenderer';
 import { bossFrameMeta } from '../assets/AssetGenerator';
 import { soundManager } from '../audio/SoundManager';
 
@@ -59,6 +60,8 @@ export class WorldExtras {
   private keyParts: KeyPartRenderer | null = null;
   /** Stage 98: counterweight lifts and winch posts (`lifts.ts`). */
   private cageLifts: LiftRenderer | null = null;
+  /** Stage 103: crystal prisms, ray lasers and receivers (`prisms.ts`). */
+  private prisms: PrismRenderer | null = null;
   /** Spring pads: sprite and the clock time it last fired. */
   private springs: Array<{
     def: SpringDef;
@@ -94,6 +97,9 @@ export class WorldExtras {
     }
     if (LiftRenderer.wanted(level)) {
       this.cageLifts = new LiftRenderer(scene, level);
+    }
+    if (PrismRenderer.wanted(level)) {
+      this.prisms = new PrismRenderer(scene, level);
     }
     for (const def of level.springs ?? []) {
       const w = def.width ?? 40;
@@ -169,6 +175,7 @@ export class WorldExtras {
   public onEvent(ev: string, sim: SimulationState): void {
     this.keyParts?.onEvent(ev, sim);
     this.cageLifts?.onEvent(ev, sim);
+    this.prisms?.onEvent(ev);
     const [kind, a] = ev.split(':');
     switch (kind) {
       case 'target-lit': {
@@ -306,6 +313,7 @@ export class WorldExtras {
     this.drawSparks(f, dtSec);
     this.keyParts?.update(sim, dtSec, view);
     this.cageLifts?.update(sim, dtSec, view);
+    this.prisms?.update(sim, dtSec, view);
   }
 
   /**
@@ -1093,6 +1101,7 @@ export class WorldExtras {
     this.tallyLabel?.destroy();
     this.keyParts?.destroy();
     this.cageLifts?.destroy();
+    this.prisms?.destroy();
     for (const lv of this.levers) lv.img?.destroy();
   }
 }

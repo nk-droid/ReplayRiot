@@ -25,6 +25,7 @@ import type { RackDef } from './racks';
 import type { TimerSwitchDef } from './timers';
 import type { RiftZoneDef } from './corruption';
 import type { MirrorDef } from './mirrors';
+import type { PrismDef, RayDef, ReceiverDef } from './prisms';
 import type { PortalDef } from './portals';
 import type { MoteDef } from './motes';
 import type { HoundDef } from './hounds';
@@ -146,6 +147,12 @@ export type LaserDef = {
    * (x2, y2), turning at each mirror until stone absorbs it.
    */
   reflect?: boolean;
+  /**
+   * A ray (`prisms.ts`): traced each tick from (x, y) along `angle`
+   * (degrees clockwise from east), turning at every prism it meets. Write
+   * it with `rayLaser(...)`.
+   */
+  ray?: RayDef;
 };
 
 export type SpikeStripDef = {
@@ -716,6 +723,10 @@ export type LevelDef = {
   riftFields?: RiftZoneDef[];
   /** Mirror reflectors: turn arrows and lasers 90° (`mirrors.ts`). */
   mirrors?: MirrorDef[];
+  /** Crystal prisms that re-aim ray lasers (`prisms.ts`). */
+  prisms?: PrismDef[];
+  /** Beam receivers: held switches while a ray lights them (`prisms.ts`). */
+  receivers?: ReceiverDef[];
   /** Portal ring pairs: bodies and arrows pass through (`portals.ts`). */
   portals?: PortalDef[];
   /**
@@ -955,7 +966,9 @@ export type MechanicId =
   | 'sweeping-lamp'
   | 'item-theft'
   | 'reversal'
-  | 'bell';
+  | 'bell'
+  | 'crystal-prism'
+  | 'beam-receiver';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;

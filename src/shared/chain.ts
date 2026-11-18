@@ -61,6 +61,7 @@ import { reelSluice, sluiceRingPoint, sluiceRings } from './sluices';
 import { actorInWater, floatPull, waterSurfaceY } from './water';
 import { heavySlideDx, isHeavyCrate } from './heavyCrates';
 import { bellBox, bellChainYank, sanctumBells } from './bells';
+import { prismCollarPoint, prismCollars, reelPrism } from './prisms';
 import {
   cageLiftPlatforms,
   cageLiftRingPoint,
@@ -318,7 +319,9 @@ export type ChainTargetKind =
   /** A counterweight lift's cage ring (`lifts.ts`). */
   | 'lift'
   /** A sanctum bell's crown ring: each reel rings it (`bells.ts`). */
-  | 'bell';
+  | 'bell'
+  /** A crystal prism's collar ring: a reel turns it (`prisms.ts`). */
+  | 'prism';
 
 /** What a hook bit. `ox`/`oy`: the bite on a crate, from its top-left. */
 export type ChainTarget = {
@@ -764,6 +767,8 @@ export const chainTargetPoint = (
       const box = b ? bellBox(b) : null;
       return box ? { x: box.x + t.ox, y: box.y + t.oy } : null;
     }
+    case 'prism':
+      return prismCollarPoint(level, t.id);
   }
 };
 
@@ -1555,6 +1560,7 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
     for (const pl of level.pulleys ?? []) point('pulley', pl.id, pl);
     for (const r of sluiceRings(state)) point('sluice', r.id, r);
     for (const r of cageLiftRings(state)) point('lift', r.id, r);
+    for (const r of prismCollars(level)) point('prism', r.id, r);
     // A sanctum bell catches the hook anywhere on its body (`bells.ts`).
     for (const bell of sanctumBells(level)) {
       const box = bellBox(bell);
@@ -1774,6 +1780,19 @@ const resolveReels = (state: SimulationState, ctx: ChainContext): void => {
         flipLever(lv, st, pullX > 0 ? 'right' : 'left', state.events);
         state.activeSwitches[lv.id] = st.state === 'right';
       }
+    }
+    // A prism's collar: a taut reel turns it toward the reelers' side and
+    // the hook pops free (`prisms.ts`).
+    if (
+      t.kind === 'prism' &&
+      reelPrism(
+        state,
+        t.id,
+        reelers.map((r) => chainHand(r.actor).x)
+      )
+    ) {
+      for (const r of reelers) startRetract(w, r.c, false);
+      continue;
     }
     // A sluice ring slides along its slot under a strong enough reel; at
     // its stop (or too weak) it's Fixed and the reelers are hauled.

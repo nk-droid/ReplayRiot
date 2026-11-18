@@ -22,6 +22,7 @@ import {
 import { isWaterWaypoint, runWaterWaypoint, type WaterWaypoint } from './water';
 import { LEVELS, type LevelDef } from './levels';
 import { gateLiftById } from './pulleys';
+import { normAngle } from './prisms';
 import { cageLiftTravel } from './lifts';
 import { bombFuse, wallBroken } from './fire';
 import { crusherSlamming, crusherTelegraph } from './machines';
@@ -107,6 +108,8 @@ export type WaypointAction =
     }
   /** Idle until a portcullis is raised at least `open` px (default 40). */
   | { kind: 'waitForGate'; id: string; open?: number; maxTicks?: number }
+  /** Idle until crystal prism `id` faces `angle` (`prisms.ts`). */
+  | { kind: 'waitForPrism'; id: string; angle: number; maxTicks?: number }
   /** Idle until a counterweight lift's travel is in [min, max] (`lifts.ts`). */
   | {
       kind: 'waitForLift';
@@ -573,6 +576,17 @@ const executeWaypointActions = (
           const t = cageLiftTravel(sim, action.id);
           return t >= lo - 1e-6 && t <= hi + 1e-6;
         },
+        action.maxTicks ?? 600,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'waitForPrism') {
+      const ok = idleUntil(
+        sim,
+        () => sim.prisms?.angles[action.id] === normAngle(action.angle),
         action.maxTicks ?? 600,
         stopOnEscape
       );

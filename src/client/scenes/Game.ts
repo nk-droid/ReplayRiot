@@ -1128,6 +1128,8 @@ export class Game extends Scene {
       Boolean(level.segments?.some((sg) => sg.beacon)) ||
       Boolean(level.keyParts?.length) ||
       Boolean(level.cageLifts?.length || level.winches?.length) ||
+      Boolean(level.prisms?.length || level.receivers?.length) ||
+      level.lasers.some((l) => l.ray) ||
       (!level.lastEcho && Boolean(level.targets?.length));
     if (hasMachines) this.worldExtras = new WorldExtras(this, level);
     if (level.platforms.some((p) => p.style === 'glass')) {
@@ -2454,8 +2456,9 @@ export class Game extends Scene {
       const ls = level.lasers[i]!;
       const lv = this.laserVisuals[i];
       if (!lv) continue;
-      // A beam folded by mirrors is drawn along its path by MirrorRenderer.
-      if (ls.reflect) {
+      // A beam folded by mirrors is drawn along its path by MirrorRenderer;
+      // a ray (prisms) by PrismRenderer.
+      if (ls.reflect || ls.ray) {
         lv.beam.setVisible(false);
         lv.turret.setVisible(false);
         lv.receiver.setVisible(false);

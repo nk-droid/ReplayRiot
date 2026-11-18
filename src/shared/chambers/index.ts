@@ -102,6 +102,7 @@ import { STAGE_099, STAGE_099_SOLUTION } from './stage099';
 import { STAGE_100, STAGE_100_SOLUTION } from './stage100';
 import { STAGE_101, STAGE_101_SOLUTION } from './stage101';
 import { STAGE_102, STAGE_102_SOLUTION } from './stage102';
+import { STAGE_103, STAGE_103_SOLUTION } from './stage103';
 import { DAILY_001, DAILY_001_SOLUTION } from './daily001';
 import { DAILY_002, DAILY_002_SOLUTION } from './daily002';
 import { DAILY_003, DAILY_003_SOLUTION } from './daily003';
@@ -232,6 +233,7 @@ export const EARLY_CAMPAIGN: LevelDef[] = [
   STAGE_100,
   STAGE_101,
   STAGE_102,
+  STAGE_103,
 ];
 
 /** Daily challenges in schedule order (daily 1 first). */
@@ -361,6 +363,7 @@ const ALL: Array<[LevelDef, LevelSolutionScript]> = [
   [STAGE_100, STAGE_100_SOLUTION],
   [STAGE_101, STAGE_101_SOLUTION],
   [STAGE_102, STAGE_102_SOLUTION],
+  [STAGE_103, STAGE_103_SOLUTION],
   [DAILY_001, DAILY_001_SOLUTION],
   [DAILY_002, DAILY_002_SOLUTION],
   [DAILY_003, DAILY_003_SOLUTION],
