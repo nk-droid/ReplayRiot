@@ -13,6 +13,7 @@ import type { MatronPhaseDef } from './mirrorMatron';
 import type { ThiefPhaseDef } from './echoThief';
 import type { AbbotPhaseDef } from './slowtideAbbot';
 import type { CollectorPhaseDef } from './leadenCollector';
+import type { BellringerPhaseDef } from './bellringer';
 import type { GroundRodDef } from './magnetism';
 import type { MagnetPhaseDef } from './magnetPrior';
 import type { ConveyorDef, CrusherDef } from './machines';
@@ -790,6 +791,8 @@ export type LevelDef = {
   abbot?: AbbotPhaseDef[];
   /** Stage 95: the Leaden Collector's phases, one per segment (`leadenCollector.ts`). */
   collector?: CollectorPhaseDef[];
+  /** Stage 102: the Bellringer of Reversal's phases, one per segment (`bellringer.ts`). */
+  bellringer?: BellringerPhaseDef[];
   /** Stage 51: the Magnet Prior's phases, one per segment (`magnetPrior.ts`). */
   magnetPrior?: MagnetPhaseDef[];
   /** Copper grounding rods (`magnetism.ts`). */
@@ -951,6 +954,7 @@ export type MechanicId =
   | 'anchor-arrow'
   | 'sweeping-lamp'
   | 'item-theft'
+  | 'reversal'
   | 'bell';
 
 export const WORLD_WIDTH = 960;

@@ -99,6 +99,11 @@ import {
   collectorSealsIntact,
 } from '../../shared/leadenCollector';
 import {
+  bellringerBar,
+  bellringerSealCount,
+  bellringerSealsIntact,
+} from '../../shared/bellringer';
+import {
   matronBar,
   matronSealCount,
   matronSealsIntact,
@@ -978,6 +983,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Chain bridges',
     body: 'A span of chain between two brass rings: walk it, it sags. A lowered one swings level only while its pan is held. Cut its anchor chain (a press slamming on it) or tap CHAIN at its anchor ring and it drops for good.',
   },
+  reversal: {
+    title: 'Reversal',
+    body: 'Every ring of his bell turns something backwards: Turnabout swaps Left and Right (yours and your echoes’ alike), Upfall makes crates fall up, Counterlever flips every lever, Unring Loops echoes near him. While he winds up, tie his crown loop and his clapper ring with two chains: the bell is hushed, nothing turns, and its crack shows.',
+  },
   'item-theft': {
     title: 'Item theft',
     body: 'In his water the Leaden Collector takes anything loose within his reach: an arrow flying in, an arrow lying there, the key from whoever carries it, a chain you hold untied. Stand in his reach and he picks your quiver. Tied chains are safe. Stagger him and his ledger spills it all back.',
@@ -1604,8 +1613,8 @@ export class GameUI {
                           ? bishopSealCount(lvl) +
                             thiefSealCount(lvl) +
                             matronSealCount(lvl)
-                          : lvl.abbot
-                            ? abbotSealCount(lvl)
+                          : lvl.abbot || lvl.bellringer
+                            ? abbotSealCount(lvl) + bellringerSealCount(lvl)
                             : lvl.collector
                               ? collectorSealCount(lvl)
                               : lvl.exit.requiredSwitchIds.length +
@@ -1763,6 +1772,10 @@ export class GameUI {
       this.updateAbbotBar(sim);
       return;
     }
+    if (sim.bellringer) {
+      this.updateBellringerBar(sim);
+      return;
+    }
     if (sim.collector) {
       this.updateCollectorBar(sim);
       return;
@@ -1859,6 +1872,21 @@ export class GameUI {
   private updateAbbotBar(sim: SimulationState): void {
     const bar = abbotBar(sim);
     const intact = abbotSealsIntact(sim);
+    const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
+    if (key === this.bossBarState) return;
+    this.bossBarState = key;
+    this.bossBarEl.className = `rr-boss-bar state-${bar.state}`;
+    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
+    if (statusEl) statusEl.textContent = bar.status;
+    this.bossBarEl
+      .querySelectorAll('.rr-boss-bar-seals i')
+      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
+  }
+
+  /** Stage 102: 9 seals over three phases, the ring clock and reversals. */
+  private updateBellringerBar(sim: SimulationState): void {
+    const bar = bellringerBar(sim);
+    const intact = bellringerSealsIntact(sim);
     const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
     if (key === this.bossBarState) return;
     this.bossBarState = key;

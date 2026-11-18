@@ -141,6 +141,16 @@ import {
   type CollectorState,
 } from './leadenCollector';
 import {
+  bellringerExitOpen,
+  bellringerInput,
+  bellringerPhaseLevel,
+  bellringerShotHit,
+  createBellringerState,
+  stepBellringer,
+  stepUpfallCrate,
+  type BellringerState,
+} from './bellringer';
+import {
   createSlowFieldState,
   slowFieldRests,
   slowFieldSettle,
@@ -478,7 +488,8 @@ export type FailCause =
   | 'thief'
   | 'abbot'
   | 'bell'
-  | 'collector';
+  | 'collector'
+  | 'bellringer';
 
 /**
  * Corruption (`plans/mechanics/corrupted_clones.md`). Stall freezes a clone
@@ -750,6 +761,8 @@ export type SimulationState = {
   abbot?: AbbotState | null;
   /** Stage 95: the Leaden Collector, his anchors, ledger and haul (`leadenCollector.ts`). */
   collector?: CollectorState | null;
+  /** Stage 102: the Bellringer of Reversal, his rings and reversals (`bellringer.ts`). */
+  bellringer?: BellringerState | null;
   /** Boss shackle points the chain can hook this tick (`chain.ts`). */
   shackles?: ShacklePoint[];
   /** Anchor Arrows' live rings (`anchorArrow.ts`); unset until one bites. */
@@ -1001,6 +1014,8 @@ export const createInitialSimulation = (
   level = abbotPhaseLevel(level, segment);
   // Stage 95: and the Leaden Collector's.
   level = collectorPhaseLevel(level, segment);
+  // Stage 102: and the Bellringer of Reversal's.
+  level = bellringerPhaseLevel(level, segment);
   const spawn = segmentSpawn(level, segment);
   const player = makeActor(
     {
@@ -1230,6 +1245,7 @@ export const createInitialSimulation = (
     thief: createThiefState(level, segment),
     abbot: createAbbotState(level, segment),
     collector: createCollectorState(level, segment),
+    bellringer: createBellringerState(level, segment),
     rifts: createRiftStates(level),
     corruption: createCorruptionState(level, ghostRuns.length),
     snag: createSnagState(level, ghostRuns, (prior, run) =>
@@ -2383,6 +2399,11 @@ const stepShots = (
         done = true;
         break;
       }
+      // Stage 102: the hemp lashing, the Bellringer's crack, his bronze.
+      if (state.bellringer && bellringerShotHit(state, shot, x, y)) {
+        done = true;
+        break;
+      }
       // A rift mote disperses; a rift node goes dark (`motes.ts`).
       if (
         moteShotHit(state, shot, x, y, (k, px, py) =>
@@ -3242,6 +3263,10 @@ export const stepSimulation = (
 
   // Record player input
   state.recordedInputs.push(playerInput);
+  // Stage 102: Turnabout swaps Left/Right for you as for echoes (`bellringer.ts`).
+  if (state.bellringer) {
+    playerInput = bellringerInput(state, state.player, playerInput);
+  }
   for (const a of [state.player, ...state.ghosts]) {
     if ((a.aegisIframes ?? 0) > 0) a.aegisIframes = (a.aegisIframes ?? 0) - 1;
   }
@@ -3348,7 +3373,11 @@ export const stepSimulation = (
       }
       // Stage 88: in slow water an echo takes one turn in two (`slowField.ts`).
       if (state.slowField && slowFieldRests(state, i)) continue;
-      const ghostInput = ghostInputFor(state, i, echoPlatforms);
+      const ghostInput = bellringerInput(
+        state,
+        ghost,
+        ghostInputFor(state, i, echoPlatforms)
+      );
       // The Gaol Chain moves a hanging or swinging echo itself.
       const hanging =
         state.chain !== null &&
@@ -3429,6 +3458,11 @@ export const stepSimulation = (
   const inWaterCrates = stepWaterCrates(state, cratePlatforms);
   for (const crate of state.crates) {
     if (crate.hung || inWaterCrates?.has(crate.id)) continue;
+    // Stage 102: under Upfall crates fall up (`bellringer.ts`).
+    if (state.bellringer?.upfall) {
+      stepUpfallCrate(state, crate, cratePlatforms);
+      continue;
+    }
     const prevCrateBottom = crate.y + crate.size;
     const prevCrateTop = crate.y;
     crate.vy = Math.min(crate.vy + GRAVITY * DT, MAX_FALL_SPEED);
@@ -4214,6 +4248,22 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 102: the Bellringer rings, is hushed, and turns the tower around.
+  if (state.bellringer) {
+    stepBellringer(state, {
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+      fracture: (idx, strain) => fractureClone(state, idx, strain),
+      purify: (idx) => purifyClone(state, idx),
+    });
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // A cut key or gold fragment drops to the floor (`vault.ts`).
   if (state.keyFall) stepKeyFall(state, solidPlatforms, levelHeight(level));
   if (state.goldFragmentFall) {
@@ -4353,6 +4403,7 @@ export const stepSimulation = (
     (!state.thief || thiefExitOpen(state.thief)) &&
     (!state.abbot || abbotExitOpen(state.abbot)) &&
     (!state.collector || collectorExitOpen(state.collector)) &&
+    (!state.bellringer || bellringerExitOpen(state.bellringer)) &&
     exitLive(state);
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');

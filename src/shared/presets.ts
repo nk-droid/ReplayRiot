@@ -34,6 +34,11 @@ import { twinWaitDone, type TwinWait } from './hollowTwin';
 import { thiefWaitDone, type ThiefWait } from './echoThief';
 import { abbotWaitDone, type AbbotWait } from './slowtideAbbot';
 import { collectorWaitDone, type CollectorWait } from './leadenCollector';
+import {
+  bellringerKeys,
+  bellringerWaitDone,
+  type BellringerWait,
+} from './bellringer';
 import { cloneStrainIs } from './corruption';
 import {
   ACTOR_WIDTH,
@@ -171,6 +176,11 @@ export type WaypointAction =
    * valve-wheel ring offered, or wading again.
    */
   | ({ kind: 'waitForCollector'; maxTicks?: number } & CollectorWait)
+  /**
+   * Idle until the Bellringer is winding up a ring (shackles offered), the
+   * bell is hushed, the crack takes an arrow, he's idle, or defeated.
+   */
+  | ({ kind: 'waitForBellringer'; maxTicks?: number } & BellringerWait)
   /** Idle until a clock-bomb is lit, or has blown. */
   | {
       kind: 'waitForBomb';
@@ -249,7 +259,8 @@ const advanceSim = (
   stopOnEscape: boolean
 ): boolean => {
   if (sim.status !== 'running') return false;
-  stepSimulation(sim, input);
+  // Stage 102: under Turnabout the key for a waypoint's way is the other.
+  stepSimulation(sim, bellringerKeys(sim, input));
   const nextStatus: string = sim.status;
   if (stopOnEscape && nextStatus === 'escaped') return false;
   return nextStatus === 'running';
@@ -440,6 +451,17 @@ const executeWaypointActions = (
       const ok = idleUntil(
         sim,
         () => collectorWaitDone(sim, action),
+        action.maxTicks ?? 900,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'waitForBellringer') {
+      const ok = idleUntil(
+        sim,
+        () => bellringerWaitDone(sim, action),
         action.maxTicks ?? 900,
         stopOnEscape
       );

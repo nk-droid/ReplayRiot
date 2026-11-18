@@ -34,7 +34,44 @@ export type BossPower =
   /** Stage 88: the Slowtide Abbot (`slowtideAbbot.ts`, `slowField.ts`). */
   | SlowTidePower
   /** Stage 95: the Leaden Collector (`leadenCollector.ts`). */
-  | CollectorPower;
+  | CollectorPower
+  /** Stage 102: the Bellringer of Reversal (`bellringer.ts`). */
+  | ReversalPower;
+
+/**
+ * Stage 102: a hunched bell-forger who rings the cracked bell on his back on
+ * a fixed clock; every ring you don't hush (crown loop and clapper ring tied
+ * at the strike) turns a law of the tower backwards (`bellringer.ts`).
+ */
+export type ReversalPower = {
+  kind: 'reversal';
+  /** The unavoidable peal (phase tick) and its telegraph. */
+  peal: number;
+  pealTelegraph: number;
+  /** A ring's telegraph: the shackle points are offered through it. */
+  windup: number;
+  /** Unhushed rings purify echoes this near the bell; Unring Loops them. */
+  purifyRadius: number;
+  unringRadius: number;
+  /** A Hush: the two chains hold this long, then snap. */
+  holdTicks: number;
+  staggerTicks: number;
+  damageWindowTicks: number;
+  staggerCooldownTicks: number;
+  /** Crack hits per window. */
+  windowCap: number;
+  /** Points and boxes, from his feet (he faces east, the bell on his back). */
+  crown: { dx: number; dy: number };
+  clapper: { dx: number; dy: number };
+  crack: { dx: number; dy: number; r: number };
+  ringCentre: { dx: number; dy: number };
+  body: { dx: number; dy: number; w: number; h: number };
+  bell: { dx: number; dy: number; w: number; h: number };
+  /** Mallet Sweep: reach in front of him, telegraph, recover, zone height. */
+  mallet: { reach: number; telegraph: number; recover: number; height: number };
+  /** P3's great weight: px/tick² and px/tick. */
+  weightFall: { accel: number; maxSpeed: number };
+};
 
 /**
  * Stage 95: an armoured diver who wades the aqueduct channel and collects
@@ -1021,6 +1058,46 @@ export const LEADEN_COLLECTOR: BossDef & { power: CollectorPower } = {
     staggerCooldownTicks: 300,
   },
   sheetUrl: 'assets/bosses/leaden-collector-clean.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
+};
+
+/**
+ * The Bellringer of Reversal (stage 102): a hunched bald giant with a cracked
+ * bronze bell strapped to his back and a barrel mallet. Standard 16-frame
+ * sheet facing right (`bellringer-of-reversal-clean.jpg`: cell 15's
+ * watermark painted out). Its 512 px cells hold a ≈ 455 px figure, so 224
+ * world px is ≈ 0.49×. Points are measured on the idle cell (crown loop
+ * (240, 65), clapper knob (118, 298), crack (150, 150); anchor x 266.7,
+ * feet 498) and scaled.
+ */
+export const BELLRINGER_OF_REVERSAL: BossDef & { power: ReversalPower } = {
+  id: 'bellringer-of-reversal',
+  name: 'The Bellringer of Reversal',
+  epithet: 'Forger of the Backward Bell',
+  powerText:
+    'Every ring turns something backwards. Tie his crown loop and clapper ring before the mallet lands and the bell is hushed.',
+  power: {
+    kind: 'reversal',
+    peal: 120,
+    pealTelegraph: 60,
+    windup: 90,
+    purifyRadius: 160,
+    unringRadius: 320,
+    holdTicks: 120,
+    staggerTicks: 90,
+    damageWindowTicks: 180,
+    staggerCooldownTicks: 300,
+    windowCap: 2,
+    crown: { dx: -13, dy: -213 },
+    clapper: { dx: -73, dy: -98 },
+    crack: { dx: -57, dy: -171, r: 24 },
+    ringCentre: { dx: -51, dy: -158 },
+    body: { dx: -77, dy: -191, w: 133, h: 191 },
+    bell: { dx: -114, dy: -224, w: 126, h: 131 },
+    mallet: { reach: 120, telegraph: 40, recover: 40, height: 200 },
+    weightFall: { accel: 1.42, maxSpeed: 24 },
+  },
+  sheetUrl: 'assets/bosses/bellringer-of-reversal-clean.jpg',
   sheetGrid: { cols: 4, rows: 4 },
 };
 
