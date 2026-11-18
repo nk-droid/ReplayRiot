@@ -64,6 +64,7 @@ import { heavySlideDx, isHeavyCrate } from './heavyCrates';
 import { bellBox, bellChainYank, sanctumBells } from './bells';
 import { rookRingPoint, rookRings, stepRookChains } from './rooks';
 import { prismCollarPoint, prismCollars, reelPrism } from './prisms';
+import { turretRingPoint, turretRings } from './turrets';
 import {
   cageLiftPlatforms,
   cageLiftRingPoint,
@@ -325,7 +326,9 @@ export type ChainTargetKind =
   /** A crystal prism's collar ring: a reel turns it (`prisms.ts`). */
   | 'prism'
   /** An iron rook's back ring: Fixed; strength 4 topples it (`rooks.ts`). */
-  | 'rook';
+  | 'rook'
+  /** A bolt turret's tail ring: Fixed; tied, it locks (`turrets.ts`). */
+  | 'turret';
 
 /** What a hook bit. `ox`/`oy`: the bite on a crate, from its top-left. */
 export type ChainTarget = {
@@ -775,6 +778,8 @@ export const chainTargetPoint = (
       return prismCollarPoint(level, t.id);
     case 'rook':
       return rookRingPoint(state, t.id);
+    case 'turret':
+      return turretRingPoint(state, t.id);
   }
 };
 
@@ -1570,6 +1575,7 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
     for (const r of sluiceRings(state)) point('sluice', r.id, r);
     for (const r of cageLiftRings(state)) point('lift', r.id, r);
     for (const r of rookRings(state)) point('rook', r.id, r);
+    for (const r of turretRings(state)) point('turret', r.id, r);
     for (const r of prismCollars(level)) point('prism', r.id, r);
     // A sanctum bell catches the hook anywhere on its body (`bells.ts`).
     for (const bell of sanctumBells(level)) {

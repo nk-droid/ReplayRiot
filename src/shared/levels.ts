@@ -35,6 +35,7 @@ import type { PlatformMaterial } from './anchorArrow';
 import type { GateDef, PulleyDef } from './pulleys';
 import type { CageLiftDef, WinchDef } from './lifts';
 import type { RookDef } from './rooks';
+import type { TurretDef } from './turrets';
 import type { ChainBridgeDef } from './chainBridges';
 import type { BombDef, BrazierDef, BreakableDef } from './fire';
 import type {
@@ -773,6 +774,8 @@ export type LevelDef = {
   winches?: WinchDef[];
   /** Iron rooks: Heavy guards toppled by strength 4 (`rooks.ts`). */
   rooks?: RookDef[];
+  /** Bolt turrets: track the nearest body, chain-lockable (`turrets.ts`). */
+  turrets?: TurretDef[];
   /** Walkable sagging chain spans between rings (`chainBridges.ts`). */
   chainBridges?: ChainBridgeDef[];
   /** Braziers, clock-bomb barrels and breakable walls (`fire.ts`). */
@@ -977,6 +980,7 @@ export type MechanicId =
   | 'reversal'
   | 'bell'
   | 'iron-rook'
+  | 'bolt-turret'
   | 'gloom'
   | 'lantern-crystal'
   | 'crystal-prism'

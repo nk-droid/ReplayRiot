@@ -82,6 +82,7 @@ import { MirrorMatronStage } from './MirrorMatronStage';
 import { WorldExtras } from './WorldExtras';
 import { GlassRenderer } from './GlassRenderer';
 import { BellRenderer } from './BellRenderer';
+import { TurretRenderer } from './TurretRenderer';
 import { GloomRenderer } from './GloomRenderer';
 import { TimerRenderer } from './TimerRenderer';
 import { PendulumRenderer } from './PendulumRenderer';
@@ -390,6 +391,8 @@ export class Game extends Scene {
   private glassRenderer: GlassRenderer | null = null;
   /** Sanctum bells (`BellRenderer`). */
   private bellRenderer: BellRenderer | null = null;
+  /** Bolt turrets and their bolts (`TurretRenderer`). */
+  private turretRenderer: TurretRenderer | null = null;
   /** Gloom zones and lantern crystals (`GloomRenderer`). */
   private gloomRenderer: GloomRenderer | null = null;
   /** Hourglass buttons and their slits (`TimerRenderer`). */
@@ -777,6 +780,8 @@ export class Game extends Scene {
     this.glassRenderer = null;
     this.bellRenderer?.destroy();
     this.bellRenderer = null;
+    this.turretRenderer?.destroy();
+    this.turretRenderer = null;
     this.gloomRenderer?.destroy();
     this.gloomRenderer = null;
     this.timerRenderer?.destroy();
@@ -1147,6 +1152,9 @@ export class Game extends Scene {
     }
     if (BellRenderer.wanted(level)) {
       this.bellRenderer = new BellRenderer(this, level);
+    }
+    if (TurretRenderer.wanted(level)) {
+      this.turretRenderer = new TurretRenderer(this, level);
     }
     if (GloomRenderer.wanted(level)) {
       this.gloomRenderer = new GloomRenderer(this, level);
@@ -1772,6 +1780,7 @@ export class Game extends Scene {
           this.chainRenderer?.onEvent(ev, this.sim);
           this.glassRenderer?.onEvent(ev);
           this.bellRenderer?.onEvent(ev);
+          this.turretRenderer?.onEvent(ev, this.sim);
           this.gloomRenderer?.onEvent(ev);
           this.timerRenderer?.onEvent(ev);
           this.pendulumRenderer?.onEvent(ev, this.sim);
@@ -2694,6 +2703,7 @@ export class Game extends Scene {
     this.chainRenderer?.update(this.sim, dtSec, this.viewRect);
     this.glassRenderer?.update(this.sim, dtSec, this.viewRect);
     this.bellRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.turretRenderer?.update(this.sim, dtSec, this.viewRect);
     this.gloomRenderer?.update(this.sim, dtSec, this.viewRect);
     this.timerRenderer?.update(this.sim, dtSec, this.viewRect);
     this.pendulumRenderer?.update(this.sim, dtSec, this.viewRect);

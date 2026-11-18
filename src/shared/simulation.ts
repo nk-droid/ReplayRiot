@@ -231,6 +231,13 @@ import {
   type RookState,
 } from './rooks';
 import {
+  createTurretState,
+  stepTurrets,
+  turretPlatforms,
+  turretShotHit,
+  type TurretWorldState,
+} from './turrets';
+import {
   createWaterLevels,
   stepWaterCrates,
   stepWaterLevels,
@@ -848,6 +855,8 @@ export type SimulationState = {
   glass: Record<string, GlassState>;
   /** Iron rooks: walk, tell, blow, tilt, lie and rise (`rooks.ts`). */
   rooks?: RookState[] | null;
+  /** Bolt turrets: aim, lock, stun, tie, and their bolts (`turrets.ts`). */
+  turrets?: TurretWorldState | null;
   /** Sanctum bells: queued strikes, who's inside, last rings (`bells.ts`). */
   bells?: BellsState | null;
   /** Gloom flags and lantern crystals (`gloom.ts`). */
@@ -1300,6 +1309,7 @@ export const createInitialSimulation = (
     glass: createGlassStates(level),
     bells: createBellsState(level),
     rooks: createRookStates(level),
+    turrets: createTurretState(level),
     gloom: createGloomState(level),
     prisms: createPrismState(level),
     arrows: [],
@@ -2584,6 +2594,16 @@ const stepShots = (
           break;
         }
       }
+      // A Stun Arrow darkens an awake bolt turret 2.5 s (`turrets.ts`).
+      if (
+        state.turrets &&
+        turretShotHit(state, shot, x, y, (k, ax, ay) =>
+          dropPickup(state, k, ax, ay)
+        )
+      ) {
+        done = true;
+        break;
+      }
       // An Anchor Arrow bites a panel as a ring, not a step (`anchorArrow.ts`).
       if (anchorPanelHit(state, shot, px, py)) {
         done = true;
@@ -2959,6 +2979,8 @@ const dynamicPlatforms = (state: SimulationState): PlatformDef[] => {
   if (state.level.mirrors) out.push(...mirrorPlatforms(state.level));
   // Iron rooks: standing or lying, solid metal (`rooks.ts`).
   if (state.rooks) out.push(...rookPlatforms(state));
+  // Bolt turrets' housings: solid metal (`turrets.ts`).
+  if (state.turrets) out.push(...turretPlatforms(state.level));
   return out;
 };
 
@@ -3788,6 +3810,14 @@ export const stepSimulation = (
   stepPickups(state, solidPlatforms);
   stepRacks(state, ACTOR_BOX);
   stepResonanceRacks(state, ACTOR_BOX);
+  // Bolt turrets track, fire and lock; their bolts fly (`turrets.ts`).
+  if (state.turrets) {
+    stepTurrets(state, solidPlatforms, {
+      failRun: (cause, reason) => failRun(state, cause, reason),
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+    });
+    if (state.status !== 'running') return;
+  }
 
   // Chime bats fly (or fall, lie as steps and rise); a flying one kills you
   // on contact and shoots an echo dead.

@@ -593,6 +593,14 @@ const CHAMBER_MECHANICS: Array<{
     ),
     count: (l) => (l.water ?? []).filter((w) => w.rise).length,
   },
+  {
+    id: 'turret',
+    label: 'Bolt turrets',
+    icon: mechIcon(
+      '<circle cx="7" cy="8" r="3.5"/><path d="M10.5 8h4M3.5 8H1.5M7 11.5v3"/>'
+    ),
+    count: (l) => (l.turrets ?? []).length,
+  },
 ];
 
 /** The clone power or hazard a chamber introduces (briefing card). */
@@ -1072,6 +1080,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   'iron-rook': {
     title: 'Iron rooks',
     body: 'A rook marches and turns at walls. Anyone in front of it, or over it, sees the mace glow for 0.75 s, then it falls. One chain on its back ring parks it until the chain snaps. Two chains pulling from behind topple it: for 5 s it lies as a block you can climb, and it weighs two bodies on a plate.',
+  },
+  'bolt-turret': {
+    title: 'Bolt turrets',
+    body: 'A turret shoots the nearest body it can see inside its red circle: its sight holds 1 s, then the bolt follows its mark. A Stun Arrow on it darkens it 2.5 s. Wood stops bolts but not sight. Hook its tail ring while it watches someone else and tie it to a post: it fires along that line every 2.5 s.',
   },
 };
 
