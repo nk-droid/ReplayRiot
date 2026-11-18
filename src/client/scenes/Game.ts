@@ -74,6 +74,7 @@ import { HollowTwinStage } from './HollowTwinStage';
 import { GraveboundBishopStage } from './GraveboundBishopStage';
 import { EchoThiefStage } from './EchoThiefStage';
 import { SlowWaterLayer, SlowtideAbbotStage } from './SlowtideAbbotStage';
+import { LeadenCollectorStage } from './LeadenCollectorStage';
 import { slowFieldsIn } from '../../shared/slowField';
 import { MirrorMatronStage } from './MirrorMatronStage';
 import { WorldExtras } from './WorldExtras';
@@ -368,6 +369,8 @@ export class Game extends Scene {
   private thiefStage: EchoThiefStage | null = null;
   /** Stage 88: the Slowtide Abbot, his waves, hourglass and staff ring. */
   private abbotStage: SlowtideAbbotStage | null = null;
+  /** Stage 95: the Leaden Collector, his anchors, ledger, buoys and valve. */
+  private collectorStage: LeadenCollectorStage | null = null;
   /** Slow water (`WaterDef.slow`) and the echoes on a half clock in it. */
   private slowWater: SlowWaterLayer | null = null;
   /** Stage 73: the Mirror Matron, her Reflections, shards, Waltz and pools. */
@@ -743,6 +746,8 @@ export class Game extends Scene {
     this.thiefStage = null;
     this.abbotStage?.destroy();
     this.abbotStage = null;
+    this.collectorStage?.destroy();
+    this.collectorStage = null;
     this.slowWater?.destroy();
     this.slowWater = null;
     this.matronStage?.destroy();
@@ -1080,6 +1085,7 @@ export class Game extends Scene {
       !level.bishop &&
       !level.echoThief &&
       !level.abbot &&
+      !level.collector &&
       !level.matron &&
       this.textures.exists(`boss-${boss.boss.id}-f0`)
     ) {
@@ -1166,7 +1172,12 @@ export class Game extends Scene {
       this.cisternRenderer = new CisternRenderer(this, level);
     }
     if (levelUsesChain(level) || levelHasMachines(level)) {
-      this.chainRenderer = new ChainRenderer(this, level);
+      // Stage 95: buoy rings ride their water (`LeadenCollectorStage`).
+      const fixedRings = level.rings?.filter((r) => !r.floatsOn);
+      this.chainRenderer = new ChainRenderer(
+        this,
+        fixedRings ? { ...level, rings: fixedRings } : level
+      );
     }
 
     if (level.lastEcho) {
@@ -1342,6 +1353,20 @@ export class Game extends Scene {
         !gameController.isWatchingReplay
       ) {
         this.abbotStage.awaitEntrance();
+      }
+    }
+
+    // Stage 95: the Leaden Collector wades, steals, casts and is hauled out.
+    if (level.collector) {
+      this.collectorStage = new LeadenCollectorStage(this, level, () =>
+        this.worldTextScale()
+      );
+      if (
+        this.bossIntroShownFor !== this.introKey() &&
+        gameController.mode === 'play' &&
+        !gameController.isWatchingReplay
+      ) {
+        this.collectorStage.awaitEntrance();
       }
     }
     if (slowFieldsIn(level)) this.slowWater = new SlowWaterLayer(this, level);
@@ -1691,6 +1716,7 @@ export class Game extends Scene {
           this.bishopStage?.onEvent(ev, this.sim);
           this.thiefStage?.onEvent(ev, this.sim);
           this.abbotStage?.onEvent(ev, this.sim);
+          this.collectorStage?.onEvent(ev, this.sim);
           this.matronStage?.onEvent(ev, this.sim);
           this.worldExtras?.onEvent(ev, this.sim);
           this.chainRenderer?.onEvent(ev, this.sim);
@@ -1822,6 +1848,7 @@ export class Game extends Scene {
     this.bishopStage?.taunt();
     this.thiefStage?.taunt();
     this.abbotStage?.taunt();
+    this.collectorStage?.taunt();
     this.matronStage?.taunt();
     const attemptNumber = gameController.ghostRuns.length + 1;
     const recordedGhost = buildGhostRunFromState(
@@ -1998,8 +2025,12 @@ export class Game extends Scene {
   private placeCarriedKey(): void {
     const key = this.keySprite;
     if (!key || !this.sim.keyCollected) return;
-    const runner = this.playerSprite;
-    const p = this.sim.player;
+    // Stage 95: the key rides whoever carries it (`keyCarrier`).
+    const carrier = this.sim.collector ? (this.sim.keyCarrier ?? -1) : -1;
+    const runner =
+      (carrier >= 0 ? this.ghostSprites[carrier] : null) ?? this.playerSprite;
+    const p =
+      (carrier >= 0 ? this.sim.ghosts[carrier] : null) ?? this.sim.player;
     const running = p.onGround && Math.abs(p.vx) > 5;
     const jiggle = running ? Math.sin(this.sim.tick * 0.55) * 1.5 : 0;
     key
@@ -2645,6 +2676,7 @@ export class Game extends Scene {
     this.bishopStage?.update(this.sim, dtSec, this.viewRect);
     this.thiefStage?.update(this.sim, dtSec, this.viewRect);
     this.abbotStage?.update(this.sim, dtSec, this.viewRect);
+    this.collectorStage?.update(this.sim, dtSec, this.viewRect);
     this.slowWater?.update(this.sim, dtSec);
     this.matronStage?.update(
       this.sim,
@@ -3960,6 +3992,7 @@ export class Game extends Scene {
         Boolean(level.bishop) ||
         Boolean(level.echoThief) ||
         Boolean(level.abbot) ||
+        Boolean(level.collector) ||
         Boolean(level.matron)) &&
       layout.stageWidth / frameWidth >= ARENA_MIN_CSS_PER_WORLD;
     const screenWidth =
@@ -4134,6 +4167,7 @@ export class Game extends Scene {
       this.bishopStage ||
       this.thiefStage ||
       this.abbotStage ||
+      this.collectorStage ||
       this.matronStage
     ) {
       return 1700;
@@ -4162,6 +4196,7 @@ export class Game extends Scene {
       this.bishopStage?.cancelEntrance();
       this.thiefStage?.cancelEntrance();
       this.abbotStage?.cancelEntrance();
+      this.collectorStage?.cancelEntrance();
       this.matronStage?.cancelEntrance();
       return;
     }
@@ -4339,6 +4374,20 @@ export class Game extends Scene {
       });
       return;
     }
+    const collector = this.sim.level.collector;
+    if (collector) {
+      // Stage 95: he wades up out of the channel; each phase has a card.
+      this.collectorStage?.playEntrance();
+      const seg = this.sim.segment;
+      const name = this.sim.level.segments?.[seg]?.title ?? '';
+      sharedGameUiInstance?.showBossIntro(boss.boss, {
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${collector.length}`,
+        title: seg === 0 ? boss.boss.name : name,
+        epithet: seg === 0 ? name : boss.boss.name,
+        power: collector[seg]?.rule ?? boss.boss.powerText,
+      });
+      return;
+    }
     const matron = this.sim.level.matron;
     if (matron) {
       // Stage 73: she rises out of her dais inlay; each phase has a card.
@@ -4489,6 +4538,7 @@ export class Game extends Scene {
     this.bishopStage?.phaseBroken();
     this.thiefStage?.phaseBroken();
     this.abbotStage?.phaseBroken();
+    this.collectorStage?.phaseBroken();
     this.matronStage?.phaseBroken();
     this.floatWorldLabel(
       sim.level.lastEcho ||
@@ -4504,6 +4554,7 @@ export class Game extends Scene {
         sim.level.bishop ||
         sim.level.echoThief ||
         sim.level.abbot ||
+        sim.level.collector ||
         sim.level.matron
         ? 'Phase broken'
         : 'Beacon lit',

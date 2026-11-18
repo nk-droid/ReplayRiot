@@ -39,6 +39,7 @@ export const SLUICE_CLOSE_TICKS = 30;
 /** A reel never brings the ring closer than this to the hand (chain.ts `CHAIN_MIN_LENGTH`). */
 const MIN_LENGTH = 24;
 const ACTOR_W = 28;
+const ACTOR_H = 38;
 const HAND_Y = 19;
 
 export type SluiceDef = {
@@ -79,6 +80,12 @@ export type SluiceDef = {
   switchId?: string;
   /** Lever and switch forms: open while it's off instead. */
   invert?: boolean;
+  /**
+   * Stage 95: a padlock at (x, y). The sluice stays shut whatever its
+   * driver does until an actor carrying the chrono-key touches the padlock
+   * (the key is used up). `segments`: the phases it's locked in (all).
+   */
+  requiresKey?: { x: number; y: number; segments?: number[] };
 };
 
 export type SluiceState = {
@@ -87,6 +94,8 @@ export type SluiceState = {
   open: boolean;
   /** Tick a reel last moved the ring (it doesn't slide home that tick). */
   reeledTick: number;
+  /** Its padlock (`requiresKey`) has been opened with the key. */
+  unlocked?: boolean;
 };
 
 export type SluiceWorldState = Record<string, SluiceState>;
@@ -142,6 +151,42 @@ const ringAt = (def: SluiceDef, pull: number): Point | null => {
 
 const sluiceDef = (state: SimulationState, id: string): SluiceDef | undefined =>
   (state.level.sluices ?? []).find((s) => s.id === id);
+
+/** A padlocked sluice (`requiresKey`) still locked in this phase. */
+export const sluiceLocked = (state: SimulationState, id: string): boolean => {
+  const def = sluiceDef(state, id);
+  const lock = def?.requiresKey;
+  if (!lock || state.sluices?.[id]?.unlocked) return false;
+  return !lock.segments || lock.segments.includes(state.segment);
+};
+
+/** How near (x, y from your centre) a key carrier opens a padlock. */
+const PADLOCK_REACH = { x: 24, y: 30 };
+
+/** The key's carrier touches the padlock: it opens and the key is used up. */
+const tryPadlock = (state: SimulationState, def: SluiceDef): void => {
+  const lock = def.requiresKey;
+  const owner = state.keyCarrier;
+  if (!lock || !state.keyCollected || owner === null || owner === undefined) {
+    return;
+  }
+  const a = owner === -1 ? state.player : state.ghosts[owner];
+  if (!a?.alive) return;
+  const cx = a.x + ACTOR_W / 2;
+  const cy = a.y + ACTOR_H / 2;
+  if (
+    Math.abs(cx - lock.x) > PADLOCK_REACH.x ||
+    Math.abs(cy - lock.y) > PADLOCK_REACH.y
+  ) {
+    return;
+  }
+  const st = state.sluices?.[def.id];
+  if (st) st.unlocked = true;
+  state.keyCollected = false;
+  state.keyCarrier = null;
+  state.keyPosition = null;
+  state.events.push(`sluice-unlocked:${def.id}:${owner}`);
+};
 
 /** Whether a sluice is open this tick. */
 export const sluiceOpen = (state: SimulationState, id: string): boolean =>
@@ -319,7 +364,11 @@ export const stepSluices = (state: SimulationState): void => {
     const st = world[def.id];
     if (!st) continue;
     let open: boolean;
-    if (def.handle) {
+    if (sluiceLocked(state, def.id)) tryPadlock(state, def);
+    if (sluiceLocked(state, def.id)) {
+      // Padlocked: shut whatever drives it.
+      open = false;
+    } else if (def.handle) {
       const chains = chainsOn(state, def.id);
       // A tie is a promise: a tied chain holds the ring where it is, even
       // when its knot is a little nearer the ring than the hand was.

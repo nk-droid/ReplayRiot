@@ -58,7 +58,7 @@ import {
   leashFeral,
 } from './feralTether';
 import { reelSluice, sluiceRingPoint, sluiceRings } from './sluices';
-import { actorInWater, floatPull } from './water';
+import { actorInWater, floatPull, waterSurfaceY } from './water';
 import { heavySlideDx, isHeavyCrate } from './heavyCrates';
 
 /**
@@ -166,6 +166,19 @@ export type ChainRingDef = {
   x: number;
   y: number;
   mount?: 'wall' | 'ceiling' | 'wood';
+  /**
+   * Stage 95: a buoy ring. It rides this water's live surface, `mast` px
+   * above it (y is only its fallback); a knot tied at it rides with it.
+   */
+  floatsOn?: string;
+  mast?: number;
+};
+
+/** A ring's point now: a buoy ring (`floatsOn`) rides its water. */
+export const ringPoint = (state: SimulationState, r: ChainRingDef): Point => {
+  if (!r.floatsOn) return { x: r.x, y: r.y };
+  const surface = waterSurfaceY(state, r.floatsOn);
+  return { x: r.x, y: surface === null ? r.y : surface - (r.mast ?? 0) };
 };
 
 /**
@@ -678,7 +691,7 @@ export const chainTargetPoint = (
     case 'ring': {
       const r = (level.rings ?? []).find((x) => x.id === t.id);
       // Anchor Arrow rings are rings too (`anchorArrow.ts`).
-      return r ? { x: r.x, y: r.y } : anchorRingPoint(state, t.id);
+      return r ? ringPoint(state, r) : anchorRingPoint(state, t.id);
     }
     case 'post': {
       const p = (level.posts ?? []).find((x) => x.id === t.id);
@@ -1065,7 +1078,11 @@ const tiePointNear = (
       return { kind: 'post', id: post.id, x: k.x, y: k.y };
     }
   }
-  for (const r of [...(level.rings ?? []), ...liveAnchorRings(state)]) {
+  const rings = (level.rings ?? []).map((r) => ({
+    ...ringPoint(state, r),
+    id: r.id,
+  }));
+  for (const r of [...rings, ...liveAnchorRings(state)]) {
     if (near(r.x, r.y) && !same('ring', r.id)) {
       return { kind: 'ring', id: r.id, x: r.x, y: r.y };
     }
@@ -1492,7 +1509,8 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
         { kind, id, ox: 0, oy: 0 },
         q
       );
-    for (const r of level.rings ?? []) point('ring', r.id, r);
+    for (const r of level.rings ?? [])
+      point('ring', r.id, ringPoint(state, r));
     for (const r of liveAnchorRings(state)) point('ring', r.id, r);
     for (const p of level.posts ?? []) point('post', p.id, postKnot(p));
     for (const s of level.sockets ?? []) point('socket', s.id, s);
@@ -2431,6 +2449,27 @@ const stepArcNodes = (state: SimulationState, ctx: ChainContext): void => {
 };
 
 /**
+ * Knots tied at buoy rings ride their ring, and the chain pays out as it
+ * rises (the buoy never strains it; `leadenCollector.ts` reads the rise).
+ */
+const syncFloatingTies = (state: SimulationState): void => {
+  const w = state.chain;
+  const rings = state.level.rings ?? [];
+  if (!w || !rings.some((r) => r.floatsOn)) return;
+  for (const c of w.chains) {
+    if (c.phase !== 'tied' || c.tie?.kind !== 'ring') continue;
+    const id = c.tie.id;
+    const r = rings.find((q) => q.id === id && q.floatsOn);
+    if (!r) continue;
+    const p = ringPoint(state, r);
+    c.tie.x = p.x;
+    c.tie.y = p.y;
+    const T = c.target ? chainTargetPoint(state, c.target) : null;
+    if (T) c.length = Math.max(c.length, dist(p, T));
+  }
+};
+
+/**
  * The chain's turn, after every body moved this tick: hooks fly, reels
  * resolve, lengths hold, swings start, counterweights settle, mites strain
  * and chew, cannons fire, circuits power, and out-pulled chains snap.
@@ -2470,6 +2509,8 @@ export const stepChains = (state: SimulationState, ctx: ChainContext): void => {
     }
   }
 
+  // Buoy rings ride their water; knots tied at them ride along.
+  syncFloatingTies(state);
   stepHooks(state, ctx);
   // Loads over pulley wheels rise, hang and fall back (`pulleys.ts`).
   stepPulleys(state);
@@ -2707,6 +2748,10 @@ export const snapChain = (
   c: ChainState,
   reason: 'tension' | 'chew' | 'cut'
 ): void => breakChain(state, c, reason);
+
+/** Stage 95: the Leaden Collector takes a held chain; it reforges in 3 s. */
+export const absorbChain = (state: SimulationState, c: ChainState): void =>
+  breakChain(state, c, 'lost');
 
 // ---------------------------------------------------------------------------
 // Scripted solutions (`presets.ts` waypoints)

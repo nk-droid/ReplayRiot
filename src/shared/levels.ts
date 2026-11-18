@@ -12,6 +12,7 @@ import type { BishopPhaseDef } from './graveboundBishop';
 import type { MatronPhaseDef } from './mirrorMatron';
 import type { ThiefPhaseDef } from './echoThief';
 import type { AbbotPhaseDef } from './slowtideAbbot';
+import type { CollectorPhaseDef } from './leadenCollector';
 import type { GroundRodDef } from './magnetism';
 import type { MagnetPhaseDef } from './magnetPrior';
 import type { ConveyorDef, CrusherDef } from './machines';
@@ -749,6 +750,8 @@ export type LevelDef = {
   echoThief?: ThiefPhaseDef[];
   /** Stage 88: the Slowtide Abbot's phases, one per segment (`slowtideAbbot.ts`). */
   abbot?: AbbotPhaseDef[];
+  /** Stage 95: the Leaden Collector's phases, one per segment (`leadenCollector.ts`). */
+  collector?: CollectorPhaseDef[];
   /** Stage 51: the Magnet Prior's phases, one per segment (`magnetPrior.ts`). */
   magnetPrior?: MagnetPhaseDef[];
   /** Copper grounding rods (`magnetism.ts`). */
@@ -900,7 +903,8 @@ export type MechanicId =
   | 'slow-field'
   | 'sluice-gate'
   | 'anchor-arrow'
-  | 'sweeping-lamp';
+  | 'sweeping-lamp'
+  | 'item-theft';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;

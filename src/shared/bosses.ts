@@ -32,7 +32,61 @@ export type BossPower =
   /** Stage 80: the Echo Thief (`echoThief.ts`). */
   | HijackPower
   /** Stage 88: the Slowtide Abbot (`slowtideAbbot.ts`, `slowField.ts`). */
-  | SlowTidePower;
+  | SlowTidePower
+  /** Stage 95: the Leaden Collector (`leadenCollector.ts`). */
+  | CollectorPower;
+
+/**
+ * Stage 95: an armoured diver who wades the aqueduct channel and collects
+ * anything loose within reach while he is in water (item theft), throws
+ * his anchors at whoever stands nearest on a bank, and is hauled out by
+ * his own anchors tied to rising buoys (`leadenCollector.ts`).
+ */
+export type CollectorPower = {
+  kind: 'collector';
+  /** Wading speed (px per tick). */
+  speed: number;
+  /** His box wading (feet on the channel floor), kneeling, dangling. */
+  body: { w: number; h: number };
+  kneelBody: { w: number; h: number };
+  dangleBody: { w: number; h: number };
+  /** Collect: a circle around his chest (this far up from his feet). */
+  aura: { radius: number; chestUp: number; pickpocketTicks: number };
+  /** Anchor Cast: telegraph, flight, the landing's reach, how long it lies. */
+  anchor: {
+    telegraph: number;
+    flight: number;
+    killRadius: number;
+    lieTicks: number;
+    reelTicks: number;
+    /** Its crown ring, up from the bank; a hook entering its box bites it. */
+    ringUp: number;
+    catchW: number;
+    catchH: number;
+  };
+  /** The buoy haul (all ticks; px of buoy rise). */
+  haul: {
+    risePx: number;
+    holdPx: number;
+    dragTicks: number;
+    tetherTicks: number;
+    /** A tier keeps watch within this of its buoy (x), or the tie slips. */
+    watchPx: number;
+    unwatchedTicks: number;
+    returnTicks: number;
+  };
+  /** The helmet valve (weak point) when kneeling or dangling. */
+  valve: {
+    kneel: { ahead: number; up: number };
+    dangle: { ahead: number; up: number };
+    radius: number;
+  };
+  /** The brass ring on the valve wheel (P2 yank), from the valve. */
+  wheel: { ahead: number; up: number; yankTicks: number; strength: number };
+  staggerTicks: number;
+  damageWindowTicks: number;
+  staggerCooldownTicks: number;
+};
 
 /**
  * Stage 88: a drowned abbot who stands only in full basins, where his
@@ -912,6 +966,61 @@ export const SLOWTIDE_ABBOT: BossDef & { power: SlowTidePower } = {
     staggerCooldownTicks: 180,
   },
   sheetUrl: 'assets/bosses/slowtide-abbot-clean.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
+};
+
+/**
+ * The Leaden Collector (stage 95): a rotund armoured diver with porthole
+ * eyes, a ledger on his belly and an anchor in each fist. Standard
+ * 16-frame sheet facing right (`leaden-collector-clean.jpg`: grid lines
+ * and cell 15's watermark painted out; cell 15 is blank). Its 512 px cells
+ * hold a ≈ 446 px figure, so 220 world px is ≈ 0.49×. The supplementary
+ * sheet in art-source is another character (a pixel-art lantern knight)
+ * and isn't used; the helmet valve, anchors and effects are code-drawn.
+ */
+export const LEADEN_COLLECTOR: BossDef & { power: CollectorPower } = {
+  id: 'leaden-collector',
+  name: 'The Leaden Collector',
+  epithet: "Who Keeps the Aqueduct's Accounts",
+  powerText:
+    'In his water he takes anything loose within reach: arrows, the key, a chain held untied. Tie his own anchor to a buoy and raise the water: the buoy hauls him out.',
+  power: {
+    kind: 'collector',
+    speed: 1,
+    body: { w: 150, h: 220 },
+    kneelBody: { w: 140, h: 180 },
+    dangleBody: { w: 110, h: 210 },
+    aura: { radius: 160, chestUp: 120, pickpocketTicks: 30 },
+    anchor: {
+      telegraph: 48,
+      flight: 30,
+      killRadius: 40,
+      lieTicks: 300,
+      reelTicks: 30,
+      ringUp: 22,
+      catchW: 36,
+      catchH: 50,
+    },
+    haul: {
+      risePx: 30,
+      holdPx: 15,
+      dragTicks: 30,
+      tetherTicks: 240,
+      watchPx: 70,
+      unwatchedTicks: 30,
+      returnTicks: 40,
+    },
+    valve: {
+      kneel: { ahead: 37, up: 192 },
+      dangle: { ahead: 0, up: 225 },
+      radius: 20,
+    },
+    wheel: { ahead: 12, up: 4, yankTicks: 6, strength: 2 },
+    staggerTicks: 90,
+    damageWindowTicks: 180,
+    staggerCooldownTicks: 300,
+  },
+  sheetUrl: 'assets/bosses/leaden-collector-clean.jpg',
   sheetGrid: { cols: 4, rows: 4 },
 };
 

@@ -94,6 +94,11 @@ import {
   abbotSealsIntact,
 } from '../../shared/slowtideAbbot';
 import {
+  collectorBar,
+  collectorSealCount,
+  collectorSealsIntact,
+} from '../../shared/leadenCollector';
+import {
   matronBar,
   matronSealCount,
   matronSealsIntact,
@@ -955,6 +960,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Chain bridges',
     body: 'A span of chain between two brass rings: walk it, it sags. A lowered one swings level only while its pan is held. Cut its anchor chain (a press slamming on it) or tap CHAIN at its anchor ring and it drops for good.',
   },
+  'item-theft': {
+    title: 'Item theft',
+    body: 'In his water the Leaden Collector takes anything loose within his reach: an arrow flying in, an arrow lying there, the key from whoever carries it, a chain you hold untied. Stand in his reach and he picks your quiver. Tied chains are safe. Stagger him and his ledger spills it all back.',
+  },
   'slow-field': {
     title: 'Slow pools',
     body: 'Violet water runs echoes on a half clock: one step every second tick. A wading echo falls behind its own memory; its drift ghost shows, and a second later it stalls where it is. You are the present: you wade at full speed. Keep echoes on the banks, over beams or in drained basins.',
@@ -1574,8 +1583,10 @@ export class GameUI {
                             matronSealCount(lvl)
                           : lvl.abbot
                             ? abbotSealCount(lvl)
-                            : lvl.exit.requiredSwitchIds.length +
-                              (lvl.exit.requiresKey ? 1 : 0);
+                            : lvl.collector
+                              ? collectorSealCount(lvl)
+                              : lvl.exit.requiredSwitchIds.length +
+                                (lvl.exit.requiresKey ? 1 : 0);
       const portrait = bossPreviewDataUrls[boss.id];
       this.bossBarEl.title = `${boss.name}: ${boss.powerText}`;
       this.bossBarEl.innerHTML = `
@@ -1725,6 +1736,10 @@ export class GameUI {
       this.updateAbbotBar(sim);
       return;
     }
+    if (sim.collector) {
+      this.updateCollectorBar(sim);
+      return;
+    }
     if (sim.matron) {
       this.updateMatronBar(sim);
       return;
@@ -1817,6 +1832,21 @@ export class GameUI {
   private updateAbbotBar(sim: SimulationState): void {
     const bar = abbotBar(sim);
     const intact = abbotSealsIntact(sim);
+    const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
+    if (key === this.bossBarState) return;
+    this.bossBarState = key;
+    this.bossBarEl.className = `rr-boss-bar state-${bar.state}`;
+    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
+    if (statusEl) statusEl.textContent = bar.status;
+    this.bossBarEl
+      .querySelectorAll('.rr-boss-bar-seals i')
+      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
+  }
+
+  /** Stage 95: 8 seals over three phases, and what the Collector is doing. */
+  private updateCollectorBar(sim: SimulationState): void {
+    const bar = collectorBar(sim);
+    const intact = collectorSealsIntact(sim);
     const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
     if (key === this.bossBarState) return;
     this.bossBarState = key;

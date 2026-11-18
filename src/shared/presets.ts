@@ -32,6 +32,7 @@ import { matronWaitDone, type MatronWait } from './mirrorMatron';
 import { twinWaitDone, type TwinWait } from './hollowTwin';
 import { thiefWaitDone, type ThiefWait } from './echoThief';
 import { abbotWaitDone, type AbbotWait } from './slowtideAbbot';
+import { collectorWaitDone, type CollectorWait } from './leadenCollector';
 import { cloneStrainIs } from './corruption';
 import {
   ACTOR_WIDTH,
@@ -155,6 +156,12 @@ export type WaypointAction =
    * bracing, Stranded, his staff ring offered, sinking or emerging.
    */
   | ({ kind: 'waitForAbbot'; maxTicks?: number } & AbbotWait)
+  /**
+   * Idle until the Leaden Collector is in a state: winding up a cast, an
+   * anchor lying, hauled out, his valve taking a Stun, staggered, his
+   * valve-wheel ring offered, or wading again.
+   */
+  | ({ kind: 'waitForCollector'; maxTicks?: number } & CollectorWait)
   /** Idle until a clock-bomb is lit, or has blown. */
   | {
       kind: 'waitForBomb';
@@ -413,6 +420,17 @@ const executeWaypointActions = (
       const ok = idleUntil(
         sim,
         () => thiefWaitDone(sim, action),
+        action.maxTicks ?? 900,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'waitForCollector') {
+      const ok = idleUntil(
+        sim,
+        () => collectorWaitDone(sim, action),
         action.maxTicks ?? 900,
         stopOnEscape
       );

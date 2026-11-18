@@ -133,6 +133,14 @@ import {
   type AbbotState,
 } from './slowtideAbbot';
 import {
+  collectorExitOpen,
+  collectorPhaseLevel,
+  collectorShotHit,
+  createCollectorState,
+  stepCollector,
+  type CollectorState,
+} from './leadenCollector';
+import {
   createSlowFieldState,
   slowFieldRests,
   slowFieldSettle,
@@ -456,7 +464,8 @@ export type FailCause =
   | 'censer'
   | 'matron'
   | 'thief'
-  | 'abbot';
+  | 'abbot'
+  | 'collector';
 
 /**
  * Corruption (`plans/mechanics/corrupted_clones.md`). Stall freezes a clone
@@ -726,6 +735,8 @@ export type SimulationState = {
   thief?: ThiefState | null;
   /** Stage 88: the Slowtide Abbot, his basins, Undertow and seals (`slowtideAbbot.ts`). */
   abbot?: AbbotState | null;
+  /** Stage 95: the Leaden Collector, his anchors, ledger and haul (`leadenCollector.ts`). */
+  collector?: CollectorState | null;
   /** Boss shackle points the chain can hook this tick (`chain.ts`). */
   shackles?: ShacklePoint[];
   /** Anchor Arrows' live rings (`anchorArrow.ts`); unset until one bites. */
@@ -801,6 +812,8 @@ export type SimulationState = {
   sentinels: SentinelState[];
   keyCollected: boolean;
   keyPosition: { x: number; y: number } | null;
+  /** Who picked the key up (-1 you, i echo i); padlocks and theft read it. */
+  keyCarrier?: number | null;
   /** Stage 85: the split chrono-key's parts (`keyParts.ts`). */
   keyParts?: KeyPartsState | null;
   /** A hanging key whose rope was cut: falling, then landed (`vault.ts`). */
@@ -917,6 +930,8 @@ export const createInitialSimulation = (
   level = thiefPhaseLevel(level, segment);
   // Stage 88: and the Slowtide Abbot's.
   level = abbotPhaseLevel(level, segment);
+  // Stage 95: and the Leaden Collector's.
+  level = collectorPhaseLevel(level, segment);
   const spawn = segmentSpawn(level, segment);
   const player = makeActor(
     {
@@ -1145,6 +1160,7 @@ export const createInitialSimulation = (
     matron: createMatronState(level, segment, ghostRuns.length),
     thief: createThiefState(level, segment),
     abbot: createAbbotState(level, segment),
+    collector: createCollectorState(level, segment),
     rifts: createRiftStates(level),
     corruption: createCorruptionState(level, ghostRuns.length),
     snag: createSnagState(level, ghostRuns, (prior, run) =>
@@ -2290,6 +2306,11 @@ const stepShots = (
       }
       // Stage 88: the Slowtide Abbot's hourglass, then his robes.
       if (state.abbot && abbotShotHit(state, shot, x, y)) {
+        done = true;
+        break;
+      }
+      // Stage 95: the Leaden Collector's valve and plates; his aura takes it.
+      if (state.collector && collectorShotHit(state, shot, x, y)) {
         done = true;
         break;
       }
@@ -4097,6 +4118,20 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 95: the Leaden Collector wades, steals, casts and is hauled out.
+  if (state.collector) {
+    stepCollector(state, {
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+    });
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // A cut key or gold fragment drops to the floor (`vault.ts`).
   if (state.keyFall) stepKeyFall(state, solidPlatforms, levelHeight(level));
   if (state.goldFragmentFall) {
@@ -4115,6 +4150,7 @@ export const stepSimulation = (
       );
       if (dist <= 34) {
         state.keyCollected = true;
+        state.keyCarrier = actor.isGhost ? actor.ghostIndex : -1;
         state.events.push('key-collected');
         break;
       }
@@ -4233,6 +4269,7 @@ export const stepSimulation = (
     (!state.matron || matronExitOpen(state.matron)) &&
     (!state.thief || thiefExitOpen(state.thief)) &&
     (!state.abbot || abbotExitOpen(state.abbot)) &&
+    (!state.collector || collectorExitOpen(state.collector)) &&
     exitLive(state);
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');
