@@ -109,6 +109,11 @@ import {
   shepherdSealsIntact,
 } from '../../shared/lanternShepherd';
 import {
+  jestersBar,
+  jestersSealCount,
+  jestersSealsIntact,
+} from '../../shared/jesters';
+import {
   matronBar,
   matronSealCount,
   matronSealsIntact,
@@ -1049,6 +1054,14 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Item theft',
     body: 'In his water the Leaden Collector takes anything loose within his reach: an arrow flying in, an arrow lying there, the key from whoever carries it, a chain you hold untied. Stand in his reach and he picks your quiver. Tied chains are safe. Stagger him and his ledger spills it all back.',
   },
+  swap: {
+    title: 'Swap',
+    body: 'The jesters never walk: they trade places. Twin swap: they swap with each other (a cyan-magenta arc warns you). Trade: a jester points at the nearest body, you included, and ¾ s later takes its place. A body traded away is lost: 1 s later an echo stalls there, and you lose the attempt. Stalled echoes are stone: never traded. A lone hit makes them dodge-swap.',
+  },
+  'coordinated-strike': {
+    title: 'Coordinated strike',
+    body: 'Two bodies, one act: hit both masks inside half a second (30 ticks) while they glow gold, and two seals break. One mask alone only makes them laugh and dodge. Masks open after a toss, in a fumble (an ankle tied to a post when they try to swap) and in a tangle (Bind their ankles together). Watch the jingle-ball rings: they land where you stood.',
+  },
   'feral-beam': {
     title: 'Feral Beam',
     body: 'The Shepherd’s eye-lantern lights a band along the floor. Stand in it for ¾ s and you’re taken: an echo turns Feral and hunts, and you lose the attempt (that echo turns there). A ring fills while you’re in it. Leave it, get 80 px up (a perch, a jump) or behind stone and it empties. Put the lantern out and the beam goes dark.',
@@ -1742,8 +1755,10 @@ export class GameUI {
                             matronSealCount(lvl)
                           : lvl.abbot || lvl.bellringer
                             ? abbotSealCount(lvl) + bellringerSealCount(lvl)
-                            : lvl.collector || lvl.shepherd
-                              ? collectorSealCount(lvl) + shepherdSealCount(lvl)
+                            : lvl.collector || lvl.shepherd || lvl.jesters
+                              ? collectorSealCount(lvl) +
+                                shepherdSealCount(lvl) +
+                                jestersSealCount(lvl)
                               : lvl.exit.requiredSwitchIds.length +
                                 (lvl.exit.requiresKey ? 1 : 0);
       const portrait = bossPreviewDataUrls[boss.id];
@@ -1911,6 +1926,10 @@ export class GameUI {
       this.updateShepherdBar(sim);
       return;
     }
+    if (sim.jesters) {
+      this.updateJestersBar(sim);
+      return;
+    }
     if (sim.matron) {
       this.updateMatronBar(sim);
       return;
@@ -2048,6 +2067,21 @@ export class GameUI {
   private updateShepherdBar(sim: SimulationState): void {
     const bar = shepherdBar(sim);
     const intact = shepherdSealsIntact(sim);
+    const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
+    if (key === this.bossBarState) return;
+    this.bossBarState = key;
+    this.bossBarEl.className = `rr-boss-bar state-${bar.state}`;
+    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
+    if (statusEl) statusEl.textContent = bar.status;
+    this.bossBarEl
+      .querySelectorAll('.rr-boss-bar-seals i')
+      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
+  }
+
+  /** Stage 114: 12 seals over three phases, and what the Jesters are doing. */
+  private updateJestersBar(sim: SimulationState): void {
+    const bar = jestersBar(sim);
+    const intact = jestersSealsIntact(sim);
     const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
     if (key === this.bossBarState) return;
     this.bossBarState = key;

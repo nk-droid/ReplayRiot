@@ -38,7 +38,57 @@ export type BossPower =
   /** Stage 102: the Bellringer of Reversal (`bellringer.ts`). */
   | ReversalPower
   /** Stage 110: the Lantern Shepherd (`lanternShepherd.ts`). */
-  | FeralBeamPower;
+  | FeralBeamPower
+  /** Stage 114: the Twinswap Jesters (`jesters.ts`). */
+  | TwinSwapPower;
+
+/**
+ * Stage 114: two jesters joined at the wrists who never walk: they trade
+ * places with each other and with your bodies, and take seals only from
+ * paired hits (`jesters.ts`). Points are from each jester's feet.
+ */
+export type TwinSwapPower = {
+  kind: 'twin-swap';
+  /** Each jester's figure (arrows snap on it; bodies pass through). */
+  body: { w: number; h: number };
+  mask: { up: number; radius: number };
+  /** The tangle heap (P3 Bind): its box and the two low masks. */
+  heap: {
+    w: number;
+    h: number;
+    maskUp: number;
+    maskApart: number;
+    maskRadius: number;
+    /** Its masks' partner window (tighter: one bow can't double-tap it). */
+    windowTicks: number;
+  };
+  /** Their brass ankle rings (shackle points) and the hook catch box. */
+  ankle: { up: number; catchH: number };
+  openingTicks: number;
+  /** Jingle-ball: wind-up, flight, impact zone, chime (purify) radius. */
+  toss: {
+    windup: number;
+    flight: number;
+    zone: { w: number; h: number };
+    chime: number;
+  };
+  exposeTicks: number;
+  tradeTelegraph: number;
+  bowTicks: number;
+  /** A traded body stalls (you lose the attempt) this long after the swap. */
+  tradeStallTicks: number;
+  dodgeTicks: number;
+  windowTicks: number;
+  armourTicks: number;
+  /** Fumble (a tether) and tangle (a Bind): doubled by Tempered Links. */
+  tetherTicks: number;
+  tangleTicks: number;
+  yankTicks: number;
+  tripTicks: number;
+  shakeTicks: number;
+  /** Jump rope: zone inset from each jester, longest span, hit half-window. */
+  rope: { inset: number; maxSpan: number; hitHalf: number; hupLead: number };
+};
 
 /**
  * Stage 110: an antlered, skull-faced shepherd whose eye-lantern turns
@@ -1203,6 +1253,51 @@ export const LANTERN_SHEPHERD: BossDef & { power: FeralBeamPower } = {
   },
   sheetUrl: 'assets/bosses/lantern-shepherd-clean.jpg',
   sheetGrid: { cols: 4, rows: 4 },
+};
+
+/**
+ * The Twinswap Jesters (stage 114), Tick (cyan, smiling) and Tock
+ * (magenta, weeping). Their sheet is the 2k pair sheet split apart
+ * (`twinswap-jesters-split.jpg`, 8 × 4): cell 2f is Tick and 2f + 1 Tock in
+ * the standard frame f, each ≈ 331 px tall, so 150 world px is ≈ 0.45×.
+ */
+export const TWINSWAP_JESTERS: BossDef & { power: TwinSwapPower } = {
+  id: 'twinswap-jesters',
+  name: 'The Twinswap Jesters',
+  epithet: 'Fools of the Stopped Court',
+  powerText:
+    'They trade places with each other and with your bodies. Hurt both inside the same half-second.',
+  power: {
+    kind: 'twin-swap',
+    body: { w: 64, h: 150 },
+    mask: { up: 112, radius: 20 },
+    heap: {
+      w: 120,
+      h: 60,
+      maskUp: 28,
+      maskApart: 22,
+      maskRadius: 20,
+      windowTicks: 18,
+    },
+    ankle: { up: 10, catchH: 60 },
+    openingTicks: 90,
+    toss: { windup: 36, flight: 60, zone: { w: 80, h: 40 }, chime: 80 },
+    exposeTicks: 72,
+    tradeTelegraph: 45,
+    bowTicks: 90,
+    tradeStallTicks: 60,
+    dodgeTicks: 30,
+    windowTicks: 30,
+    armourTicks: 120,
+    tetherTicks: 90,
+    tangleTicks: 90,
+    yankTicks: 30,
+    tripTicks: 120,
+    shakeTicks: 30,
+    rope: { inset: 30, maxSpan: 400, hitHalf: 8, hupLead: 30 },
+  },
+  sheetUrl: 'assets/bosses/twinswap-jesters-split.jpg',
+  sheetGrid: { cols: 8, rows: 4 },
 };
 
 /**

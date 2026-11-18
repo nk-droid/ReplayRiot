@@ -159,6 +159,14 @@ import {
   type ShepherdState,
 } from './lanternShepherd';
 import {
+  createJestersState,
+  jestersExitOpen,
+  jestersPhaseLevel,
+  jestersShotHit,
+  stepJesters,
+  type JestersState,
+} from './jesters';
+import {
   createSlowFieldState,
   slowFieldRests,
   slowFieldSettle,
@@ -547,7 +555,8 @@ export type FailCause =
   | 'bellringer'
   | 'rook'
   | 'boulder'
-  | 'shepherd';
+  | 'shepherd'
+  | 'jesters';
 
 /**
  * Corruption (`plans/mechanics/corrupted_clones.md`). Stall freezes a clone
@@ -831,6 +840,8 @@ export type SimulationState = {
   bellringer?: BellringerState | null;
   /** Stage 110: the Lantern Shepherd, his beam, Darkness and Bind (`lanternShepherd.ts`). */
   shepherd?: ShepherdState | null;
+  /** Stage 114: the Twinswap Jesters, their swaps and strikes (`jesters.ts`). */
+  jesters?: JestersState | null;
   /** Boss shackle points the chain can hook this tick (`chain.ts`). */
   shackles?: ShacklePoint[];
   /** Anchor Arrows' live rings (`anchorArrow.ts`); unset until one bites. */
@@ -1099,6 +1110,8 @@ export const createInitialSimulation = (
   level = bellringerPhaseLevel(level, segment);
   // Stage 110: and the Lantern Shepherd's.
   level = shepherdPhaseLevel(level, segment);
+  // Stage 114: and the Twinswap Jesters'.
+  level = jestersPhaseLevel(level, segment);
   const spawn = segmentSpawn(level, segment);
   const player = makeActor(
     {
@@ -1332,6 +1345,7 @@ export const createInitialSimulation = (
     collector: createCollectorState(level, segment),
     bellringer: createBellringerState(level, segment),
     shepherd: createShepherdState(level, segment),
+    jesters: createJestersState(level, segment),
     rifts: createRiftStates(level),
     corruption: createCorruptionState(level, ghostRuns.length),
     snag: createSnagState(level, ghostRuns, (prior, run) =>
@@ -2509,6 +2523,11 @@ const stepShots = (
       }
       // Stage 110: the Shepherd's raised lantern, bound skull, dark lantern.
       if (state.shepherd && shepherdShotHit(state, shot, x, y)) {
+        done = true;
+        break;
+      }
+      // Stage 114: the Twinswap Jesters' masks, then their bodies.
+      if (state.jesters && jestersShotHit(state, shot, x, y)) {
         done = true;
         break;
       }
@@ -4493,6 +4512,23 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 114: the Twinswap Jesters toss, trade places and are struck.
+  if (state.jesters) {
+    stepJesters(state, {
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+      fracture: (idx, strain) => fractureClone(state, idx, strain),
+      purify: (idx) => purifyClone(state, idx),
+      solidPlatforms,
+    });
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // A cut key or gold fragment drops to the floor (`vault.ts`).
   if (state.keyFall) stepKeyFall(state, solidPlatforms, levelHeight(level));
   if (state.goldFragmentFall) {
@@ -4634,6 +4670,7 @@ export const stepSimulation = (
     (!state.collector || collectorExitOpen(state.collector)) &&
     (!state.bellringer || bellringerExitOpen(state.bellringer)) &&
     (!state.shepherd || shepherdExitOpen(state.shepherd)) &&
+    (!state.jesters || jestersExitOpen(state.jesters)) &&
     exitLive(state);
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');

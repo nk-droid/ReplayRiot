@@ -15,6 +15,7 @@ import type { AbbotPhaseDef } from './slowtideAbbot';
 import type { CollectorPhaseDef } from './leadenCollector';
 import type { BellringerPhaseDef } from './bellringer';
 import type { ShepherdPhaseDef } from './lanternShepherd';
+import type { JestersPhaseDef } from './jesters';
 import type { GroundRodDef } from './magnetism';
 import type { MagnetPhaseDef } from './magnetPrior';
 import type { ConveyorDef, CrusherDef } from './machines';
@@ -851,6 +852,8 @@ export type LevelDef = {
   bellringer?: BellringerPhaseDef[];
   /** Stage 110: the Lantern Shepherd's phases, one per segment (`lanternShepherd.ts`). */
   shepherd?: ShepherdPhaseDef[];
+  /** Stage 114: the Twinswap Jesters' phases, one per segment (`jesters.ts`). */
+  jesters?: JestersPhaseDef[];
   /** Stage 51: the Magnet Prior's phases, one per segment (`magnetPrior.ts`). */
   magnetPrior?: MagnetPhaseDef[];
   /** Copper grounding rods (`magnetism.ts`). */
@@ -1022,6 +1025,8 @@ export type MechanicId =
   | 'lantern-crystal'
   | 'crystal-prism'
   | 'beam-receiver'
+  | 'swap'
+  | 'coordinated-strike'
   | 'ice-floor'
   | 'ice-block'
   | 'curling'

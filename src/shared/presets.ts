@@ -39,6 +39,7 @@ import { thiefWaitDone, type ThiefWait } from './echoThief';
 import { abbotWaitDone, type AbbotWait } from './slowtideAbbot';
 import { collectorWaitDone, type CollectorWait } from './leadenCollector';
 import { shepherdWaitDone, type ShepherdWait } from './lanternShepherd';
+import { jestersWaitDone, type JestersWait } from './jesters';
 import {
   bellringerKeys,
   bellringerWaitDone,
@@ -196,6 +197,12 @@ export type WaypointAction =
    * telegraph) or the herd is charging.
    */
   | ({ kind: 'waitForShepherd'; maxTicks?: number } & ShepherdWait)
+  /**
+   * Idle until the Twinswap Jesters' act runs, a mask is exposed, their
+   * ankles are offered, they fumble, the heap forms, one points (a trade),
+   * they just swapped, or the chandelier is down.
+   */
+  | ({ kind: 'waitForJesters'; maxTicks?: number } & JestersWait)
   /**
    * Idle until the Bellringer is winding up a ring (shackles offered), the
    * bell is hushed, the crack takes an arrow, he's idle, or defeated.
@@ -524,6 +531,17 @@ const executeWaypointActions = (
       const ok = idleUntil(
         sim,
         () => shepherdWaitDone(sim, action),
+        action.maxTicks ?? 900,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'waitForJesters') {
+      const ok = idleUntil(
+        sim,
+        () => jestersWaitDone(sim, action),
         action.maxTicks ?? 900,
         stopOnEscape
       );
