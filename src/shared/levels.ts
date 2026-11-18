@@ -78,8 +78,9 @@ export type PlatformDef = {
   skin?: 'portcullis' | 'glass-case';
   /**
    * What it is made of (`anchorArrow.ts`): Anchor Arrows embed in wood and
-   * stone and snap on metal and glass. Default stone (glass style: glass;
-   * a portcullis: metal).
+   * stone and snap on metal, glass and crystal. Default stone (glass style:
+   * glass; a portcullis: metal). `'crystal'` (stage 106): a smooth geode
+   * wall; a chain hook clanks off it with a white spark (`chain-smooth`).
    */
   material?: PlatformMaterial;
   /**

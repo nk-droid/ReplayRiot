@@ -46,6 +46,7 @@ import { unhookChainBridge } from './chainBridges';
 import {
   anchorRingPoint,
   chainOnLostAnchor,
+  isCrystal,
   liveAnchorRings,
 } from './anchorArrow';
 import {
@@ -1508,6 +1509,8 @@ type Hit = {
   t: number;
   target: ChainTarget | null;
   bite: Point;
+  /** It clanked off smooth crystal (stage 106: `chain-smooth`). */
+  crystal?: boolean;
 };
 
 /** Hooks fly; they bite the first hookable thing on their path or clank off stone. */
@@ -1527,12 +1530,13 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
     const consider = (
       t: number,
       target: ChainTarget | null,
-      bite: Point
+      bite: Point,
+      crystal = false
     ): void => {
       if (t === Infinity) return;
       // Hookables win ties with stone.
       if (!best || t < best.t || (t === best.t && target && !best.target)) {
-        best = { t, target, bite };
+        best = { t, target, bite, crystal };
       }
     };
     const at = (t: number): Point => ({
@@ -1652,7 +1656,7 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
     for (const p of ctx.platforms) {
       if (p.style === 'ledge' || p.solidFor || p.id.startsWith('cw-')) continue;
       const t = segBox(p0, p1, platBox(p));
-      if (t !== Infinity) consider(t, null, at(t));
+      if (t !== Infinity) consider(t, null, at(t), isCrystal(p));
     }
     const hit = best as Hit | null;
     const h = chainHand(actor);
@@ -1691,6 +1695,12 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
       state.events.push(
         `chain-clank:${c.owner}:${Math.round(c.x)}:${Math.round(c.y)}`
       );
+      // Smooth crystal: nothing to bite, a white spark (stage 106).
+      if (hit.crystal) {
+        state.events.push(
+          `chain-smooth:${c.owner}:${Math.round(c.x)}:${Math.round(c.y)}`
+        );
+      }
       continue;
     }
     c.x = p1.x;

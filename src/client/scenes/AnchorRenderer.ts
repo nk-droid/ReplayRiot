@@ -29,7 +29,7 @@ type Spark = {
   life: number;
   color: number;
 };
-type Flash = { x: number; y: number; age: number };
+type Flash = { x: number; y: number; age: number; white?: boolean };
 
 const BRASS = 0xe3b85a;
 const BRASS_LIGHT = 0xffe2a0;
@@ -42,16 +42,28 @@ const WOOD_LIGHT = 0xa8794a;
 const STEEL = 0x8fa3b8;
 const STEEL_DARK = 0x3e4a5a;
 const SPARK = 0xdfe6f0;
+const CRYSTAL_DEEP = 0x2a2350;
+const CRYSTAL = 0x6d5fb8;
+const CRYSTAL_MID = 0x8fb6e8;
+const CRYSTAL_LIGHT = 0xd6ccff;
+const SMOOTH = 0xffffff;
 
-/** Whether a chamber needs this renderer: it hands out anchors, or has wood or metal to show. */
+/** Whether a chamber needs this renderer: it hands out anchors, or has wood, metal or crystal to show. */
 export const levelShowsAnchors = (level: LevelDef): boolean =>
   levelUsesAnchors(level) ||
-  level.platforms.some((p) => p.material === 'wood' || p.material === 'metal');
+  level.platforms.some(
+    (p) =>
+      p.material === 'wood' ||
+      p.material === 'metal' ||
+      p.material === 'crystal'
+  );
 
 /**
  * Anchor Arrows on screen (`shared/anchorArrow.ts`):
- * - wooden platforms as planked timber (where an anchor bites) and metal
- *   ones as riveted steel (where it snaps); stone looks as before;
+ * - wooden platforms as planked timber (where an anchor bites), metal
+ *   ones as riveted steel and crystal ones as faceted geode crystal (where
+ *   it snaps, and a hook clanks off with a white spark); stone looks as
+ *   before;
  * - Anchor Arrows in flight: a dark shaft with a folded brass hook-head and
  *   a brass glint trail;
  * - embedded anchors: the shaft standing out of the wood, a brass ring at
@@ -79,6 +91,7 @@ export class AnchorRenderer {
     for (const p of level.platforms) {
       if (p.material === 'wood') this.drawTimber(p);
       else if (p.material === 'metal') this.drawSteel(p);
+      else if (p.material === 'crystal') this.drawCrystal(p);
     }
   }
 
@@ -95,6 +108,11 @@ export class AnchorRenderer {
       // anchor-snapped:<owner>:<x>:<y>
       const [, , sx, sy] = ev.split(':');
       this.burst(Number(sx), Number(sy), SPARK, 10, 140);
+    } else if (kind === 'chain-smooth') {
+      // chain-smooth:<owner>:<x>:<y>: the hook skids off crystal.
+      const [, , sx, sy] = ev.split(':');
+      this.flashes.push({ x: Number(sx), y: Number(sy), age: 0, white: true });
+      this.burst(Number(sx), Number(sy), SMOOTH, 12, 170);
     } else if (kind === 'anchor-rusted' || kind === 'anchor-fell') {
       const r = a ? this.known.get(a) : undefined;
       if (!r) return;
@@ -190,6 +208,54 @@ export class AnchorRenderer {
       if (p.height > 14) g.fillCircle(x, p.y + p.height - 4, 1.6);
     }
     g.lineStyle(1.5, 0x1e2530, 1);
+    g.strokeRect(p.x, p.y, p.width, p.height);
+  }
+
+  /**
+   * Smooth geode crystal (anchors snap, hooks skid off): a deep violet body
+   * cut into slanted facets along its long side, a pale sheen along the
+   * top and a few fixed glints.
+   */
+  private drawCrystal(p: PlatformDef): void {
+    const g = this.planks;
+    g.fillStyle(CRYSTAL_DEEP, 1);
+    g.fillRect(p.x, p.y, p.width, p.height);
+    const horizontal = p.width >= p.height;
+    const along = horizontal ? p.width : p.height;
+    const across = horizontal ? p.height : p.width;
+    const at = (u: number, v: number): { x: number; y: number } =>
+      horizontal ? { x: p.x + u, y: p.y + v } : { x: p.x + v, y: p.y + u };
+    const step = Math.max(16, Math.min(40, across));
+    const tones = [CRYSTAL, CRYSTAL_MID, CRYSTAL_LIGHT];
+    for (let u = 0, i = 0; u < along; u += step, i += 1) {
+      const u1 = Math.min(along, u + step);
+      const tip = u + (u1 - u) * (i % 2 === 0 ? 0.35 : 0.65);
+      const a = at(u, 0);
+      const b = at(u1, 0);
+      const c = at(tip, across);
+      g.fillStyle(tones[i % 3]!, 0.32);
+      g.fillTriangle(a.x, a.y, b.x, b.y, c.x, c.y);
+      const d = at(u1, across);
+      g.fillStyle(tones[(i + 1) % 3]!, 0.18);
+      g.fillTriangle(b.x, b.y, d.x, d.y, c.x, c.y);
+      g.lineStyle(1, CRYSTAL_LIGHT, 0.35);
+      g.lineBetween(a.x, a.y, c.x, c.y);
+    }
+    // The sheen: smooth, nothing to catch on.
+    g.fillStyle(CRYSTAL_LIGHT, 0.45);
+    if (horizontal) g.fillRect(p.x + 2, p.y + 1, p.width - 4, 2);
+    else g.fillRect(p.x + 1, p.y + 2, 2, p.height - 4);
+    // Glints: small four-point stars every ~70 px.
+    g.fillStyle(SMOOTH, 0.85);
+    for (let u = 22 + ((p.x + p.y) % 31); u < along - 8; u += 71) {
+      const v = across * (0.3 + ((u * 7) % 40) / 100);
+      const q = at(u, v);
+      g.fillTriangle(q.x - 4, q.y, q.x + 4, q.y, q.x, q.y - 1.2);
+      g.fillTriangle(q.x - 4, q.y, q.x + 4, q.y, q.x, q.y + 1.2);
+      g.fillTriangle(q.x, q.y - 4, q.x, q.y + 4, q.x - 1.2, q.y);
+      g.fillTriangle(q.x, q.y - 4, q.x, q.y + 4, q.x + 1.2, q.y);
+    }
+    g.lineStyle(1.5, CRYSTAL_LIGHT, 0.6);
     g.strokeRect(p.x, p.y, p.width, p.height);
   }
 
@@ -301,7 +367,8 @@ export class AnchorRenderer {
     for (const fl of this.flashes) {
       fl.age += dtSec;
       const t = fl.age / 0.35;
-      g.lineStyle(2.5 * (1 - t) + 0.5, BRASS_LIGHT, 0.9 * (1 - t));
+      const color = fl.white ? SMOOTH : BRASS_LIGHT;
+      g.lineStyle(2.5 * (1 - t) + 0.5, color, 0.9 * (1 - t));
       g.strokeCircle(fl.x, fl.y, 6 + 22 * t);
     }
     this.flashes = this.flashes.filter((fl) => fl.age < 0.35);

@@ -39,7 +39,11 @@ export const ANCHOR_TICKS = 360;
 /** Anchor rings are chain rings with ids `anchor-<n>`. */
 export const ANCHOR_ID_PREFIX = 'anchor-';
 
-export type PlatformMaterial = 'wood' | 'stone' | 'metal' | 'glass';
+/**
+ * What a platform is made of. `crystal` (stage 106): smooth geode wall, a
+ * chain hook clanks off it (`chain-smooth`) and an Anchor Arrow snaps.
+ */
+export type PlatformMaterial = 'wood' | 'stone' | 'metal' | 'glass' | 'crystal';
 
 /** A live Anchor Arrow ring. */
 export type AnchorRing = {
@@ -100,9 +104,12 @@ export const platformMaterial = (p: PlatformDef): PlatformMaterial =>
       ? 'metal'
       : 'stone');
 
-/** Whether an Anchor Arrow embeds in this material. */
+/** Whether an Anchor Arrow embeds in this material (crystal snaps it). */
 export const anchorBites = (material: PlatformMaterial): boolean =>
   material === 'wood' || material === 'stone';
+
+/** Smooth crystal (stage 106): no hook bites it, no anchor embeds in it. */
+export const isCrystal = (p: PlatformDef): boolean => p.material === 'crystal';
 
 export const isAnchorRingId = (id: string): boolean =>
   id.startsWith(ANCHOR_ID_PREFIX);
