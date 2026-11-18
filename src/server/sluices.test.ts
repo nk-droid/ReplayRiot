@@ -10,6 +10,7 @@ import {
 } from '../shared/api';
 import { CHAIN_TAP_TICKS } from '../shared/chain';
 import { STAGE_089, STAGE_089_SOLUTION } from '../shared/chambers/stage089';
+import { STAGE_093, STAGE_093_SOLUTION } from '../shared/chambers/stage093';
 import type { LevelDef, PlatformDef } from '../shared/levels';
 import {
   solveLevelWithScript,
@@ -490,6 +491,172 @@ void describe('Stage 89 · Sluice Gates', () => {
         { kind: 'jump' },
         { kind: 'runTo', x: 452 },
         ...AFTER_LOCK_1,
+      ],
+    });
+    assert.equal(sol.escaped, true);
+    assert.equal(v.escaped, true);
+    assert.equal(v.goldFragmentCollected, true);
+    assert.ok(!log.some((e) => /clone-died|clone-shot/.test(e)));
+  });
+});
+
+/** Stage 93: plays a solved script like the server. */
+const solve93 = (script: LevelSolutionScript, level: LevelDef = STAGE_093) => {
+  const sol = solveLevelWithScript(level, script);
+  const sim = createInitialSimulation(level, sol.ghostRuns);
+  const log: string[] = [];
+  for (const inp of sol.winningInputs) {
+    if (sim.status !== 'running') break;
+    stepSimulation(sim, inp);
+    log.push(...sim.events);
+  }
+  const v = verifyRun(level, sol.ghostRuns, sol.winningInputs);
+  return { sol, sim, log, v };
+};
+
+const [PUMP_A, PUMP_B] = STAGE_093_SOLUTION.clones;
+const RUN_93 = STAGE_093_SOLUTION.finalPlayer;
+/** From the jump onto CA to the exit. */
+const FROM_BOARDING = RUN_93.slice(
+  RUN_93.findIndex((a) => a.kind === 'jumpTo')
+);
+/** Ride CA up, hop to CB at the given lock-A level, ride CB, walk out. */
+const hopAt = (above: number): WaypointAction[] => [
+  { kind: 'runTo', x: 746 },
+  { kind: 'waitUntil', tick: 170 },
+  { kind: 'jumpTo', x: 935 },
+  { kind: 'waitForWater', id: 'w-a', above },
+  { kind: 'jumpTo', x: 1060 },
+  { kind: 'waitForWater', id: 'w-b', above: 189, maxTicks: 400 },
+  { kind: 'jumpTo', x: 1110 },
+  { kind: 'runTo', x: 1554, maxTicks: 200 },
+];
+
+void describe('Stage 93 · Echo Canal', () => {
+  void it('escapes on two Loop pumps, needs both, kills none, leaves the gold', () => {
+    const { sol, sim, log, v } = solve93(STAGE_093_SOLUTION);
+    assert.equal(sol.escaped, true);
+    assert.equal(v.escaped, true);
+    assert.equal(v.goldFragmentCollected ?? false, false);
+    assert.ok(log.includes('clone-fractured:0:loop'));
+    assert.ok(log.includes('clone-fractured:1:loop'));
+    assert.ok(!log.some((e) => /clone-died|clone-shot|gold-fragment/.test(e)));
+    assert.ok(sim.ghosts.every((g) => g.alive));
+    for (let drop = 0; drop < sol.ghostRuns.length; drop += 1) {
+      const fewer = sol.ghostRuns.filter((_, i) => i !== drop);
+      assert.equal(
+        verifyRun(STAGE_093, fewer, sol.winningInputs).escaped,
+        false,
+        `clears without echo ${drop + 1}`
+      );
+    }
+  });
+
+  void it('one echo working HA then HB by hand (dodging the breath) is too slow', () => {
+    const both: WaypointAction[] = [
+      { kind: 'runTo', x: 46 },
+      { kind: 'jumpTo', x: 215 },
+      { kind: 'runTo', x: 222 },
+      { kind: 'waitUntil', tick: 178 },
+      { kind: 'runTo', x: 160 },
+      { kind: 'face', dir: 1 },
+      { kind: 'chain', action: 'fire' },
+      { kind: 'chain', action: 'reel', ticks: 7 },
+      { kind: 'waitUntil', tick: 262 },
+      { kind: 'chain', action: 'release' },
+      { kind: 'runTo', x: 334 },
+      { kind: 'face', dir: -1 },
+      { kind: 'chain', action: 'fire' },
+      { kind: 'chain', action: 'reel', ticks: 7 },
+      { kind: 'wait', ticks: 90 },
+    ];
+    for (const above of [344, 360, 380, 400]) {
+      const { v, log } = solve93({
+        clones: [{ actions: both }],
+        finalPlayer: hopAt(above).map((a) =>
+          a.kind === 'waitUntil' ? { ...a, tick: 190 } : a
+        ),
+      });
+      assert.ok(log.includes('sluice-open:ec-sb'), 'it does reach HB');
+      assert.equal(v.escaped, false, `hop at ${above}`);
+    }
+  });
+
+  void it('phase: HB pulled 70 ticks after HA never lines the crates up', () => {
+    const late: WaypointAction[] = PUMP_B!.actions.map((a) =>
+      a.kind === 'waitUntil' && a.tick === 90
+        ? { ...a, tick: 130 }
+        : a.kind === 'waitUntil' && a.tick === 168
+          ? { ...a, tick: 208 }
+          : a
+    );
+    for (const above of [344, 360, 376, 392]) {
+      const { v } = solve93({
+        clones: [PUMP_A!, { ...PUMP_B!, actions: late }],
+        finalPlayer: hopAt(above),
+      });
+      assert.equal(v.escaped, false, `hop at ${above}`);
+    }
+  });
+
+  void it('a head on CA at its peak (y 302) is no step to CB or the quay', () => {
+    const pillar = (top: number): LevelDef => ({
+      ...STAGE_093,
+      riftFields: [],
+      spawn: { x: 913, y: top - 38 },
+      platforms: [
+        ...STAGE_093.platforms,
+        { id: 'pillar', x: 913, y: top, width: 28, height: 10, style: 'stone' },
+      ],
+    });
+    const tryAll = (top: number) =>
+      [1050, 1060, 1070, 1090, 1110].some(
+        (x) =>
+          solve93(
+            {
+              clones: [],
+              finalPlayer: [
+                { kind: 'wait', ticks: 2 },
+                { kind: 'jumpTo', x, holdJumpTicks: 30 },
+                { kind: 'jumpTo', x: 1110 },
+                { kind: 'runTo', x: 1554, maxTicks: 200 },
+              ],
+            },
+            pillar(top)
+          ).v.escaped
+      );
+    assert.equal(tryAll(302), false);
+    assert.equal(tryAll(270), true, 'the probe itself can reach');
+  });
+
+  void it('the gold: plain jumps from the gallery and the step fall short', () => {
+    for (const finalPlayer of [
+      [{ kind: 'runTo', x: 46 }, { kind: 'jumpTo', x: 160 }, { kind: 'jump' }],
+      [
+        { kind: 'runTo', x: 470 },
+        { kind: 'jumpTo', x: 370 },
+        { kind: 'jumpTo', x: 175 },
+      ],
+    ] satisfies WaypointAction[][]) {
+      const { v } = solve93({ clones: [], finalPlayer });
+      assert.equal(v.goldFragmentCollected ?? false, false);
+    }
+  });
+
+  void it('the gold: jump off looping echo 1’s head, and still escape', () => {
+    const { sol, log, v } = solve93({
+      clones: [PUMP_A!, PUMP_B!],
+      finalPlayer: [
+        { kind: 'runTo', x: 46 },
+        { kind: 'jumpTo', x: 120 },
+        { kind: 'jumpTo', x: 165 },
+        { kind: 'jumpTo', x: 160 },
+        { kind: 'runTo', x: 200 },
+        { kind: 'runTo', x: 230 },
+        { kind: 'jumpTo', x: 400 },
+        { kind: 'runTo', x: 746 },
+        { kind: 'waitUntil', tick: 410 },
+        ...FROM_BOARDING,
       ],
     });
     assert.equal(sol.escaped, true);
