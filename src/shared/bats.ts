@@ -216,9 +216,14 @@ const startClimb = (b: BatState, tick: number): void => {
 /**
  * A Stun Arrow drops a bat: 3 s, or half that within 2 s of its last wake;
  * a third in a row is shrugged off (it stays up, "wary"). Returns whether
- * it was stunned.
+ * it was stunned. A bell's pulse stuns for `ticks` (1.5 s, `bells.ts`).
  */
-export const stunBat = (b: BatState, tick: number, events: string[]): boolean => {
+export const stunBat = (
+  b: BatState,
+  tick: number,
+  events: string[],
+  ticks = BAT_STUN_TICKS
+): boolean => {
   b.stunChain = tick - b.wokeAt <= BAT_CHAIN_WINDOW ? b.stunChain + 1 : 0;
   if (b.stunChain >= 2) {
     events.push(`bat-wary:${b.id}`);
@@ -227,7 +232,7 @@ export const stunBat = (b: BatState, tick: number, events: string[]): boolean =>
   b.mode = 'fall';
   b.vy = 0;
   b.hitTick = tick;
-  b.stunTicks = b.stunChain === 1 ? BAT_STUN_TICKS / 2 : BAT_STUN_TICKS;
+  b.stunTicks = b.stunChain === 1 ? ticks / 2 : ticks;
   events.push(`bat-stunned:${b.id}`);
   return true;
 };

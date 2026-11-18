@@ -79,6 +79,11 @@ export type PlatformDef = {
    * a portcullis: metal).
    */
   material?: PlatformMaterial;
+  /**
+   * A glass case holding the chamber's gold fragment (`glass.ts`): weight
+   * never cracks it, only a bell's ring breaks it.
+   */
+  contains?: 'gold';
 };
 
 export type SwitchDef = {
@@ -281,13 +286,25 @@ export type DrawbridgeDef = {
   anchor: Point;
 };
 
+/** A sanctum bell's body: small 40 × 48, large 80 × 96 (`bells.ts`). */
+export type BellSize = 'small' | 'large';
+
 /** A bell: any arrow that hits it rings it. Its peal purifies corrupted
  * echoes and dissolves counterfeits within `radius`. */
 export type BellDef = {
   id: string;
+  /** The body's centre. */
   x: number;
   y: number;
   radius: number;
+  /**
+   * A sanctum bell (`bells.ts`, built with `sanctumBell`): also rung by a
+   * chain yank, a passing chime bat or a body jumping into it; its pulse
+   * stuns enemies and breaks glass too. Unset: the older arrow-only chime.
+   */
+  size?: BellSize;
+  /** Any ring of it fails the attempt (stage 101's Silent Bell). */
+  failOnRing?: boolean;
 };
 
 /**
@@ -904,7 +921,8 @@ export type MechanicId =
   | 'sluice-gate'
   | 'anchor-arrow'
   | 'sweeping-lamp'
-  | 'item-theft';
+  | 'item-theft'
+  | 'bell';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;

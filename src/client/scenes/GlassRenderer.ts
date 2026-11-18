@@ -73,7 +73,8 @@ export class GlassRenderer {
     for (const def of level.platforms) {
       if (!isGlass(def)) continue;
       let img: Phaser.GameObjects.Image | null = null;
-      if (hasArt) {
+      // The art is a floor slab: doors, walls and cases are drawn plainly.
+      if (hasArt && def.width > def.height && !def.contains) {
         const probe = scene.add.image(0, 0, INTACT);
         // No upscaled art: a pane wider than half its source is drawn plainly.
         if (def.width <= probe.width / 2) {
@@ -190,6 +191,10 @@ export class GlassRenderer {
     const { x, y, width: w, height: h } = def;
     // A broken pane is only its ghost (drawGhost).
     if (st.phase === 'broken') return;
+    if (def.height >= def.width || def.contains) {
+      this.drawUpright(g, def);
+      return;
+    }
     const shimmer = 0.5 + 0.5 * Math.sin(this.clock * 2.4 + x * 0.01);
     g.fillStyle(AQUA, 0.28 + 0.06 * shimmer);
     g.fillRect(x, y, w, h);
@@ -220,6 +225,38 @@ export class GlassRenderer {
       const ey = cy + Math.sin(ang + 0.2) * Math.min(h / 2, len);
       g.lineBetween(cx, cy, mx, my);
       g.lineBetween(mx, my, ex, ey);
+    }
+  }
+
+  /**
+   * An upright pane (a glass door or wall, `bells.ts` breaks them) or a gold
+   * case: a tall translucent sheet in a brass frame, with hairline cracks so
+   * it reads as breakable. A case's gold shows through it (`WorldExtras`).
+   */
+  private drawUpright(g: Phaser.GameObjects.Graphics, def: PlatformDef): void {
+    const { x, y, width: w, height: h } = def;
+    const shimmer = 0.5 + 0.5 * Math.sin(this.clock * 2.4 + y * 0.01);
+    g.fillStyle(AQUA, 0.22 + 0.06 * shimmer);
+    g.fillRect(x, y, w, h);
+    g.lineStyle(1.5, AQUA, 0.9);
+    g.strokeRect(x, y, w, h);
+    g.fillStyle(BRASS, 1);
+    g.fillRect(x - 3, y - 3, w + 6, 5);
+    g.fillRect(x - 3, y + h - 2, w + 6, 5);
+    if (def.contains) {
+      g.fillRect(x - 3, y - 3, 5, h + 5);
+      g.fillRect(x + w - 2, y - 3, 5, h + 5);
+    }
+    // A glint sliding down the sheet, and hairline cracks every 40 px.
+    const gy = y + ((this.clock * 40 + x) % h);
+    g.lineStyle(2, WHITE, 0.35);
+    g.lineBetween(x + 3, gy, x + w - 3, Math.max(y, gy - w * 0.6));
+    g.lineStyle(1, WHITE, 0.4);
+    for (let cy = y + 14; cy < y + h - 8; cy += 40) {
+      const mx = x + w * 0.55;
+      g.lineBetween(x + 2, cy, mx, cy + 6);
+      g.lineBetween(mx, cy + 6, x + w - 3, cy + 2);
+      g.lineBetween(mx, cy + 6, mx - 2, cy + 14);
     }
   }
 

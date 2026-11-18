@@ -241,7 +241,19 @@ import {
   type FireState,
 } from './fire';
 import { stepPoweredMovers } from './belfry';
-import { createGlassStates, glassSolid, type GlassState } from './glass';
+import {
+  createGlassStates,
+  glassSolid,
+  goldCaseClosed,
+  type GlassState,
+} from './glass';
+import {
+  bellShotHit,
+  createBellsState,
+  queueBellRing,
+  stepBells,
+  type BellsState,
+} from './bells';
 import {
   BAT_HIT_RADIUS,
   batHittable,
@@ -465,6 +477,7 @@ export type FailCause =
   | 'matron'
   | 'thief'
   | 'abbot'
+  | 'bell'
   | 'collector';
 
 /**
@@ -797,6 +810,8 @@ export type SimulationState = {
   crumbles: Record<string, CrumbleState>;
   /** Cracking glass panes' weight timers (`glass.ts`). */
   glass: Record<string, GlassState>;
+  /** Sanctum bells: queued strikes, who's inside, last rings (`bells.ts`). */
+  bells?: BellsState | null;
   arrows: ArrowState[];
   stuckArrows: StuckArrowState[];
   pickups: PickupState[];
@@ -1186,6 +1201,7 @@ export const createInitialSimulation = (
     laserShorts,
     crumbles,
     glass: createGlassStates(level),
+    bells: createBellsState(level),
     arrows: [],
     stuckArrows: [],
     pickups: [],
@@ -1929,8 +1945,7 @@ const ringBell = (state: SimulationState, bell: BellDef): void => {
 
 const ACTOR_BOX = { actorWidth: ACTOR_WIDTH, actorHeight: ACTOR_HEIGHT };
 
-/** Bell bodies and bullseyes are this big (radius / half size) for arrows. */
-const BELL_HIT_RADIUS = 20;
+/** Bullseyes are this big (half size) for arrows (bells: `bells.ts`). */
 const TARGET_HALF = 20;
 const SHOT_SUBSTEPS = 5;
 /** A latch bullseye stays lit for the rest of the run. */
@@ -2024,7 +2039,9 @@ const finishLeap = (sen: SentinelState): void => {
  */
 const stunSentinelByArrow = (
   state: SimulationState,
-  sen: SentinelState
+  sen: SentinelState,
+  /** A bell's pulse stuns for 1.5 s (`bells.ts`). */
+  ticks = SENTINEL_ARROW_STUN_TICKS
 ): void => {
   sen.stunChain =
     state.tick - sen.wokeAt <= STUN_CHAIN_WINDOW ? sen.stunChain + 1 : 0;
@@ -2033,10 +2050,7 @@ const stunSentinelByArrow = (
     return;
   }
   finishLeap(sen);
-  sen.stunTicks =
-    sen.stunChain === 1
-      ? SENTINEL_ARROW_STUN_TICKS / 2
-      : SENTINEL_ARROW_STUN_TICKS;
+  sen.stunTicks = sen.stunChain === 1 ? ticks / 2 : ticks;
   sen.vx = 0;
   sen.growlTicks = 0;
   sen.alerted = false;
@@ -2352,13 +2366,16 @@ const stepShots = (
       // ...and through a hanging key's or gold fragment's rope (`vault.ts`).
       cutKeyRope(state, x, y);
       cutGoldFragmentRope(state, x, y);
-      const bell = (level.bells ?? []).find((b) => {
-        const dx = x - b.x;
-        const dy = y - b.y;
-        return dx * dx + dy * dy <= BELL_HIT_RADIUS * BELL_HIT_RADIUS;
-      });
+      const bell = bellShotHit(level, x, y);
       if (bell) {
-        ringBell(state, bell);
+        // A sanctum bell rings once everything has moved (`bells.ts`).
+        if (state.bells && bell.size) {
+          const striker = shot.kind === 'resonance' ? 'resonance' : 'arrow';
+          queueBellRing(state, bell.id, striker);
+          dropPickup(state, shot.kind, x, y);
+        } else {
+          ringBell(state, bell);
+        }
         done = true;
         break;
       }
@@ -3631,6 +3648,16 @@ export const stepSimulation = (
       }
     }
   }
+  // Sanctum bells ring: stun pulse, glass, purification (`bells.ts`).
+  if (state.bells) {
+    stepBells(state, {
+      ...ACTOR_BOX,
+      purify: (i) => purifyClone(state, i),
+      stunSentinel: (sen, ticks) => stunSentinelByArrow(state, sen, ticks),
+      failRun: (reason) => failRun(state, 'bell', reason),
+    });
+    if (state.status !== 'running') return;
+  }
 
   // Spikes turn clones to stone and kill you.
   for (const sp of level.spikes) {
@@ -4185,7 +4212,8 @@ export const stepSimulation = (
     } else if (
       state.goldFragmentPosition &&
       (!gfDef.insideBreakableId || state.fire?.broken[gfDef.insideBreakableId]) &&
-      (!gfDef.insideCrateId || state.goldFragmentCrushed)
+      (!gfDef.insideCrateId || state.goldFragmentCrushed) &&
+      !goldCaseClosed(state)
     ) {
       const reach = gfDef.radius ?? 30;
       for (const actor of bodies) {

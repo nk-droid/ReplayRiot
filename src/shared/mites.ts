@@ -256,7 +256,9 @@ export const miteHurtHit = (m: MiteState, x: number, y: number): boolean =>
 export const stunMite = (
   m: MiteState,
   tick: number,
-  events: string[]
+  events: string[],
+  /** A bell's pulse stuns for 1.5 s (`bells.ts`). */
+  ticks = MITE_STUN_TICKS
 ): boolean => {
   if (m.mode === 'stunned') return false;
   m.stunChain = tick - m.wokeAt <= MITE_CHAIN_WINDOW ? m.stunChain + 1 : 0;
@@ -265,7 +267,7 @@ export const stunMite = (
     return false;
   }
   m.mode = 'stunned';
-  m.stunTicks = m.stunChain === 1 ? MITE_STUN_TICKS / 2 : MITE_STUN_TICKS;
+  m.stunTicks = m.stunChain === 1 ? ticks / 2 : ticks;
   m.airVx = 0;
   events.push(`mite-stunned:${m.id}`);
   return true;

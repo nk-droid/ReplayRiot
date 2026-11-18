@@ -50,6 +50,31 @@ export const createGlassStates = (
   return out;
 };
 
+/**
+ * Breaks a pane at once (a bell's ring, `bells.ts`): it falls away and
+ * regrows by the usual rules, 360 ticks later.
+ */
+export const shatterGlass = (state: SimulationState, id: string): void => {
+  const g = state.glass[id];
+  if (!g || g.phase === 'broken') return;
+  g.phase = 'broken';
+  g.ticks = GLASS_REGROW_TICKS;
+  state.events.push(`glass-break:${id}`);
+};
+
+/**
+ * A glass case (`contains`) holds the chamber's gold fragment: it can't be
+ * taken while any case is whole. A case never cracks under weight; only a
+ * bell's ring breaks it.
+ */
+export const goldCaseClosed = (state: SimulationState): boolean =>
+  state.level.platforms.some(
+    (p) =>
+      isGlass(p) &&
+      p.contains === 'gold' &&
+      state.glass[p.id]?.phase !== 'broken'
+  );
+
 /** Whether a platform is there to stand on (only a broken pane isn't). */
 export const glassSolid = (
   glass: Record<string, GlassState>,
@@ -122,7 +147,7 @@ export const stepGlass = (state: SimulationState): void => {
       }
       continue;
     }
-    if (!glassWeighed(state, pane)) {
+    if (pane.contains || !glassWeighed(state, pane)) {
       g.phase = 'intact';
       g.ticks = 0;
       continue;

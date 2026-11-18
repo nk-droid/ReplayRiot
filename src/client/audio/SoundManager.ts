@@ -320,6 +320,39 @@ export class SoundManager {
     this.playTone(392.0, 392.0, 0.55, 'sine', 0.1, 0.06);
   }
 
+  /**
+   * A struck sanctum bell (`BellRenderer`): the clapper's bright strike,
+   * then inharmonic partials (hum, prime, minor-third tierce, quint,
+   * nominal) each fading at its own rate. A large bell rings an octave
+   * lower. A Resonance strike adds a beating shimmer and a glassy rise
+   * above; a bell that must never ring (`failOnRing`) sounds a deep,
+   * flattening, sour note instead.
+   */
+  public playBell(
+    size: 'small' | 'large' = 'small',
+    kind: 'plain' | 'resonance' | 'silent' = 'plain'
+  ): void {
+    const f = size === 'large' ? 330 : 660;
+    if (kind === 'silent') {
+      this.playTone(f * 0.5, f * 0.46, 2.4, 'sine', 0.12, 0);
+      this.playTone(f * 1.06, f * 0.97, 1.8, 'triangle', 0.07, 0);
+      this.playTone(f * 1.41, f * 1.31, 1.4, 'sine', 0.05, 0.01);
+      this.playTone(f * 0.25, f * 0.23, 2.8, 'sawtooth', 0.035, 0.02);
+      return;
+    }
+    this.playTone(f * 4, f * 3.6, 0.05, 'triangle', 0.05, 0);
+    this.playTone(f * 0.5, f * 0.5, 2.0, 'sine', 0.05, 0);
+    this.playTone(f, f, 1.6, 'sine', 0.09, 0);
+    this.playTone(f * 1.19, f * 1.19, 1.1, 'sine', 0.045, 0);
+    this.playTone(f * 1.5, f * 1.5, 0.9, 'sine', 0.035, 0);
+    this.playTone(f * 2, f * 2, 1.3, 'sine', 0.05, 0);
+    if (kind === 'resonance') {
+      this.playTone(f * 3, f * 3, 1.5, 'sine', 0.035, 0.04);
+      this.playTone(f * 3.02, f * 3.02, 1.5, 'sine', 0.035, 0.04);
+      this.playTone(f * 4, f * 6, 0.6, 'sine', 0.025, 0.08);
+    }
+  }
+
   public playUiClick(): void {
     this.playTone(640, 820, 0.06, 'sine', 0.08, 0);
   }

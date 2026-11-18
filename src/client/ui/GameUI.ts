@@ -485,6 +485,14 @@ const CHAMBER_MECHANICS: Array<{
     count: (l) => (l.lastEcho ? 0 : (l.lamps ?? []).length),
   },
   {
+    id: 'bell',
+    label: 'Bells',
+    icon: mechIcon(
+      '<path d="M8 1.5v1.5M4.5 11.5c1-1 1-6 3.5-6s2.5 5 3.5 6zM3 11.5h10M8 13.5v1"/>'
+    ),
+    count: (l) => (l.bells ?? []).filter((b) => b.size).length,
+  },
+  {
     id: 'mirror',
     label: 'Mirrors',
     icon: mechIcon(
@@ -851,6 +859,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   'sweeping-lamp': {
     title: 'Sweeping lamp',
     body: 'This lamp turns on a clock, the same every attempt. Its blade wakes a frozen echo it rests on for half a second. Freeze an echo just after the blade passes and it stays a step until the blade comes back.',
+  },
+  bell: {
+    title: 'Sanctum bells',
+    body: 'Jump up into a bell, shoot it, yank its crown ring with the chain, or let a chime bat fly through it. One stroke does three things inside its ring: it stuns enemies for 1.5 s, shatters glass (which regrows 6 s later) and wakes frozen echoes. The bat that rings it is never stunned by its own stroke.',
   },
   'paradox-snag': {
     title: 'Paradox snag',

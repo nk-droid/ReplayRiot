@@ -60,6 +60,7 @@ import {
 import { reelSluice, sluiceRingPoint, sluiceRings } from './sluices';
 import { actorInWater, floatPull, waterSurfaceY } from './water';
 import { heavySlideDx, isHeavyCrate } from './heavyCrates';
+import { bellBox, bellChainYank, sanctumBells } from './bells';
 
 /**
  * The Gaol Chain (`plans/mechanics/chain_system.md`, Chain I subset).
@@ -304,7 +305,9 @@ export type ChainTargetKind =
   /** A boss's shackle point (`ShacklePoint`, `SimulationState.shackles`). */
   | 'shackle'
   /** A sluice's handle ring, sliding in its slot (`sluices.ts`). */
-  | 'sluice';
+  | 'sluice'
+  /** A sanctum bell's crown ring: each reel rings it (`bells.ts`). */
+  | 'bell';
 
 /** What a hook bit. `ox`/`oy`: the bite on a crate, from its top-left. */
 export type ChainTarget = {
@@ -737,6 +740,11 @@ export const chainTargetPoint = (
     }
     case 'sluice':
       return sluiceRingPoint(state, t.id);
+    case 'bell': {
+      const b = sanctumBells(level).find((x) => x.id === t.id);
+      const box = b ? bellBox(b) : null;
+      return box ? { x: box.x + t.ox, y: box.y + t.oy } : null;
+    }
   }
 };
 
@@ -1523,6 +1531,20 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
     }
     for (const pl of level.pulleys ?? []) point('pulley', pl.id, pl);
     for (const r of sluiceRings(state)) point('sluice', r.id, r);
+    // A sanctum bell catches the hook anywhere on its body (`bells.ts`).
+    for (const bell of sanctumBells(level)) {
+      const box = bellBox(bell);
+      const t = segBox(p0, p1, box);
+      if (t === Infinity) continue;
+      const b = at(t);
+      const target = {
+        kind: 'bell' as const,
+        id: bell.id,
+        ox: b.x - box.x,
+        oy: b.y - box.y,
+      };
+      consider(t, target, b);
+    }
     // A boss's shackle points: its body (`catchBox`) bites the hook onto
     // the ring while exposed, and clanks it off while not.
     for (const s of state.shackles ?? []) {
@@ -1713,6 +1735,10 @@ const resolveReels = (state: SimulationState, ctx: ChainContext): void => {
     }
     if (reelers.length === 0) continue;
 
+    // A bell's crown ring is Fixed: each reel yanks it once (`bells.ts`).
+    if (t.kind === 'bell') {
+      bellChainYank(state, t.id, reelers.map((r) => r.c.id));
+    }
     if (t.kind === 'lever') {
       const lv = (state.level.levers ?? []).find((l) => l.id === t.id);
       const st = state.levers[t.id];
