@@ -4003,9 +4003,12 @@ export const stepSimulation = (
 
   // Tripwires fire their traps; arrows fly, stick, snap or shoot.
   stepTripwires(state);
-  stepArrows(state, solidPlatforms);
+  // Echo glass and now glass hold bodies only: arrows fly through both, and
+  // an Anchor Arrow finds nothing in them to bite (stage 127).
+  const shotPlatforms = solidPlatforms.filter((p) => !p.solidFor);
+  stepArrows(state, shotPlatforms);
   if (state.status !== 'running') return;
-  stepShots(state, solidPlatforms);
+  stepShots(state, shotPlatforms);
   // Lantern crystals whose 6 s are up go dark (`gloom.ts`).
   stepGloom(state);
   // Rays bounce through prisms (turned this tick) to receivers (`prisms.ts`).

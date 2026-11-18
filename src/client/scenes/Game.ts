@@ -1194,7 +1194,7 @@ export class Game extends Scene {
       level.lasers.some((l) => l.ray) ||
       (!level.lastEcho && Boolean(level.targets?.length));
     if (hasMachines) this.worldExtras = new WorldExtras(this, level);
-    if (level.platforms.some((p) => p.style === 'glass')) {
+    if (GlassRenderer.wanted(level)) {
       this.glassRenderer = new GlassRenderer(this, level);
     }
     if (BellRenderer.wanted(level)) {

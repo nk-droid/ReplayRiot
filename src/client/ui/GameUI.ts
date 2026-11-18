@@ -726,7 +726,11 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   },
   'echo-glass': {
     title: 'Echo glass',
-    body: 'It holds your echoes, not you. A run that falls into the gap comes back standing on it: a step.',
+    body: 'Cyan glass holds your echoes, not you. A run that falls into the gap comes back standing on it: a step.',
+  },
+  'now-glass': {
+    title: 'Now glass',
+    body: 'Amber glass holds you, not your echoes: they walk straight through it. Arrows and chains pass through both kinds of glass.',
   },
   'haste-field': {
     title: 'Haste fields',

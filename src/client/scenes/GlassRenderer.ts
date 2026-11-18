@@ -7,7 +7,11 @@ import {
   type GlassState,
 } from '../../shared/glass';
 import type { LevelDef, PlatformDef } from '../../shared/levels';
-import type { SimulationState } from '../../shared/simulation';
+import {
+  ACTOR_HEIGHT,
+  ACTOR_WIDTH,
+  type SimulationState,
+} from '../../shared/simulation';
 import { soundManager } from '../audio/SoundManager';
 
 type ViewRect = { x: number; y: number; width: number; height: number };
@@ -43,6 +47,12 @@ const ART_HEIGHT = 32;
 const ART_LIFT = 4;
 /** Ticks the shatter frame shows after a break. */
 const SHATTER_TICKS = 18;
+/** Echo glass (`solidFor: 'echoes'`): cyan and frosted. */
+const ECHO_CYAN = 0x7fe7ff;
+const FROST = 0xdff8ff;
+/** Now glass (`solidFor: 'runner'`): warm amber. */
+const NOW_AMBER = 0xffb04a;
+const EMBER = 0xffe2a8;
 
 /** How far a broken pane is toward growing back (0 → 1). */
 const regrowProgress = (st: GlassState): number =>
@@ -65,10 +75,18 @@ export class GlassRenderer {
   }> = [];
   private shards: Shard[] = [];
   private clock = 0;
+  /** Echo glass and now glass panes (`PlatformDef.solidFor`). */
+  private readonly layers: PlatformDef[];
+
+  /** Cracking glass, or panes that hold only echoes or only you. */
+  public static wanted(level: LevelDef): boolean {
+    return level.platforms.some((p) => isGlass(p) || Boolean(p.solidFor));
+  }
 
   constructor(scene: Phaser.Scene, level: LevelDef) {
     this.back = scene.add.graphics().setDepth(10.2);
     this.front = scene.add.graphics().setDepth(22);
+    this.layers = level.platforms.filter((p) => p.solidFor);
     const hasArt = FRAMES.every((k) => scene.textures.exists(k));
     for (const def of level.platforms) {
       if (!isGlass(def)) continue;
@@ -141,6 +159,7 @@ export class GlassRenderer {
         g.fillRect(def.x, def.y, def.width, def.height);
       }
     }
+    this.drawLayers(sim, view);
     this.drawShards(dtSec);
   }
 
@@ -280,6 +299,155 @@ export class GlassRenderer {
     g.fillRect(x + 8, y + h - 4, w - 16, 3);
     g.fillStyle(AQUA, 0.85);
     g.fillRect(x + 8, y + h - 4, (w - 16) * p, 3);
+  }
+
+  /**
+   * Echo glass (cyan and frosted, a ghost-hand etching) and now glass (warm
+   * amber, a sundial etching), drawn over the plain tint `WorldExtras` lays
+   * down. A body passing through a pane that doesn't hold it ripples it.
+   */
+  private drawLayers(sim: SimulationState, view: ViewRect): void {
+    const g = this.back;
+    for (const p of this.layers) {
+      if (p.x + p.width < view.x - 40 || p.x > view.x + view.width + 40) {
+        continue;
+      }
+      const echo = p.solidFor === 'echoes';
+      const tint = echo ? ECHO_CYAN : NOW_AMBER;
+      const shine = echo ? FROST : EMBER;
+      const { x, y, width: w, height: h } = p;
+      const upright = h > w;
+      const shimmer = 0.5 + 0.5 * Math.sin(this.clock * 2 + (x + y) * 0.01);
+      g.fillStyle(tint, (echo ? 0.2 : 0.28) + 0.05 * shimmer);
+      g.fillRect(x, y, w, h);
+      if (echo) {
+        // Frost: a fixed scatter of pale flecks.
+        g.fillStyle(FROST, 0.4);
+        const flecks = Math.floor((w * h) / 50);
+        for (let i = 0; i < flecks; i += 1) {
+          g.fillRect(x + ((i * 37 + 11) % w), y + ((i * 23 + 5) % h), 1.5, 1.5);
+        }
+      } else {
+        // Warmth: a brighter band along the pane.
+        g.fillStyle(EMBER, 0.2);
+        if (upright) g.fillRect(x + w * 0.2, y, w * 0.3, h);
+        else g.fillRect(x, y + 1, w, Math.max(2, h / 3));
+      }
+      g.lineStyle(1.5, tint, 0.95);
+      g.strokeRect(x, y, w, h);
+      g.lineStyle(1, WHITE, 0.4);
+      if (upright) g.lineBetween(x + 3, y + 2, x + 3, y + h - 2);
+      else g.lineBetween(x + 2, y + 3, x + w - 2, y + 3);
+      // Etchings: one every 80 px along a floor pane, every 40 px up a wall.
+      const size = Math.min(upright ? w : h, 16) * 0.45;
+      const etch = (cx: number, cy: number): void =>
+        echo
+          ? this.etchHand(g, cx, cy, size, shine)
+          : this.etchDial(g, cx, cy, size, shine);
+      if (upright) {
+        for (let cy = y + 20; cy < y + h - 8; cy += 40) etch(x + w / 2, cy);
+      } else {
+        for (let cx = x + Math.min(40, w / 2); cx < x + w - 8; cx += 80) {
+          etch(cx, y + h / 2);
+        }
+      }
+      // Frame: frosted silver for echo glass, brass for now glass.
+      g.fillStyle(echo ? 0xcfe8ee : BRASS, 1);
+      if (upright) {
+        g.fillRect(x - 3, y - 4, w + 6, 4);
+        g.fillRect(x - 3, y + h, w + 6, 4);
+      } else {
+        g.fillRect(x - 4, y - 5, 8, h + 10);
+        g.fillRect(x + w - 4, y - 5, 8, h + 10);
+      }
+      // An edge glint travelling along the pane.
+      const t = (this.clock * 0.3 + x * 0.001) % 1;
+      g.fillStyle(WHITE, 0.85);
+      if (upright) g.fillCircle(x + 1, y + t * h, 1.6);
+      else g.fillCircle(x + t * w, y + 1, 1.6);
+      this.drawRipples(sim, p, tint);
+    }
+  }
+
+  /** A ghost-hand etching: a palm and four fingers fanned up, a thumb. */
+  private etchHand(
+    g: Phaser.GameObjects.Graphics,
+    cx: number,
+    cy: number,
+    s: number,
+    color: number
+  ): void {
+    g.lineStyle(1, color, 0.7);
+    const py = cy + s * 0.3;
+    g.strokeCircle(cx, py, s * 0.45);
+    for (const a of [-0.45, -0.15, 0.15, 0.45]) {
+      const bx = cx + Math.sin(a) * s * 0.45;
+      const by = py - Math.cos(a) * s * 0.45;
+      g.lineBetween(
+        bx,
+        by,
+        bx + Math.sin(a) * s * 0.8,
+        by - Math.cos(a) * s * 0.8
+      );
+    }
+    g.lineBetween(cx - s * 0.4, py, cx - s * 0.95, py - s * 0.35);
+  }
+
+  /** A sundial etching: a dial, three hour marks and a turning gnomon. */
+  private etchDial(
+    g: Phaser.GameObjects.Graphics,
+    cx: number,
+    cy: number,
+    s: number,
+    color: number
+  ): void {
+    g.lineStyle(1, color, 0.75);
+    g.strokeCircle(cx, cy, s * 0.8);
+    for (const a of [-0.6, 0, 0.6]) {
+      const dx = Math.sin(a);
+      const dy = -Math.cos(a);
+      g.lineBetween(
+        cx + dx * s * 0.55,
+        cy + dy * s * 0.55,
+        cx + dx * s * 0.8,
+        cy + dy * s * 0.8
+      );
+    }
+    const a = this.clock * 0.5;
+    g.lineBetween(
+      cx,
+      cy,
+      cx + Math.cos(a) * s * 0.6,
+      cy + Math.sin(a) * s * 0.6
+    );
+  }
+
+  /** Rings where a body is passing through a pane that doesn't hold it. */
+  private drawRipples(
+    sim: SimulationState,
+    p: PlatformDef,
+    tint: number
+  ): void {
+    const through =
+      p.solidFor === 'echoes'
+        ? [sim.player]
+        : sim.ghosts.filter((gh) => gh.alive);
+    for (const a of through) {
+      if (!a.alive) continue;
+      const x0 = Math.max(a.x, p.x);
+      const x1 = Math.min(a.x + ACTOR_WIDTH, p.x + p.width);
+      const y0 = Math.max(a.y, p.y);
+      const y1 = Math.min(a.y + ACTOR_HEIGHT, p.y + p.height);
+      if (x0 >= x1 || y0 >= y1) continue;
+      const ox = (x0 + x1) / 2;
+      const oy = (y0 + y1) / 2;
+      for (let k = 0; k < 2; k += 1) {
+        const phase = (this.clock * 1.6 + k * 0.5) % 1;
+        const r = 6 + phase * 18;
+        this.front.lineStyle(1.5, tint, 0.7 * (1 - phase));
+        this.front.strokeEllipse(ox, oy, r * 2, r * 1.2);
+      }
+    }
   }
 
   private shatter(def: PlatformDef): void {

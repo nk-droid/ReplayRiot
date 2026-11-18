@@ -941,6 +941,7 @@ export type MechanicId =
   | 'undertow'
   | 'purifying-echo'
   | 'echo-glass'
+  | 'now-glass'
   | 'haste-field'
   | 'rift-wake'
   | 'lift'
