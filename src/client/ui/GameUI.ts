@@ -620,6 +620,14 @@ const CHAMBER_MECHANICS: Array<{
     count: (l) => (l.turrets ?? []).length,
   },
   {
+    id: 'bloom',
+    label: 'Blooms',
+    icon: mechIcon(
+      '<path d="M8 14.5V8.5"/><path d="M8 8.5C5 8.5 2.5 7 2 4.5c2.5 0 4.5 1.2 6 4 1.5-2.8 3.5-4 6-4-0.5 2.5-3 4-6 4z"/>'
+    ),
+    count: (l) => (l.blooms ?? []).length,
+  },
+  {
     id: 'ice',
     label: 'Ice',
     icon: mechIcon(
@@ -1152,6 +1160,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   'bolt-turret': {
     title: 'Bolt turrets',
     body: 'A turret shoots the nearest body it can see inside its red circle: its sight holds 1 s, then the bolt follows its mark. A Stun Arrow on it darkens it 2.5 s. Wood stops bolts but not sight. Hook its tail ring while it watches someone else and tie it to a post: it fires along that line every 2.5 s.',
+  },
+  'bloom-platform': {
+    title: 'Night blooms',
+    body: 'An open bloom is a floor. Its petals tremble for half a second before it closes, and then it drops you. An arrow snaps an open bloom shut for 2 s, and whatever stands on it falls. A shut bud is a wall to arrows, bolts, hooks and a turret\'s eye. Nothing stands on its round tip: bodies slide off to either side.',
   },
   'ice-floor': {
     title: 'Black ice',

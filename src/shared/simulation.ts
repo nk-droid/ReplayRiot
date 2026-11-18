@@ -284,6 +284,15 @@ import {
 import { crateBound } from './bind';
 import { heavyShotHit } from './heavyArrow';
 import {
+  bloomPlatforms,
+  bloomShotHit,
+  createBloomState,
+  isBloomPetal,
+  settleBlooms,
+  stepBlooms,
+  type BloomWorldState,
+} from './blooms';
+import {
   createWaterLevels,
   stepWaterCrates,
   stepWaterLevels,
@@ -925,6 +934,8 @@ export type SimulationState = {
   turrets?: TurretWorldState | null;
   /** Ice: broken ice walls, altars, knockbacks (`ice.ts`). */
   ice?: IceState | null;
+  /** Bloom platforms: open, trembling, shut or snapped (`blooms.ts`). */
+  blooms?: BloomWorldState | null;
   /** Sanctum bells: queued strikes, who's inside, last rings (`bells.ts`). */
   bells?: BellsState | null;
   /** Gloom flags and lantern crystals (`gloom.ts`). */
@@ -1392,6 +1403,7 @@ export const createInitialSimulation = (
     boulders: createBoulderStates(level),
     turrets: createTurretState(level),
     ice: createIceState(level),
+    blooms: createBloomState(level),
     gloom: createGloomState(level),
     prisms: createPrismState(level),
     arrows: [],
@@ -1805,8 +1817,9 @@ const stepActorPhysics = (
       continue;
     }
 
-    // Landing on top of platform
+    // Landing on top of platform (never on a bud's rounded tip)
     if (
+      !plat.rounded &&
       actor.vy >= 0 &&
       prevBottom <= plat.y + 12 &&
       actor.y + ACTOR_HEIGHT >= plat.y
@@ -2600,6 +2613,11 @@ const stepShots = (
         done = true;
         break;
       }
+      // An open bloom snaps shut; a closed bud stops it (`blooms.ts`).
+      if (state.blooms && bloomShotHit(state, shot, x, y)) {
+        done = true;
+        break;
+      }
       const bell = bellShotHit(level, x, y);
       if (bell) {
         // A sanctum bell rings once everything has moved (`bells.ts`).
@@ -3103,6 +3121,8 @@ const dynamicPlatforms = (state: SimulationState): PlatformDef[] => {
   if (state.boulders) out.push(...boulderPlatforms(state));
   // Cracked ice walls still standing (`ice.ts`).
   if (state.ice) out.push(...iceWallPlatforms(state));
+  // Blooms: open petals are floors, closed buds round-topped walls.
+  if (state.blooms) out.push(...bloomPlatforms(state));
   return out;
 };
 
@@ -3505,6 +3525,9 @@ export const stepSimulation = (
   // Stage 23: the orrery's arm turns (unless braked).
   if (state.orrery) stepOrreryArm(state);
 
+  // Blooms open, tremble and shut on their clocks (`blooms.ts`).
+  if (state.blooms) stepBlooms(state);
+
   // Determine currently solid platforms (plus stuck-arrow steps, fallen
   // drawbridges and lifts). Glass holds only some bodies: echo glass only
   // clones, now glass only you; crates fall through both.
@@ -3684,12 +3707,16 @@ export const stepSimulation = (
         }
         continue;
       }
+      if (plat.rounded) continue;
       if (prevCrateBottom <= plat.y + 12 && crate.y + crate.size >= plat.y) {
         crate.y = plat.y - crate.size;
         crate.vy = 0;
       }
     }
   }
+  // Bodies and crates slide off a bloom's bud to the nearer side (`blooms.ts`).
+  if (state.blooms) settleBlooms(state);
+
   // Crates on ice slide and curl; knocked bodies slide; altars fill
   // quivers (`ice.ts`).
   if (state.ice) stepIce(state, cratePlatforms);
@@ -3962,7 +3989,11 @@ export const stepSimulation = (
   stepResonanceRacks(state, ACTOR_BOX);
   // Bolt turrets track, fire and lock; their bolts fly (`turrets.ts`).
   if (state.turrets) {
-    stepTurrets(state, solidPlatforms, {
+    // Turrets see (and bolts fly) through open petals, not buds.
+    const sight = state.blooms
+      ? solidPlatforms.filter((p) => !isBloomPetal(p))
+      : solidPlatforms;
+    stepTurrets(state, sight, {
       failRun: (cause, reason) => failRun(state, cause, reason),
       endClone: (ghost, fate) => endClone(state, ghost, fate),
     });

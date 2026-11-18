@@ -41,6 +41,7 @@ import type { RookDef } from './rooks';
 import type { TurretDef } from './turrets';
 import type { BoulderDef } from './boulders';
 import type { BindMarkDef } from './bind';
+import type { BloomDef } from './blooms';
 import type { ChainBridgeDef } from './chainBridges';
 import type { BombDef, BrazierDef, BreakableDef } from './fire';
 import type { ArrowShrineDef, IceBlockDef, IceWallDef } from './ice';
@@ -112,6 +113,11 @@ export type PlatformDef = {
    * (keep `controlledBySwitchId` as the first, for wires and colour).
    */
   controlledBySwitchIds?: string[];
+  /**
+   * A rounded top (a bloom's bud, `blooms.ts`): nothing lands on it; a body
+   * that drops onto it slides off to the nearer side.
+   */
+  rounded?: boolean;
 };
 
 export type SwitchDef = {
@@ -817,6 +823,8 @@ export type LevelDef = {
   iceWalls?: IceWallDef[];
   /** Altars that fill a toucher's quiver once (stage 111's Heavy Arrows). */
   arrowShrines?: ArrowShrineDef[];
+  /** Bloom platforms: open petals, closed buds, snapped by arrows (`blooms.ts`). */
+  blooms?: BloomDef[];
   /** Walkable sagging chain spans between rings (`chainBridges.ts`). */
   chainBridges?: ChainBridgeDef[];
   /** Braziers, clock-bomb barrels and breakable walls (`fire.ts`). */
@@ -1033,6 +1041,7 @@ export type MechanicId =
   | 'iron-rook'
   | 'bolt-turret'
   | 'rolling-boulder'
+  | 'bloom-platform'
   | 'gloom'
   | 'lantern-crystal'
   | 'crystal-prism'
