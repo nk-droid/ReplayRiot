@@ -135,6 +135,13 @@ export type PlatformDef = {
   slit?: ({ y: number; h: number } | { x: number; w: number }) & {
     arrowsOnly?: boolean;
   };
+  /**
+   * A ledge's one-way rule (`style: 'ledge'` only). `'up'` or unset: the
+   * classic ledge (rise through it, stand on it). `'down'`: a grate, the
+   * opposite (`grates.ts`, stage 144): bodies drop through it, nobody
+   * stands on it, and its underside stops anyone rising.
+   */
+  oneWay?: 'up' | 'down';
 };
 
 export type SwitchDef = {
@@ -290,6 +297,11 @@ export type KeyDef = {
   forgedBy?: { crateId: string; crusherId: string };
   /** Hangs on a rope from this anchor until an arrow cuts it (`vault.ts`). */
   hangFrom?: Point;
+  /**
+   * Stage 144: it counts only while whoever took it lives. A carrier who
+   * dies loses it: it flies back to (x, y), uncollected (`keyReturn.ts`).
+   */
+  returnsIfCarrierDies?: boolean;
 };
 
 /**

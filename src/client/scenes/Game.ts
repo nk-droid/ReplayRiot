@@ -89,6 +89,8 @@ import { WorldExtras } from './WorldExtras';
 import { GlassRenderer } from './GlassRenderer';
 import { BellRenderer } from './BellRenderer';
 import { TurretRenderer } from './TurretRenderer';
+import { GrateRenderer } from './GrateRenderer';
+import { isGrate } from '../../shared/grates';
 import { SealRenderer } from './SealRenderer';
 import { DriveGearRenderer } from './DriveGearRenderer';
 import { EclipseRenderer } from './EclipseRenderer';
@@ -420,6 +422,8 @@ export class Game extends Scene {
   private bellRenderer: BellRenderer | null = null;
   /** Bolt turrets and their bolts (`TurretRenderer`). */
   private turretRenderer: TurretRenderer | null = null;
+  /** One-way grates (`GrateRenderer`). */
+  private grateRenderer: GrateRenderer | null = null;
   /** Gate seals: sigils, padlocks, pips (`SealRenderer`). */
   private sealRenderer: SealRenderer | null = null;
   /** Drive gears: wheel, rim rings, clutch lamp, strain dial (`DriveGearRenderer`). */
@@ -837,6 +841,8 @@ export class Game extends Scene {
     this.bellRenderer = null;
     this.turretRenderer?.destroy();
     this.turretRenderer = null;
+    this.grateRenderer?.destroy();
+    this.grateRenderer = null;
     this.sealRenderer?.destroy();
     this.sealRenderer = null;
     this.driveGearRenderer?.destroy();
@@ -971,6 +977,8 @@ export class Game extends Scene {
       }
       // Echo glass and now glass are drawn by WorldExtras.
       if (plat.solidFor) continue;
+      // One-way grates are drawn by GrateRenderer.
+      if (isGrate(plat)) continue;
       // Cracking glass is drawn by GlassRenderer.
       if (plat.style === 'glass') continue;
       // Glass cases are drawn by MirrorRenderer.
@@ -1234,6 +1242,9 @@ export class Game extends Scene {
     }
     if (TurretRenderer.wanted(level)) {
       this.turretRenderer = new TurretRenderer(this, level);
+    }
+    if (GrateRenderer.wanted(level)) {
+      this.grateRenderer = new GrateRenderer(this, level);
     }
     if (SealRenderer.wanted(level)) {
       this.sealRenderer = new SealRenderer(this, level);
@@ -1986,6 +1997,7 @@ export class Game extends Scene {
           this.glassRenderer?.onEvent(ev);
           this.bellRenderer?.onEvent(ev);
           this.turretRenderer?.onEvent(ev, this.sim);
+          this.grateRenderer?.onEvent(ev, this.sim);
           this.sealRenderer?.onEvent(ev);
           this.driveGearRenderer?.onEvent(ev);
           this.eclipseRenderer?.onEvent(ev);
@@ -2926,6 +2938,7 @@ export class Game extends Scene {
     this.glassRenderer?.update(this.sim, dtSec, this.viewRect);
     this.bellRenderer?.update(this.sim, dtSec, this.viewRect);
     this.turretRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.grateRenderer?.update(dtSec);
     this.sealRenderer?.update(this.sim, dtSec, this.viewRect);
     this.driveGearRenderer?.update(this.sim, dtSec, this.viewRect);
     this.eclipseRenderer?.update(this.sim, dtSec, this.viewRect);

@@ -472,6 +472,8 @@ import {
   type SnagState,
 } from './strains';
 import { moteShotHit, stepMotes } from './motes';
+import { actorTops, isGrate, stopUnderGrates } from './grates';
+import { stepKeyReturn } from './keyReturn';
 import { feralHuntInput, feralTarget, feralTearing } from './feral';
 import { feralRestrained } from './feralTether';
 import {
@@ -3666,6 +3668,8 @@ export const stepSimulation = (
     ...level.platforms.filter((p) => {
       // Stage 36: stone the Stoneheart Knight's charge smashed is gone.
       if (state.stoneheart?.smashed.includes(p.id)) return false;
+      // Stage 144: a grate is never ground (its underside: `grates.ts`).
+      if (isGrate(p)) return false;
       const solid =
         isPlatformSolid(p, state.activeSwitches, state.crumbles) &&
         glassSolid(state.glass, p);
@@ -3710,6 +3714,8 @@ export const stepSimulation = (
   state.player.prevX = state.player.x;
   for (const crate of state.crates) crate.prevX = crate.x;
   for (const ghost of state.ghosts) ghost.prevX = ghost.x;
+  // Stage 144: nobody rises up through a grate (`grates.ts`).
+  const grateTops = level.platforms.some(isGrate) ? actorTops(state) : null;
   // Stage 118: a note snaps echoes back half a second (`stutterChoir.ts`).
   if (state.choir) choirTickStart(state);
 
@@ -3920,6 +3926,9 @@ export const stepSimulation = (
     });
     if (state.status !== 'running') return;
   }
+  // Stage 144: whoever rose through a grate's underside (a jump, a
+  // spring, a haul) is put back under it (`grates.ts`).
+  if (grateTops) stopUnderGrates(state, grateTops);
   // Iron rooks lie or rise, tip over, raise the mace or walk (`rooks.ts`).
   if (state.rooks) {
     stepRooks(state, {
@@ -4837,6 +4846,8 @@ export const stepSimulation = (
       }
     }
   }
+  // Stage 144: a dead carrier's key flies back to its stand (`keyReturn.ts`).
+  if (level.key?.returnsIfCarrierDies) stepKeyReturn(state);
 
   // Key parts: any body collects one for everyone (`keyParts.ts`).
   if (state.keyParts) stepKeyParts(state, bodies);
