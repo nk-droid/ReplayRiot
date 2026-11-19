@@ -735,6 +735,14 @@ export type QuiverDef = {
    * counts arrows (every shot is a body's job) turns it off.
    */
   recover?: boolean;
+  /**
+   * Stage 145's cap (`quiverCap.ts`): each actor holds at most this many
+   * arrows at once (spawning with exactly that many), of any kind it owns
+   * (count > 0 above), picked with SWAP. Firing spends one.
+   */
+  total?: number;
+  /** The cap's type rule: SWAP picks among the owned kinds (the only form). */
+  types?: 'any-owned';
 };
 
 export type ExitDoorDef = {

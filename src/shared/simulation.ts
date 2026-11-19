@@ -383,6 +383,13 @@ import {
   type BatState,
 } from './bats';
 import { stepRacks, type RackPegs } from './racks';
+import {
+  capBow,
+  quiverCapped,
+  quiverHasRoom,
+  stepQuiverCaps,
+  syncQuiverCap,
+} from './quiverCap';
 import { stepResonanceRacks } from './resonance';
 import {
   anchorPanelHit,
@@ -639,6 +646,8 @@ export type BowState = {
   cooldown: number;
   prevFire: boolean;
   prevSwap: boolean;
+  /** Stage 145: arrows held under a quiver cap (`quiverCap.ts`). */
+  capLeft?: number;
 };
 
 /** An arrow fired by you or a clone; (x, y) is its tip. */
@@ -1061,7 +1070,8 @@ const makeActor = (
 
 const freshBow = (level: LevelDef, loadout?: Loadout): BowState | null =>
   level.quiver
-    ? {
+    ? // Stage 145: a quiver cap trims it (spare arrows too, `quiverCap.ts`).
+      capBow(level, {
         stun: level.quiver.stun + extraQuiverArrows(loadout),
         resonance: level.quiver.resonance,
         anchor: level.quiver.anchor ?? 0,
@@ -1071,7 +1081,7 @@ const freshBow = (level: LevelDef, loadout?: Loadout): BowState | null =>
         cooldown: 0,
         prevFire: false,
         prevSwap: false,
-      }
+      })
     : null;
 
 /** The run id of stage 100's Memory Echo (the chamber's locked slot 1). */
@@ -2165,6 +2175,7 @@ const stepBow = (
   }
   bow.prevFire = fire;
   bow.prevSwap = swap;
+  syncQuiverCap(state.level, bow);
 };
 
 /**
@@ -2323,6 +2334,7 @@ const stepPickups = (state: SimulationState, solidPlatforms: PlatformDef[]): voi
       (a) =>
         a.alive &&
         a.bow &&
+        quiverHasRoom(state.level, a.bow) &&
         pk.x > a.x - PICKUP_REACH &&
         pk.x < a.x + ACTOR_WIDTH + PICKUP_REACH &&
         pk.y > a.y - 4 &&
@@ -4158,7 +4170,9 @@ export const stepSimulation = (
   }
   stepPickups(state, solidPlatforms);
   stepRacks(state, ACTOR_BOX);
-  stepResonanceRacks(state, ACTOR_BOX);
+  // Stage 145: a capped quiver's rack refill is all in `stepRacks`.
+  if (!quiverCapped(state.level)) stepResonanceRacks(state, ACTOR_BOX);
+  stepQuiverCaps(state);
   // Bolt turrets track, fire and lock; their bolts fly (`turrets.ts`).
   if (state.turrets) {
     // Turrets see (and bolts fly) through open petals, not buds.

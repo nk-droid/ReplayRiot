@@ -1,4 +1,5 @@
 import type { LevelDef } from './levels';
+import { quiverCap, quiverHeld, refillQuiverCap } from './quiverCap';
 import type { ActorState, SimulationState } from './simulation';
 
 /**
@@ -35,9 +36,14 @@ export const rackPeg = (
   return peg >= 0 && peg < RACK_PEGS ? peg : -1;
 };
 
-/** How many Stun Arrows a rack fills a quiver to. */
+/**
+ * How many Stun Arrows a rack fills a quiver to. Under a quiver cap
+ * (stage 145, `quiverCap.ts`): arrows of any owned kind, at most the cap.
+ */
 export const rackCap = (level: LevelDef, rackId: string): number => {
   const def = (level.racks ?? []).find((r) => r.id === rackId);
+  const total = quiverCap(level);
+  if (total !== null) return Math.min(total, Math.max(0, def?.arrows ?? total));
   return Math.max(0, def?.arrows ?? level.quiver?.stun ?? 3);
 };
 
@@ -77,9 +83,11 @@ export const stepRacks = (
   ];
   for (const def of defs) {
     const cap = rackCap(state.level, def.id);
+    const capped = quiverCap(state.level) !== null;
     for (const a of actors) {
       const bow = a.bow;
-      if (!a.alive || !bow || bow.stun >= cap) continue;
+      if (!a.alive || !bow) continue;
+      if ((capped ? quiverHeld(state.level, bow) : bow.stun) >= cap) continue;
       const peg = rackPeg(a);
       if (peg < 0) continue;
       if (!rackTouches(def, a.x, a.y, box.actorWidth, box.actorHeight))
@@ -90,7 +98,8 @@ export const stepRacks = (
       ));
       if ((pegs[peg] ?? -1) >= 0) continue;
       pegs[peg] = state.tick;
-      bow.stun = cap;
+      if (capped) refillQuiverCap(state.level, bow, cap);
+      else bow.stun = cap;
       state.events.push(`rack-used:${def.id}:${a.isGhost ? a.ghostIndex : -1}`);
     }
   }

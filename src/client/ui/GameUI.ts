@@ -160,6 +160,7 @@ import {
 } from '../../shared/chain';
 import { paidOut } from '../../shared/bind';
 import { nextArrowKind } from '../../shared/anchorArrow';
+import { quiverCap } from '../../shared/quiverCap';
 import { keyPartsNeeded, keyPartsTaken } from '../../shared/keyParts';
 import {
   playerSwitchId,
@@ -686,6 +687,14 @@ const CHAMBER_MECHANICS: Array<{
         l.quiver?.heavy ?? 0,
         ...(l.arrowShrines ?? []).map((s) => s.grants.heavy ?? 0)
       ),
+  },
+  {
+    id: 'quiver-cap',
+    label: 'One arrow each',
+    icon: mechIcon(
+      '<path d="M2.5 13.5L12 4M9 3.5h3.5V7M2.5 10.5l3 3M4.5 9.5l2 2"/>'
+    ),
+    count: (l) => (quiverCap(l) === null ? 0 : 1),
   },
 ];
 
@@ -1348,6 +1357,8 @@ export class GameUI {
   private timerEl: HTMLElement;
   /** Stage 85: key parts held / needed (`keyParts.ts`). */
   private keyPartsEl: HTMLElement;
+  /** Stage 145: each actor's one arrow under a quiver cap (`quiverCap.ts`). */
+  private quiverSlateEl: HTMLElement;
   /** Stage 135: the eclipse dial (hidden without an eclipse). */
   private eclipseDial: EclipseDial;
   private bossBarEl: HTMLElement;
@@ -1459,6 +1470,13 @@ export class GameUI {
 
     this.eclipseDial = new EclipseDial();
     rightGroup.appendChild(this.eclipseDial.el);
+
+    this.quiverSlateEl = document.createElement('div');
+    this.quiverSlateEl.className = 'rr-timer-pill hidden';
+    this.quiverSlateEl.style.gap = '3px';
+    this.quiverSlateEl.style.padding = '0 8px';
+    this.quiverSlateEl.setAttribute('role', 'img');
+    rightGroup.appendChild(this.quiverSlateEl);
 
     // Navigation (chambers, ranks, create, collection, settings) lives on the
     // main screen; during a run the bar keeps only hints, sound and Home.
@@ -1772,6 +1790,54 @@ export class GameUI {
     }
   }
 
+  /**
+   * Stage 145's quiver chip: under a quiver cap, an arrow glyph per arrow
+   * you may hold (tinted by the nocked kind while held, dim once spent),
+   * then a dot per echo (tinted while it still holds an arrow).
+   */
+  private updateQuiverSlate(sim: SimulationState): void {
+    const cap = quiverCap(sim.level);
+    this.quiverSlateEl.classList.toggle('hidden', cap === null);
+    if (cap === null) return;
+    const colour = {
+      stun: '#cfe8ff',
+      resonance: '#c9a7ff',
+      anchor: '#e3b85a',
+      heavy: '#8fb3d6',
+    };
+    const name = {
+      stun: 'Stun',
+      resonance: 'Resonance',
+      anchor: 'Anchor',
+      heavy: 'Heavy',
+    };
+    const spent = 'rgba(200, 190, 230, 0.28)';
+    const bow = sim.player.bow;
+    const left = bow?.capLeft ?? 0;
+    const kind = bow?.nocked ?? 'stun';
+    const arrows = Array.from({ length: cap }, (_, i) => {
+      const c = i < left ? colour[kind] : spent;
+      return `<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 10L9.5 2.5M5.5 2.5h4v4M2 7.5l2.5 2.5" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    }).join('');
+    const dots = sim.ghosts
+      .map((g) => {
+        const held = (g.bow?.capLeft ?? 0) > 0;
+        const c = held ? colour[g.bow?.nocked ?? 'stun'] : spent;
+        return `<i style="width:5px;height:5px;border-radius:50%;background:${c}"></i>`;
+      })
+      .join('');
+    const html = dots ? `${arrows}<i style="width:2px"></i>${dots}` : arrows;
+    if (this.quiverSlateEl.dataset.html !== html) {
+      this.quiverSlateEl.innerHTML = html;
+      this.quiverSlateEl.dataset.html = html;
+      const each = cap === 1 ? 'One arrow each' : `${cap} arrows each`;
+      const yours = left > 0 ? `${left} ${name[kind]}` : 'spent';
+      const label = `${each} (SWAP picks the kind, FIRE spends it). Yours: ${yours}`;
+      this.quiverSlateEl.title = label;
+      this.quiverSlateEl.setAttribute('aria-label', label);
+    }
+  }
+
   /** Quiver readout on the bow buttons: nocked arrow and what's left. */
   private updateBowButtons(sim: SimulationState): void {
     const bow = sim.player.bow;
@@ -1980,6 +2046,7 @@ export class GameUI {
     this.updateBossBar(sim);
     if (sim.leech) this.updateSandBars(sim);
     this.updateBowButtons(sim);
+    this.updateQuiverSlate(sim);
     this.eclipseDial.update(sim);
     this.updateChainButton(sim);
 
