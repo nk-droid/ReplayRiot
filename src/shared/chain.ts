@@ -86,6 +86,15 @@ import {
   syncBinds,
   type BindLink,
 } from './bind';
+import {
+  createDriveGearStates,
+  driveGearRingPoint,
+  driveGearRings,
+  gearWaitDone,
+  stepDriveGears,
+  type DriveGearState,
+  type GearWait,
+} from './driveGears';
 
 /**
  * The Gaol Chain (`plans/mechanics/chain_system.md`, Chain I subset).
@@ -346,7 +355,9 @@ export type ChainTargetKind =
   /** An iron rook's back ring: Fixed; strength 4 topples it (`rooks.ts`). */
   | 'rook'
   /** A bolt turret's tail ring: Fixed; tied, it locks (`turrets.ts`). */
-  | 'turret';
+  | 'turret'
+  /** A drive gear's rim ring: Fixed, riding the rim (`driveGears.ts`). */
+  | 'gear';
 
 /** What a hook bit. `ox`/`oy`: the bite on a crate, from its top-left. */
 export type ChainTarget = {
@@ -496,6 +507,8 @@ export type ChainWorldState = {
   pulleys?: Record<string, PulleyState>;
   /** Each counterweight lift's travel (`lifts.ts`). */
   cageLifts?: Record<string, CageLiftState>;
+  /** Each drive gear's rotation and hold (`driveGears.ts`). */
+  driveGears?: Record<string, DriveGearState>;
 };
 
 const freshOwner = (): ChainOwnerState => ({
@@ -538,7 +551,8 @@ export const levelUsesChain = (level: LevelDef): boolean =>
     level.arcNodes?.length ||
     level.pulleys?.length ||
     level.cageLifts?.length ||
-    level.winches?.length
+    level.winches?.length ||
+    level.driveGears?.length
   );
 
 export const createChainState = (
@@ -603,6 +617,9 @@ export const createChainState = (
     powered,
     pulleys: createPulleyStates(level),
     cageLifts: createCageLiftStates(level),
+    ...(level.driveGears?.length
+      ? { driveGears: createDriveGearStates(level) }
+      : {}),
   };
 };
 
@@ -812,6 +829,8 @@ export const chainTargetPoint = (
       return rookRingPoint(state, t.id);
     case 'turret':
       return turretRingPoint(state, t.id);
+    case 'gear':
+      return driveGearRingPoint(state, t.id);
   }
 };
 
@@ -1667,6 +1686,7 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
     for (const r of cageLiftRings(state)) point('lift', r.id, r);
     for (const r of rookRings(state)) point('rook', r.id, r);
     for (const r of turretRings(state)) point('turret', r.id, r);
+    for (const r of driveGearRings(state)) point('gear', r.id, r);
     for (const r of prismCollars(level)) point('prism', r.id, r);
     // A sanctum bell catches the hook anywhere on its body (`bells.ts`).
     for (const bell of sanctumBells(level)) {
@@ -2716,6 +2736,8 @@ export const stepChains = (state: SimulationState, ctx: ChainContext): void => {
   stepPulleys(state);
   // Counterweight lifts and winches (`lifts.ts`).
   stepCageLifts(state);
+  // Drive gears turn, or stop on their tied chains (`driveGears.ts`).
+  if (w.driveGears) stepDriveGears(state);
   // Iron rooks: strength from behind topples one (`rooks.ts`).
   if (state.rooks) stepRookChains(state);
   resolveReels(state, ctx);
@@ -3027,7 +3049,9 @@ export type ChainWaypoint =
       id: string;
       until: 'hookable' | 'tied' | 'gone';
       maxTicks?: number;
-    };
+    }
+  /** Idle until a drive gear's rim ring is at an angle, or it stops (`driveGears.ts`). */
+  | ({ kind: 'waitForGear'; maxTicks?: number } & GearWait);
 
 const CHAIN_WAYPOINTS = new Set([
   'chain',
@@ -3036,6 +3060,7 @@ const CHAIN_WAYPOINTS = new Set([
   'waitForSwing',
   'waitForMite',
   'waitForShackle',
+  'waitForGear',
 ]);
 
 export const isChainWaypoint = (a: { kind: string }): a is ChainWaypoint =>
@@ -3153,6 +3178,9 @@ export const runChainWaypoint = (
       if (a.until === 'hookable') return Boolean(s?.hookable);
       return shackleChains(sim, a.id).some((c) => c.phase === 'tied');
     }, a.maxTicks ?? 900);
+  }
+  if (a.kind === 'waitForGear') {
+    return idle(() => gearWaitDone(sim, a), a.maxTicks ?? 900);
   }
   if (a.kind === 'waitForSwing') {
     const sinAt = turnSin((a.angleDeg ?? 20) / 360);

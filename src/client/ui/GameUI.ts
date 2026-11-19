@@ -1220,6 +1220,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Quick-Release',
     body: 'Hold CHAIN for half a second with nothing in hand and your tied or bound chain lets go wherever it is and zips home. A tap still unties a knot beside you.',
   },
+  'drive-gear': {
+    title: 'Drive gears',
+    body: 'Hook a brass rim ring and tie or bind it: the gear stops where the chain goes taut. Taut chains add up (a tie or bind 2, a winch with its treadle held 4). Short of the number on its dial, every chain on it glows red and snaps in 2 s. At the number it is halted for good. The small governor opens its gate whenever it stands still.',
+  },
   'phase-layers': {
     title: 'Phase layers',
     body: 'She lives in two layers. NOW (solid, violet): only you can touch her, and her orbs hunt only you. ECHO (see-through, cyan): only your echoes can touch her, and her wail takes only echoes. The chip under the boss bar and the ring under her say which. A run you record is NOW while you play it and ECHO when it replays.',

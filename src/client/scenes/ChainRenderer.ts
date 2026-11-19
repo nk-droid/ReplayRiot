@@ -12,6 +12,7 @@ import {
 } from '../../shared/chain';
 import { nodeBodyRadius } from '../../shared/belfry';
 import { liveAnchorRings } from '../../shared/anchorArrow';
+import { driveGearRings } from '../../shared/driveGears';
 import {
   enemyEscapeTicks,
   sentinelCollar,
@@ -771,6 +772,8 @@ export class ChainRenderer {
       glint(k.x, k.y, 9);
     }
     for (const s of this.level.sockets ?? []) glint(s.x, s.y, 15);
+    // Drive gears' rim rings ride the rim (`DriveGearRenderer` draws them).
+    for (const r of driveGearRings(sim)) glint(r.x, r.y, 11);
     for (const cw of this.level.counterweights ?? []) {
       const st = sim.chain?.weights[cw.id];
       if (st) glint(cw.x, st.y, 12);

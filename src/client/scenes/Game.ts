@@ -87,6 +87,7 @@ import { WorldExtras } from './WorldExtras';
 import { GlassRenderer } from './GlassRenderer';
 import { BellRenderer } from './BellRenderer';
 import { TurretRenderer } from './TurretRenderer';
+import { DriveGearRenderer } from './DriveGearRenderer';
 import { BoulderRenderer } from './BoulderRenderer';
 import { BloomRenderer } from './BloomRenderer';
 import { IceRenderer } from './IceRenderer';
@@ -410,6 +411,8 @@ export class Game extends Scene {
   private bellRenderer: BellRenderer | null = null;
   /** Bolt turrets and their bolts (`TurretRenderer`). */
   private turretRenderer: TurretRenderer | null = null;
+  /** Drive gears: wheel, rim rings, clutch lamp, strain dial (`DriveGearRenderer`). */
+  private driveGearRenderer: DriveGearRenderer | null = null;
   /** Rolling boulders (`BoulderRenderer`). */
   private boulderRenderer: BoulderRenderer | null = null;
   /** Bloom platforms: petals, buds, vines (`BloomRenderer`). */
@@ -815,6 +818,8 @@ export class Game extends Scene {
     this.bellRenderer = null;
     this.turretRenderer?.destroy();
     this.turretRenderer = null;
+    this.driveGearRenderer?.destroy();
+    this.driveGearRenderer = null;
     this.boulderRenderer?.destroy();
     this.boulderRenderer = null;
     this.bloomRenderer?.destroy();
@@ -1202,6 +1207,9 @@ export class Game extends Scene {
     }
     if (TurretRenderer.wanted(level)) {
       this.turretRenderer = new TurretRenderer(this, level);
+    }
+    if (DriveGearRenderer.wanted(level)) {
+      this.driveGearRenderer = new DriveGearRenderer(this, level);
     }
     if (BoulderRenderer.wanted(level)) {
       this.boulderRenderer = new BoulderRenderer(this, level);
@@ -1910,6 +1918,7 @@ export class Game extends Scene {
           this.glassRenderer?.onEvent(ev);
           this.bellRenderer?.onEvent(ev);
           this.turretRenderer?.onEvent(ev, this.sim);
+          this.driveGearRenderer?.onEvent(ev);
           this.boulderRenderer?.onEvent(ev, this.sim);
           this.bloomRenderer?.onEvent(ev);
           this.iceRenderer?.onEvent(ev);
@@ -2845,6 +2854,7 @@ export class Game extends Scene {
     this.glassRenderer?.update(this.sim, dtSec, this.viewRect);
     this.bellRenderer?.update(this.sim, dtSec, this.viewRect);
     this.turretRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.driveGearRenderer?.update(this.sim, dtSec, this.viewRect);
     this.boulderRenderer?.update(this.sim, dtSec, this.viewRect);
     this.bloomRenderer?.update(this.sim, dtSec, this.viewRect);
     this.iceRenderer?.update(this.sim, dtSec, this.viewRect);

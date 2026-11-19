@@ -38,6 +38,7 @@ import type { ResonanceShrineDef } from './resonance';
 import type { PlatformMaterial } from './anchorArrow';
 import type { GateDef, PulleyDef } from './pulleys';
 import type { CageLiftDef, WinchDef } from './lifts';
+import type { DriveGearDef } from './driveGears';
 import type { RookDef } from './rooks';
 import type { TurretDef } from './turrets';
 import type { BoulderDef } from './boulders';
@@ -826,6 +827,8 @@ export type LevelDef = {
   /** Counterweight cage lifts and the winch posts that work them (`lifts.ts`). */
   cageLifts?: CageLiftDef[];
   winches?: WinchDef[];
+  /** Stage 132: drive gears halted by taut-chain strength (`driveGears.ts`). */
+  driveGears?: DriveGearDef[];
   /** Iron rooks: Heavy guards toppled by strength 4 (`rooks.ts`). */
   rooks?: RookDef[];
   /** Bolt turrets: track the nearest body, chain-lockable (`turrets.ts`). */
@@ -1076,6 +1079,7 @@ export type MechanicId =
   | 'heavy-arrow'
   | 'chain-bind'
   | 'quick-release'
+  | 'drive-gear'
   | 'phase-layers'
   | 'layer-matched-hits'
   | 'torn-state'
