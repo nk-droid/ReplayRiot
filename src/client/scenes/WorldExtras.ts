@@ -141,6 +141,8 @@ export class WorldExtras {
       this.batImgs.set(def.id, img);
     }
     for (const def of level.movers ?? []) {
+      // Stage 136: moon-lattice discs are drawn by `LatticeRenderer`.
+      if (def.solidTo?.length) continue;
       const img = scene.textures.exists('art-gear-0')
         ? scene.add.image(0, 0, 'art-gear-0').setDepth(10)
         : null;

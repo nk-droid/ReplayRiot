@@ -404,7 +404,6 @@ import {
   hasteSteps,
   leverZoneHit,
   liftPlatforms,
-  moverPlatforms,
   stepLevers,
   stepLifts,
   stepMovers,
@@ -424,6 +423,7 @@ import {
   type CorruptionState,
 } from './corruption';
 import { eclipseLampsOut, stepEclipse } from './eclipse';
+import { arrowPlatforms, bodyMoverPlatforms } from './lattices';
 import {
   MIRROR_SIZE,
   bendShot,
@@ -3196,7 +3196,8 @@ const dynamicPlatforms = (state: SimulationState): PlatformDef[] => {
     }
   }
   out.push(...liftPlatforms(state));
-  out.push(...moverPlatforms(state));
+  // Stage 136: lattice discs are arrow-only (`lattices.ts`).
+  out.push(...bodyMoverPlatforms(state));
   out.push(...batSteps(state.bats));
   out.push(...mitePlatforms(state.mites));
   out.push(...chainPlatforms(state));
@@ -4096,7 +4097,11 @@ export const stepSimulation = (
   stepTripwires(state);
   // Echo glass and now glass hold bodies only: arrows fly through both, and
   // an Anchor Arrow finds nothing in them to bite (stage 127).
-  const shotPlatforms = solidPlatforms.filter((p) => !p.solidFor);
+  // Stage 136: arrows pass gate slits and snap on lattice discs.
+  const shotPlatforms = arrowPlatforms(
+    state,
+    solidPlatforms.filter((p) => !p.solidFor)
+  );
   stepArrows(state, shotPlatforms);
   if (state.status !== 'running') return;
   stepShots(state, shotPlatforms);

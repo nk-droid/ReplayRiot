@@ -30,6 +30,7 @@ import type { RackDef } from './racks';
 import type { TimerSwitchDef } from './timers';
 import type { RiftZoneDef } from './corruption';
 import type { EclipseDef } from './eclipse';
+import type { LatticeDef } from './lattices';
 import type { MirrorDef } from './mirrors';
 import type { PrismDef, RayDef, ReceiverDef } from './prisms';
 import type { GloomZoneDef, LanternDef } from './gloom';
@@ -123,6 +124,15 @@ export type PlatformDef = {
    * that drops onto it slides off to the nearer side.
    */
   rounded?: boolean;
+  /**
+   * Stage 136: an arrow slit (`lattices.ts`): arrows and chain hooks pass
+   * a gate's `y < y' < y + h` band (under 38 px), or a floor slab's
+   * `x < x' < x + w` band (under 28 px), as if it were two pieces; every
+   * body still meets the platform whole. `arrowsOnly`: hooks clank off it.
+   */
+  slit?: ({ y: number; h: number } | { x: number; w: number }) & {
+    arrowsOnly?: boolean;
+  };
 };
 
 export type SwitchDef = {
@@ -566,6 +576,13 @@ export type MoverDef = {
   startTick?: number;
   /** A cart: crates resting on its deck ride along (`machines.ts`). */
   carriesCrates?: boolean;
+  /**
+   * Stage 136: a moon-lattice disc (`lattices.ts`): only arrows meet its
+   * box (they snap on metal); bodies, chains and beams pass through it.
+   */
+  solidTo?: readonly 'arrows'[];
+  /** The lattice (`LevelDef.lattices`) this disc belongs to. */
+  lattice?: string;
 };
 
 /**
@@ -804,6 +821,8 @@ export type LevelDef = {
   lifts?: LiftDef[];
   levers?: LeverDef[];
   movers?: MoverDef[];
+  /** Stage 136: moon lattices' firing lines (stand to lock, `lattices.ts`). */
+  lattices?: LatticeDef[];
   bats?: BatDef[];
   /** Quiver racks: refill each actor's Stun Arrows once (`racks.ts`). */
   racks?: RackDef[];

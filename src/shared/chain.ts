@@ -66,6 +66,7 @@ import { bellBox, bellChainYank, sanctumBells } from './bells';
 import { rookRingPoint, rookRings, stepRookChains } from './rooks';
 import { prismCollarPoint, prismCollars, reelPrism } from './prisms';
 import { turretRingPoint, turretRings } from './turrets';
+import { slitPieces } from './lattices';
 import {
   cageLiftPlatforms,
   cageLiftRingPoint,
@@ -1801,8 +1802,9 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
         { x: g.x + ACTOR_W / 2, y: g.y + ACTOR_H / 2 }
       );
     }
-    // Bare stone clanks it off (ledges, glass and lasers don't stop it).
-    for (const p of ctx.platforms) {
+    // Bare stone clanks it off (ledges, glass and lasers don't stop it);
+    // a hook flies through a gate's slit (stage 136, `lattices.ts`).
+    for (const p of slitPieces(ctx.platforms, 'hooks')) {
       if (p.style === 'ledge' || p.solidFor || p.id.startsWith('cw-')) continue;
       const t = segBox(p0, p1, platBox(p));
       if (t !== Infinity) consider(t, null, at(t), isCrystal(p));
