@@ -58,6 +58,11 @@ export type IceBlockDef = {
   y: number;
   /** The chamber's gold fragment is frozen inside (give it `insideCrateId`). */
   contains?: 'goldFragment';
+  /**
+   * A bullseye (`targets` id) frozen inside (stage 138): it can't be lit
+   * while the block stands, and the block is frozen in place (Fixed).
+   */
+  encases?: string;
 };
 
 /** A cracked ice wall: solid until a Heavy Arrow breaks it. */
@@ -137,7 +142,21 @@ export const iceBlockCrates = (level: LevelDef): CrateState[] =>
     y: b.y,
     vy: 0,
     size: ICE_BLOCK_SIZE,
+    // A block with a bullseye frozen in it is frozen in place too.
+    ...(b.encases ? { hung: true } : {}),
   }));
+
+/**
+ * Whether a bullseye is frozen inside an ice block that still stands
+ * (`IceBlockDef.encases`): arrows and bolts meet the ice, not the target.
+ */
+export const targetEncased = (
+  state: SimulationState,
+  targetId: string
+): boolean =>
+  (state.level.iceBlocks ?? []).some(
+    (b) => b.encases === targetId && state.crates.some((c) => c.id === b.id)
+  );
 
 /** Cracked ice walls still standing, as stone to everything. */
 export const iceWallPlatforms = (state: SimulationState): PlatformDef[] =>

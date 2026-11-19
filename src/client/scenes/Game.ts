@@ -88,6 +88,7 @@ import { WorldExtras } from './WorldExtras';
 import { GlassRenderer } from './GlassRenderer';
 import { BellRenderer } from './BellRenderer';
 import { TurretRenderer } from './TurretRenderer';
+import { SealRenderer } from './SealRenderer';
 import { DriveGearRenderer } from './DriveGearRenderer';
 import { EclipseRenderer } from './EclipseRenderer';
 import { BoulderRenderer } from './BoulderRenderer';
@@ -416,6 +417,8 @@ export class Game extends Scene {
   private bellRenderer: BellRenderer | null = null;
   /** Bolt turrets and their bolts (`TurretRenderer`). */
   private turretRenderer: TurretRenderer | null = null;
+  /** Gate seals: sigils, padlocks, pips (`SealRenderer`). */
+  private sealRenderer: SealRenderer | null = null;
   /** Drive gears: wheel, rim rings, clutch lamp, strain dial (`DriveGearRenderer`). */
   private driveGearRenderer: DriveGearRenderer | null = null;
   /** The eclipse cycle: sky disc, indigo grade (`EclipseRenderer`). */
@@ -829,6 +832,8 @@ export class Game extends Scene {
     this.bellRenderer = null;
     this.turretRenderer?.destroy();
     this.turretRenderer = null;
+    this.sealRenderer?.destroy();
+    this.sealRenderer = null;
     this.driveGearRenderer?.destroy();
     this.driveGearRenderer = null;
     this.eclipseRenderer?.destroy();
@@ -1223,6 +1228,9 @@ export class Game extends Scene {
     }
     if (TurretRenderer.wanted(level)) {
       this.turretRenderer = new TurretRenderer(this, level);
+    }
+    if (SealRenderer.wanted(level)) {
+      this.sealRenderer = new SealRenderer(this, level);
     }
     if (DriveGearRenderer.wanted(level)) {
       this.driveGearRenderer = new DriveGearRenderer(this, level);
@@ -1958,6 +1966,7 @@ export class Game extends Scene {
           this.glassRenderer?.onEvent(ev);
           this.bellRenderer?.onEvent(ev);
           this.turretRenderer?.onEvent(ev, this.sim);
+          this.sealRenderer?.onEvent(ev);
           this.driveGearRenderer?.onEvent(ev);
           this.eclipseRenderer?.onEvent(ev);
           this.boulderRenderer?.onEvent(ev, this.sim);
@@ -2896,6 +2905,7 @@ export class Game extends Scene {
     this.glassRenderer?.update(this.sim, dtSec, this.viewRect);
     this.bellRenderer?.update(this.sim, dtSec, this.viewRect);
     this.turretRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.sealRenderer?.update(this.sim, dtSec, this.viewRect);
     this.driveGearRenderer?.update(this.sim, dtSec, this.viewRect);
     this.eclipseRenderer?.update(this.sim, dtSec, this.viewRect);
     this.boulderRenderer?.update(this.sim, dtSec, this.viewRect);

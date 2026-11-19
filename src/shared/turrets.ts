@@ -16,6 +16,7 @@ import type {
   ShotState,
   SimulationState,
 } from './simulation';
+import { targetEncased } from './ice';
 import { cutGoldFragmentRope, cutKeyRope } from './vault';
 
 /**
@@ -127,6 +128,8 @@ export type TurretWorldState = {
   units: Record<string, TurretUnit>;
   bolts: TurretBolt[];
   nextBoltId: number;
+  /** The tick a bolt last lit each bullseye (`gateSeals.ts` `by: 'bolt'`). */
+  boltLit?: Record<string, number>;
 };
 
 type Box = { x: number; y: number; w: number; h: number };
@@ -702,6 +705,8 @@ const stepBolts = (
       });
     }
     for (const t of level.targets ?? []) {
+      // A bullseye frozen in ice: the bolt meets the block (`ice.ts`).
+      if (targetEncased(state, t.id)) continue;
       const box = {
         x: t.x - TARGET_HALF,
         y: t.y - TARGET_HALF,
@@ -771,6 +776,7 @@ const stepBolts = (
       case 'target': {
         const t = found.target;
         state.targetsLit[t.id] = t.latch ? LATCHED : t.ticks;
+        (w.boltLit ??= {})[t.id] = state.tick;
         state.events.push(`target-lit:${t.id}`);
         break;
       }

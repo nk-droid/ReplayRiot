@@ -148,6 +148,9 @@ export class IceRenderer {
         (this.level.iceBlocks ?? []).find((k) => k.id === c.id)?.contains ===
           'goldFragment' && !sim.goldFragmentCrushed;
       this.drawBlock(c.x, c.y, c.size, c.slideVx ?? 0, gold);
+      // A bullseye frozen inside (stage 138, `encases`): a dim red eye.
+      const enc = (this.level.iceBlocks ?? []).find((k) => k.id === c.id);
+      if (enc?.encases) this.drawFrozenEye(c.x + c.size / 2, c.y + c.size / 2);
     }
     for (const shot of sim.shots) {
       if (shot.kind === 'heavy')
@@ -232,6 +235,18 @@ export class IceRenderer {
         g.lineBetween(back, yy, back + dir * len, yy);
       }
     }
+  }
+
+  /** The bullseye under the ice: rings seen through frost. */
+  private drawFrozenEye(cx: number, cy: number): void {
+    const g = this.g;
+    g.lineStyle(2, 0xd8c6a0, 0.55);
+    g.strokeCircle(cx, cy, 12);
+    g.strokeCircle(cx, cy, 6);
+    g.fillStyle(0xff3046, 0.6);
+    g.fillCircle(cx, cy, 2.5);
+    g.fillStyle(FROST, 0.25);
+    g.fillRect(cx - 17, cy - 17, 34, 34);
   }
 
   /** A cracked ice wall: frosted slab, a web of cracks, cold rim. */

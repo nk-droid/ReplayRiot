@@ -1,3 +1,4 @@
+import { gateSealsBeaconReady } from './gateSeals';
 import type { KeyPartDef, LevelDef, Point } from './levels';
 import type { ActorState, SimulationState } from './simulation';
 
@@ -137,8 +138,12 @@ export const keyPartsNeeded = (level: LevelDef): number =>
 export const keyPartsExitReady = (state: SimulationState): boolean =>
   keyPartsTaken(state) >= keyPartsNeeded(state.level);
 
-/** Whether this segment's beacon has the parts it names. */
+/**
+ * Whether this segment's beacon has the parts it names (and the gate seals
+ * it names are broken, `gateSeals.ts`).
+ */
 export const keyPartsBeaconReady = (state: SimulationState): boolean => {
+  if (!gateSealsBeaconReady(state)) return false;
   const ids = state.level.segments?.[state.segment]?.requires?.keyParts;
   if (!ids || ids.length === 0) return true;
   return ids.every(

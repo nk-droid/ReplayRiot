@@ -296,8 +296,14 @@ import {
   iceShove,
   iceWallPlatforms,
   stepIce,
+  targetEncased,
   type IceState,
 } from './ice';
+import {
+  createGateSealsState,
+  stepGateSeals,
+  type GateSealsState,
+} from './gateSeals';
 import { crateBound } from './bind';
 import { heavyShotHit } from './heavyArrow';
 import {
@@ -984,6 +990,8 @@ export type SimulationState = {
   keyCarrier?: number | null;
   /** Stage 85: the split chrono-key's parts (`keyParts.ts`). */
   keyParts?: KeyPartsState | null;
+  /** Stage 138: seal locks on a door (`gateSeals.ts`). */
+  gateSeals?: GateSealsState | null;
   /** A hanging key whose rope was cut: falling, then landed (`vault.ts`). */
   keyFall?: { vy: number; landed: boolean };
   /** Secret Gold Fragment pickup state in this run. */
@@ -1450,6 +1458,7 @@ export const createInitialSimulation = (
     keyCollected: false,
     // Stage 85: a chrono-key split into parts (`keyParts.ts`).
     keyParts: createKeyPartsState(level, segment),
+    gateSeals: createGateSealsState(level, segment),
     keyPosition:
       level.key && !level.key.forgedBy
         ? { x: level.key.x, y: level.key.y }
@@ -2735,7 +2744,10 @@ const stepShots = (
       }
       const target = (level.targets ?? []).find(
         (t) =>
-          Math.abs(x - t.x) <= TARGET_HALF && Math.abs(y - t.y) <= TARGET_HALF
+          Math.abs(x - t.x) <= TARGET_HALF &&
+          Math.abs(y - t.y) <= TARGET_HALF &&
+          // Frozen in ice: the arrow meets the block (`ice.ts`).
+          !targetEncased(state, t.id)
       );
       // A faced bullseye takes only an arrow flying into its face.
       if (target && !bullseyeTakes(target, shot)) {
@@ -4871,6 +4883,9 @@ export const stepSimulation = (
       state.events.push('slot-shrine-touched');
     }
   }
+
+  // Gate seals snap on this tick's circuits; the door follows (`gateSeals.ts`).
+  if (state.gateSeals) stepGateSeals(state);
 
   // Check if Exit Door is unlocked (the Last Echo's chamber has no door:
   // its phases end when their seals break).
