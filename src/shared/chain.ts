@@ -63,6 +63,14 @@ import { actorInWater, floatPull, waterSurfaceY } from './water';
 import { draftAnchors } from './vents';
 import { heavySlideDx, isHeavyCrate } from './heavyCrates';
 import { bellBox, bellChainYank, sanctumBells } from './bells';
+import {
+  BAT_HOOK_RADIUS,
+  BAT_STOP_LENGTH,
+  batChainPoint,
+  dazeBat,
+  moveBat,
+  type BatLeash,
+} from './bats';
 import { rookRingPoint, rookRings, stepRookChains } from './rooks';
 import { prismCollarPoint, prismCollars, reelPrism } from './prisms';
 import { turretRingPoint, turretRings } from './turrets';
@@ -373,7 +381,9 @@ export type ChainTargetKind =
   /** A bolt turret's tail ring: Fixed; tied, it locks (`turrets.ts`). */
   | 'turret'
   /** A drive gear's rim ring: Fixed, riding the rim (`driveGears.ts`). */
-  | 'gear';
+  | 'gear'
+  /** A chime bat: Light, hooked in flight (`bats.ts`, `BAT_CHAIN_API.md`). */
+  | 'bat';
 
 /** What a hook bit. `ox`/`oy`: the bite on a crate, from its top-left. */
 export type ChainTarget = {
@@ -850,6 +860,8 @@ export const chainTargetPoint = (
       return turretRingPoint(state, t.id);
     case 'gear':
       return driveGearRingPoint(state, t.id);
+    case 'bat':
+      return batChainPoint(state.bats, t.id);
   }
 };
 
@@ -890,7 +902,7 @@ export const targetWeight = (
   if (t.kind === 'weight') {
     return state.chain?.weights[t.id]?.lashed ? Infinity : 1;
   }
-  if (t.kind === 'mite') return 1;
+  if (t.kind === 'mite' || t.kind === 'bat') return 1;
   if (t.kind === 'sentinel') return sentinelChainWeight(state, t.id);
   if (t.kind === 'pulley') return pulleyWeight(state, t.id);
   // A feral echo is Medium (Light stunned): `feralTether.ts`.
@@ -1110,6 +1122,8 @@ export const moveTarget = (
     dragSentinel(state, t.id, dx, platforms);
   } else if (t.kind === 'echo') {
     dragFeral(state, t, dx, platforms);
+  } else if (t.kind === 'bat') {
+    moveBat(state.bats, t.id, dx, dy, platforms);
   }
 };
 
@@ -1779,6 +1793,13 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
         { x: m.x, y: m.y - MITE_COLLAR }
       );
     }
+    // Chime bats: within 18 px of the centre, in any mode (`bats.ts`).
+    for (const b of state.bats) {
+      const q = batChainPoint(state.bats, b.id);
+      if (!q) continue;
+      const target: ChainTarget = { kind: 'bat', id: b.id, ox: 0, oy: 0 };
+      consider(segCircle(p0, p1, q, BAT_HOOK_RADIUS), target, q);
+    }
     // Sentinels: anywhere on the body, it closes on the collar ring.
     for (const e of enemyHookables(state)) {
       consider(
@@ -1875,7 +1896,9 @@ const stopLength = (state: SimulationState, t: ChainTarget): number =>
         ? FERAL_STOP_LENGTH
         : isSpringWeight(state, t)
           ? SPRING_WEIGHT_STOP
-          : CHAIN_MIN_LENGTH;
+          : t.kind === 'bat'
+            ? BAT_STOP_LENGTH
+            : CHAIN_MIN_LENGTH;
 
 /** Chains on each target, in a fixed order (first chain id). */
 const groupsByTarget = (w: ChainWorldState): ChainState[][] => {
@@ -2052,6 +2075,11 @@ const resolveReels = (state: SimulationState, ctx: ChainContext): void => {
         if (moved && t.kind === 'mite') {
           const m = state.mites.find((x) => x.id === t.id);
           if (m) m.reeled = true;
+        }
+        // A reeled bat is dragged: it doesn't fly this tick (`bats.ts`).
+        if (moved && t.kind === 'bat') {
+          const b = state.bats.find((x) => x.id === t.id);
+          if (b) b.dragged = true;
         }
       }
     }
@@ -2442,6 +2470,44 @@ const stepMiteChains = (state: SimulationState): void => {
   }
 };
 
+/**
+ * Chime bats on the chain (`bats.ts`, `BAT_CHAIN_API.md`): every chain on a
+ * bat is a leash, a circle of its length around the other end (the hand,
+ * the knot, or a bind's other end) that its flight can't leave; it never
+ * works free. Reeled all the way in (40 px from the hand), an awake bat
+ * arrives dazed for 30 ticks. The daze counts down here, before the bats'
+ * turn.
+ */
+const stepBatChains = (state: SimulationState): void => {
+  const w = state.chain!;
+  for (const b of state.bats) {
+    if ((b.dazedTicks ?? 0) > 0) b.dazedTicks = (b.dazedTicks ?? 0) - 1;
+    const leashes: BatLeash[] = [];
+    for (const c of w.chains) {
+      if ((c.phase !== 'attached' && c.phase !== 'tied') || !c.target) continue;
+      const onA = c.target.kind === 'bat' && c.target.id === b.id;
+      const onB = c.bind?.b.kind === 'bat' && c.bind.b.id === b.id;
+      if (!onA && !onB) continue;
+      const H = onA
+        ? chainHolderPoint(state, c)
+        : chainTargetPoint(state, c.target);
+      if (!H) continue;
+      leashes.push({ x: H.x, y: H.y, length: c.length });
+      if (
+        onA &&
+        c.phase === 'attached' &&
+        c.reeling &&
+        c.length <= BAT_STOP_LENGTH + 0.5 &&
+        !c.arrived
+      ) {
+        c.arrived = true;
+        dazeBat(b, CHAIN_REEL_STUN_TICKS, state.events);
+      }
+    }
+    if (leashes.length > 0 || b.leashes) b.leashes = leashes;
+  }
+};
+
 /** The straight segments a chain in play is made of (hook flight included). */
 export const chainSegments = (
   state: SimulationState,
@@ -2732,6 +2798,7 @@ export const stepChains = (state: SimulationState, ctx: ChainContext): void => {
   const w = state.chain;
   if (!w) return;
   for (const m of state.mites) m.reeled = false;
+  for (const b of state.bats) b.dragged = false;
   // Broken chains reforge; dead holders drop what they hold.
   for (let slot = 0; slot < w.owners.length; slot += 1) {
     const o = w.owners[slot]!;
@@ -2787,6 +2854,7 @@ export const stepChains = (state: SimulationState, ctx: ChainContext): void => {
   // Binds hold both their ends (`bind.ts`).
   solveBinds(state, ctx);
   stepMiteChains(state);
+  stepBatChains(state);
   stepSentinelChains(state, (c) => chainHolderPoint(state, c));
   stepCannons(state, ctx);
   if (state.status !== 'running') return;

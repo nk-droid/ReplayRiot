@@ -269,13 +269,16 @@ const missBind = (
   state.events.push(`bind-missed:${hook.owner}`);
 };
 
-/** A ring, post or socket end is B; an enemy, node or weight end is A. */
+/** A ring, post or socket end is B; an enemy (a bat too), node or weight end is A. */
 const endRank = (t: ChainTarget): number =>
   TIE_KINDS.has(t.kind)
     ? -1
     : t.kind === 'node'
       ? 3
-      : t.kind === 'mite' || t.kind === 'sentinel' || t.kind === 'echo'
+      : t.kind === 'mite' ||
+          t.kind === 'sentinel' ||
+          t.kind === 'echo' ||
+          t.kind === 'bat'
         ? 2
         : t.kind === 'weight'
           ? 1

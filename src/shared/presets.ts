@@ -33,6 +33,7 @@ import { rookWaitDone, type RookWait } from './rooks';
 import { boulderWaitDone, type BoulderWait } from './boulders';
 import { turretWaitDone, type TurretWait } from './turrets';
 import { bloomWaitDone, type BloomWait } from './blooms';
+import { batWaitDone, type BatWait } from './bats';
 import { leechWaitDone, type LeechWait } from './hourglassLeech';
 import { bishopWaitDone, type BishopWait } from './graveboundBishop';
 import { matronWaitDone, type MatronWait } from './mirrorMatron';
@@ -159,6 +160,11 @@ export type WaypointAction =
   | ({ kind: 'waitForTurret'; maxTicks?: number } & TurretWait)
   /** Idle until a bloom is open, shut or trembling, or opens or shuts now. */
   | ({ kind: 'waitForBloom'; maxTicks?: number } & BloomWait)
+  /**
+   * Idle until chime bat `id` is inside the given x / y bounds, flying
+   * `dir` (1 east) and/or awake (it can hit): every condition given.
+   */
+  | ({ kind: 'waitForBat'; maxTicks?: number } & BatWait)
   /**
    * Idle until the Hourglass Leech is in a state: telegraphing, its ring
    * hookable, swollen, exposed, muzzled, staggered, lurching or calm.
@@ -504,6 +510,17 @@ const executeWaypointActions = (
       const ok = idleUntil(
         sim,
         () => bloomWaitDone(sim, action),
+        action.maxTicks ?? 900,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'waitForBat') {
+      const ok = idleUntil(
+        sim,
+        () => batWaitDone(sim, action),
         action.maxTicks ?? 900,
         stopOnEscape
       );

@@ -3,6 +3,7 @@ import {
   BAT_CONTACT_RADIUS,
   batHittable,
   batPathPos,
+  batRingsByBox,
   stunBat,
 } from './bats';
 import { isGlass, shatterGlass } from './glass';
@@ -229,8 +230,10 @@ const bodyStrikes = (
 /**
  * Bats that strike a bell this tick. A bat on its path rings a bell once a
  * pass, on the tick it comes nearest the bell's x, if it's within reach
- * across and its flight band reaches the bell; off its path (swooping or
- * climbing) it rings one when it enters the bell's box grown by its radius.
+ * across and its flight band reaches the bell; off its path (swooping,
+ * climbing, or on the chain: dragged, held back, flying back, dazed) it
+ * rings one when it enters the bell's box grown by its radius. A bat bound
+ * to a bell rings it on each slack → taut turn of its link (`batYanks`).
  */
 const batStrikes = (
   state: SimulationState,
@@ -254,7 +257,7 @@ const batStrikes = (
     for (const b of state.bats) {
       const def = defs.find((d) => d.id === b.id);
       if (!def || b.destroyed) continue;
-      if (b.mode === 'fly') {
+      if (b.mode === 'fly' && !b.offPath) {
         const d = Math.abs(b.x - bell.x);
         if (d > w / 2 + BAT_CONTACT_RADIUS) continue;
         if (Math.abs(def.y - bell.y) > h / 2 + BAT_AMPLITUDE) continue;
@@ -266,9 +269,9 @@ const batStrikes = (
         }
         continue;
       }
-      if (b.mode !== 'flare' && b.mode !== 'dive' && b.mode !== 'climb') {
-        continue;
-      }
+      // Off its path (swooping, or dragged, held back or flying back on a
+      // chain, dazed too: `bats.ts`), it rings one when it enters the box.
+      if (!batRingsByBox(b)) continue;
       const inside =
         b.x >= grown.x &&
         b.x <= grown.x + grown.w &&
@@ -279,6 +282,28 @@ const batStrikes = (
       if (!was.includes(b.id)) queueBellRing(state, bell.id, `bat-${b.id}`);
     }
     bs.batsInside[bell.id] = now;
+  }
+};
+
+/**
+ * A chime bat bound to a bell (`bind.ts`, stage 121): each slack → taut
+ * turn of its link (`BatState.tautAt`, `bat-taut`) yanks the bell, and it
+ * rings with the bat as its clapper (its own ring doesn't stun it).
+ */
+const batYanks = (state: SimulationState, bells: readonly BellDef[]): void => {
+  // Bats were stepped to the next tick's place (`stepBats(tick + 1)`).
+  const t = state.tick + 1;
+  for (const b of state.bats) {
+    if (b.tautAt !== t) continue;
+    for (const c of state.chain?.chains ?? []) {
+      if (c.phase !== 'tied' || !c.bind || !c.target) continue;
+      const ends = [c.target, c.bind.b];
+      if (!ends.some((e) => e.kind === 'bat' && e.id === b.id)) continue;
+      const bell = ends.find((e) => e.kind === 'bell');
+      if (bell && bells.some((x) => x.id === bell.id)) {
+        queueBellRing(state, bell.id, `bat-${b.id}`);
+      }
+    }
   }
 };
 
@@ -349,6 +374,7 @@ export const stepBells = (state: SimulationState, hooks: BellHooks): void => {
   const bells = sanctumBells(state.level);
   bodyStrikes(state, bells, hooks);
   batStrikes(state, bells);
+  batYanks(state, bells);
   // A reel that stopped this tick can ring again on its next reel.
   for (const id of Object.keys(bs.yanked)) {
     if (bs.yanked[id]! < state.tick) delete bs.yanked[id];

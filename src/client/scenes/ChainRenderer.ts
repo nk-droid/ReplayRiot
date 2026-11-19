@@ -851,6 +851,17 @@ export class ChainRenderer {
         f.strokeCircle(c.x, c.y + 1, 10);
       }
     }
+    // Chime bats take a hook in flight (`BAT_CHAIN_API.md`): a brass collar
+    // under the bell body, and the 18 px bite ring glints within reach.
+    for (const b of sim.bats) {
+      if (b.destroyed || b.mode === 'gone') continue;
+      f.lineStyle(2, BRASS, 0.9);
+      f.strokeCircle(b.x, b.y + 7, 3.5);
+      if (p.alive && Math.hypot(b.x - p.x - 14, b.y - p.y - 19) <= reach) {
+        f.lineStyle(1.5, CYAN, 0.35 * pulse);
+        f.strokeCircle(b.x, b.y, 18);
+      }
+    }
   }
 
   private drawChains(

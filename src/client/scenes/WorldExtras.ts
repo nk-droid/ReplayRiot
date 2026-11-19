@@ -20,6 +20,12 @@ import { keyPartsBeaconReady } from '../../shared/keyParts';
 import { KeyPartRenderer } from './KeyPartRenderer';
 import { LiftRenderer } from './LiftRenderer';
 import { PrismRenderer } from './PrismRenderer';
+import {
+  batChainFrame,
+  batFlapRate,
+  batShake,
+  drawBatOnChain,
+} from './BatChainRenderer';
 import { bossFrameMeta } from '../assets/AssetGenerator';
 import { soundManager } from '../audio/SoundManager';
 
@@ -274,6 +280,19 @@ export class WorldExtras {
       case 'bat-dive':
         soundManager.playHoundLeap();
         break;
+      case 'bat-dazed': {
+        // Reeled all the way in on the chain (`BAT_CHAIN_API.md`).
+        soundManager.playStunHit();
+        const bat = sim.bats.find((b) => b.id === a);
+        if (bat) this.burst(bat.x, bat.y - 12, 8, GOLD, 90);
+        break;
+      }
+      case 'bat-taut': {
+        // A yank at the end of its link: a few brass sparks.
+        const bat = sim.bats.find((b) => b.id === a);
+        if (bat) this.burst(bat.x, bat.y, 4, AMBER, 70);
+        break;
+      }
       case 'lever-flipped': {
         soundManager.playArrowStick();
         const lv = (this.level.levers ?? []).find((l) => l.id === a);
@@ -986,8 +1005,9 @@ export class WorldExtras {
   private drawBats(sim: SimulationState, g: Phaser.GameObjects.Graphics): void {
     for (const b of sim.bats) {
       const img = this.batImgs.get(b.id);
-      const flap = Math.floor(this.clock * 12) % 6;
-      let frame = flap;
+      // On a chain it strains (fast wings), dozes dazed or dangles curled.
+      const flap = Math.floor(this.clock * batFlapRate(b)) % 6;
+      let frame = batChainFrame(b) ?? flap;
       // The feet sit about this far below the centre while flying.
       let footY = b.y + 16;
       if (b.mode === 'fall') frame = 8;
@@ -1001,11 +1021,13 @@ export class WorldExtras {
         const key = `bat-f${frame}`;
         if (img.texture.key !== key && img.scene.textures.exists(key))
           img.setTexture(key);
-        img.setPosition(b.x, footY).setFlipX(b.facing < 0);
+        const shake = batShake(b, this.clock);
+        img.setPosition(b.x + shake.x, footY + shake.y).setFlipX(b.facing < 0);
       } else if (b.mode !== 'gone') {
         g.fillStyle(0xb9b4cc, 1);
         g.fillCircle(b.x, b.y, 12);
       }
+      drawBatOnChain(g, b, this.clock, this.batTrail.get(b.id));
       if (b.mode === 'lie' || b.mode === 'fall') {
         // A faint daze ring while it's down.
         g.lineStyle(2, 0x9fd8ff, 0.6);

@@ -46,6 +46,36 @@ const SWOOP_MARGIN = 24;
 const SWOOP_ABOVE = 120;
 const SWOOP_BELOW = 200;
 
+/**
+ * Bats on the Gaol Chain (`BAT_CHAIN_API.md`, stages 121 and 125). A bat
+ * is a Light chain target (weight 1, `chain.ts`): a hook bites it within
+ * 18 px of its centre in any mode but gone. A reel drags it off its path
+ * toward the reeler (awake: it still kills) and stops it 40 px from the
+ * hand, dazed for 30 ticks (harmless, hovering). Every chain on it is a
+ * leash (`BatState.leashes`): a circle around the other end that its
+ * flight can't leave, so it flutters at the end of its link and never
+ * works free. Stunned, it falls until a leash catches it and dangles there.
+ * Off its path it flies back at ≤ 4 px a tick (no teleport).
+ */
+export const BAT_HOOK_RADIUS = BAT_HIT_RADIUS;
+export const BAT_STOP_LENGTH = 40;
+export const BAT_RETURN_SPEED = 4;
+
+/** A chain on a bat: it can't leave this circle (centre: the other end). */
+export type BatLeash = { x: number; y: number; length: number };
+
+/** `waitForBat`: every condition given holds (`dir` 1 = flying east). */
+export type BatWait = {
+  id: string;
+  minX?: number;
+  maxX?: number;
+  minY?: number;
+  maxY?: number;
+  dir?: 1 | -1;
+  /** It can hit (flying or swooping, not dazed). */
+  awake?: boolean;
+};
+
 /** A body a swooping bat can dive at (you, then your echoes, in order). */
 export type BatBody = {
   x: number;
@@ -65,7 +95,9 @@ export type BatMode =
   /** Swooping bats: the tell, the dive, and the climb back to its path. */
   | 'flare'
   | 'dive'
-  | 'climb';
+  | 'climb'
+  /** Stunned on a chain: a leash stopped its fall (harmless, no step). */
+  | 'dangle';
 
 export type BatState = {
   id: string;
@@ -89,6 +121,18 @@ export type BatState = {
   portalOffset?: Point;
   /** Fizzed in live water (`electricWater.ts`): gone for the run. */
   destroyed?: boolean;
+  /** Chains on it this tick (`chain.ts` `stepBatChains`). */
+  leashes?: BatLeash[];
+  /** A reel dragged it this tick (it doesn't fly; `chain.ts`). */
+  dragged?: boolean;
+  /** Ticks left dazed after a reel brought it in: harmless, hovering. */
+  dazedTicks?: number;
+  /** A leash held it back this tick (it flutters at the link's end). */
+  taut?: boolean;
+  /** Tick (as stepped) of its last slack → taut turn (`bat-taut`). */
+  tautAt?: number;
+  /** Not at its path point (dragged, dazed, held back): it flies back. */
+  offPath?: boolean;
 };
 
 /** Where a bat's flight puts it at a tick, and which way it's flying. */
@@ -142,13 +186,20 @@ export const batSteps = (bats: readonly BatState[]): PlatformDef[] =>
       style: 'ledge',
     }));
 
-/** An awake bat: flying its path or swooping (it kills on contact). */
+/** An awake bat: flying (not dazed) or swooping (it kills on contact). */
 export const batAwake = (b: BatState): boolean =>
-  b.mode === 'fly' || b.mode === 'flare' || b.mode === 'dive' || b.mode === 'climb';
+  (b.mode === 'fly' && !((b.dazedTicks ?? 0) > 0)) ||
+  b.mode === 'flare' ||
+  b.mode === 'dive' ||
+  b.mode === 'climb';
 
-/** Flying, swooping or rising bats can be hit by arrows. */
+/** Flying (dazed too), swooping or rising bats can be hit by arrows. */
 export const batHittable = (b: BatState): boolean =>
-  batAwake(b) || b.mode === 'rise';
+  b.mode === 'fly' ||
+  b.mode === 'flare' ||
+  b.mode === 'dive' ||
+  b.mode === 'climb' ||
+  b.mode === 'rise';
 
 /** A swooping bat's zone (box centres inside it draw a dive), or null. */
 export const swoopZone = (
@@ -237,10 +288,492 @@ export const stunBat = (
   return true;
 };
 
+// ---------------------------------------------------------------------------
+// On the chain (`BAT_CHAIN_API.md`)
+// ---------------------------------------------------------------------------
+
+/** A bat's chain point (its centre), or null once it's gone. */
+export const batChainPoint = (
+  bats: readonly BatState[],
+  id: string
+): Point | null => {
+  const b = bats.find((x) => x.id === id);
+  return b && !b.destroyed && b.mode !== 'gone' ? { x: b.x, y: b.y } : null;
+};
+
+const batBox = (
+  x: number,
+  y: number
+): { x: number; y: number; w: number; h: number } => ({
+  x: x - BAT_STEP_WIDTH / 2,
+  y: y - BAT_STEP_HEIGHT / 2,
+  w: BAT_STEP_WIDTH,
+  h: BAT_STEP_HEIGHT,
+});
+
+const boxHitsPlatform = (
+  a: { x: number; y: number; w: number; h: number },
+  p: PlatformDef
+): boolean =>
+  a.x < p.x + p.width &&
+  a.x + a.w > p.x &&
+  a.y < p.y + p.height &&
+  a.y + a.h > p.y;
+
+/**
+ * A chain moves a bat (a reel's drag, or a leash towing it after its
+ * holder) through open air; a solid block (not a ledge) it would newly
+ * enter stops it. A lying bat lifted off its floor falls again.
+ */
+export const moveBat = (
+  bats: readonly BatState[],
+  id: string,
+  dx: number,
+  dy: number,
+  platforms: readonly PlatformDef[]
+): void => {
+  const b = bats.find((x) => x.id === id);
+  if (!b || b.destroyed || b.mode === 'gone') return;
+  const from = batBox(b.x, b.y);
+  const to = batBox(b.x + dx, b.y + dy);
+  for (const p of platforms) {
+    if (p.style === 'ledge' || p.solidFor || p.id.startsWith('bat-')) continue;
+    if (boxHitsPlatform(to, p) && !boxHitsPlatform(from, p)) return;
+  }
+  b.x += dx;
+  b.y += dy;
+  if (b.mode === 'lie' && dy < -0.01) {
+    b.mode = 'fall';
+    b.vy = 0;
+  }
+};
+
+/**
+ * Reeled all the way in: an awake bat arrives dazed (harmless, hovering
+ * where it is) for `ticks`. A stunned one stays down.
+ */
+export const dazeBat = (b: BatState, ticks: number, events: string[]): void => {
+  if (!batAwake(b)) return;
+  b.mode = 'fly';
+  b.swoopTarget = -1;
+  b.swoopTicks = 0;
+  b.dazedTicks = ticks;
+  b.offPath = true;
+  events.push(`bat-dazed:${b.id}`);
+};
+
+/** Whether a bat rings bells by the off-path rule (it enters a bell's box). */
+export const batRingsByBox = (b: BatState): boolean =>
+  b.mode === 'flare' ||
+  b.mode === 'dive' ||
+  b.mode === 'climb' ||
+  (b.mode === 'fly' && Boolean(b.offPath)) ||
+  (Boolean(b.dragged) && b.mode !== 'gone');
+
+/** `waitForBat` (`presets.ts`): every condition given holds for bat `id`. */
+export const batWaitDone = (
+  state: { bats: readonly BatState[] },
+  wait: BatWait
+): boolean => {
+  const b = state.bats.find((x) => x.id === wait.id);
+  if (!b) return true;
+  if (wait.minX !== undefined && b.x < wait.minX) return false;
+  if (wait.maxX !== undefined && b.x > wait.maxX) return false;
+  if (wait.minY !== undefined && b.y < wait.minY) return false;
+  if (wait.maxY !== undefined && b.y > wait.maxY) return false;
+  if (wait.dir !== undefined && b.facing !== wait.dir) return false;
+  if (wait.awake !== undefined && batAwake(b) !== wait.awake) return false;
+  return true;
+};
+
+/** On a chain, dazed or off its path: its turn is `stepChainedBat`. */
+const batChained = (b: BatState): boolean =>
+  (b.leashes?.length ?? 0) > 0 ||
+  Boolean(b.dragged) ||
+  (b.dazedTicks ?? 0) > 0 ||
+  Boolean(b.offPath) ||
+  b.mode === 'dangle';
+
+/** The nearest point to `p` inside every leash circle. */
+const clampToLeashes = (p: Point, leashes: readonly BatLeash[]): Point => {
+  let x = p.x;
+  let y = p.y;
+  for (let pass = 0; pass < 4; pass += 1) {
+    let moved = false;
+    for (const l of leashes) {
+      const dx = x - l.x;
+      const dy = y - l.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 <= l.length * l.length + 1e-6) continue;
+      const d = Math.sqrt(d2);
+      x = l.x + (dx * l.length) / d;
+      y = l.y + (dy * l.length) / d;
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  return { x, y };
+};
+
+const apart = (a: Point, b: Point): boolean =>
+  Math.abs(a.x - b.x) > 1e-6 || Math.abs(a.y - b.y) > 1e-6;
+
+/** Moves a bat toward (x, y) at most `max` px; true once it's there. */
+const flyToward = (b: BatState, x: number, y: number, max: number): boolean => {
+  const dx = x - b.x;
+  const dy = y - b.y;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  if (d <= max) {
+    b.x = x;
+    b.y = y;
+    return true;
+  }
+  b.x += (dx * max) / d;
+  b.y += (dy * max) / d;
+  return false;
+};
+
+/** Where its flight puts it at `tick` (a portal shift included). */
+const pathPoint = (
+  def: BatDef,
+  b: BatState,
+  tick: number
+): { x: number; y: number; facing: 1 | -1 } => {
+  const p = batPathPos(def, tick);
+  return {
+    x: p.x + (b.portalOffset?.x ?? 0),
+    y: p.y + (b.portalOffset?.y ?? 0),
+    facing: p.facing,
+  };
+};
+
+/** A falling (or dangling) bat that crossed a platform's top lies there. */
+const landBat = (
+  b: BatState,
+  prevBottom: number,
+  platforms: readonly PlatformDef[],
+  events: string[]
+): boolean => {
+  const bottom = b.y + BAT_STEP_HEIGHT / 2;
+  for (const p of platforms) {
+    if (p.id.startsWith('bat-')) continue;
+    if (b.x < p.x || b.x > p.x + p.width) continue;
+    if (prevBottom <= p.y && bottom >= p.y) {
+      b.y = p.y - BAT_STEP_HEIGHT / 2;
+      b.vy = 0;
+      b.mode = 'lie';
+      events.push(`bat-landed:${b.id}`);
+      return true;
+    }
+  }
+  return false;
+};
+
+/** Starts the rise back to its path from where it is (the stun is over). */
+const startRise = (b: BatState, tick: number, events: string[]): void => {
+  b.mode = 'rise';
+  b.riseFrom = { x: b.x, y: b.y };
+  b.riseStart = tick;
+  events.push(`bat-rising:${b.id}`);
+};
+
+/**
+ * A stunned bat on a chain falls until a leash catches it, then dangles at
+ * the link's end (harmless, no step), swaying down to its lowest point,
+ * until its stun runs out. One that lands within its leash lies there.
+ */
+const stepLeashedFall = (
+  b: BatState,
+  leashes: readonly BatLeash[],
+  tick: number,
+  platforms: readonly PlatformDef[],
+  worldHeight: number,
+  events: string[]
+): void => {
+  const prevBottom = b.y + BAT_STEP_HEIGHT / 2;
+  if (b.mode === 'dangle') {
+    if (tick - b.hitTick >= b.stunTicks) {
+      startRise(b, tick, events);
+      return;
+    }
+    const drop = { x: b.x, y: b.y + BAT_RETURN_SPEED };
+    const c = clampToLeashes(drop, leashes);
+    if (apart(c, drop)) {
+      b.x = c.x;
+      b.y = c.y;
+      b.taut = true;
+      landBat(b, prevBottom, platforms, events);
+      return;
+    }
+    // Its link went slack (or it was let go): it falls on.
+    b.mode = 'fall';
+    b.vy = 0;
+  }
+  b.vy = Math.min(b.vy + GRAVITY * DT, MAX_FALL);
+  const free = { x: b.x, y: b.y + b.vy * DT };
+  const c = clampToLeashes(free, leashes);
+  b.x = c.x;
+  b.y = c.y;
+  if (apart(c, free)) {
+    b.mode = 'dangle';
+    b.vy = 0;
+    b.taut = true;
+  }
+  if (landBat(b, prevBottom, platforms, events)) return;
+  if (b.mode === 'fall' && b.y > worldHeight + 40) b.mode = 'gone';
+};
+
+/**
+ * One chained bat's turn (on a chain this tick, dazed, dangling, or flying
+ * back to its path). It keeps its flight (path, bob, swoop), but:
+ * - dragged by a reel this tick, it doesn't fly (an awake one stays awake
+ *   and drops its swoop; a stunned or rising one is carried, still down);
+ * - dazed, it hovers where it is;
+ * - its goal is pulled back onto every leash circle (`taut` when it is),
+ *   and off its path it flies toward that goal at ≤ 4 px a tick, back on
+ *   its path once it reaches the (unclamped) path point;
+ * - stunned, it falls until a leash catches it and dangles there; its
+ *   rise back is clamped too.
+ * Each slack → taut turn fires `bat-taut:<id>` (`tautAt`).
+ */
+const stepChainedBat = (
+  def: BatDef,
+  b: BatState,
+  tick: number,
+  platforms: readonly PlatformDef[],
+  worldHeight: number,
+  events: string[],
+  bodies: readonly BatBody[]
+): void => {
+  const leashes = b.leashes ?? [];
+  const wasTaut = Boolean(b.taut);
+  b.taut = false;
+  const finish = (): void => {
+    if (!b.taut || wasTaut) return;
+    b.tautAt = tick;
+    events.push(`bat-taut:${b.id}`);
+  };
+  if (b.mode === 'gone') {
+    b.offPath = false;
+    stepFreeBat(def, b, tick, platforms, worldHeight, events, bodies);
+    return;
+  }
+  if (b.dragged) {
+    if (batAwake(b) || b.mode === 'fly') {
+      b.mode = 'fly';
+      b.swoopTarget = -1;
+      b.swoopTicks = 0;
+      b.offPath = true;
+    } else {
+      b.mode = 'fall';
+      b.vy = 0;
+    }
+    return;
+  }
+  if (b.mode !== 'fly') b.dazedTicks = 0;
+  if ((b.dazedTicks ?? 0) > 0) {
+    b.offPath = true;
+    return;
+  }
+  if (b.mode === 'fall' || b.mode === 'dangle') {
+    stepLeashedFall(b, leashes, tick, platforms, worldHeight, events);
+    finish();
+    return;
+  }
+  if (b.mode === 'lie') {
+    // Towed off its floor, it falls again.
+    const bottom = b.y + BAT_STEP_HEIGHT / 2;
+    const held = platforms.some(
+      (p) =>
+        !p.id.startsWith('bat-') &&
+        b.x >= p.x &&
+        b.x <= p.x + p.width &&
+        Math.abs(bottom - p.y) <= 1
+    );
+    if (!held) {
+      b.mode = 'fall';
+      b.vy = 0;
+      stepLeashedFall(b, leashes, tick, platforms, worldHeight, events);
+      finish();
+      return;
+    }
+    if (tick - b.hitTick >= b.stunTicks) startRise(b, tick, events);
+    return;
+  }
+  if (b.mode === 'rise') {
+    const p = pathPoint(def, b, tick);
+    const f = Math.min(1, (tick - b.riseStart) / BAT_RISE_TICKS);
+    const free = {
+      x: b.riseFrom.x + (p.x - b.riseFrom.x) * f,
+      y: b.riseFrom.y + (p.y - b.riseFrom.y) * f,
+    };
+    const c = clampToLeashes(free, leashes);
+    b.x = c.x;
+    b.y = c.y;
+    b.facing = p.facing;
+    b.taut = apart(c, free);
+    if (f >= 1) {
+      b.mode = 'fly';
+      b.wokeAt = tick;
+      b.offPath = apart(c, p);
+    }
+    finish();
+    return;
+  }
+  if (b.mode === 'fly' && b.offPath) {
+    // A swooper off its path flares from where it is (no jump to its path).
+    const target = def.swoop ? swoopPick(def, b, bodies) : -1;
+    if (target >= 0) {
+      b.riseFrom = { x: b.x, y: b.y };
+      b.riseStart = tick;
+      b.mode = 'flare';
+      b.swoopTarget = target;
+      b.swoopTicks = 0;
+      climbTo(def, b, tick);
+      events.push(`bat-flare:${b.id}`);
+    } else {
+      const p = pathPoint(def, b, tick);
+      const goal = clampToLeashes(p, leashes);
+      b.taut = apart(goal, p);
+      const there = flyToward(b, goal.x, goal.y, BAT_RETURN_SPEED);
+      b.facing = p.facing;
+      if (there && !b.taut) b.offPath = false;
+      finish();
+      return;
+    }
+  } else {
+    // On its path, or swooping: its own flight, then the leashes.
+    stepFreeBat(def, b, tick, platforms, worldHeight, events, bodies);
+  }
+  const free = { x: b.x, y: b.y };
+  const c = clampToLeashes(free, leashes);
+  b.x = c.x;
+  b.y = c.y;
+  b.taut = apart(c, free);
+  b.offPath = b.mode !== 'fly' || b.taut;
+  finish();
+};
+
+/** One free bat's turn (no chain on it and on its path). */
+const stepFreeBat = (
+  def: BatDef,
+  b: BatState,
+  tick: number,
+  platforms: readonly PlatformDef[],
+  worldHeight: number,
+  events: string[],
+  bodies: readonly BatBody[]
+): void => {
+  // A swooping bat that's flying (or climbing back) sees someone in the
+  // air in its zone: it flares its wings (still flying its way), then dives.
+  if (def.swoop && (b.mode === 'fly' || b.mode === 'climb')) {
+    const target = swoopPick(def, b, bodies);
+    if (target >= 0) {
+      if (b.mode === 'fly') {
+        // A finished climb: the flare follows its path exactly.
+        b.riseFrom = { x: b.x, y: b.y };
+        b.riseStart = tick - SWOOP_CLIMB_TICKS;
+      }
+      b.mode = 'flare';
+      b.swoopTarget = target;
+      b.swoopTicks = 0;
+      climbTo(def, b, tick);
+      events.push(`bat-flare:${b.id}`);
+      return;
+    }
+  }
+  if (b.mode === 'flare' || b.mode === 'dive') {
+    // Once it has flared it's committed: it comes for its target, landed
+    // or not, until it hits or the dive runs out. If its target is gone
+    // it turns on anyone else in the air in its zone (a baited swoop
+    // opens no window).
+    let body = bodies[b.swoopTarget ?? -1];
+    if (!body?.alive) {
+      b.swoopTarget = swoopPick(def, b, bodies);
+      body = bodies[b.swoopTarget];
+      if (b.mode === 'dive') b.swoopTicks = 0;
+    }
+    b.swoopTicks = (b.swoopTicks ?? 0) + 1;
+    if (!body?.alive) {
+      startClimb(b, tick);
+    } else if (b.mode === 'flare') {
+      climbTo(def, b, tick);
+      b.facing = body.x + body.w / 2 >= b.x ? 1 : -1;
+      if (b.swoopTicks >= SWOOP_FLARE_TICKS) {
+        b.mode = 'dive';
+        b.swoopTicks = 0;
+        events.push(`bat-dive:${b.id}`);
+      }
+      return;
+    } else {
+      const dx = body.x + body.w / 2 - b.x;
+      const dy = body.y + body.h / 2 - b.y;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      const k = d > SWOOP_SPEED ? SWOOP_SPEED / d : 1;
+      b.x += dx * k;
+      b.y += dy * k;
+      b.facing = dx >= 0 ? 1 : -1;
+      if (b.swoopTicks >= SWOOP_DIVE_TICKS) startClimb(b, tick);
+      return;
+    }
+  }
+  if (b.mode === 'climb') {
+    if (climbTo(def, b, tick)) b.mode = 'fly';
+    return;
+  }
+  if (b.mode === 'fly') {
+    const p = batPathPos(def, tick);
+    b.x = p.x + (b.portalOffset?.x ?? 0);
+    b.y = p.y + (b.portalOffset?.y ?? 0);
+    b.facing = p.facing;
+  } else if (b.mode === 'fall') {
+    const prevBottom = b.y + BAT_STEP_HEIGHT / 2;
+    b.vy = Math.min(b.vy + GRAVITY * DT, MAX_FALL);
+    b.y += b.vy * DT;
+    const bottom = b.y + BAT_STEP_HEIGHT / 2;
+    for (const p of platforms) {
+      if (p.id.startsWith('bat-')) continue;
+      if (b.x < p.x || b.x > p.x + p.width) continue;
+      if (prevBottom <= p.y && bottom >= p.y) {
+        b.y = p.y - BAT_STEP_HEIGHT / 2;
+        b.vy = 0;
+        b.mode = 'lie';
+        events.push(`bat-landed:${b.id}`);
+        break;
+      }
+    }
+    if (b.mode === 'fall' && b.y > worldHeight + 40) b.mode = 'gone';
+  } else if (b.mode === 'lie') {
+    if (tick - b.hitTick >= b.stunTicks) {
+      b.mode = 'rise';
+      b.riseFrom = { x: b.x, y: b.y };
+      b.riseStart = tick;
+      events.push(`bat-rising:${b.id}`);
+    }
+  } else if (b.mode === 'rise') {
+    const p = batPathPos(def, tick);
+    const f = Math.min(1, (tick - b.riseStart) / BAT_RISE_TICKS);
+    b.x = b.riseFrom.x + (p.x - b.riseFrom.x) * f;
+    b.y = b.riseFrom.y + (p.y - b.riseFrom.y) * f;
+    b.facing = p.facing;
+    if (f >= 1) {
+      b.mode = 'fly';
+      b.wokeAt = tick;
+    }
+  } else if (tick - b.hitTick >= BAT_REFORM_TICKS) {
+    const p = batPathPos(def, tick);
+    b.mode = 'fly';
+    b.x = p.x;
+    b.y = p.y;
+    b.wokeAt = tick;
+  }
+};
+
 /**
  * Bats advance to `tick`: flying ones follow their path; stunned ones fall
  * onto the first platform below, lie there as a step until the stun ends,
- * then rise back onto their path.
+ * then rise back onto their path. A bat on a chain (or still flying back
+ * to its path) takes its turn in `stepChainedBat`.
  */
 export const stepBats = (
   level: LevelDef,
@@ -255,108 +788,10 @@ export const stepBats = (
   for (const b of bats) {
     const def = defs.find((d) => d.id === b.id);
     if (!def || b.destroyed) continue;
-    // A swooping bat that's flying (or climbing back) sees someone in the
-    // air in its zone: it flares its wings (still flying its way), then dives.
-    if (def.swoop && (b.mode === 'fly' || b.mode === 'climb')) {
-      const target = swoopPick(def, b, bodies);
-      if (target >= 0) {
-        if (b.mode === 'fly') {
-          // A finished climb: the flare follows its path exactly.
-          b.riseFrom = { x: b.x, y: b.y };
-          b.riseStart = tick - SWOOP_CLIMB_TICKS;
-        }
-        b.mode = 'flare';
-        b.swoopTarget = target;
-        b.swoopTicks = 0;
-        climbTo(def, b, tick);
-        events.push(`bat-flare:${b.id}`);
-        continue;
-      }
-    }
-    if (b.mode === 'flare' || b.mode === 'dive') {
-      // Once it has flared it's committed: it comes for its target, landed
-      // or not, until it hits or the dive runs out. If its target is gone
-      // it turns on anyone else in the air in its zone (a baited swoop
-      // opens no window).
-      let body = bodies[b.swoopTarget ?? -1];
-      if (!body?.alive) {
-        b.swoopTarget = swoopPick(def, b, bodies);
-        body = bodies[b.swoopTarget];
-        if (b.mode === 'dive') b.swoopTicks = 0;
-      }
-      b.swoopTicks = (b.swoopTicks ?? 0) + 1;
-      if (!body?.alive) {
-        startClimb(b, tick);
-      } else if (b.mode === 'flare') {
-        climbTo(def, b, tick);
-        b.facing = body.x + body.w / 2 >= b.x ? 1 : -1;
-        if (b.swoopTicks >= SWOOP_FLARE_TICKS) {
-          b.mode = 'dive';
-          b.swoopTicks = 0;
-          events.push(`bat-dive:${b.id}`);
-        }
-        continue;
-      } else {
-        const dx = body.x + body.w / 2 - b.x;
-        const dy = body.y + body.h / 2 - b.y;
-        const d = Math.sqrt(dx * dx + dy * dy);
-        const k = d > SWOOP_SPEED ? SWOOP_SPEED / d : 1;
-        b.x += dx * k;
-        b.y += dy * k;
-        b.facing = dx >= 0 ? 1 : -1;
-        if (b.swoopTicks >= SWOOP_DIVE_TICKS) startClimb(b, tick);
-        continue;
-      }
-    }
-    if (b.mode === 'climb') {
-      if (climbTo(def, b, tick)) b.mode = 'fly';
-      continue;
-    }
-    if (b.mode === 'fly') {
-      const p = batPathPos(def, tick);
-      b.x = p.x + (b.portalOffset?.x ?? 0);
-      b.y = p.y + (b.portalOffset?.y ?? 0);
-      b.facing = p.facing;
-    } else if (b.mode === 'fall') {
-      const prevBottom = b.y + BAT_STEP_HEIGHT / 2;
-      b.vy = Math.min(b.vy + GRAVITY * DT, MAX_FALL);
-      b.y += b.vy * DT;
-      const bottom = b.y + BAT_STEP_HEIGHT / 2;
-      for (const p of platforms) {
-        if (p.id.startsWith('bat-')) continue;
-        if (b.x < p.x || b.x > p.x + p.width) continue;
-        if (prevBottom <= p.y && bottom >= p.y) {
-          b.y = p.y - BAT_STEP_HEIGHT / 2;
-          b.vy = 0;
-          b.mode = 'lie';
-          events.push(`bat-landed:${b.id}`);
-          break;
-        }
-      }
-      if (b.mode === 'fall' && b.y > worldHeight + 40) b.mode = 'gone';
-    } else if (b.mode === 'lie') {
-      if (tick - b.hitTick >= b.stunTicks) {
-        b.mode = 'rise';
-        b.riseFrom = { x: b.x, y: b.y };
-        b.riseStart = tick;
-        events.push(`bat-rising:${b.id}`);
-      }
-    } else if (b.mode === 'rise') {
-      const p = batPathPos(def, tick);
-      const f = Math.min(1, (tick - b.riseStart) / BAT_RISE_TICKS);
-      b.x = b.riseFrom.x + (p.x - b.riseFrom.x) * f;
-      b.y = b.riseFrom.y + (p.y - b.riseFrom.y) * f;
-      b.facing = p.facing;
-      if (f >= 1) {
-        b.mode = 'fly';
-        b.wokeAt = tick;
-      }
-    } else if (tick - b.hitTick >= BAT_REFORM_TICKS) {
-      const p = batPathPos(def, tick);
-      b.mode = 'fly';
-      b.x = p.x;
-      b.y = p.y;
-      b.wokeAt = tick;
+    if (batChained(b)) {
+      stepChainedBat(def, b, tick, platforms, worldHeight, events, bodies);
+    } else {
+      stepFreeBat(def, b, tick, platforms, worldHeight, events, bodies);
     }
   }
 };

@@ -487,7 +487,8 @@ const LOFT_WEST: Segment = {
         { kind: 'face', dir: 1 },
         { kind: 'waitUntil', tick: 230 },
         { kind: 'fire', arrow: 'anchor', up: true },
-        { kind: 'wait', ticks: 14 },
+        // Let the bat pass first: a hook thrown into its path catches it.
+        { kind: 'wait', ticks: 44 },
         ...HAUL_W,
         { kind: 'runTo', x: 700 },
         { kind: 'waitUntil', tick: 460 },
