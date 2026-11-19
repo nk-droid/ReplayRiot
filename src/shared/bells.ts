@@ -6,6 +6,7 @@ import {
   batRingsByBox,
   stunBat,
 } from './bats';
+import { frozenEchoBellPulse } from './frozenEchoes';
 import { isGlass, shatterGlass } from './glass';
 import type { BellDef, BellSize, LevelDef, Point } from './levels';
 import { miteBox, stunMite } from './mites';
@@ -360,6 +361,8 @@ const ringSanctumBell = (
     const cy = g.y + hooks.actorHeight / 2;
     if (inCircle(x, y, r, cx, cy)) hooks.purify(i);
   });
+  // Stage 148: so is a frozen echo (the Kneeling Keeper).
+  if (state.frozenEchoes) frozenEchoBellPulse(state, x, y, r);
   if (bell.failOnRing) hooks.failRun('The Silent Bell has spoken.');
 };
 

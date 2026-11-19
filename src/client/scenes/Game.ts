@@ -100,6 +100,7 @@ import { BloomRenderer } from './BloomRenderer';
 import { IceRenderer } from './IceRenderer';
 import { VentRenderer } from './VentRenderer';
 import { LatticeRenderer } from './LatticeRenderer';
+import { FrozenEchoRenderer } from './FrozenEchoRenderer';
 import { GloomRenderer } from './GloomRenderer';
 import { TimerRenderer } from './TimerRenderer';
 import { PendulumRenderer } from './PendulumRenderer';
@@ -443,6 +444,8 @@ export class Game extends Scene {
   private ventRenderer: VentRenderer | null = null;
   /** Stage 136: moon lattices and arrow slits (`LatticeRenderer`). */
   private latticeRenderer: LatticeRenderer | null = null;
+  /** Stage 148: the Kneeling Keeper and its memory-line (`FrozenEchoRenderer`). */
+  private frozenEchoRenderer: FrozenEchoRenderer | null = null;
   /** Gloom zones and lantern crystals (`GloomRenderer`). */
   private gloomRenderer: GloomRenderer | null = null;
   /** Hourglass buttons and their slits (`TimerRenderer`). */
@@ -864,6 +867,8 @@ export class Game extends Scene {
     this.ventRenderer = null;
     this.latticeRenderer?.destroy();
     this.latticeRenderer = null;
+    this.frozenEchoRenderer?.destroy();
+    this.frozenEchoRenderer = null;
     this.gloomRenderer?.destroy();
     this.gloomRenderer = null;
     this.timerRenderer?.destroy();
@@ -1286,6 +1291,9 @@ export class Game extends Scene {
     }
     if (LatticeRenderer.wanted(level)) {
       this.latticeRenderer = new LatticeRenderer(this, level);
+    }
+    if (FrozenEchoRenderer.wanted(level)) {
+      this.frozenEchoRenderer = new FrozenEchoRenderer(this, level);
     }
     if (VentRenderer.wanted(level)) {
       this.ventRenderer = new VentRenderer(this, level);
@@ -2019,6 +2027,7 @@ export class Game extends Scene {
           this.turretRenderer?.onEvent(ev, this.sim);
           this.grateRenderer?.onEvent(ev, this.sim);
           this.sealRenderer?.onEvent(ev);
+          this.frozenEchoRenderer?.onEvent(ev, this.sim);
           this.driveGearRenderer?.onEvent(ev);
           this.eclipseRenderer?.onEvent(ev);
           this.boulderRenderer?.onEvent(ev, this.sim);
@@ -2968,6 +2977,7 @@ export class Game extends Scene {
     this.iceRenderer?.update(this.sim, dtSec, this.viewRect);
     this.ventRenderer?.update(this.sim, dtSec, this.viewRect);
     this.latticeRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.frozenEchoRenderer?.update(this.sim, dtSec, this.viewRect);
     this.gloomRenderer?.update(this.sim, dtSec, this.viewRect);
     this.timerRenderer?.update(this.sim, dtSec, this.viewRect);
     this.pendulumRenderer?.update(this.sim, dtSec, this.viewRect);

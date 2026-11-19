@@ -321,6 +321,15 @@ import {
   stepGateSeals,
   type GateSealsState,
 } from './gateSeals';
+import {
+  createFrozenEchoes,
+  frozenEchoLamps,
+  frozenEchoLoad,
+  frozenEchoPlatforms,
+  frozenEchoShotHit,
+  stepFrozenEchoes,
+  type FrozenEchoState,
+} from './frozenEchoes';
 import { crateBound } from './bind';
 import { heavyShotHit } from './heavyArrow';
 import {
@@ -1026,6 +1035,8 @@ export type SimulationState = {
   keyParts?: KeyPartsState | null;
   /** Stage 138: seal locks on a door (`gateSeals.ts`). */
   gateSeals?: GateSealsState | null;
+  /** Stage 148: scripted frozen echoes, the Kneeling Keeper (`frozenEchoes.ts`). */
+  frozenEchoes?: FrozenEchoState[] | null;
   /** A hanging key whose rope was cut: falling, then landed (`vault.ts`). */
   keyFall?: { vy: number; landed: boolean };
   /** Secret Gold Fragment pickup state in this run. */
@@ -1500,6 +1511,19 @@ export const createInitialSimulation = (
     // Stage 85: a chrono-key split into parts (`keyParts.ts`).
     keyParts: createKeyPartsState(level, segment),
     gateSeals: createGateSealsState(level, segment),
+    frozenEchoes: createFrozenEchoes(level, (id, at) =>
+      makeActor(
+        {
+          id,
+          label: 'Frozen echo',
+          roleLabel: '',
+          isGhost: false,
+          ghostIndex: -1,
+          skinId: playerSkin,
+        },
+        at
+      )
+    ),
     keyPosition:
       level.key && !level.key.forgedBy
         ? { x: level.key.x, y: level.key.y }
@@ -2928,6 +2952,11 @@ const stepShots = (
         done = true;
         break;
       }
+      // Stage 148: a frozen echo takes it; Resonance frees it.
+      if (state.frozenEchoes && frozenEchoShotHit(state, shot, x, y)) {
+        done = true;
+        break;
+      }
       for (let i = 0; i < state.ghosts.length; i += 1) {
         const g = state.ghosts[i]!;
         // Stage 80: a hijacked echo takes arrows like a corrupted one.
@@ -3053,6 +3082,12 @@ const stepLampsAndTargets = (state: SimulationState): void => {
       g.lampTicks = inside ? g.lampTicks + 1 : 0;
       if (g.lampTicks >= LAMP_PURIFY_TICKS) purifyClone(state, i);
     });
+    // Stage 148: a frozen echo lingering in a lit cone is freed too.
+    if (state.frozenEchoes) {
+      frozenEchoLamps(state, (x, y) =>
+        lamps.some((l) => insideLampCone(l, lampAimPoint(l, state.tick), x, y))
+      );
+    }
   }
   for (const id of Object.keys(state.targetsLit)) {
     const left = state.targetsLit[id] ?? 0;
@@ -3711,6 +3746,15 @@ export const stepSimulation = (
     ...dynamicPlatforms(state),
   ];
   const echoPlatforms = solidPlatforms.filter((p) => p.solidFor !== 'runner');
+  // Stage 148: frozen echoes ride, walk once freed, stand (`frozenEchoes.ts`).
+  if (state.frozenEchoes) {
+    stepFrozenEchoes(state, (body, input) =>
+      stepActorPhysics(body, input, echoPlatforms, state.crates, [], worldWidth)
+    );
+    const frozen = frozenEchoPlatforms(state);
+    solidPlatforms.push(...frozen);
+    echoPlatforms.push(...frozen);
+  }
   // Carts carry their crates; belts carry bodies and crates (`machines.ts`).
   if (level.conveyors?.length || level.movers?.some((m) => m.carriesCrates)) {
     stepMachines(state, solidPlatforms);
@@ -4034,6 +4078,8 @@ export const stepSimulation = (
         load += plateBodiesOf(level, crate.id);
       }
     }
+    // Stage 148: a frozen echo is one body (`frozenEchoes.ts`).
+    if (state.frozenEchoes) load += frozenEchoLoad(state, sw, stoneOnly);
     // A sleeping or tethered sentinel, a tick mite (`enemyChain.ts`).
     if (!stoneOnly) {
       load +=

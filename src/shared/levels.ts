@@ -47,6 +47,7 @@ import type { DriveGearDef } from './driveGears';
 import type { RookDef } from './rooks';
 import type { TurretDef } from './turrets';
 import type { GateSealDef } from './gateSeals';
+import type { FrozenEchoDef } from './frozenEchoes';
 import type { BoulderDef } from './boulders';
 import type { BindMarkDef } from './bind';
 import type { BloomDef } from './blooms';
@@ -886,6 +887,11 @@ export type LevelDef = {
    * when its input first holds; `'gate-seals'` is on once all are broken.
    */
   gateSeals?: GateSealDef[];
+  /**
+   * Stage 148: scripted frozen echoes (the Kneeling Keeper): a stone body
+   * freed once to play a short recording, then stand (`frozenEchoes.ts`).
+   */
+  frozenEchoes?: FrozenEchoDef[];
   /** Rolling boulders: released by wires, plates or the clock (`boulders.ts`). */
   boulders?: BoulderDef[];
   /** Ice blocks: Light 40 × 40 crates that slide on ice (`ice.ts`). */
