@@ -211,6 +211,16 @@ import {
   type SeerState,
 } from './paradoxSeer';
 import {
+  createSovereignState,
+  sovereignExitOpen,
+  sovereignHolds,
+  sovereignPhaseLevel,
+  sovereignShotHit,
+  sovereignTickStart,
+  stepSovereign,
+  type SovereignState,
+} from './sovereign';
+import {
   createSlowFieldState,
   slowFieldRests,
   slowFieldSettle,
@@ -639,6 +649,7 @@ export type FailCause =
   | 'choir'
   | 'duchess'
   | 'quickhand'
+  | 'sovereign'
   | 'seer'
   | 'reprise';
 
@@ -938,6 +949,8 @@ export type SimulationState = {
   reprise?: RepriseState | null;
   /** Stage 142: the Paradox Seer, her marks, lances and dials (`paradoxSeer.ts`). */
   seer?: SeerState | null;
+  /** Stage 149: the Sovereign of Hours and his four hours (`sovereign.ts`). */
+  sovereign?: SovereignState | null;
   /** Boss shackle points the chain can hook this tick (`chain.ts`). */
   shackles?: ShacklePoint[];
   /** Anchor Arrows' live rings (`anchorArrow.ts`); unset until one bites. */
@@ -1225,6 +1238,8 @@ export const createInitialSimulation = (
   level = reprisePhaseLevel(level, segment);
   // Stage 142: and the Paradox Seer's.
   level = seerPhaseLevel(level, segment);
+  // Stage 149: and the Sovereign of Hours'.
+  level = sovereignPhaseLevel(level, segment);
   const spawn = segmentSpawn(level, segment);
   const player = makeActor(
     {
@@ -1464,6 +1479,7 @@ export const createInitialSimulation = (
     quickhand: createQuickhandState(level, segment, ghostRuns.length),
     reprise: createRepriseState(level, segment, ghostRuns.length),
     seer: createSeerState(level, segment),
+    sovereign: createSovereignState(level, segment, ghostRuns.length),
     rifts: createRiftStates(level),
     corruption: createCorruptionState(level, ghostRuns.length),
     snag: createSnagState(level, ghostRuns, (prior, run) =>
@@ -2748,6 +2764,11 @@ const stepShots = (
         done = true;
         break;
       }
+      // Stage 149: the Sovereign's catch zone, chest clock and armour.
+      if (state.sovereign && sovereignShotHit(state, shot, x, y)) {
+        done = true;
+        break;
+      }
       // A rift mote disperses; a rift node goes dark (`motes.ts`).
       if (
         moteShotHit(state, shot, x, y, (k, px, py) =>
@@ -3695,6 +3716,8 @@ export const stepSimulation = (
 
   // Stage 30: the Rewind Wraith pulls the world back 3 s (and keeps 3 s of it).
   if (state.wraith) wraithTickStart(state);
+  // Stage 149: the Sovereign rewinds, chimes and freezes (`sovereign.ts`).
+  if (state.sovereign) sovereignTickStart(state);
 
   const worldWidth = levelWidth(level);
 
@@ -3819,6 +3842,8 @@ export const stepSimulation = (
       if (state.slowField && slowFieldRests(state, i)) continue;
       // Stage 134: a Lag-Hexed echo holds still every other tick.
       if (state.quickhand && quickhandHexRests(state, i)) continue;
+      // Stage 149: frozen by the Sovereign, or resting under his Lag Hex.
+      if (state.sovereign && sovereignHolds(state, i)) continue;
       const ghostInput = bellringerInput(
         state,
         ghost,
@@ -4925,6 +4950,21 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 149: the Sovereign's gears, jam, waves, catches, staff and hex.
+  if (state.sovereign) {
+    stepSovereign(state, {
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+      solidPlatforms,
+    });
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // A cut key or gold fragment drops to the floor (`vault.ts`).
   if (state.keyFall) stepKeyFall(state, solidPlatforms, levelHeight(level));
   if (state.goldFragmentFall) {
@@ -5077,6 +5117,7 @@ export const stepSimulation = (
     (!state.quickhand || quickhandExitOpen(state.quickhand)) &&
     (!state.reprise || repriseExitOpen(state.reprise)) &&
     (!state.seer || seerExitOpen(state.seer)) &&
+    (!state.sovereign || sovereignExitOpen(state.sovereign)) &&
     exitLive(state);
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');

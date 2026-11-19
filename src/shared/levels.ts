@@ -21,6 +21,7 @@ import type { DuchessPhaseDef } from './phaseDuchess';
 import type { QuickhandPhaseDef } from './quickhandRegent';
 import type { ReprisePhaseDef } from './wardensReprise';
 import type { SeerPhaseDef } from './paradoxSeer';
+import type { SovereignFightDef } from './sovereign';
 import type { GroundRodDef } from './magnetism';
 import type { MagnetPhaseDef } from './magnetPrior';
 import type { ConveyorDef, CrusherDef } from './machines';
@@ -958,6 +959,8 @@ export type LevelDef = {
   reprise?: ReprisePhaseDef[];
   /** Stage 142: the Paradox Seer's phases, one per segment (`paradoxSeer.ts`). */
   seer?: SeerPhaseDef[];
+  /** Stage 149: the Sovereign of Hours' four hours, one per segment (`sovereign.ts`). */
+  sovereign?: SovereignFightDef;
   /** Stage 51: the Magnet Prior's phases, one per segment (`magnetPrior.ts`). */
   magnetPrior?: MagnetPhaseDef[];
   /** Copper grounding rods (`magnetism.ts`). */
@@ -1154,6 +1157,7 @@ export type MechanicId =
   | 'prophecy'
   | 'broken-prophecy'
   | 'eclipse-cycle'
+  | 'the-four-hours'
   | 'multi-boss'
   | 'encore';
 

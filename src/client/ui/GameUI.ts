@@ -133,6 +133,11 @@ import {
   quickhandSealsIntact,
 } from '../../shared/quickhandRegent';
 import {
+  sovereignBar,
+  sovereignSealCount,
+  sovereignSealsIntact,
+} from '../../shared/sovereign';
+import {
   repriseBar,
   repriseSealCount,
   repriseSealsIntact,
@@ -1293,6 +1298,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'The eclipse',
     body: 'The dial up top is the sky. In the light, static fills an echo’s ring at the usual rate (1 s to fracture). In the indigo dark it fills twice as fast (0.5 s) and every clarity lamp goes out, so a stalled echo stays stone until the light returns; then a lamp over it frees it in 0.5 s. You are immune; your echoes live under the sky you recorded them in.',
   },
+  'the-four-hours': {
+    title: 'The four hours',
+    body: 'His chest clock opens only in the hour’s windows, and each hour’s power can be turned on him. Frozen: an echo frozen in his heartbeat pendulum’s arc jams it. Rewound: an arrow in flight 3 s before a rewind flies again. Hasted: tie his staff ring in the wind-up and he can’t haste. Last: an arrow an echo looses just before the Last Hour is loosed again on every chime. Arrows are few (one each; two in the Rewound Hour), so every echo counts.',
+  },
   'multi-boss': {
     title: 'Reprise rules',
     body: 'Each warden is a memory of the fight you won, and each Break wants the tool it never faced. The Lagwarden: tie his lantern cuff in a wind-up and his stop freezes him, not your echoes. The Gaoler: Bind his two flails to each other (he can’t shear that). The Matron: a Heavy Arrow into her heartglass while she reels.',
@@ -1974,6 +1983,7 @@ export class GameUI {
                                 lvl.choir ||
                                 lvl.duchess ||
                                 lvl.quickhand ||
+                                lvl.sovereign ||
                                 lvl.seer ||
                                 lvl.reprise
                               ? collectorSealCount(lvl) +
@@ -1982,6 +1992,7 @@ export class GameUI {
                                 choirSealCount(lvl) +
                                 duchessSealCount(lvl) +
                                 quickhandSealCount(lvl) +
+                                sovereignSealCount(lvl) +
                                 seerSealCount(lvl) +
                                 repriseSealCount(lvl)
                               : lvl.exit.requiredSwitchIds.length +
@@ -2169,6 +2180,10 @@ export class GameUI {
     }
     if (sim.quickhand) {
       this.updateQuickhandBar(sim);
+      return;
+    }
+    if (sim.sovereign) {
+      this.updateSovereignBar(sim);
       return;
     }
     if (sim.reprise) {
@@ -2439,6 +2454,21 @@ export class GameUI {
   private updateRepriseBar(sim: SimulationState): void {
     const bar = repriseBar(sim);
     const intact = repriseSealsIntact(sim);
+    const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
+    if (key === this.bossBarState) return;
+    this.bossBarState = key;
+    this.bossBarEl.className = `rr-boss-bar state-${bar.state}`;
+    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
+    if (statusEl) statusEl.textContent = bar.status;
+    this.bossBarEl
+      .querySelectorAll('.rr-boss-bar-seals i')
+      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
+  }
+
+  /** Stage 149: 12 seals over four hours, and what the hour is doing. */
+  private updateSovereignBar(sim: SimulationState): void {
+    const bar = sovereignBar(sim);
+    const intact = sovereignSealsIntact(sim);
     const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
     if (key === this.bossBarState) return;
     this.bossBarState = key;

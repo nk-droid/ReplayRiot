@@ -82,6 +82,7 @@ import { JestersStage } from './JestersStage';
 import { StutterChoirStage } from './StutterChoirStage';
 import { PhaseDuchessStage } from './PhaseDuchessStage';
 import { QuickhandRegentStage } from './QuickhandRegentStage';
+import { SovereignStage } from './SovereignStage';
 import { WardensRepriseStage } from './WardensRepriseStage';
 import { ParadoxSeerStage } from './ParadoxSeerStage';
 import { slowFieldsIn } from '../../shared/slowField';
@@ -408,6 +409,8 @@ export class Game extends Scene {
   private duchessStage: PhaseDuchessStage | null = null;
   /** Stage 134: the Quickhand Regent, his hands, throwbacks, hexes and dash. */
   private quickhandStage: QuickhandRegentStage | null = null;
+  /** Stage 149: the Sovereign of Hours and his four hours. */
+  private sovereignStage: SovereignStage | null = null;
   /** Stage 146: Wardens' Reprise, three memories and their encore. */
   private repriseStage: WardensRepriseStage | null = null;
   /** Stage 142: the Paradox Seer, her marks, lances and dials. */
@@ -829,6 +832,8 @@ export class Game extends Scene {
     this.duchessStage = null;
     this.quickhandStage?.destroy();
     this.quickhandStage = null;
+    this.sovereignStage?.destroy();
+    this.sovereignStage = null;
     this.repriseStage?.destroy();
     this.repriseStage = null;
     this.seerStage?.destroy();
@@ -1210,6 +1215,7 @@ export class Game extends Scene {
       !level.choir &&
       !level.duchess &&
       !level.quickhand &&
+      !level.sovereign &&
       !level.seer &&
       !level.matron &&
       !level.reprise &&
@@ -1637,6 +1643,19 @@ export class Game extends Scene {
         this.quickhandStage.awaitEntrance();
       }
     }
+    // Stage 149: the Sovereign of Hours, his chest clock and four hours.
+    if (level.sovereign) {
+      this.sovereignStage = new SovereignStage(this, level, () =>
+        this.worldTextScale()
+      );
+      if (
+        this.bossIntroShownFor !== this.introKey() &&
+        gameController.mode === 'play' &&
+        !gameController.isWatchingReplay
+      ) {
+        this.sovereignStage.awaitEntrance();
+      }
+    }
     // Stage 146: Wardens' Reprise, the three memories and their encore.
     if (level.reprise) {
       this.repriseStage = new WardensRepriseStage(this, level, () =>
@@ -2017,6 +2036,7 @@ export class Game extends Scene {
           this.choirStage?.onEvent(ev, this.sim);
           this.duchessStage?.onEvent(ev, this.sim);
           this.quickhandStage?.onEvent(ev, this.sim);
+          this.sovereignStage?.onEvent(ev, this.sim);
           this.repriseStage?.onEvent(ev, this.sim);
           this.seerStage?.onEvent(ev, this.sim);
           this.matronStage?.onEvent(ev, this.sim);
@@ -2169,6 +2189,7 @@ export class Game extends Scene {
     this.choirStage?.taunt();
     this.duchessStage?.taunt();
     this.quickhandStage?.taunt();
+    this.sovereignStage?.taunt();
     this.repriseStage?.taunt();
     this.seerStage?.taunt();
     this.matronStage?.taunt();
@@ -3026,6 +3047,7 @@ export class Game extends Scene {
     this.choirStage?.update(this.sim, dtSec, this.viewRect);
     this.duchessStage?.update(this.sim, dtSec, this.viewRect);
     this.quickhandStage?.update(this.sim, dtSec, this.viewRect);
+    this.sovereignStage?.update(this.sim, dtSec, this.viewRect);
     this.repriseStage?.update(
       this.sim,
       dtSec,
@@ -4356,6 +4378,7 @@ export class Game extends Scene {
         Boolean(level.choir) ||
         Boolean(level.duchess) ||
         Boolean(level.quickhand) ||
+        Boolean(level.sovereign) ||
         Boolean(level.seer) ||
         Boolean(level.matron)) &&
       layout.stageWidth / frameWidth >= ARENA_MIN_CSS_PER_WORLD;
@@ -4538,6 +4561,7 @@ export class Game extends Scene {
       this.choirStage ||
       this.duchessStage ||
       this.quickhandStage ||
+      this.sovereignStage ||
       this.seerStage ||
       this.matronStage ||
       this.repriseStage
@@ -4575,6 +4599,7 @@ export class Game extends Scene {
       this.choirStage?.cancelEntrance();
       this.duchessStage?.cancelEntrance();
       this.quickhandStage?.cancelEntrance();
+      this.sovereignStage?.cancelEntrance();
       this.repriseStage?.cancelEntrance();
       this.seerStage?.cancelEntrance();
       this.matronStage?.cancelEntrance();
@@ -4866,6 +4891,21 @@ export class Game extends Scene {
       });
       return;
     }
+    const sovereign = this.sim.level.sovereign;
+    if (sovereign) {
+      // Stage 149: he rises from his rune circle; each hour has a card.
+      this.sovereignStage?.playEntrance();
+      const seg = this.sim.segment;
+      const name = this.sim.level.segments?.[seg]?.title ?? '';
+      const hours = sovereign.phases.length;
+      sharedGameUiInstance?.showBossIntro(boss.boss, {
+        kicker: `Hour ${['I', 'II', 'III', 'IV'][seg] ?? seg + 1} of ${hours}`,
+        title: seg === 0 ? boss.boss.name : name,
+        epithet: seg === 0 ? name : boss.boss.name,
+        power: sovereign.phases[seg]?.rule ?? boss.boss.powerText,
+      });
+      return;
+    }
     const seer = this.sim.level.seer;
     if (seer) {
       // Stage 142: she rises out of a black pool; each phase has a card.
@@ -5037,6 +5077,7 @@ export class Game extends Scene {
     this.choirStage?.phaseBroken();
     this.duchessStage?.phaseBroken();
     this.quickhandStage?.phaseBroken();
+    this.sovereignStage?.phaseBroken();
     this.repriseStage?.phaseBroken();
     this.seerStage?.phaseBroken();
     this.matronStage?.phaseBroken();
@@ -5061,6 +5102,7 @@ export class Game extends Scene {
         sim.level.choir ||
         sim.level.duchess ||
         sim.level.quickhand ||
+        sim.level.sovereign ||
         sim.level.seer ||
         sim.level.matron ||
         sim.level.reprise

@@ -49,6 +49,8 @@ export type BossPower =
   | ArrowCatchPower
   /** Stage 142: the Paradox Seer (`paradoxSeer.ts`). */
   | ProphecyPower
+  /** Stage 149: the Sovereign of Hours (`sovereign.ts`). */
+  | SovereignPower
   /** Stage 146: Wardens' Reprise (`wardensReprise.ts`). */
   | RepriseBossPower;
 
@@ -98,6 +100,34 @@ export type RepriseBossPower = {
   staggerTicks: number;
   /** The encore: dial, keyhole and back face within this many ticks. */
   encoreTicks: number;
+};
+
+/**
+ * Stage 149: the king who holds every warden's power, one hour per phase:
+ * Freeze, Rewind, Haste, Stutter (`sovereign.ts`). Points are from his
+ * feet as he stands facing left (`dx` negative: west; `dy` down).
+ */
+export type SovereignPower = {
+  kind: 'sovereign';
+  /** His hitbox (arrows snap on armour; bodies pass through). */
+  body: { w: number; h: number };
+  /** The chest clock (weak point): its centre above the feet. */
+  chest: { up: number; radius: number };
+  /** The staff's pendulum ring (shackle point) while he plants it. */
+  staffRing: { dx: number; dy: number; radius: number };
+  /** Hasted hour: the catch zone around the chest. */
+  catchZone: number;
+  /** Hasted hour: a caught arrow is thrown back after `holdTicks`. */
+  throwback: { holdTicks: number; pxPerTick: number; range: number };
+  /** Hasted hour: Lag Hex reach (from the chest), telegraph, length. */
+  lagHex: { range: number; telegraph: number; ticks: number };
+  /** The chest is armoured this long after an ordinary seal. */
+  armourTicks: number;
+  reelTicks: number;
+  /** The anchored king's hold (Tempered Links double it). */
+  tetherTicks: number;
+  /** An untied hook on his staff ring is shaken off after this. */
+  shakeTicks: number;
 };
 
 /**
@@ -1595,6 +1625,35 @@ export const PARADOX_SEER: BossDef & { power: ProphecyPower } = {
     hindsight: { markAt: 200, delay: 60 },
   },
   sheetUrl: 'assets/bosses/paradox-seer-clean.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
+};
+
+/**
+ * The Sovereign of Hours (stage 149): an armoured king with a clock-face
+ * chest, a halo crown of spear-tipped hands and a scythe-staff. Standard
+ * 16-frame sheet (`sovereign-of-hours-clean.jpg`: the sparkle in cell 15
+ * painted out); ≈ 473 px figures drawn 230 px tall (≈ 0.49×).
+ */
+export const SOVEREIGN_OF_HOURS: BossDef & { power: SovereignPower } = {
+  id: 'sovereign-of-hours',
+  name: 'The Sovereign of Hours',
+  epithet: 'Who Stopped the Clock',
+  powerText:
+    "He holds every warden's power, one hour at a time: Freeze, Rewind, Haste, Stutter.",
+  power: {
+    kind: 'sovereign',
+    body: { w: 100, h: 220 },
+    chest: { up: 130, radius: 30 },
+    staffRing: { dx: -125, dy: 70, radius: 16 },
+    catchZone: 140,
+    throwback: { holdTicks: 36, pxPerTick: 12, range: 1400 },
+    lagHex: { range: 400, telegraph: 45, ticks: 240 },
+    armourTicks: 240,
+    reelTicks: 30,
+    tetherTicks: 90,
+    shakeTicks: 20,
+  },
+  sheetUrl: 'assets/bosses/sovereign-of-hours-clean.jpg',
   sheetGrid: { cols: 4, rows: 4 },
 };
 

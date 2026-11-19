@@ -45,6 +45,7 @@ import { shepherdWaitDone, type ShepherdWait } from './lanternShepherd';
 import { jestersWaitDone, type JestersWait } from './jesters';
 import { duchessWaitDone, type DuchessWait } from './phaseDuchess';
 import { quickhandWaitDone, type QuickhandWait } from './quickhandRegent';
+import { sovereignWaitDone, type SovereignWait } from './sovereign';
 import { seerWaitDone, type SeerWait } from './paradoxSeer';
 import {
   bellringerKeys,
@@ -228,6 +229,12 @@ export type WaypointAction =
    * dazed, or he is home on his dais.
    */
   | ({ kind: 'waitForRegent'; maxTicks?: number } & QuickhandWait)
+  /**
+   * Idle until the Sovereign of Hours freezes or thaws echoes, his heart
+   * jams, his chest opens, a rewind lands next tick, his staff ring is
+   * offered, he is anchored, overheated, or defeated (`sovereign.ts`).
+   */
+  | ({ kind: 'waitForSovereign'; maxTicks?: number } & SovereignWait)
   /**
    * Idle until the Paradox Seer acts, casts (her tail ring shows), has a
    * prophecy marked, or a dial is open (any, the crown, the heart).
@@ -626,6 +633,17 @@ const executeWaypointActions = (
       const ok = idleUntil(
         sim,
         () => quickhandWaitDone(sim, action),
+        action.maxTicks ?? 900,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'waitForSovereign') {
+      const ok = idleUntil(
+        sim,
+        () => sovereignWaitDone(sim, action),
         action.maxTicks ?? 900,
         stopOnEscape
       );

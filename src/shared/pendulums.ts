@@ -45,6 +45,11 @@ export type PendulumDef = {
   period: number;
   /** Ticks added to the run clock (0: at the bottom, swinging toward +x). */
   phase?: number;
+  /**
+   * Stage 149: the Sovereign's heartbeat (`sovereign.ts`): jammed in his
+   * Frozen Hour it staggers him; it stops for good when he falls.
+   */
+  bossHeartbeat?: boolean;
 };
 
 export type PendulumState = {
@@ -60,6 +65,12 @@ export type PendulumState = {
   halted: string;
   /** Ticks added to its clock since it was last freed (0 until then). */
   offset: number;
+  /** Stage 149: a boss holds it halted until this tick (it still kills). */
+  heldUntil?: number;
+  /** Stage 149: stopped for good (the Sovereign's heart): still and harmless. */
+  still?: boolean;
+  /** Stage 149: freed, it swings back the way it came (not on). */
+  rebound?: boolean;
 };
 
 /** A body that stops blades, as a box. */
@@ -154,7 +165,9 @@ export const pendulumStoppers = (
 ): PendulumStopper[] => {
   const out: PendulumStopper[] = [];
   for (const g of state.ghosts) {
-    if (g.fate === 'petrified' || (g.alive && g.strain === 'stall')) {
+    // Stage 149: an echo frozen by the Sovereign is immovable too.
+    const frozen = g.alive && Boolean(state.sovereign?.frozen[g.ghostIndex]);
+    if (g.fate === 'petrified' || (g.alive && g.strain === 'stall') || frozen) {
       out.push({
         key: `g${g.ghostIndex}`,
         x: g.x,
@@ -195,7 +208,16 @@ export const freePendulum = (
   }
   const rising = (lo + hi) / 2;
   // Toward the bottom: rising (+x) from the left, falling from the right.
-  const down: 1 | -1 = st.angle < 0 ? 1 : st.angle > 0 ? -1 : st.dir;
+  const down: 1 | -1 = st.rebound
+    ? st.dir > 0
+      ? -1
+      : 1
+    : st.angle < 0
+      ? 1
+      : st.angle > 0
+        ? -1
+        : st.dir;
+  if (st.rebound) delete st.rebound;
   const turns = down > 0 ? rising : 0.5 - rising;
   st.offset = turns * Math.max(1, def.period) - tick - (def.phase ?? 0);
   st.dir = down;
@@ -269,7 +291,8 @@ export const stepPendulums = (
   const hold = (PENDULUM_BLADE_RADIUS + HOLD_SLACK) ** 2;
   for (const st of state.pendulums) {
     const def = defs.find((d) => d.id === st.id);
-    if (!def) continue;
+    if (!def || st.still) continue;
+    if (st.halted && (st.heldUntil ?? -1) > state.tick) continue;
     if (st.halted) {
       const s = stoppers.find((b) => b.key === st.halted);
       const c = bladeCenter(def, st.angle);
@@ -280,11 +303,12 @@ export const stepPendulums = (
   }
   for (const st of state.pendulums) {
     const def = defs.find((d) => d.id === st.id);
-    if (!def) continue;
+    if (!def || st.still) continue;
     const c = bladeCenter(def, st.angle);
     for (const g of state.ghosts) {
-      // A stalled echo is a stopper, not a victim.
+      // A stalled (or frozen, stage 149) echo is a stopper, not a victim.
       if (!g.alive || g.strain === 'stall') continue;
+      if (state.sovereign?.frozen[g.ghostIndex]) continue;
       if (bladeHitsBox(c, g.x, g.y, hooks.actorWidth, hooks.actorHeight)) {
         hooks.endClone(g, 'shot');
         if (!g.alive) {
