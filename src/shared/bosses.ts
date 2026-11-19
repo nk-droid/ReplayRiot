@@ -44,7 +44,43 @@ export type BossPower =
   /** Stage 118: the Stutter Choir (`stutterChoir.ts`). */
   | StutterPower
   /** Stage 126: the Phase Duchess (`phaseDuchess.ts`). */
-  | PhaseLayersPower;
+  | PhaseLayersPower
+  /** Stage 134: the Quickhand Regent (`quickhandRegent.ts`). */
+  | ArrowCatchPower;
+
+/**
+ * Stage 134: a four-armed regent who catches lone arrows and throws them
+ * back, hexes echoes slow and dashes when hasted (`quickhandRegent.ts`).
+ * Points are from his feet; `out` is sideways, `up` above the feet.
+ */
+export type ArrowCatchPower = {
+  kind: 'arrow-catch';
+  openingTicks: number;
+  /** His hitbox (arrows snap on bone; bodies pass through). */
+  body: { w: number; h: number };
+  /** The weak point behind his crown. */
+  mainspring: { up: number; radius: number };
+  /** A circle: the first arrow entering it while a hand is free is caught. */
+  catchZone: { up: number; radius: number };
+  /** Lower wrist cuffs (shackle points while that hand holds an arrow). */
+  cuffs: { out: number; up: number; radius: number };
+  /** Upper pair's claws (phase 3's second catch is thrown from here). */
+  upperHands: { out: number; up: number };
+  /** Thrown back after `holdTicks`, px per tick, max px. */
+  throwback: { holdTicks: number; pxPerTick: number; range: number };
+  /** Lag Hex: reach from the catch zone's centre, telegraph, length. */
+  lagHex: { range: number; telegraph: number; ticks: number };
+  armourTicks: number;
+  reelTicks: number;
+  /** A tangle's hold (Tempered Links double it). */
+  tetherTicks: number;
+  /** An untied hook on a cuff is shaken off after this. */
+  shakeTicks: number;
+  /** Claw sweep: telegraph, reach from his centre, cooldown. */
+  sweep: { telegraph: number; radius: number; cooldown: number };
+  /** Haste dash: px per tick, lunge height, daze after a slam, walk home. */
+  dash: { pxPerTick: number; h: number; dazeTicks: number; returnPx: number };
+};
 
 /**
  * Stage 126: a bride split between the now-layer (only you touch her) and
@@ -1406,6 +1442,39 @@ export const PHASE_DUCHESS: BossDef & { power: PhaseLayersPower } = {
   // The 2k sheet with its grid lines and sparkle watermark painted out:
   // ≈ 470 px figures drawn 180 px tall (≈ 0.38×).
   sheetUrl: 'assets/bosses/phase-duchess-clean.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
+};
+
+/**
+ * The Quickhand Regent (stage 134): a hunched, crowned skeleton king with
+ * four clawed arms and a fan of brass gears, the biggest his mainspring.
+ * Standard 16-frame sheet (`quickhand-regent-clean.jpg`: the sparkle in
+ * cell 15 painted out); ≈ 460 px figures drawn 210 px tall (≈ 0.46×).
+ */
+export const QUICKHAND_REGENT: BossDef & { power: ArrowCatchPower } = {
+  id: 'quickhand-regent',
+  name: 'The Quickhand Regent',
+  epithet: 'Who Never Drops a Thing',
+  powerText:
+    'He catches any arrow that comes alone and throws it back. He hastes himself and slows your echoes.',
+  power: {
+    kind: 'arrow-catch',
+    openingTicks: 90,
+    body: { w: 120, h: 200 },
+    mainspring: { up: 185, radius: 22 },
+    catchZone: { up: 120, radius: 120 },
+    cuffs: { out: 70, up: 95, radius: 14 },
+    upperHands: { out: 80, up: 150 },
+    throwback: { holdTicks: 36, pxPerTick: 12, range: 1400 },
+    lagHex: { range: 400, telegraph: 45, ticks: 240 },
+    armourTicks: 240,
+    reelTicks: 30,
+    tetherTicks: 90,
+    shakeTicks: 20,
+    sweep: { telegraph: 36, radius: 100, cooldown: 45 },
+    dash: { pxPerTick: 30, h: 70, dazeTicks: 120, returnPx: 8 },
+  },
+  sheetUrl: 'assets/bosses/quickhand-regent-clean.jpg',
   sheetGrid: { cols: 4, rows: 4 },
 };
 

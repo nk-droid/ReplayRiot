@@ -366,6 +366,8 @@ export const nodeCovered = (
   state: SimulationState,
   def: RiftZoneDef
 ): boolean => {
+  // Stage 134: the Regent's dash crushed this node: dead for the phase.
+  if (state.quickhand?.trampled.includes(def.id)) return true;
   if (def.nodeCoverable === false) return false;
   // A drifting field's node is smothered while stone holds its carriage.
   if (def.rail) return state.corruption?.drift[def.id]?.halt === 'stone';
@@ -413,6 +415,8 @@ export const stepRiftFields = (
       return;
     }
     if (clonesFrozen) return;
+    // Stage 134: a Lag-Hexed echo builds exposure only on its turns.
+    if (state.quickhand?.hexRest[i]) return;
     const field = centreField(state, g);
     if (!field) {
       cor.exposure[i] = 0;

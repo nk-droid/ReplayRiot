@@ -127,6 +127,11 @@ import {
   duchessSealsIntact,
 } from '../../shared/phaseDuchess';
 import {
+  quickhandBar,
+  quickhandSealCount,
+  quickhandSealsIntact,
+} from '../../shared/quickhandRegent';
+import {
   matronBar,
   matronSealCount,
   matronSealsIntact,
@@ -1240,6 +1245,14 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Bell ring-out',
     body: 'Ring the wedding bell (an arrow, a chain yank or a jump into it) while her ECHO self is within 160 px of it and the ring calls her into the NOW layer with her veil torn away: 2 s for your shot. It snaps her dance partner’s thread too. Too far, and the bell’s reach flashes on the floor.',
   },
+  'arrow-catch': {
+    title: 'Arrow catch',
+    body: 'He catches the first arrow that enters the ring around him while a hand is free (white), and throws it back 0.6 s later at where its archer stood: shoot, then move. Then his hands reset (grey, 0.4 s): an arrow from another bow that arrives in time gets through to his open mainspring. A second arrow from the same bow is swatted aside. Tie the hand that holds an arrow (its brass cuff shows) to a post and it can’t catch or throw.',
+  },
+  'lag-hex': {
+    title: 'Lag Hex',
+    body: 'He points at the nearest echo within his violet ring (in phase 3 the two nearest) and, 0.75 s later, it runs at half speed for 4 s: it moves every other tick and its recording waits, so it ends up 2 s late with no drift. You are never hexed, but a recording you make can be when it replays: keep echoes out of the ring when he points, or plan for the delay.',
+  },
 };
 
 /** How a clone died, for its HUD slot. */
@@ -1849,12 +1862,14 @@ export class GameUI {
                                 lvl.shepherd ||
                                 lvl.jesters ||
                                 lvl.choir ||
-                                lvl.duchess
+                                lvl.duchess ||
+                                lvl.quickhand
                               ? collectorSealCount(lvl) +
                                 shepherdSealCount(lvl) +
                                 jestersSealCount(lvl) +
                                 choirSealCount(lvl) +
-                                duchessSealCount(lvl)
+                                duchessSealCount(lvl) +
+                                quickhandSealCount(lvl)
                               : lvl.exit.requiredSwitchIds.length +
                                 (lvl.exit.requiresKey ? 1 : 0);
       const portrait = bossPreviewDataUrls[boss.id];
@@ -2034,6 +2049,10 @@ export class GameUI {
     }
     if (sim.duchess) {
       this.updateDuchessBar(sim);
+      return;
+    }
+    if (sim.quickhand) {
+      this.updateQuickhandBar(sim);
       return;
     }
     if (sim.matron) {
@@ -2277,6 +2296,21 @@ export class GameUI {
   }
 
   /** Stage 126: 12 seals over three phases, and the NOW / ECHO chip. */
+  /** Stage 134: 12 seals over three phases, and what the Regent is doing. */
+  private updateQuickhandBar(sim: SimulationState): void {
+    const bar = quickhandBar(sim);
+    const intact = quickhandSealsIntact(sim);
+    const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
+    if (key === this.bossBarState) return;
+    this.bossBarState = key;
+    this.bossBarEl.className = `rr-boss-bar state-${bar.state}`;
+    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
+    if (statusEl) statusEl.textContent = bar.status;
+    this.bossBarEl
+      .querySelectorAll('.rr-boss-bar-seals i')
+      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
+  }
+
   private updateDuchessBar(sim: SimulationState): void {
     const bar = duchessBar(sim);
     const intact = duchessSealsIntact(sim);

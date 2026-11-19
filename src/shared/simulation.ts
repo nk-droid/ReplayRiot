@@ -185,6 +185,15 @@ import {
   type DuchessState,
 } from './phaseDuchess';
 import {
+  createQuickhandState,
+  quickhandExitOpen,
+  quickhandHexRests,
+  quickhandPhaseLevel,
+  quickhandShotHit,
+  stepQuickhand,
+  type QuickhandState,
+} from './quickhandRegent';
+import {
   createSlowFieldState,
   slowFieldRests,
   slowFieldSettle,
@@ -586,7 +595,8 @@ export type FailCause =
   | 'shepherd'
   | 'jesters'
   | 'choir'
-  | 'duchess';
+  | 'duchess'
+  | 'quickhand';
 
 /**
  * Corruption (`plans/mechanics/corrupted_clones.md`). Stall freezes a clone
@@ -876,6 +886,8 @@ export type SimulationState = {
   choir?: ChoirState | null;
   /** Stage 126: the Phase Duchess, her layers, tethers and dance (`phaseDuchess.ts`). */
   duchess?: DuchessState | null;
+  /** Stage 134: the Quickhand Regent, his hands, hexes and dashes (`quickhandRegent.ts`). */
+  quickhand?: QuickhandState | null;
   /** Boss shackle points the chain can hook this tick (`chain.ts`). */
   shackles?: ShacklePoint[];
   /** Anchor Arrows' live rings (`anchorArrow.ts`); unset until one bites. */
@@ -1152,6 +1164,8 @@ export const createInitialSimulation = (
   level = choirPhaseLevel(level, segment);
   // Stage 126: and the Phase Duchess's.
   level = duchessPhaseLevel(level, segment);
+  // Stage 134: and the Quickhand Regent's.
+  level = quickhandPhaseLevel(level, segment);
   const spawn = segmentSpawn(level, segment);
   const player = makeActor(
     {
@@ -1388,6 +1402,7 @@ export const createInitialSimulation = (
     jesters: createJestersState(level, segment),
     choir: createChoirState(level, segment, ghostRuns.length),
     duchess: createDuchessState(level, segment),
+    quickhand: createQuickhandState(level, segment, ghostRuns.length),
     rifts: createRiftStates(level),
     corruption: createCorruptionState(level, ghostRuns.length),
     snag: createSnagState(level, ghostRuns, (prior, run) =>
@@ -2641,6 +2656,11 @@ const stepShots = (
         done = true;
         break;
       }
+      // Stage 134: the Quickhand Regent's catch zone, mainspring and bone.
+      if (state.quickhand && quickhandShotHit(state, shot, x, y)) {
+        done = true;
+        break;
+      }
       // A rift mote disperses; a rift node goes dark (`motes.ts`).
       if (
         moteShotHit(state, shot, x, y, (k, px, py) =>
@@ -3676,6 +3696,8 @@ export const stepSimulation = (
       }
       // Stage 88: in slow water an echo takes one turn in two (`slowField.ts`).
       if (state.slowField && slowFieldRests(state, i)) continue;
+      // Stage 134: a Lag-Hexed echo holds still every other tick.
+      if (state.quickhand && quickhandHexRests(state, i)) continue;
       const ghostInput = bellringerInput(
         state,
         ghost,
@@ -4721,6 +4743,21 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 134: the Quickhand Regent catches, throws, hexes and dashes.
+  if (state.quickhand) {
+    stepQuickhand(state, {
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+      solidPlatforms,
+    });
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // A cut key or gold fragment drops to the floor (`vault.ts`).
   if (state.keyFall) stepKeyFall(state, solidPlatforms, levelHeight(level));
   if (state.goldFragmentFall) {
@@ -4865,6 +4902,7 @@ export const stepSimulation = (
     (!state.jesters || jestersExitOpen(state.jesters)) &&
     (!state.choir || choirExitOpen(state.choir)) &&
     (!state.duchess || duchessExitOpen(state.duchess)) &&
+    (!state.quickhand || quickhandExitOpen(state.quickhand)) &&
     exitLive(state);
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');

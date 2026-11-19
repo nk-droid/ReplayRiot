@@ -43,6 +43,7 @@ import { collectorWaitDone, type CollectorWait } from './leadenCollector';
 import { shepherdWaitDone, type ShepherdWait } from './lanternShepherd';
 import { jestersWaitDone, type JestersWait } from './jesters';
 import { duchessWaitDone, type DuchessWait } from './phaseDuchess';
+import { quickhandWaitDone, type QuickhandWait } from './quickhandRegent';
 import {
   bellringerKeys,
   bellringerWaitDone,
@@ -214,6 +215,12 @@ export type WaypointAction =
    * waltzes, or she has taken a partner.
    */
   | ({ kind: 'waitForDuchess'; maxTicks?: number } & DuchessWait)
+  /**
+   * Idle until the Quickhand Regent acts, his mainspring is open, he holds
+   * an arrow (or a cuff shows), he is tangled, his hands are free, he is
+   * dazed, or he is home on his dais.
+   */
+  | ({ kind: 'waitForRegent'; maxTicks?: number } & QuickhandWait)
   /**
    * Idle until the Bellringer is winding up a ring (shackles offered), the
    * bell is hushed, the crack takes an arrow, he's idle, or defeated.
@@ -585,6 +592,17 @@ const executeWaypointActions = (
       const ok = idleUntil(
         sim,
         () => duchessWaitDone(sim, action),
+        action.maxTicks ?? 900,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'waitForRegent') {
+      const ok = idleUntil(
+        sim,
+        () => quickhandWaitDone(sim, action),
         action.maxTicks ?? 900,
         stopOnEscape
       );
