@@ -87,6 +87,14 @@ import {
   type BindLink,
 } from './bind';
 import {
+  SPRING_WEIGHT_STOP,
+  isSpringDrum,
+  isSpringWeight,
+  moveSpringWeight,
+  reelSpringWeight,
+  stepSpringDrums,
+} from './springDrums';
+import {
   createDriveGearStates,
   driveGearRingPoint,
   driveGearRings,
@@ -278,6 +286,13 @@ export type CounterweightDef = {
   pulleys?: Point[];
   /** What it raises as it sinks (door slabs). */
   lifts?: CounterweightLiftDef[];
+  /**
+   * `'springDrum'` (stage 133, `springDrums.ts`): no track. It hangs at
+   * (x, rest), a reel or drag takes it anywhere (floors stop it), and the
+   * drum winds it straight home at reel speed while no chain holds it. Not
+   * a platform. Default `returnSpeed`: the kit's reel speed.
+   */
+  return?: 'springDrum';
 };
 
 /** An arc node: live (hookable, lethal to touch) unless its switch is off. */
@@ -475,6 +490,8 @@ export type CounterweightState = {
   lashed: boolean;
   /** A reel moved it this tick (its door doesn't pull). */
   reeledTick: number;
+  /** Centre x of a spring-drum weight (a track weight stays at `def.x`). */
+  x?: number;
 };
 
 export type ChainKit = {
@@ -566,6 +583,7 @@ export const createChainState = (
       y: cw.lash ? cw.lash.y : cw.rest,
       lashed: Boolean(cw.lash),
       reeledTick: -1,
+      ...(isSpringDrum(cw) ? { x: cw.x } : {}),
     };
   }
   const powered: Record<string, boolean> = {};
@@ -791,7 +809,7 @@ export const chainTargetPoint = (
     case 'weight': {
       const def = (level.counterweights ?? []).find((x) => x.id === t.id);
       const st = state.chain?.weights[t.id];
-      return def && st ? { x: def.x, y: st.y } : null;
+      return def && st ? { x: st.x ?? def.x, y: st.y } : null;
     }
     case 'echo': {
       const g = state.ghosts[Number(t.id)];
@@ -1060,6 +1078,11 @@ export const moveTarget = (
     const def = (state.level.counterweights ?? []).find((c) => c.id === t.id);
     const st = state.chain?.weights[t.id];
     if (!def || !st || st.lashed) return;
+    // A spring-drum weight has no track (`springDrums.ts`).
+    if (isSpringDrum(def)) {
+      moveSpringWeight(def, st, dx, dy, platforms);
+      return;
+    }
     shiftCounterweight(
       state,
       def.id,
@@ -1734,11 +1757,12 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
       const st = w.weights[cw.id];
       if (!st) continue;
       const half = COUNTERWEIGHT_SIZE / 2;
-      const box = { x: cw.x - half, y: st.y - half, w: half * 2, h: half * 2 };
+      const cx = st.x ?? cw.x;
+      const box = { x: cx - half, y: st.y - half, w: half * 2, h: half * 2 };
       consider(
         segBox(p0, p1, box),
         { kind: 'weight', id: cw.id, ox: 0, oy: 0 },
-        { x: cw.x, y: st.y }
+        { x: cx, y: st.y }
       );
     }
     for (const m of state.mites) {
@@ -1847,7 +1871,9 @@ const stopLength = (state: SimulationState, t: ChainTarget): number =>
       ? SENTINEL_STOP_LENGTH
       : chainedFeral(state, t)
         ? FERAL_STOP_LENGTH
-        : CHAIN_MIN_LENGTH;
+        : isSpringWeight(state, t)
+          ? SPRING_WEIGHT_STOP
+          : CHAIN_MIN_LENGTH;
 
 /** Chains on each target, in a fixed order (first chain id). */
 const groupsByTarget = (w: ChainWorldState): ChainState[][] => {
@@ -1988,7 +2014,16 @@ const resolveReels = (state: SimulationState, ctx: ChainContext): void => {
         step = Math.min(step, Math.max(0, r.d - stop));
       }
       if (step > 0) {
-        if (t.kind === 'weight') {
+        if (isSpringWeight(state, t)) {
+          // Straight to your side at hand height (`springDrums.ts`).
+          reelSpringWeight(
+            state,
+            t.id,
+            reelers.map((r) => chainHand(r.actor)),
+            w.kit.reelPx,
+            ctx.platforms
+          );
+        } else if (t.kind === 'weight') {
           // Along its track, toward the reelers' hand height (it stops level).
           let goal = 0;
           for (const r of reelers) goal += chainHand(r.actor).y;
@@ -2102,7 +2137,7 @@ export const pullTargetTo = (
 ): void => {
   const T = chainTargetPoint(state, t);
   if (!T) return;
-  if (t.kind === 'weight') {
+  if (t.kind === 'weight' && !isSpringWeight(state, t)) {
     const st = state.chain?.weights[t.id];
     if (!st) return;
     const dx = T.x - H.x;
@@ -2319,7 +2354,8 @@ const stepCounterweights = (state: SimulationState): void => {
   const w = state.chain!;
   for (const def of state.level.counterweights ?? []) {
     const st = w.weights[def.id];
-    if (!st) continue;
+    // Spring drums wind their own weights home (`stepSpringDrums`).
+    if (!st || isSpringDrum(def)) continue;
     if (st.lashed && def.lash) {
       shiftCounterweight(state, def.id, st, def.lash.y);
       continue;
@@ -2744,6 +2780,8 @@ export const stepChains = (state: SimulationState, ctx: ChainContext): void => {
   enforceLengths(state, ctx);
   enterSwings(state);
   stepCounterweights(state);
+  // Spring drums wind free hanging weights home (`springDrums.ts`).
+  stepSpringDrums(state, ctx);
   // Binds hold both their ends (`bind.ts`).
   solveBinds(state, ctx);
   stepMiteChains(state);
@@ -2823,7 +2861,8 @@ export const chainPlatforms = (state: SimulationState): PlatformDef[] => {
   if (!w) return out;
   for (const def of state.level.counterweights ?? []) {
     const st = w.weights[def.id];
-    if (!st) continue;
+    // A spring-drum weight is no platform (`springDrums.ts`).
+    if (!st || isSpringDrum(def)) continue;
     const half = COUNTERWEIGHT_SIZE / 2;
     out.push({
       id: `cw-${def.id}`,

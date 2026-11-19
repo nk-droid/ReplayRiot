@@ -535,10 +535,12 @@ export const counterweightsOnSwitch = (
     const st = w.weights[def.id];
     if (!st) continue;
     const bottom = st.y + WEIGHT_HALF;
+    // A spring-drum weight's x moves (`springDrums.ts`).
+    const x = st.x ?? def.x;
     if (
       Math.abs(bottom - sw.y) <= 4 &&
-      def.x >= sw.x - 10 &&
-      def.x <= sw.x + sw.width + 10
+      x >= sw.x - 10 &&
+      x <= sw.x + sw.width + 10
     ) {
       n += 1;
     }

@@ -448,9 +448,11 @@ export class ChainRenderer {
       const st = sim.chain?.weights[cw.id];
       if (!st) continue;
       const half = COUNTERWEIGHT_SIZE / 2;
-      this.weights.get(cw.id)?.setPosition(cw.x, st.y);
+      // A spring-drum weight hangs free (`springDrums.ts`).
+      const wx = st.x ?? cw.x;
+      this.weights.get(cw.id)?.setPosition(wx, st.y);
       // Its environmental chain: up over each pulley, down to the door.
-      const path = [{ x: cw.x, y: st.y - half }, ...(cw.pulleys ?? [])];
+      const path = [{ x: wx, y: st.y - half }, ...(cw.pulleys ?? [])];
       const door = plats.find((p) => p.id === cw.lifts?.[0]?.id);
       if (door && path.length > 1) {
         path.push({ x: door.x + door.width / 2, y: door.y });
@@ -458,6 +460,7 @@ export class ChainRenderer {
       for (let i = 1; i < path.length; i += 1) {
         this.rustLine(g, path[i - 1]!, path[i]!);
       }
+      if (cw.return === 'springDrum') this.drawSpringDrum(sim, cw, g);
       if (st.lashed && cw.lash) {
         const [a, b] = cw.lash.rope;
         g.lineStyle(3, 0xb88a4a, 1);
@@ -481,6 +484,49 @@ export class ChainRenderer {
         g.strokeRect(p.x, p.y, p.width, p.height);
       }
     }
+  }
+
+  /**
+   * A spring drum (stage 133): an iron drum at the gantry's last wheel with
+   * a brass spring that turns as chain pays out, and a faint outline where
+   * the drum winds the weight home.
+   */
+  private drawSpringDrum(
+    sim: SimulationState,
+    cw: NonNullable<LevelDef['counterweights']>[number],
+    g: Phaser.GameObjects.Graphics
+  ): void {
+    const st = sim.chain?.weights[cw.id];
+    if (!st) return;
+    const half = COUNTERWEIGHT_SIZE / 2;
+    const drum = cw.pulleys?.[cw.pulleys.length - 1] ?? {
+      x: cw.x,
+      y: cw.rest - half - 30,
+    };
+    const out = Math.hypot((st.x ?? cw.x) - cw.x, st.y - cw.rest);
+    if (out > 1) {
+      g.lineStyle(1.5, 0xa8653f, 0.35);
+      g.strokeRect(cw.x - half, cw.rest - half, half * 2, half * 2);
+    }
+    g.fillStyle(0x2a2533, 1);
+    g.fillCircle(drum.x, drum.y, 15);
+    g.lineStyle(2.5, 0x6b6478, 1);
+    g.strokeCircle(drum.x, drum.y, 15);
+    // The spring: a spiral turned by the chain paid out.
+    const turn = out / 15;
+    g.lineStyle(1.5, BRASS, 0.95);
+    g.beginPath();
+    for (let i = 0; i <= 24; i += 1) {
+      const a = turn + (i / 24) * Math.PI * 4;
+      const r = 2 + (i / 24) * 10;
+      const px = drum.x + Math.cos(a) * r;
+      const py = drum.y + Math.sin(a) * r;
+      if (i === 0) g.moveTo(px, py);
+      else g.lineTo(px, py);
+    }
+    g.strokePath();
+    g.fillStyle(BRASS, 1);
+    g.fillCircle(drum.x, drum.y, 2.5);
   }
 
   /** A dull rust-iron chain line (scenery; not the player's chain). */
@@ -776,7 +822,7 @@ export class ChainRenderer {
     for (const r of driveGearRings(sim)) glint(r.x, r.y, 11);
     for (const cw of this.level.counterweights ?? []) {
       const st = sim.chain?.weights[cw.id];
-      if (st) glint(cw.x, st.y, 12);
+      if (st) glint(st.x ?? cw.x, st.y, 12);
     }
   }
 
