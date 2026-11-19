@@ -411,10 +411,15 @@ export const THE_LONG_WAY_ROUND: LevelDef = {
   ],
 };
 
+/** Stage 131 is built here, so it slots in after stage 130's chamber file. */
+const LONG_WAY_AT =
+  EARLY_CAMPAIGN.findIndex((lvl) => lvl.id === 'rift-paradox-wake') + 1;
+
 /** The campaign, in play order. */
 export const CAMPAIGN_CHAMBERS: LevelDef[] = [
-  ...EARLY_CAMPAIGN,
+  ...EARLY_CAMPAIGN.slice(0, LONG_WAY_AT),
   THE_LONG_WAY_ROUND,
+  ...EARLY_CAMPAIGN.slice(LONG_WAY_AT),
   THE_LAST_ECHO_CHAMBER,
 ];
 
