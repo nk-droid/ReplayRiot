@@ -498,6 +498,12 @@ export const stepHound = (
 ): void => {
   const h = sen.hound;
   if (!h) return;
+  // Knocked past a floor's edge (a Heavy Arrow), it falls off (stage 137).
+  if (!sen.perchId && !floorUnder(sen, sen.x, platforms)) {
+    startFall(sen);
+    state.events.push(`hound-off-edge:${sen.id}`);
+    return;
+  }
   if (!houndAwake(state, sen)) {
     // It slept, leapt or fell since its last move: start afresh, looking.
     h.mode = 'patrol';
