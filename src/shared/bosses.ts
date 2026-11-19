@@ -48,7 +48,57 @@ export type BossPower =
   /** Stage 134: the Quickhand Regent (`quickhandRegent.ts`). */
   | ArrowCatchPower
   /** Stage 142: the Paradox Seer (`paradoxSeer.ts`). */
-  | ProphecyPower;
+  | ProphecyPower
+  /** Stage 146: Wardens' Reprise (`wardensReprise.ts`). */
+  | RepriseBossPower;
+
+/**
+ * Stage 146: the Lagwarden, the Ironchain Gaoler and the Mirror Matron,
+ * remembered (`wardensReprise.ts`). Their own numbers come from `LAGWARDEN`,
+ * `IRONCHAIN_GAOLER` and `MIRROR_MATRON`; these are the reprise's.
+ */
+export type RepriseBossPower = {
+  kind: 'reprise';
+  /** The Lagwarden, remembered (points from his feet, `ahead` his facing). */
+  lag: {
+    height: number;
+    /** His coat (arrows snap on it; bodies pass through). */
+    body: { w: number; h: number };
+    /** The dial (weak point): a level arrow only. */
+    dial: { up: number; radius: number };
+    /** The lantern-wrist cuff (shackle point in a wind-up). */
+    cuff: { ahead: number; up: number };
+    /** Tied at a stop, it rebounds: he freezes this long (Tempered ×2). */
+    reboundTicks: number;
+    /** An untied hook on the cuff is shaken off after this. */
+    shakeTicks: number;
+    /** Lantern sweep: reach in front of his coat, telegraph, cooldown. */
+    sweep: { reach: number; telegraph: number; cooldown: number };
+  };
+  /** The Ironchain Gaoler, remembered (flail heads on fixed spots). */
+  gaoler: {
+    telegraph: number;
+    /** Heads rest (rings hookable) this long, then reel back over `reel`. */
+    rest: number;
+    reel: number;
+    /** A slam kills ±`slamHalf` round its spot, this high. */
+    slamHalf: number;
+    slamH: number;
+    /** A chain tied to a post this near him is cut this long after the tie. */
+    shearReach: number;
+    shearAfter: number;
+    /** The cut-line flashes this long first. */
+    shearFlash: number;
+    /** A bind through both his flails holds this long, then he rips it. */
+    bindTicks: number;
+  };
+  /** Each weak point is armoured this long after a hit. */
+  armourTicks: number;
+  /** A keyhole hit staggers the Gaoler this long (his slams wait). */
+  staggerTicks: number;
+  /** The encore: dial, keyhole and back face within this many ticks. */
+  encoreTicks: number;
+};
 
 /**
  * Stage 142: an oracle who strikes where your echoes' recordings say they
@@ -462,6 +512,8 @@ export type MirrorPower = {
   kind: 'mirror';
   /** The hall's mirror line: a Reflection stands at 2·axisX − x. */
   axisX: number;
+  /** Stage 146: her feet's y (else the chamber boss placement's). */
+  feetY?: number;
   /** She turns to a new watched side over this long. */
   turnTicks: number;
   /** An arrow or a beam shatters a Reflection for this long. */
@@ -833,6 +885,11 @@ export type BossDef = {
    */
   sheetUrl: string;
   sheetGrid: { cols: number; rows: number };
+  /**
+   * Drawn from another campaign boss's sheet (that boss's id): this one's
+   * own sheet isn't downloaded again (stage 146's card is the Lagwarden).
+   */
+  artFrom?: string;
 };
 
 /**
@@ -1654,6 +1711,49 @@ export const MAGNET_PRIOR: BossDef & { power: MagnetPower } = {
   },
   sheetUrl: 'assets/bosses/magnet-prior.jpg',
   sheetGrid: { cols: 4, rows: 4 },
+};
+
+/**
+ * Wardens' Reprise (stage 146): the Sovereign's memories of the Lagwarden,
+ * the Ironchain Gaoler and the Mirror Matron, one after another, then all
+ * three. Each is drawn from its own sheet, recoloured to static
+ * (`WardensRepriseStage`); this def's sheet is the Lagwarden's (the card).
+ */
+export const WARDENS_REPRISE: BossDef & { power: RepriseBossPower } = {
+  id: 'wardens-reprise',
+  name: 'Wardens’ Reprise',
+  epithet: 'The Sovereign’s Memories',
+  powerText:
+    'Three wardens you’ve beaten, rebuilt from memory. Beat each with what you’ve learned since, then all three at once.',
+  power: {
+    kind: 'reprise',
+    lag: {
+      height: 260,
+      body: { w: 80, h: 175 },
+      dial: { up: 215, radius: 40 },
+      cuff: { ahead: 80, up: 150 },
+      reboundTicks: 90,
+      shakeTicks: 20,
+      sweep: { reach: 120, telegraph: 36, cooldown: 45 },
+    },
+    gaoler: {
+      telegraph: 45,
+      rest: 45,
+      reel: 15,
+      slamHalf: 40,
+      slamH: 120,
+      shearReach: 360,
+      shearAfter: 60,
+      shearFlash: 36,
+      bindTicks: 180,
+    },
+    armourTicks: 240,
+    staggerTicks: 120,
+    encoreTicks: 60,
+  },
+  sheetUrl: 'assets/bosses/lagwarden.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
+  artFrom: 'lagwarden',
 };
 
 export const LAGWARDEN: BossDef & { power: CloneFreezePower } = {

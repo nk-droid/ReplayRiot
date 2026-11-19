@@ -104,6 +104,17 @@ export const timeStopStarts = (boss: BossPlacement, tick: number): boolean =>
   bossPhaseAt(boss, tick).kind === 'stop' &&
   (tick === 0 || bossPhaseAt(boss, tick - 1).kind !== 'stop');
 
+/**
+ * Which time-stop cycle a tick belongs to (0: the wind-up and stop after the
+ * opening hold, 1: the next, …), or -1 during the opening hold. Stage 146
+ * (`wardensReprise.ts`) cancels and rebounds stops by cycle.
+ */
+export const timeStopCycle = (boss: BossPlacement, tick: number): number => {
+  const p = boss.boss.power;
+  if (p.kind !== 'clone-freeze' || tick < p.openingHoldTicks) return -1;
+  return Math.floor((tick - p.openingHoldTicks) / p.pulseEveryTicks);
+};
+
 /** A lever pushed over, off its resting state. */
 export const leverFlipped = (
   state: SimulationState,

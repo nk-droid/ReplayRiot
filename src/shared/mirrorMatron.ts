@@ -5,6 +5,7 @@ import type { LevelDef, PlatformDef, Point, QuiverDef } from './levels';
 import { MIRROR_SIZE, isMirrorBlock, reflectDir } from './mirrors';
 import type {
   ActorState,
+  ArrowKind,
   CloneFate,
   FailCause,
   ShotState,
@@ -88,6 +89,10 @@ export type MatronPhaseDef = {
   layer?: string[];
   /** This phase's quiver (else the chamber's). */
   quiver?: QuiverDef;
+  /** Stage 146 (`wardensReprise.ts`): arrows that stagger her back face (Stun). */
+  backArrows?: ArrowKind[];
+  /** Stage 146: the arrow that cracks her heartglass (Resonance). */
+  heartArrow?: ArrowKind;
 };
 
 export type MatronMode =
@@ -171,7 +176,7 @@ export const isFinalMatronPhase = (level: LevelDef, phase: number): boolean =>
 /** Her feet (the dais top) and her axis. */
 export const matronFeet = (level: LevelDef, power: MirrorPower): Point => ({
   x: power.axisX,
-  y: level.boss?.y ?? 380,
+  y: power.feetY ?? level.boss?.y ?? 380,
 });
 
 const phaseLevels = new WeakMap<LevelDef, Map<number, LevelDef>>();
@@ -235,10 +240,25 @@ export const createMatronState = (
       ? 'shattered'
       : 'intact';
   }
+  return freshMatronState(def, power, segment, ghostCount, spawn.x, pools);
+};
+
+/**
+ * Her state at a phase's first tick (stage 146 builds its own with this):
+ * she faces the spawn's side of her axis.
+ */
+export const freshMatronState = (
+  def: MatronPhaseDef,
+  power: MirrorPower,
+  segment: number,
+  ghostCount: number,
+  spawnX: number,
+  pools: Record<string, 'intact' | 'shattered'> = {}
+): MatronState => {
   return {
     phase: segment,
     clock: 0,
-    facing: spawn.x + ACTOR_W / 2 > power.axisX ? 1 : -1,
+    facing: spawnX + ACTOR_W / 2 > power.axisX ? 1 : -1,
     watched: -2,
     turnSince: -1,
     cycleAt: def.firstWindup,
@@ -837,13 +857,29 @@ export const matronShotHit = (
   if (!g || !power || g.broken || g.defeated) return false;
   const def = matronPhase(state.level, g.phase);
   if (!def) return false;
+  return matronShotHitOn(state, g, def, power, shot, x, y);
+};
+
+/** `matronShotHit` for a given Matron (stage 146 brings its own). */
+export const matronShotHitOn = (
+  state: SimulationState,
+  g: MatronState,
+  def: MatronPhaseDef,
+  power: MirrorPower,
+  shot: ShotState,
+  x: number,
+  y: number
+): boolean => {
+  if (g.broken || g.defeated) return false;
   const pts = matronPoints(state.level, g, power);
   const d2 = (p: Point): number =>
     (x - p.x) * (x - p.x) + (y - p.y) * (y - p.y);
   const behind = shot.vx * g.facing > 0;
   // The back face (gold through the wind-up and cast).
   if (d2(pts.back) <= power.backFace.radius * power.backFace.radius) {
-    if (shot.kind !== 'stun') return snap(state, shot, x, y, 'kind');
+    if (!(def.backArrows ?? ['stun']).includes(shot.kind)) {
+      return snap(state, shot, x, y, 'kind');
+    }
     if (!behind) return snap(state, shot, x, y, 'front');
     // Her gaze follows the body she watches: it never takes her from behind
     // (crossing her axis mid-turn, or swapped by the Waltz).
@@ -865,7 +901,9 @@ export const matronShotHit = (
     def.phaseBreak.kind === 'heart' &&
     d2(pts.heart) <= power.heart.radius * power.heart.radius
   ) {
-    if (shot.kind !== 'resonance') return snap(state, shot, x, y, 'heart-kind');
+    if (shot.kind !== (def.heartArrow ?? 'resonance')) {
+      return snap(state, shot, x, y, 'heart-kind');
+    }
     if (behind) return snap(state, shot, x, y, 'heart-back');
     if (!matronReeling(g)) return snap(state, shot, x, y, 'heart-shut');
     g.breakPending = true;
@@ -953,6 +991,20 @@ export const stepMatron = (
   if (!g || !power || state.status !== 'running') return;
   const def = matronPhase(state.level, g.phase);
   if (!def) return;
+  stepMatronOn(state, g, def, power, ctx);
+};
+
+/**
+ * `stepMatron` for a given Matron (stage 146 brings its own; it settles
+ * her `breakPending` itself before calling this).
+ */
+export const stepMatronOn = (
+  state: SimulationState,
+  g: MatronState,
+  def: MatronPhaseDef,
+  power: MirrorPower,
+  ctx: MatronContext
+): void => {
   if (g.broken || g.defeated) {
     g.clock += 1;
     return;

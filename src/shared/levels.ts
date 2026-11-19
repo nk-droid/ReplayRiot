@@ -19,6 +19,7 @@ import type { JestersPhaseDef } from './jesters';
 import type { ChoirPhaseDef } from './stutterChoir';
 import type { DuchessPhaseDef } from './phaseDuchess';
 import type { QuickhandPhaseDef } from './quickhandRegent';
+import type { ReprisePhaseDef } from './wardensReprise';
 import type { SeerPhaseDef } from './paradoxSeer';
 import type { GroundRodDef } from './magnetism';
 import type { MagnetPhaseDef } from './magnetPrior';
@@ -947,6 +948,8 @@ export type LevelDef = {
   duchess?: DuchessPhaseDef[];
   /** Stage 134: the Quickhand Regent's phases, one per segment (`quickhandRegent.ts`). */
   quickhand?: QuickhandPhaseDef[];
+  /** Stage 146: Wardens' Reprise, one phase per segment (`wardensReprise.ts`). */
+  reprise?: ReprisePhaseDef[];
   /** Stage 142: the Paradox Seer's phases, one per segment (`paradoxSeer.ts`). */
   seer?: SeerPhaseDef[];
   /** Stage 51: the Magnet Prior's phases, one per segment (`magnetPrior.ts`). */
@@ -1144,7 +1147,9 @@ export type MechanicId =
   | 'lag-hex'
   | 'prophecy'
   | 'broken-prophecy'
-  | 'eclipse-cycle';
+  | 'eclipse-cycle'
+  | 'multi-boss'
+  | 'encore';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;
@@ -1189,5 +1194,6 @@ export const campaignBosses = (): BossDef[] => {
   for (const lvl of LEVELS) {
     if (lvl.boss) seen.set(lvl.boss.boss.id, lvl.boss.boss);
   }
-  return [...seen.values()];
+  // A boss drawn from another's sheet (`artFrom`) needs no download of its own.
+  return [...seen.values()].filter((b) => !b.artFrom || !seen.has(b.artFrom));
 };

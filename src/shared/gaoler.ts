@@ -666,7 +666,7 @@ const phaseBreak = (state: SimulationState, g: GaolerState): void => {
 };
 
 /** The arrow's line passes within `r` of the keyhole, ahead of its tip. */
-const aimedAt = (shot: ShotState, k: Point, r: number): boolean => {
+export const aimedAt = (shot: ShotState, k: Point, r: number): boolean => {
   const dx = k.x - shot.x;
   const dy = k.y - shot.y;
   const v2 = shot.vx * shot.vx + shot.vy * shot.vy;

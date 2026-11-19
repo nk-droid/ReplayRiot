@@ -194,6 +194,15 @@ import {
   type QuickhandState,
 } from './quickhandRegent';
 import {
+  createRepriseState,
+  repriseExitOpen,
+  repriseFreezesEchoes,
+  reprisePhaseLevel,
+  repriseShotHit,
+  stepReprise,
+  type RepriseState,
+} from './wardensReprise';
+import {
   createSeerState,
   seerExitOpen,
   seerPhaseLevel,
@@ -621,7 +630,8 @@ export type FailCause =
   | 'choir'
   | 'duchess'
   | 'quickhand'
-  | 'seer';
+  | 'seer'
+  | 'reprise';
 
 /**
  * Corruption (`plans/mechanics/corrupted_clones.md`). Stall freezes a clone
@@ -915,6 +925,8 @@ export type SimulationState = {
   duchess?: DuchessState | null;
   /** Stage 134: the Quickhand Regent, his hands, hexes and dashes (`quickhandRegent.ts`). */
   quickhand?: QuickhandState | null;
+  /** Stage 146: Wardens' Reprise, the three memories (`wardensReprise.ts`). */
+  reprise?: RepriseState | null;
   /** Stage 142: the Paradox Seer, her marks, lances and dials (`paradoxSeer.ts`). */
   seer?: SeerState | null;
   /** Boss shackle points the chain can hook this tick (`chain.ts`). */
@@ -1198,6 +1210,8 @@ export const createInitialSimulation = (
   level = duchessPhaseLevel(level, segment);
   // Stage 134: and the Quickhand Regent's.
   level = quickhandPhaseLevel(level, segment);
+  // Stage 146: and Wardens' Reprise.
+  level = reprisePhaseLevel(level, segment);
   // Stage 142: and the Paradox Seer's.
   level = seerPhaseLevel(level, segment);
   const spawn = segmentSpawn(level, segment);
@@ -1437,6 +1451,7 @@ export const createInitialSimulation = (
     choir: createChoirState(level, segment, ghostRuns.length),
     duchess: createDuchessState(level, segment),
     quickhand: createQuickhandState(level, segment, ghostRuns.length),
+    reprise: createRepriseState(level, segment, ghostRuns.length),
     seer: createSeerState(level, segment),
     rifts: createRiftStates(level),
     corruption: createCorruptionState(level, ghostRuns.length),
@@ -2699,6 +2714,11 @@ const stepShots = (
         done = true;
         break;
       }
+      // Stage 146: the three wardens' weak points, iron and gown.
+      if (state.reprise && repriseShotHit(state, shot, x, y)) {
+        done = true;
+        break;
+      }
       // Stage 142: the Paradox Seer's crown and heart dials.
       if (state.seer && seerShotHit(state, shot, x, y)) {
         done = true;
@@ -3735,7 +3755,11 @@ export const stepSimulation = (
   // them: frozen clones hold their exact state and their recording pauses,
   // so they replay the same run, only later.
   // Each clone keeps its own clock: corruption pauses one clone at a time.
-  if (!clonesFrozenAt(level.boss, state.tick)) {
+  // Stage 146: the Lagwarden, remembered, cancels and rebounds his stops.
+  if (
+    !clonesFrozenAt(level.boss, state.tick) &&
+    !(state.reprise && repriseFreezesEchoes(state))
+  ) {
     for (let i = 0; i < state.ghosts.length; i += 1) {
       const ghost = state.ghosts[i]!;
       // A stalled clone, or one in the Last Echo's grip, holds still.
@@ -4822,6 +4846,25 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 146: the three wardens, remembered, then their encore.
+  if (state.reprise) {
+    stepReprise(state, {
+      actorWidth: ACTOR_WIDTH,
+      actorHeight: ACTOR_HEIGHT,
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+      fracture: (idx, strain) => fractureClone(state, idx, strain),
+      purify: (idx) => purifyClone(state, idx),
+      solidPlatforms,
+    });
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // Stage 142: the Paradox Seer marks, her lances fall, her dials open.
   if (state.seer) {
     stepSeer(state, {
@@ -4986,6 +5029,7 @@ export const stepSimulation = (
     (!state.choir || choirExitOpen(state.choir)) &&
     (!state.duchess || duchessExitOpen(state.duchess)) &&
     (!state.quickhand || quickhandExitOpen(state.quickhand)) &&
+    (!state.reprise || repriseExitOpen(state.reprise)) &&
     (!state.seer || seerExitOpen(state.seer)) &&
     exitLive(state);
   if (!wasUnlocked && state.exitUnlocked) {

@@ -133,6 +133,11 @@ import {
   quickhandSealsIntact,
 } from '../../shared/quickhandRegent';
 import {
+  repriseBar,
+  repriseSealCount,
+  repriseSealsIntact,
+} from '../../shared/wardensReprise';
+import {
   seerBar,
   seerSealCount,
   seerSealsIntact,
@@ -1288,6 +1293,14 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'The eclipse',
     body: 'The dial up top is the sky. In the light, static fills an echo’s ring at the usual rate (1 s to fracture). In the indigo dark it fills twice as fast (0.5 s) and every clarity lamp goes out, so a stalled echo stays stone until the light returns; then a lamp over it frees it in 0.5 s. You are immune; your echoes live under the sky you recorded them in.',
   },
+  'multi-boss': {
+    title: 'Reprise rules',
+    body: 'Each warden is a memory of the fight you won, and each Break wants the tool it never faced. The Lagwarden: tie his lantern cuff in a wind-up and his stop freezes him, not your echoes. The Gaoler: Bind his two flails to each other (he can’t shear that). The Matron: a Heavy Arrow into her heartglass while she reels.',
+  },
+  encore: {
+    title: 'The encore',
+    body: 'All three at once. A hit on one warden only staggers it. Strike the Lagwarden’s dial (level, in a wind-up), the Gaoler’s keyhole (flails bound) and the Matron’s back face (in a volley) within one second of each other, and every seal breaks together.',
+  },
 };
 
 /** How a clone died, for its HUD slot. */
@@ -1961,17 +1974,19 @@ export class GameUI {
                                 lvl.choir ||
                                 lvl.duchess ||
                                 lvl.quickhand ||
-                                lvl.seer
+                                lvl.seer ||
+                                lvl.reprise
                               ? collectorSealCount(lvl) +
                                 shepherdSealCount(lvl) +
                                 jestersSealCount(lvl) +
                                 choirSealCount(lvl) +
                                 duchessSealCount(lvl) +
                                 quickhandSealCount(lvl) +
-                                seerSealCount(lvl)
+                                seerSealCount(lvl) +
+                                repriseSealCount(lvl)
                               : lvl.exit.requiredSwitchIds.length +
                                 (lvl.exit.requiresKey ? 1 : 0);
-      const portrait = bossPreviewDataUrls[boss.id];
+      const portrait = bossPreviewDataUrls[boss.artFrom ?? boss.id];
       this.bossBarEl.title = `${boss.name}: ${boss.powerText}`;
       this.bossBarEl.innerHTML = `
         ${portrait ? `<img class="rr-boss-bar-portrait" src="${portrait}" alt="" />` : ''}
@@ -2154,6 +2169,10 @@ export class GameUI {
     }
     if (sim.quickhand) {
       this.updateQuickhandBar(sim);
+      return;
+    }
+    if (sim.reprise) {
+      this.updateRepriseBar(sim);
       return;
     }
     if (sim.seer) {
@@ -2405,6 +2424,21 @@ export class GameUI {
   private updateSeerBar(sim: SimulationState): void {
     const bar = seerBar(sim);
     const intact = seerSealsIntact(sim);
+    const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
+    if (key === this.bossBarState) return;
+    this.bossBarState = key;
+    this.bossBarEl.className = `rr-boss-bar state-${bar.state}`;
+    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
+    if (statusEl) statusEl.textContent = bar.status;
+    this.bossBarEl
+      .querySelectorAll('.rr-boss-bar-seals i')
+      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
+  }
+
+  /** Stage 146: 12 seals over four phases, and what the wardens are doing. */
+  private updateRepriseBar(sim: SimulationState): void {
+    const bar = repriseBar(sim);
+    const intact = repriseSealsIntact(sim);
     const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
     if (key === this.bossBarState) return;
     this.bossBarState = key;
@@ -3393,7 +3427,9 @@ export class GameUI {
           : cleared
             ? '<span class="rr-car-badge cleared">✓ Cleared</span>'
             : '<span class="rr-car-badge new">New</span>';
-    const bossPortrait = boss ? bossPreviewDataUrls[boss.id] : undefined;
+    const bossPortrait = boss
+      ? bossPreviewDataUrls[boss.artFrom ?? boss.id]
+      : undefined;
     const bossArt = bossPortrait
       ? `<img class="rr-car-boss" src="${bossPortrait}" alt="" />`
       : '';
@@ -4308,7 +4344,7 @@ export class GameUI {
   private renderBossHtml(level: LevelDef): string {
     const boss = level.boss?.boss;
     if (!boss) return '';
-    const portrait = bossPreviewDataUrls[boss.id];
+    const portrait = bossPreviewDataUrls[boss.artFrom ?? boss.id];
     return `
       <div class="rr-context-box boss">
         ${portrait ? `<img class="rr-boss-portrait" src="${portrait}" alt="" />` : ''}

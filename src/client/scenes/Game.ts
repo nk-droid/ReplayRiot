@@ -82,6 +82,7 @@ import { JestersStage } from './JestersStage';
 import { StutterChoirStage } from './StutterChoirStage';
 import { PhaseDuchessStage } from './PhaseDuchessStage';
 import { QuickhandRegentStage } from './QuickhandRegentStage';
+import { WardensRepriseStage } from './WardensRepriseStage';
 import { ParadoxSeerStage } from './ParadoxSeerStage';
 import { slowFieldsIn } from '../../shared/slowField';
 import { MirrorMatronStage } from './MirrorMatronStage';
@@ -406,6 +407,8 @@ export class Game extends Scene {
   private duchessStage: PhaseDuchessStage | null = null;
   /** Stage 134: the Quickhand Regent, his hands, throwbacks, hexes and dash. */
   private quickhandStage: QuickhandRegentStage | null = null;
+  /** Stage 146: Wardens' Reprise, three memories and their encore. */
+  private repriseStage: WardensRepriseStage | null = null;
   /** Stage 142: the Paradox Seer, her marks, lances and dials. */
   private seerStage: ParadoxSeerStage | null = null;
   /** Slow water (`WaterDef.slow`) and the echoes on a half clock in it. */
@@ -823,6 +826,8 @@ export class Game extends Scene {
     this.duchessStage = null;
     this.quickhandStage?.destroy();
     this.quickhandStage = null;
+    this.repriseStage?.destroy();
+    this.repriseStage = null;
     this.seerStage?.destroy();
     this.seerStage = null;
     this.slowWater?.destroy();
@@ -1202,6 +1207,7 @@ export class Game extends Scene {
       !level.quickhand &&
       !level.seer &&
       !level.matron &&
+      !level.reprise &&
       this.textures.exists(`boss-${boss.boss.id}-f0`)
     ) {
       this.bossStage = new BossStage(this, boss, () => this.worldTextScale());
@@ -1623,6 +1629,19 @@ export class Game extends Scene {
         this.quickhandStage.awaitEntrance();
       }
     }
+    // Stage 146: Wardens' Reprise, the three memories and their encore.
+    if (level.reprise) {
+      this.repriseStage = new WardensRepriseStage(this, level, () =>
+        this.worldTextScale()
+      );
+      if (
+        this.bossIntroShownFor !== this.introKey() &&
+        gameController.mode === 'play' &&
+        !gameController.isWatchingReplay
+      ) {
+        this.repriseStage.awaitEntrance();
+      }
+    }
     // Stage 142: the Paradox Seer, her prophecies, lances and dials.
     if (level.seer) {
       this.seerStage = new ParadoxSeerStage(this, level, () =>
@@ -1990,6 +2009,7 @@ export class Game extends Scene {
           this.choirStage?.onEvent(ev, this.sim);
           this.duchessStage?.onEvent(ev, this.sim);
           this.quickhandStage?.onEvent(ev, this.sim);
+          this.repriseStage?.onEvent(ev, this.sim);
           this.seerStage?.onEvent(ev, this.sim);
           this.matronStage?.onEvent(ev, this.sim);
           this.worldExtras?.onEvent(ev, this.sim);
@@ -2140,6 +2160,7 @@ export class Game extends Scene {
     this.choirStage?.taunt();
     this.duchessStage?.taunt();
     this.quickhandStage?.taunt();
+    this.repriseStage?.taunt();
     this.seerStage?.taunt();
     this.matronStage?.taunt();
     const attemptNumber = gameController.ghostRuns.length + 1;
@@ -2995,6 +3016,13 @@ export class Game extends Scene {
     this.choirStage?.update(this.sim, dtSec, this.viewRect);
     this.duchessStage?.update(this.sim, dtSec, this.viewRect);
     this.quickhandStage?.update(this.sim, dtSec, this.viewRect);
+    this.repriseStage?.update(
+      this.sim,
+      dtSec,
+      this.viewRect,
+      this.ghostSprites,
+      this.playerSprite
+    );
     this.seerStage?.update(this.sim, dtSec, this.viewRect);
     this.slowWater?.update(this.sim, dtSec);
     this.matronStage?.update(
@@ -4501,7 +4529,8 @@ export class Game extends Scene {
       this.duchessStage ||
       this.quickhandStage ||
       this.seerStage ||
-      this.matronStage
+      this.matronStage ||
+      this.repriseStage
     ) {
       return 1700;
     }
@@ -4536,6 +4565,7 @@ export class Game extends Scene {
       this.choirStage?.cancelEntrance();
       this.duchessStage?.cancelEntrance();
       this.quickhandStage?.cancelEntrance();
+      this.repriseStage?.cancelEntrance();
       this.seerStage?.cancelEntrance();
       this.matronStage?.cancelEntrance();
       return;
@@ -4798,6 +4828,20 @@ export class Game extends Scene {
       });
       return;
     }
+    const reprise = this.sim.level.reprise;
+    if (reprise) {
+      // Stage 146: the memories step out of their frames; each phase a card.
+      this.repriseStage?.playEntrance();
+      const seg = this.sim.segment;
+      const name = this.sim.level.segments?.[seg]?.title ?? '';
+      sharedGameUiInstance?.showBossIntro(boss.boss, {
+        kicker: `Phase ${['I', 'II', 'III', 'IV'][seg] ?? seg + 1} of ${reprise.length}`,
+        title: seg === 0 ? boss.boss.name : name,
+        epithet: seg === 0 ? name : boss.boss.name,
+        power: reprise[seg]?.rule ?? boss.boss.powerText,
+      });
+      return;
+    }
     const quickhand = this.sim.level.quickhand;
     if (quickhand) {
       // Stage 134: he unfolds four arms; each phase has a card.
@@ -4983,6 +5027,7 @@ export class Game extends Scene {
     this.choirStage?.phaseBroken();
     this.duchessStage?.phaseBroken();
     this.quickhandStage?.phaseBroken();
+    this.repriseStage?.phaseBroken();
     this.seerStage?.phaseBroken();
     this.matronStage?.phaseBroken();
     this.floatWorldLabel(
@@ -5007,7 +5052,8 @@ export class Game extends Scene {
         sim.level.duchess ||
         sim.level.quickhand ||
         sim.level.seer ||
-        sim.level.matron
+        sim.level.matron ||
+        sim.level.reprise
         ? 'Phase broken'
         : 'Beacon lit',
       sim.player.x + ACTOR_WIDTH / 2,
