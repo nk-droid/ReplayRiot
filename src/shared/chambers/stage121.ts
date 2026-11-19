@@ -20,22 +20,10 @@ const crystal = (
   material: 'crystal',
 });
 
-/**
- * A crystal lantern round a small bell centred on (x, y): four 12 px walls
- * with the bell showing inside. Arrows, hooks and bodies can't reach it; a
- * chime bat flies straight through.
- */
-const lantern = (id: string, x: number, y: number): PlatformDef[] => [
-  crystal(`${id}-t`, x - 32, y - 36, 64, 12),
-  crystal(`${id}-b`, x - 32, y + 24, 64, 12),
-  crystal(`${id}-l`, x - 32, y - 24, 12, 48),
-  crystal(`${id}-r`, x + 20, y - 24, 12, 48),
-];
-
 /** A glass pane in the lift shaft (a bell's ring breaks it). */
 const pane = (id: string, y: number): PlatformDef => ({
   id,
-  x: 1260,
+  x: 1294,
   y,
   width: 80,
   height: 20,
@@ -44,51 +32,55 @@ const pane = (id: string, y: number): PlatformDef => ({
 
 /**
  * Stage 121 · Pollinators (plans/campaign/stages/stage_121.md).
- * Chime bats, bells and a bloom: steer the bell-ringers. Built on the
- * existing bat rules (a chain can't hook or bind a bat), so a bat is
- * steered by its swoop instead: it dives at whoever is in the air under it,
- * and a dive that crosses a bell rings it.
+ * Chime bats on the chain (`BAT_CHAIN_API.md`): hook a bat, drag it through
+ * a bell, bind it to a bell so it rings on every flutter.
  *
- * - Echo 1 (the courier) climbs onto CS1, walks into the loft and stands
- *   under BL1 until static field F1 stalls it, then walks on to TS1 and
- *   stays there (TS1 holds while it stands on it, so G1 stays open).
- * - Echo 2 (the ringer) climbs onto bloom BM1 while it's open and hops as
- *   BT1 reaches its east turn: BT1's dive runs back through BL1, the ring
- *   wakes the courier, and G1 opens. Then it goes through the corridor, up
- *   the chapel ledges and drops into the basket N2 (a 140 px pit it can't
- *   leave). The drop draws BT2's dive through BL2: all three panes break.
- * - You follow echo 2 through G1, board M2 at the bottom and ride it up
- *   through the empty frames to the gallery and the portal.
+ * - Echo 1 (the courier) climbs onto CS1 and stands in the loft until static
+ *   field F1 stalls it, 149 px from BL1. Woken, it walks on to TS1 and stays
+ *   there, so G1 stays open.
+ * - Echo 2 (the ringer) waits on the chalk mark until bloom BM1 opens, hooks
+ *   BT1 at 45° through the open bloom head, walks under BL1's lantern, and
+ *   reels when BT1 turns back over it: the bat is dragged down through the
+ *   lantern's grille and rings BL1, which wakes the courier. It lets go,
+ *   passes G1, climbs into the pulpit LE, hooks BT2 level through LE's west
+ *   slot, turns and binds it to BL2 through the massif's slot. BT2 then
+ *   yanks BL2 on every slack-to-taut turn of its link, one ring every 90
+ *   ticks, so the shaft's panes break and never get the 360 ticks they need
+ *   to grow back.
+ * - You follow through G1, board lift M2 and ride through the empty frames to
+ *   the gallery and the portal.
  *
- * Changes from the doc (the bat chain isn't built):
- * - The drag-ring of BT1 is a lure: BT1 swoops (zone band y 40–250, so
- *   only a hop from BM1's petals draws it; the stair and floor hops don't),
- *   and the hop has to come as BT1 turns at x 840 with a low bob for the
- *   dive to cross BL1. BT1's lane is x 560–840 at y 160 (doc 200–760 at
- *   210) and BL1 hangs at (740, 230) in the loft roof (doc (600, 320)), off
- *   BT1's flight band so it never rings by itself.
- * - The bound bat is the basket: BT2 hovers at x 1724 (a 1 px lane), swoops
- *   at anyone in the air with their centre at y 200–285 over x 1144+, and
- *   only N2 puts you there (floor hops peak at 295, and the 60 px gaps
- *   between panes stop a rider's hop at 299). Each hop in N2 is one ring;
- *   hops 90 ticks apart (one per bob) ring BL2 every 90 ticks, so the
- *   360-tick regrow always lands on a ring and the panes stay gone (the
- *   gold route uses this). One ring already clears the intended ride.
- * - Bells sit in hollow crystal lanterns: no arrow, hook or body reaches
- *   them, only bats. The loft (doc UP) is a crystal box 80 px tall over the
- *   corridor (floor 330, flush with CS1's top); F1 fills it (x 640–900) and
- *   TS1 (900–940) lies past it, so a courier always stalls before TS1.
+ * Changes from the doc (each one closes a route with fewer echoes or a ring
+ * that skips the bat chain):
+ * - Bells are sealed against arrows, hooks and bodies (any of those rings a
+ *   sanctum bell). BL1 (540, 320; doc 600, 320) sits in a crystal cup whose
+ *   top is a one-way grille: only a bat dragged down through it reaches the
+ *   bell. Its back wall rises as a fin to y 200 so the grille can't be
+ *   reached from CS1. BL2 (1214, 231; doc 1380, 260) is embedded in a crystal
+ *   massif west of the shaft with one level slot (24 px, 28 long) facing LE.
+ * - The doc's 45° line through BL1 would hook the bell itself, so the drag
+ *   is hook-then-walk: the throw from the mark passes beside the lantern and
+ *   BM1 gates it (width 40 petals, so the open head lets the hook through;
+ *   the closed bud blocks it). BT1's lane is x 200–620 (doc 200–760): it
+ *   turns just past the lantern, so it hovers over it for a long window.
+ * - The binder's perch is a trap: LE is a crystal pulpit entered by jumping
+ *   up through a one-way section of its floor (y 250), walls to y 100. Binding
+ *   spends your chain, so the runner can't bind BT2 and still reach the lift
+ *   (doc: LE is a plain ledge, and its "runner binds BT2" alternative needed
+ *   only one echo). BT2 (doc lane x 1420–1660) flies a 90 px lane in a
+ *   crystal cage west of LE, hookable only through LE's slot; with a lane
+ *   period of 90 ticks its link goes taut once per bob.
+ * - The shaft (deck and panes x 1294–1374; doc 1260–1340) stands 34 px
+ *   clear of the massif, so a rider an intact pane squeezes off the deck
+ *   drops through open air instead of finding a foothold to climb back on
+ *   above the pane. M2 runs at 120 px/s (doc 60), so the ride is 2.7 s.
  * - TS1 runs 60 ticks after a body leaves it (doc 240): with 240 you could
- *   press it yourself and still reach G1. Resonance Arrows are taken out
- *   of the quiver (doc ×2): one shot from inside the loft woke the courier
- *   with no bat at all.
- * - LE is gone (no bind perch) and the gallery has an east wall (x 1660,
- *   to the top), so an Echo Vault from the chapel floor can't reach it.
- *   M2 waits at the bottom until tick 640 (startTick 580) and the floor is
- *   continuous under it (its deck sinks flush into the floor).
- * - The gold sits on a bouquet shelf by BT2 (doc: over the aisle at 300):
- *   stun BT2, it drops to the floor as a 20 px step, hop from it onto the
- *   shelf (1760–1840, y 300). A floor hop beside the shelf misses it.
+ *   press it yourself and still reach G1. Resonance Arrows are out of the
+ *   quiver (doc ×2) as before. The loft has no roof now; the region east of
+ *   the shaft is sealed decor (the altar).
+ * - The gold floats over the aisle at (455, 255) (doc: on a shelf at 300):
+ *   stun BT1 as it flies home from the lantern, it drops to the floor as a
+ *   20 px step, and a jump from it takes the fragment. A floor jump misses.
  */
 export const STAGE_121: LevelDef = {
   id: 'pollinators',
@@ -110,7 +102,12 @@ export const STAGE_121: LevelDef = {
   platforms: [
     // Screen 1: the Aisle.
     block('po-floor', 0, 420, 1920),
-    ledge('po-step', 370, 380, 40),
+    // BL1's lantern: a crystal cup (its back a tall fin) with a one-way
+    // grille for a lid: only a bat dragged down through it reaches the bell.
+    crystal('po-cup-w', 480, 286, 10, 72),
+    crystal('po-cup-e', 590, 200, 10, 158),
+    crystal('po-cup-b', 490, 348, 100, 10),
+    ledge('po-cup-lid', 490, 286, 100),
     crystal('po-cs1', 640, 330, 20, 20),
     {
       id: 'g1',
@@ -123,22 +120,26 @@ export const STAGE_121: LevelDef = {
       behavior: 'retract',
     },
     crystal('po-loft', 660, 330, 280, 20),
-    crystal('po-roof', 660, 236, 48, 14),
-    crystal('po-roof2', 772, 236, 168, 14),
-    ...lantern('po-bl1', 740, 230),
     crystal('po-east', 940, 0, 20, 350),
-    // Screen 2: the Lift Chapel.
-    ledge('po-a', 1030, 340, 60),
-    ledge('po-b', 1030, 260, 60),
-    crystal('po-n2w', 1110, 190, 40, 160),
-    crystal('po-n2f', 1150, 330, 90, 20),
-    crystal('po-shw', 1240, 0, 20, 360),
-    crystal('po-she', 1340, 120, 20, 240),
-    crystal('po-tb', 1340, 100, 320, 20),
+    // Screen 2: the Lift Chapel. BT2's cage, then the pulpit LE (a slot at
+    // hand height each side; in through the one-way floor, never out).
+    crystal('po-cage-t', 960, 120, 90, 20),
+    crystal('po-cage-b', 960, 330, 110, 20),
+    ledge('po-step', 1130, 360, 36),
+    ledge('po-step2', 1130, 305, 36),
+    crystal('po-le-f', 1070, 250, 60, 20),
+    ledge('po-le', 1130, 250, 36),
+    crystal('po-le-w', 1050, 100, 20, 116),
+    crystal('po-le-w2', 1050, 246, 20, 84),
+    // The massif round BL2 (LE's east wall), solid to the top beside the
+    // shaft, with one slot from LE to the bell.
+    crystal('po-ms-t', 1166, 0, 74, 219),
+    crystal('po-ms-e', 1198, 219, 42, 24),
+    crystal('po-ms-b', 1166, 243, 74, 97),
+    crystal('po-shw', 1274, 0, 20, 360),
+    crystal('po-she', 1374, 120, 20, 300),
+    crystal('po-tb', 1374, 100, 286, 20),
     crystal('po-tbe', 1660, 0, 20, 120),
-    ...lantern('po-bl2', 1420, 250),
-    // The bouquet shelf: the gold sits 40 px in from either end.
-    crystal('po-shelf', 1760, 300, 80, 20),
     pane('gp1', 340),
     pane('gp2', 260),
     pane('gp3', 180),
@@ -146,25 +147,33 @@ export const STAGE_121: LevelDef = {
   bats: [
     {
       id: 'bt1',
-      minX: 560,
-      maxX: 840,
-      y: 160,
-      startX: 780,
-      dir: -1,
-      swoop: { margin: 130, above: 120, below: 90 },
+      minX: 200,
+      maxX: 620,
+      y: 210,
+      startX: 250,
+      dir: 1,
+      phaseDeg: 100,
     },
     {
       id: 'bt2',
-      minX: 1724,
-      maxX: 1725,
-      y: 250,
-      startX: 1724,
-      swoop: { margin: 580, above: 50, below: 35 },
+      minX: 960,
+      maxX: 1050,
+      y: 231,
+      startX: 970,
+      dir: -1,
     },
   ],
-  bells: [sanctumBell('bl1', 740, 230), sanctumBell('bl2', 1420, 250)],
+  bells: [sanctumBell('bl1', 540, 320), sanctumBell('bl2', 1214, 231)],
   blooms: [
-    { id: 'bm1', x: 490, y: 320, cycle: 300, phase: 180, hanging: true },
+    {
+      id: 'bm1',
+      x: 410,
+      y: 296,
+      width: 40,
+      cycle: 300,
+      phase: 110,
+      hanging: true,
+    },
   ],
   riftFields: [
     {
@@ -184,10 +193,10 @@ export const STAGE_121: LevelDef = {
       height: 20,
       mode: 'pingpong',
       path: [
-        { x: 1300, y: 430 },
-        { x: 1300, y: 110 },
+        { x: 1334, y: 430 },
+        { x: 1334, y: 110 },
       ],
-      speed: 60,
+      speed: 120,
       pauseTicks: 60,
       startTick: 580,
     },
@@ -198,7 +207,7 @@ export const STAGE_121: LevelDef = {
   crates: [],
   sentinels: [],
   key: null,
-  goldFragment: { x: 1800, y: 280 },
+  goldFragment: { x: 455, y: 255 },
   exit: {
     x: 1560,
     y: 100,
@@ -207,74 +216,75 @@ export const STAGE_121: LevelDef = {
     requiredSwitchIds: [],
     requiresKey: false,
   },
+  bindMarks: [{ x: 355, y: 420, label: 'hook' }],
   hints: [
-    'A swooping bat dives at whoever hops under it. Hop from the bloom as it turns, and its dive crosses the bell.',
-    'A bell wakes a frozen echo. Leave the courier standing under the bell.',
-    'An echo in the basket calls the chapel bat through its bell. One hop per bob keeps the glass from growing back.',
+    'Hook the bat, walk under the lantern and reel it in when it flies over: a bat dragged through a bell rings it.',
+    'The bell wakes the frozen courier, who holds the gate open.',
+    'From the pulpit, hook the chapel bat and bind it to the bell: every flutter rings it, and the glass never grows back.',
   ],
 };
 
 type Route = LevelSolutionScript['finalPlayer'];
 
-/** Echo 1, the courier: into the loft under BL1, frozen, then onto TS1. */
+/** Echo 1, the courier: into the loft, frozen in F1, then onto TS1. */
 const COURIER: Route = [
-  { kind: 'runTo', x: 600 },
-  { kind: 'jumpTo', x: 650 },
-  { kind: 'runTo', x: 760 },
-  { kind: 'wait', ticks: 14 },
+  { kind: 'runTo', x: 626 },
+  { kind: 'jumpTo', x: 655 },
+  { kind: 'runTo', x: 690 },
+  { kind: 'wait', ticks: 36 },
   { kind: 'runTo', x: 920 },
   { kind: 'wait', ticks: 5 },
 ];
 
 /**
- * Echo 2 in the aisle: up onto the open bloom, then a hop as BT1 reaches
- * its east turn. Its dive runs back through BL1 and wakes the courier.
+ * Echo 2 on the mark: hook BT1 at 45° through the open bloom, walk under
+ * the lantern and reel as BT1 turns back over it. The drag pulls it down
+ * through the grille (BL1 rings at 238); a tap's second hook clanks off the
+ * cup and the chain comes home (letting go in a bind kit).
  */
-const LURE: Route = [
-  { kind: 'runTo', x: 360 },
-  { kind: 'jumpTo', x: 390 },
-  { kind: 'waitForBloom', id: 'bm1', until: 'open' },
-  { kind: 'jumpTo', x: 444 },
-  { kind: 'waitUntil', tick: 227 },
-  { kind: 'jump' },
-  { kind: 'runTo', x: 600 },
-  { kind: 'waitForSwitch', switchId: 'ts1' },
+const DRAG: Route = [
+  { kind: 'runTo', x: 355 },
+  { kind: 'face', dir: 1 },
+  { kind: 'waitUntil', tick: 128 },
+  { kind: 'chain', action: 'fire', up: true },
+  { kind: 'runTo', x: 540 },
+  { kind: 'wait', ticks: 20 },
+  { kind: 'chain', action: 'reel', ticks: 23 },
+  { kind: 'chain', action: 'bind', up: true },
 ];
 
-/** Echo 2 in the chapel: up the ledges and down into the basket N2. */
-const TO_BASKET: Route = [
-  { kind: 'runTo', x: 1000 },
-  { kind: 'jumpTo', x: 1060 },
-  { kind: 'jumpTo', x: 1060 },
-  { kind: 'jumpTo', x: 1130 },
-  { kind: 'runTo', x: 1195 },
+/** Echo 2 into the pulpit LE: onto the step, up through LE's one-way floor. */
+const TO_PULPIT: Route = [
+  { kind: 'runTo', x: 1148 },
+  { kind: 'jump' },
+  { kind: 'jump' },
+  { kind: 'jump' },
+  { kind: 'runTo', x: 1100 },
+  { kind: 'face', dir: -1 },
 ];
 
 /**
- * Bell pulls: a hop in the basket on every BT2 bob (90 ticks apart). Each
- * hop draws a dive through BL2, and the panes' 360-tick regrow always
- * lands on a ring, so they stay gone for as long as the echo keeps it up.
+ * From LE: hook BT2 level through the west slot as its bob crosses hand
+ * height, turn and bind it to BL2 through the massif's slot (link 162).
  */
-const bellPulls = (count: number): Route => [
-  { kind: 'wait', ticks: 70 },
-  ...Array.from({ length: count }, (_, i): Route =>
-    i === 0
-      ? [{ kind: 'jump' }]
-      : [{ kind: 'wait', ticks: 39 }, { kind: 'jump' }]
-  ).flat(),
+const BIND: Route = [
+  { kind: 'waitUntil', tick: 581 },
+  { kind: 'chain', action: 'fire' },
+  { kind: 'face', dir: 1 },
+  { kind: 'chain', action: 'bind' },
+  { kind: 'wait', ticks: 5 },
 ];
 
-/** The runner up to the shaft, behind echo 2 through G1. */
-const TO_SHAFT: Route = [
-  { kind: 'runTo', x: 600 },
+/** Through G1 once the courier holds TS1, on to the shaft. */
+const THROUGH_G1: Route = [
   { kind: 'waitForSwitch', switchId: 'ts1' },
-  { kind: 'runTo', x: 1230 },
+  { kind: 'runTo', x: 1334 },
 ];
 
-/** Board M2 at its next bottom pause, ride it up and walk to the portal. */
+/** Board M2 once BL2 has broken the panes and ride to the gallery. */
 const RIDE: Route = [
-  { kind: 'waitForMover', moverId: 'm2', at: 'start', maxTicks: 900 },
-  { kind: 'runTo', x: 1300 },
+  { kind: 'waitForGlass', platformId: 'gp1', phase: 'broken' },
+  { kind: 'waitForMover', moverId: 'm2', at: 'start' },
   { kind: 'waitForMover', moverId: 'm2', at: 'end' },
   { kind: 'runTo', x: 1590, maxTicks: 300 },
 ];
@@ -282,34 +292,52 @@ const RIDE: Route = [
 export const STAGE_121_SOLUTION: LevelSolutionScript = {
   clones: [
     {
-      roleLabel: 'The courier: freezes under BL1, then holds TS1',
+      roleLabel: 'The courier: frozen under BL1, then holds TS1',
       actions: COURIER,
     },
     {
-      roleLabel: 'The ringer: lures BT1 through BL1, then baits BT2 from N2',
-      actions: [...LURE, ...TO_BASKET, { kind: 'wait', ticks: 10 }],
+      roleLabel: 'The ringer: drags BT1 through BL1, binds BT2 to BL2',
+      actions: [
+        ...DRAG,
+        { kind: 'waitForSwitch', switchId: 'ts1' },
+        ...TO_PULPIT,
+        ...BIND,
+      ],
     },
   ],
   finalPlayer: [
-    ...TO_SHAFT,
-    { kind: 'waitForGlass', platformId: 'gp1', phase: 'broken' },
-    { kind: 'runTo', x: 1300 },
-    { kind: 'waitForMover', moverId: 'm2', at: 'end' },
-    { kind: 'runTo', x: 1590, maxTicks: 300 },
+    { kind: 'runTo', x: 600 },
+    { kind: 'waitForSwitch', switchId: 'ts1' },
+    { kind: 'runTo', x: 1000 },
+    { kind: 'waitUntil', tick: 550 },
+    { kind: 'runTo', x: 1334 },
+    ...RIDE,
   ],
 };
 
+/** The gold: stun BT1 on its way home, then a jump from the step it makes. */
+const GOLD: Route = [
+  { kind: 'wait', ticks: 100 },
+  { kind: 'runTo', x: 238 },
+  { kind: 'face', dir: 1 },
+  { kind: 'waitUntil', tick: 234 },
+  { kind: 'fire', up: true },
+  { kind: 'runTo', x: 455 },
+  { kind: 'jump' },
+  { kind: 'jump' },
+];
+
 /**
- * Routes for the tests (`src/server/chamberSecrets121.test.ts`):
- * - `gold`: the runner stuns BT2 (it drops to the floor as a 20 px step),
- *   hops from it onto the bouquet shelf for the fragment, and takes the next
- *   lift while echo 2 keeps pulling the bell from the basket.
+ * Routes for the tests (`src/server/chamberSecrets121.test.ts`). `gold`:
+ * stun BT1 as it flies home from the lantern; it drops at x 455 as a 20 px
+ * step, and a jump from it takes the fragment. Then the same lift.
  */
 export const STAGE_121_ROUTES = {
   courier: COURIER,
-  lure: LURE,
-  toBasket: TO_BASKET,
-  bellPulls,
-  toShaft: TO_SHAFT,
+  drag: DRAG,
+  toPulpit: TO_PULPIT,
+  bind: BIND,
+  throughG1: THROUGH_G1,
   ride: RIDE,
+  gold: GOLD,
 };
