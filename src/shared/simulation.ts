@@ -423,6 +423,7 @@ import {
   turnMirrored,
   type CorruptionState,
 } from './corruption';
+import { eclipseLampsOut, stepEclipse } from './eclipse';
 import {
   MIRROR_SIZE,
   bendShot,
@@ -2948,8 +2949,10 @@ export const lampAimX = (lamp: LampDef, tick: number): number =>
   lampAimPoint(lamp, tick).x;
 
 export const lampLit = (state: SimulationState, lamp: LampDef): boolean =>
-  lampSwitchLit(state, lamp) ??
-  (!lamp.targetId || (state.targetsLit[lamp.targetId] ?? 0) > 0);
+  // Stage 135: every lamp is out on a dark eclipse tick (`eclipse.ts`).
+  !eclipseLampsOut(state) &&
+  (lampSwitchLit(state, lamp) ??
+    (!lamp.targetId || (state.targetsLit[lamp.targetId] ?? 0) > 0));
 
 const insideLampCone = (
   lamp: LampDef,
@@ -4355,6 +4358,8 @@ export const stepSimulation = (
     if (state.status !== 'running') return;
   }
 
+  // Stage 135: the eclipse's phase-change events (`eclipse.ts`).
+  stepEclipse(state);
   stepLampsAndTargets(state);
   // A lit bullseye holds its id like a pressed plate (doors wired to it).
   for (const t of level.targets ?? []) {

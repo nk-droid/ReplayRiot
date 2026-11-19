@@ -14,6 +14,7 @@ import {
   type EditorColor,
 } from '../../shared/editor';
 import { bossPhaseAt, type BossDef } from '../../shared/bosses';
+import { EclipseDial } from '../scenes/EclipseRenderer';
 import {
   coreBreathing,
   GRASP,
@@ -524,6 +525,14 @@ const CHAMBER_MECHANICS: Array<{
     label: 'Clarity lamps',
     icon: mechIcon('<path d="M8 1.5v3M5.5 4.5h5l3 9h-11z"/>'),
     count: (l) => (l.lastEcho ? 0 : (l.lamps ?? []).length),
+  },
+  {
+    id: 'eclipse',
+    label: 'Eclipse',
+    icon: mechIcon(
+      '<circle cx="8" cy="8" r="6"/><circle cx="9.5" cy="7" r="4.2" fill="currentColor"/>'
+    ),
+    count: (l) => (l.eclipse ? 1 : 0),
   },
   {
     id: 'bell',
@@ -1253,6 +1262,10 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Lag Hex',
     body: 'He points at the nearest echo within his violet ring (in phase 3 the two nearest) and, 0.75 s later, it runs at half speed for 4 s: it moves every other tick and its recording waits, so it ends up 2 s late with no drift. You are never hexed, but a recording you make can be when it replays: keep echoes out of the ring when he points, or plan for the delay.',
   },
+  'eclipse-cycle': {
+    title: 'The eclipse',
+    body: 'The dial up top is the sky. In the light, static fills an echo’s ring at the usual rate (1 s to fracture). In the indigo dark it fills twice as fast (0.5 s) and every clarity lamp goes out, so a stalled echo stays stone until the light returns; then a lamp over it frees it in 0.5 s. You are immune; your echoes live under the sky you recorded them in.',
+  },
 };
 
 /** How a clone died, for its HUD slot. */
@@ -1322,6 +1335,8 @@ export class GameUI {
   private timerEl: HTMLElement;
   /** Stage 85: key parts held / needed (`keyParts.ts`). */
   private keyPartsEl: HTMLElement;
+  /** Stage 135: the eclipse dial (hidden without an eclipse). */
+  private eclipseDial: EclipseDial;
   private bossBarEl: HTMLElement;
   private recordToastTimer: number | null = null;
   /** Beacon stages: segment progress in the bar's centre slot. */
@@ -1428,6 +1443,9 @@ export class GameUI {
     this.keyPartsEl.title = 'Key parts';
     this.keyPartsEl.style.color = '#ffd166';
     rightGroup.appendChild(this.keyPartsEl);
+
+    this.eclipseDial = new EclipseDial();
+    rightGroup.appendChild(this.eclipseDial.el);
 
     // Navigation (chambers, ranks, create, collection, settings) lives on the
     // main screen; during a run the bar keeps only hints, sound and Home.
@@ -1947,6 +1965,7 @@ export class GameUI {
     this.updateBossBar(sim);
     if (sim.leech) this.updateSandBars(sim);
     this.updateBowButtons(sim);
+    this.eclipseDial.update(sim);
     this.updateChainButton(sim);
 
     // Highlight Record Clone button when player is holding a switch (or took Stage 3's key)

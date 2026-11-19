@@ -20,7 +20,9 @@ import {
   lampLit,
   type SimulationState,
 } from '../../shared/simulation';
+import { isEclipseDark, lampIsFixed } from '../../shared/eclipse';
 import { soundManager } from '../audio/SoundManager';
+import { drawColdLens } from './EclipseRenderer';
 import { StrainRenderer } from './StrainRenderer';
 import { MoteFeralRenderer } from './MoteFeralRenderer';
 import { MirrorStrainRenderer, drawMirrorIcon } from './MirrorStrainRenderer';
@@ -218,13 +220,15 @@ export class CorruptionRenderer {
     const { x, y, w, h } = riftFieldRect(sim, def);
     const color = STRAIN_COLOR[def.strain];
     const live = riftFieldLive(sim, def);
+    // Stage 135: static thickens in the eclipse's dark (exposure ×2).
+    const thick = live && isEclipseDark(sim.level, sim.tick) ? 2 : 1;
     const g = this.back;
-    g.fillStyle(color, live ? 0.13 : 0.035);
+    g.fillStyle(color, live ? 0.13 * (thick === 2 ? 1.7 : 1) : 0.035);
     g.fillRect(x, y, w, h);
     if (live) {
       // Radio-noise crackle: short dashes that jump every few frames.
       const frame = Math.floor(this.clock * 18);
-      const count = Math.max(6, Math.floor((w * h) / 2600));
+      const count = Math.max(6, Math.floor((w * h) / 2600)) * thick;
       for (let i = 0; i < count; i += 1) {
         const seed = Math.sin(i * 12.9898 + frame * 78.233) * 43758.5453;
         const fx = seed - Math.floor(seed);
@@ -236,7 +240,7 @@ export class CorruptionRenderer {
         g.lineStyle(1.5, i % 3 === 0 ? 0xffffff : color, 0.35 + 0.3 * fy);
         g.lineBetween(sx, sy, sx + len, sy);
       }
-      if (Math.random() < Math.min(0.9, (w * h) / 40000)) {
+      if (Math.random() < Math.min(0.9, (thick * w * h) / 40000)) {
         this.motes.push({
           x: x + Math.random() * w,
           y: y + h - Math.random() * h * 0.4,
@@ -438,6 +442,8 @@ export class CorruptionRenderer {
     if (lit) {
       m.fillStyle(LAMP_LIGHT, 0.35 * flicker);
       m.fillCircle(lamp.x, lamp.y - 6, 14);
+    } else if (isEclipseDark(sim.level, sim.tick)) {
+      drawColdLens(m, lamp.x, lamp.y - 6, 5.5);
     }
   }
 
@@ -463,11 +469,12 @@ export class CorruptionRenderer {
     // The painted fan: where the blade will pass, with its two end rays.
     const lo = Math.min(lamp.arc.fromDeg, lamp.arc.toDeg) - half;
     const hi = Math.max(lamp.arc.fromDeg, lamp.arc.toDeg) + half;
+    const fixed = lampIsFixed(lamp);
     g.fillStyle(LAMP_LIGHT, 0.025);
     g.slice(x, y, L, lo * rad, hi * rad, false);
     g.fillPath();
     g.lineStyle(1, LAMP_LIGHT, 0.12);
-    for (const a of [lamp.arc.fromDeg, lamp.arc.toDeg]) {
+    for (const a of fixed ? [] : [lamp.arc.fromDeg, lamp.arc.toDeg]) {
       for (let r = 40; r < L; r += 36) {
         const [x0, y0] = ray(a, r);
         const [x1, y1] = ray(a, r + 16);
@@ -508,11 +515,14 @@ export class CorruptionRenderer {
     if (lit) {
       m.fillStyle(LAMP_LIGHT, 0.3 * flicker);
       m.fillCircle(lx, ly, 15);
+    } else if (isEclipseDark(sim.level, sim.tick)) {
+      drawColdLens(m, lx, ly, 6);
     }
     // A low chime as it turns back at either end.
     const period = Math.max(2, lamp.arc.periodTicks);
     const phase = sim.tick % period;
     if (
+      !fixed &&
       sim.tick > 0 &&
       sim.tick !== this.chimeTick &&
       (phase === 0 || phase === Math.floor(period / 2))

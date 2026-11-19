@@ -1,4 +1,5 @@
 import type { LampDef, LevelDef, PlatformDef, Point } from './levels';
+import { riftExposureGain } from './eclipse';
 import { turnCos, turnSin } from './fields';
 import { createMoteState, nodeSuppressed, type MoteState } from './motes';
 import type { ActorState, SimulationState, Strain } from './simulation';
@@ -408,6 +409,7 @@ export const stepRiftFields = (
     }
     cor.smothered[def.id] = covered;
   }
+  const gain = riftExposureGain(state);
   state.ghosts.forEach((g, i) => {
     if (!g.alive || g.strain !== 'none') {
       cor.exposure[i] = 0;
@@ -423,7 +425,8 @@ export const stepRiftFields = (
       cor.exposureField[i] = '';
       return;
     }
-    cor.exposure[i] = (cor.exposure[i] ?? 0) + 1;
+    // Stage 135: a dark eclipse tick counts double (`eclipse.ts`).
+    cor.exposure[i] = (cor.exposure[i] ?? 0) + gain;
     cor.exposureField[i] = field.id;
     if ((cor.exposure[i] ?? 0) >= RIFT_EXPOSURE_TICKS) {
       cor.exposure[i] = 0;
@@ -434,7 +437,7 @@ export const stepRiftFields = (
   });
   const p = state.player;
   cor.runnerExposure =
-    p.alive && centreField(state, p) ? cor.runnerExposure + 1 : 0;
+    p.alive && centreField(state, p) ? cor.runnerExposure + gain : 0;
 };
 
 /**

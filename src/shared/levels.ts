@@ -29,6 +29,7 @@ import type { CisternDef, CisternLoadDef, ValveDef } from './cisterns';
 import type { RackDef } from './racks';
 import type { TimerSwitchDef } from './timers';
 import type { RiftZoneDef } from './corruption';
+import type { EclipseDef } from './eclipse';
 import type { MirrorDef } from './mirrors';
 import type { PrismDef, RayDef, ReceiverDef } from './prisms';
 import type { GloomZoneDef, LanternDef } from './gloom';
@@ -779,6 +780,8 @@ export type LevelDef = {
   rifts?: RiftFieldDef[];
   /** Rift fields of static, with nodes and exposure rings (`corruption.ts`). */
   riftFields?: RiftZoneDef[];
+  /** Stage 135: the eclipse cycle: dark doubles exposure, lamps go out. */
+  eclipse?: EclipseDef;
   /** Mirror reflectors: turn arrows and lasers 90° (`mirrors.ts`). */
   mirrors?: MirrorDef[];
   /** Crystal prisms that re-aim ray lasers (`prisms.ts`). */
@@ -1088,7 +1091,8 @@ export type MechanicId =
   | 'torn-state'
   | 'bell-ring-out'
   | 'arrow-catch'
-  | 'lag-hex';
+  | 'lag-hex'
+  | 'eclipse-cycle';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 540;
