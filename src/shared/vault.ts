@@ -8,6 +8,7 @@ import {
   isGlass,
   stepGlass,
 } from './glass';
+import { moverPathLength } from './switchMovers';
 
 /**
  * The vault's locks (stage 53, `plans/campaign/stages/stage_053.md`): three
@@ -18,6 +19,7 @@ import {
  *   has been taken. Echoes standing on those plates don't count: a beacon
  *   keeps the world, not your echoes (`clone_system.md` §6). Its segment
  *   can't end at the exit door, so walking past a dark beacon skips nothing.
+ *   A plate that raises a lift counts while the lift is up (stage 141).
  * - **A hanging key** (`KeyDef.hangFrom`): the key hangs on a rope from that
  *   anchor until an arrow crosses the rope, then drops to the floor under
  *   it (out of the world if there is none).
@@ -54,6 +56,19 @@ const echoesOn = (state: SimulationState, sw: SwitchDef): number =>
   }).length;
 
 /**
+ * Stage 141: a plate that drives an `onSwitch` lift counts as held while
+ * that lift stands at the end of its path, whoever weighs the plate. The
+ * raised lift is the world (only echoes can hold the vault's heavy plate).
+ */
+const liftRaised = (state: SimulationState, switchId: string): boolean =>
+  (state.level.movers ?? []).some(
+    (m) =>
+      m.mode === 'onSwitch' &&
+      m.switchId === switchId &&
+      (state.moverTravel?.[m.id]?.travel ?? 0) >= moverPathLength(m.path ?? [])
+  );
+
+/**
  * Whether this segment's beacon may light now: each plate it names is held
  * without counting echoes on it (a beacon keeps the world, not your echoes),
  * and the key is taken if it asks for the key.
@@ -62,6 +77,7 @@ export const beaconReady = (state: SimulationState): boolean => {
   const req = state.level.segments?.[state.segment]?.requires;
   if (!req) return true;
   for (const id of req.switchIds ?? []) {
+    if (liftRaised(state, id)) continue;
     const sw = state.level.switches.find((s) => s.id === id);
     if (!sw || !state.activeSwitches[id]) return false;
     const load = (state.switchLoad[id] ?? 0) - echoesOn(state, sw);
