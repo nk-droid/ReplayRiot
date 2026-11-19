@@ -46,7 +46,39 @@ export type BossPower =
   /** Stage 126: the Phase Duchess (`phaseDuchess.ts`). */
   | PhaseLayersPower
   /** Stage 134: the Quickhand Regent (`quickhandRegent.ts`). */
-  | ArrowCatchPower;
+  | ArrowCatchPower
+  /** Stage 142: the Paradox Seer (`paradoxSeer.ts`). */
+  | ProphecyPower;
+
+/**
+ * Stage 142: an oracle who strikes where your echoes' recordings say they
+ * will be (`paradoxSeer.ts`). Points are from her feet (the tail tip
+ * hovers 40 px over the floor); `dy` is down (negative: up).
+ */
+export type ProphecyPower = {
+  kind: 'prophecy';
+  openingTicks: number;
+  /** Her figure: intangible (bodies and arrows pass through). */
+  body: { w: number; h: number };
+  /** Her weak points, open only while a broken prophecy staggers her. */
+  crownDial: { dy: number; r: number };
+  heartDial: { dy: number; r: number };
+  /** The brass tail ring (shackle point), shown while she casts. */
+  tailRing: { dy: number; r: number };
+  /** A lance hits within this of its mark's centre. */
+  markR: number;
+  /** A target this far (centre to mark) or more broke its prophecy. */
+  breakDistance: number;
+  /** A stagger's open window, and the dial armour from its start. */
+  staggerTicks: number;
+  dialArmorTicks: number;
+  /** A tied tail ring's hold (Tempered Links double it). */
+  tetherTicks: number;
+  /** An untied hook on her tail ring is shaken off after this. */
+  shakeTicks: number;
+  /** Hindsight: cycle tick she marks you, and the lance's delay. */
+  hindsight: { markAt: number; delay: number };
+};
 
 /**
  * Stage 134: a four-armed regent who catches lone arrows and throws them
@@ -1475,6 +1507,37 @@ export const QUICKHAND_REGENT: BossDef & { power: ArrowCatchPower } = {
     dash: { pxPerTick: 30, h: 70, dazeTicks: 120, returnPx: 8 },
   },
   sheetUrl: 'assets/bosses/quickhand-regent-clean.jpg',
+  sheetGrid: { cols: 4, rows: 4 },
+};
+
+/**
+ * The Paradox Seer (stage 142): a hooded wraith whose face is four clock
+ * dials in a diamond, her robe spiralling into tails. Standard 16-frame
+ * sheet (`paradox-seer-clean.jpg`: the baked labels, grid lines and the
+ * sparkle in cell 15 painted out); ≈ 410 px figures drawn 190 px tall.
+ */
+export const PARADOX_SEER: BossDef & { power: ProphecyPower } = {
+  id: 'paradox-seer',
+  name: 'The Paradox Seer',
+  epithet: 'Oracle of the Recorded Hour',
+  powerText:
+    "She strikes where your echoes' recordings say they'll be. Make one arrive somewhere else.",
+  power: {
+    kind: 'prophecy',
+    openingTicks: 120,
+    body: { w: 140, h: 190 },
+    crownDial: { dy: -145, r: 24 },
+    heartDial: { dy: -55, r: 20 },
+    tailRing: { dy: 10, r: 14 },
+    markR: 28,
+    breakDistance: 48,
+    staggerTicks: 150,
+    dialArmorTicks: 240,
+    tetherTicks: 90,
+    shakeTicks: 20,
+    hindsight: { markAt: 200, delay: 60 },
+  },
+  sheetUrl: 'assets/bosses/paradox-seer-clean.jpg',
   sheetGrid: { cols: 4, rows: 4 },
 };
 

@@ -45,6 +45,7 @@ import { shepherdWaitDone, type ShepherdWait } from './lanternShepherd';
 import { jestersWaitDone, type JestersWait } from './jesters';
 import { duchessWaitDone, type DuchessWait } from './phaseDuchess';
 import { quickhandWaitDone, type QuickhandWait } from './quickhandRegent';
+import { seerWaitDone, type SeerWait } from './paradoxSeer';
 import {
   bellringerKeys,
   bellringerWaitDone,
@@ -227,6 +228,11 @@ export type WaypointAction =
    * dazed, or he is home on his dais.
    */
   | ({ kind: 'waitForRegent'; maxTicks?: number } & QuickhandWait)
+  /**
+   * Idle until the Paradox Seer acts, casts (her tail ring shows), has a
+   * prophecy marked, or a dial is open (any, the crown, the heart).
+   */
+  | ({ kind: 'waitForSeer'; maxTicks?: number } & SeerWait)
   /**
    * Idle until the Bellringer is winding up a ring (shackles offered), the
    * bell is hushed, the crack takes an arrow, he's idle, or defeated.
@@ -620,6 +626,17 @@ const executeWaypointActions = (
       const ok = idleUntil(
         sim,
         () => quickhandWaitDone(sim, action),
+        action.maxTicks ?? 900,
+        stopOnEscape
+      );
+      if (!ok) return;
+      continue;
+    }
+
+    if (action.kind === 'waitForSeer') {
+      const ok = idleUntil(
+        sim,
+        () => seerWaitDone(sim, action),
         action.maxTicks ?? 900,
         stopOnEscape
       );

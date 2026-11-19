@@ -133,6 +133,11 @@ import {
   quickhandSealsIntact,
 } from '../../shared/quickhandRegent';
 import {
+  seerBar,
+  seerSealCount,
+  seerSealsIntact,
+} from '../../shared/paradoxSeer';
+import {
   matronBar,
   matronSealCount,
   matronSealsIntact,
@@ -1262,6 +1267,14 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
     title: 'Lag Hex',
     body: 'He points at the nearest echo within his violet ring (in phase 3 the two nearest) and, 0.75 s later, it runs at half speed for 4 s: it moves every other tick and its recording waits, so it ends up 2 s late with no drift. You are never hexed, but a recording you make can be when it replays: keep echoes out of the ring when he points, or plan for the delay.',
   },
+  prophecy: {
+    title: 'Prophecy',
+    body: 'She can’t read you, only your echoes: each will do exactly what it did. She marks where an echo’s recording puts it 2 s on (3 s in phase 3), a dotted line from the echo to its mark, and her lance falls there. An echo on its mark is struck, and so is anyone standing in the mark. Once a cycle she marks where you stand, too: move.',
+  },
+  'broken-prophecy': {
+    title: 'Broken prophecy',
+    body: 'Change the world after you record: close the gate in front of an echo, or let a stalled echo block the next. An echo more than 48 px off its mark when the lance falls breaks her prophecy: she staggers and her dials glow gold, open to arrows. Stalled before her strike, it’s a snag break; two at one strike, a double paradox. She never reads an echo that proved her wrong again, unless a Resonance Arrow wakes it.',
+  },
   'eclipse-cycle': {
     title: 'The eclipse',
     body: 'The dial up top is the sky. In the light, static fills an echo’s ring at the usual rate (1 s to fracture). In the indigo dark it fills twice as fast (0.5 s) and every clarity lamp goes out, so a stalled echo stays stone until the light returns; then a lamp over it frees it in 0.5 s. You are immune; your echoes live under the sky you recorded them in.',
@@ -1881,13 +1894,15 @@ export class GameUI {
                                 lvl.jesters ||
                                 lvl.choir ||
                                 lvl.duchess ||
-                                lvl.quickhand
+                                lvl.quickhand ||
+                                lvl.seer
                               ? collectorSealCount(lvl) +
                                 shepherdSealCount(lvl) +
                                 jestersSealCount(lvl) +
                                 choirSealCount(lvl) +
                                 duchessSealCount(lvl) +
-                                quickhandSealCount(lvl)
+                                quickhandSealCount(lvl) +
+                                seerSealCount(lvl)
                               : lvl.exit.requiredSwitchIds.length +
                                 (lvl.exit.requiresKey ? 1 : 0);
       const portrait = bossPreviewDataUrls[boss.id];
@@ -2072,6 +2087,10 @@ export class GameUI {
     }
     if (sim.quickhand) {
       this.updateQuickhandBar(sim);
+      return;
+    }
+    if (sim.seer) {
+      this.updateSeerBar(sim);
       return;
     }
     if (sim.matron) {
@@ -2315,6 +2334,21 @@ export class GameUI {
   }
 
   /** Stage 126: 12 seals over three phases, and the NOW / ECHO chip. */
+  /** Stage 142: 12 seals over three phases, and what the Seer foresees. */
+  private updateSeerBar(sim: SimulationState): void {
+    const bar = seerBar(sim);
+    const intact = seerSealsIntact(sim);
+    const key = `${bar.state}|${bar.status}|${intact.map(Number).join('')}`;
+    if (key === this.bossBarState) return;
+    this.bossBarState = key;
+    this.bossBarEl.className = `rr-boss-bar state-${bar.state}`;
+    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
+    if (statusEl) statusEl.textContent = bar.status;
+    this.bossBarEl
+      .querySelectorAll('.rr-boss-bar-seals i')
+      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
+  }
+
   /** Stage 134: 12 seals over three phases, and what the Regent is doing. */
   private updateQuickhandBar(sim: SimulationState): void {
     const bar = quickhandBar(sim);

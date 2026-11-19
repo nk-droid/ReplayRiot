@@ -82,6 +82,7 @@ import { JestersStage } from './JestersStage';
 import { StutterChoirStage } from './StutterChoirStage';
 import { PhaseDuchessStage } from './PhaseDuchessStage';
 import { QuickhandRegentStage } from './QuickhandRegentStage';
+import { ParadoxSeerStage } from './ParadoxSeerStage';
 import { slowFieldsIn } from '../../shared/slowField';
 import { MirrorMatronStage } from './MirrorMatronStage';
 import { WorldExtras } from './WorldExtras';
@@ -403,6 +404,8 @@ export class Game extends Scene {
   private duchessStage: PhaseDuchessStage | null = null;
   /** Stage 134: the Quickhand Regent, his hands, throwbacks, hexes and dash. */
   private quickhandStage: QuickhandRegentStage | null = null;
+  /** Stage 142: the Paradox Seer, her marks, lances and dials. */
+  private seerStage: ParadoxSeerStage | null = null;
   /** Slow water (`WaterDef.slow`) and the echoes on a half clock in it. */
   private slowWater: SlowWaterLayer | null = null;
   /** Stage 73: the Mirror Matron, her Reflections, shards, Waltz and pools. */
@@ -816,6 +819,8 @@ export class Game extends Scene {
     this.duchessStage = null;
     this.quickhandStage?.destroy();
     this.quickhandStage = null;
+    this.seerStage?.destroy();
+    this.seerStage = null;
     this.slowWater?.destroy();
     this.slowWater = null;
     this.matronStage?.destroy();
@@ -1187,6 +1192,7 @@ export class Game extends Scene {
       !level.choir &&
       !level.duchess &&
       !level.quickhand &&
+      !level.seer &&
       !level.matron &&
       this.textures.exists(`boss-${boss.boss.id}-f0`)
     ) {
@@ -1606,6 +1612,19 @@ export class Game extends Scene {
         this.quickhandStage.awaitEntrance();
       }
     }
+    // Stage 142: the Paradox Seer, her prophecies, lances and dials.
+    if (level.seer) {
+      this.seerStage = new ParadoxSeerStage(this, level, () =>
+        this.worldTextScale()
+      );
+      if (
+        this.bossIntroShownFor !== this.introKey() &&
+        gameController.mode === 'play' &&
+        !gameController.isWatchingReplay
+      ) {
+        this.seerStage.awaitEntrance();
+      }
+    }
     if (slowFieldsIn(level)) this.slowWater = new SlowWaterLayer(this, level);
 
     // Stage 73: the Mirror Matron watches, hexes, waltzes and guards her pools.
@@ -1960,6 +1979,7 @@ export class Game extends Scene {
           this.choirStage?.onEvent(ev, this.sim);
           this.duchessStage?.onEvent(ev, this.sim);
           this.quickhandStage?.onEvent(ev, this.sim);
+          this.seerStage?.onEvent(ev, this.sim);
           this.matronStage?.onEvent(ev, this.sim);
           this.worldExtras?.onEvent(ev, this.sim);
           this.chainRenderer?.onEvent(ev, this.sim);
@@ -2108,6 +2128,7 @@ export class Game extends Scene {
     this.choirStage?.taunt();
     this.duchessStage?.taunt();
     this.quickhandStage?.taunt();
+    this.seerStage?.taunt();
     this.matronStage?.taunt();
     const attemptNumber = gameController.ghostRuns.length + 1;
     const recordedGhost = buildGhostRunFromState(
@@ -2961,6 +2982,7 @@ export class Game extends Scene {
     this.choirStage?.update(this.sim, dtSec, this.viewRect);
     this.duchessStage?.update(this.sim, dtSec, this.viewRect);
     this.quickhandStage?.update(this.sim, dtSec, this.viewRect);
+    this.seerStage?.update(this.sim, dtSec, this.viewRect);
     this.slowWater?.update(this.sim, dtSec);
     this.matronStage?.update(
       this.sim,
@@ -4283,6 +4305,7 @@ export class Game extends Scene {
         Boolean(level.choir) ||
         Boolean(level.duchess) ||
         Boolean(level.quickhand) ||
+        Boolean(level.seer) ||
         Boolean(level.matron)) &&
       layout.stageWidth / frameWidth >= ARENA_MIN_CSS_PER_WORLD;
     const screenWidth =
@@ -4464,6 +4487,7 @@ export class Game extends Scene {
       this.choirStage ||
       this.duchessStage ||
       this.quickhandStage ||
+      this.seerStage ||
       this.matronStage
     ) {
       return 1700;
@@ -4499,6 +4523,7 @@ export class Game extends Scene {
       this.choirStage?.cancelEntrance();
       this.duchessStage?.cancelEntrance();
       this.quickhandStage?.cancelEntrance();
+      this.seerStage?.cancelEntrance();
       this.matronStage?.cancelEntrance();
       return;
     }
@@ -4774,6 +4799,20 @@ export class Game extends Scene {
       });
       return;
     }
+    const seer = this.sim.level.seer;
+    if (seer) {
+      // Stage 142: she rises out of a black pool; each phase has a card.
+      this.seerStage?.playEntrance();
+      const seg = this.sim.segment;
+      const name = this.sim.level.segments?.[seg]?.title ?? '';
+      sharedGameUiInstance?.showBossIntro(boss.boss, {
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${seer.length}`,
+        title: seg === 0 ? boss.boss.name : name,
+        epithet: seg === 0 ? name : boss.boss.name,
+        power: seer[seg]?.rule ?? boss.boss.powerText,
+      });
+      return;
+    }
     const matron = this.sim.level.matron;
     if (matron) {
       // Stage 73: she rises out of her dais inlay; each phase has a card.
@@ -4931,6 +4970,7 @@ export class Game extends Scene {
     this.choirStage?.phaseBroken();
     this.duchessStage?.phaseBroken();
     this.quickhandStage?.phaseBroken();
+    this.seerStage?.phaseBroken();
     this.matronStage?.phaseBroken();
     this.floatWorldLabel(
       sim.level.lastEcho ||
@@ -4953,6 +4993,7 @@ export class Game extends Scene {
         sim.level.choir ||
         sim.level.duchess ||
         sim.level.quickhand ||
+        sim.level.seer ||
         sim.level.matron
         ? 'Phase broken'
         : 'Beacon lit',

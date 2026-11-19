@@ -19,6 +19,7 @@ import type { JestersPhaseDef } from './jesters';
 import type { ChoirPhaseDef } from './stutterChoir';
 import type { DuchessPhaseDef } from './phaseDuchess';
 import type { QuickhandPhaseDef } from './quickhandRegent';
+import type { SeerPhaseDef } from './paradoxSeer';
 import type { GroundRodDef } from './magnetism';
 import type { MagnetPhaseDef } from './magnetPrior';
 import type { ConveyorDef, CrusherDef } from './machines';
@@ -926,6 +927,8 @@ export type LevelDef = {
   duchess?: DuchessPhaseDef[];
   /** Stage 134: the Quickhand Regent's phases, one per segment (`quickhandRegent.ts`). */
   quickhand?: QuickhandPhaseDef[];
+  /** Stage 142: the Paradox Seer's phases, one per segment (`paradoxSeer.ts`). */
+  seer?: SeerPhaseDef[];
   /** Stage 51: the Magnet Prior's phases, one per segment (`magnetPrior.ts`). */
   magnetPrior?: MagnetPhaseDef[];
   /** Copper grounding rods (`magnetism.ts`). */
@@ -1119,6 +1122,8 @@ export type MechanicId =
   | 'bell-ring-out'
   | 'arrow-catch'
   | 'lag-hex'
+  | 'prophecy'
+  | 'broken-prophecy'
   | 'eclipse-cycle';
 
 export const WORLD_WIDTH = 960;

@@ -194,6 +194,14 @@ import {
   type QuickhandState,
 } from './quickhandRegent';
 import {
+  createSeerState,
+  seerExitOpen,
+  seerPhaseLevel,
+  seerShotHit,
+  stepSeer,
+  type SeerState,
+} from './paradoxSeer';
+import {
   createSlowFieldState,
   slowFieldRests,
   slowFieldSettle,
@@ -603,7 +611,8 @@ export type FailCause =
   | 'jesters'
   | 'choir'
   | 'duchess'
-  | 'quickhand';
+  | 'quickhand'
+  | 'seer';
 
 /**
  * Corruption (`plans/mechanics/corrupted_clones.md`). Stall freezes a clone
@@ -895,6 +904,8 @@ export type SimulationState = {
   duchess?: DuchessState | null;
   /** Stage 134: the Quickhand Regent, his hands, hexes and dashes (`quickhandRegent.ts`). */
   quickhand?: QuickhandState | null;
+  /** Stage 142: the Paradox Seer, her marks, lances and dials (`paradoxSeer.ts`). */
+  seer?: SeerState | null;
   /** Boss shackle points the chain can hook this tick (`chain.ts`). */
   shackles?: ShacklePoint[];
   /** Anchor Arrows' live rings (`anchorArrow.ts`); unset until one bites. */
@@ -1175,6 +1186,8 @@ export const createInitialSimulation = (
   level = duchessPhaseLevel(level, segment);
   // Stage 134: and the Quickhand Regent's.
   level = quickhandPhaseLevel(level, segment);
+  // Stage 142: and the Paradox Seer's.
+  level = seerPhaseLevel(level, segment);
   const spawn = segmentSpawn(level, segment);
   const player = makeActor(
     {
@@ -1412,6 +1425,7 @@ export const createInitialSimulation = (
     choir: createChoirState(level, segment, ghostRuns.length),
     duchess: createDuchessState(level, segment),
     quickhand: createQuickhandState(level, segment, ghostRuns.length),
+    seer: createSeerState(level, segment),
     rifts: createRiftStates(level),
     corruption: createCorruptionState(level, ghostRuns.length),
     snag: createSnagState(level, ghostRuns, (prior, run) =>
@@ -2668,6 +2682,11 @@ const stepShots = (
       }
       // Stage 134: the Quickhand Regent's catch zone, mainspring and bone.
       if (state.quickhand && quickhandShotHit(state, shot, x, y)) {
+        done = true;
+        break;
+      }
+      // Stage 142: the Paradox Seer's crown and heart dials.
+      if (state.seer && seerShotHit(state, shot, x, y)) {
         done = true;
         break;
       }
@@ -4780,6 +4799,20 @@ export const stepSimulation = (
     }
   }
 
+  // Stage 142: the Paradox Seer marks, her lances fall, her dials open.
+  if (state.seer) {
+    stepSeer(state, {
+      endClone: (ghost, fate) => endClone(state, ghost, fate),
+      failRun: (cause, reason) => failRun(state, cause, reason),
+    });
+    const after: string = state.status;
+    if (after === 'failed') return;
+    if (after === 'escaped') {
+      state.tick += 1;
+      return;
+    }
+  }
+
   // A cut key or gold fragment drops to the floor (`vault.ts`).
   if (state.keyFall) stepKeyFall(state, solidPlatforms, levelHeight(level));
   if (state.goldFragmentFall) {
@@ -4928,6 +4961,7 @@ export const stepSimulation = (
     (!state.choir || choirExitOpen(state.choir)) &&
     (!state.duchess || duchessExitOpen(state.duchess)) &&
     (!state.quickhand || quickhandExitOpen(state.quickhand)) &&
+    (!state.seer || seerExitOpen(state.seer)) &&
     exitLive(state);
   if (!wasUnlocked && state.exitUnlocked) {
     state.events.push('exit-unlocked');
