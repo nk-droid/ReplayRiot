@@ -67,6 +67,8 @@ export const ROOK_SWING_REACH = 100;
 export const ROOK_SWING_HALF = 30;
 /** An arrow in its back. */
 export const ROOK_STUN_TICKS = 60;
+/** A `wary` rook: stuns this soon after it wakes chain (half, then none). */
+export const ROOK_WARY_TICKS = 120;
 /** Plate bodies while it lies. */
 export const ROOK_PLATE_BODIES = 2;
 /** Its ring sits this far above its feet unless the level says otherwise. */
@@ -100,6 +102,18 @@ export type RookDef = {
   downTicks?: number;
   /** Plate bodies while it lies (default 2). */
   plateWeight?: number;
+  /**
+   * Daily 23: back-stuns wear thin, as a sentinel's do. One landing while
+   * it is stunned or within 2 s of its last wake lasts 30 ticks; a third
+   * in that chain is shrugged off (`rook-wary`). Unset: every one 60.
+   */
+  wary?: boolean;
+  /**
+   * Daily 23: it shoves a wooden crate ahead of it (and off a floor's
+   * edge) instead of turning at it (`enemies.md` §5). A crate that can't
+   * move (a wall, a crate, a body beyond it) still turns it.
+   */
+  pushesCrates?: boolean;
 };
 
 export type RookMode = 'walk' | 'windup' | 'rest' | 'down';
@@ -121,6 +135,9 @@ export type RookState = {
   tilt: number;
   /** Ticks left stunned by an arrow in its back. */
   stunTicks: number;
+  /** The tick it last woke from a stun, and stuns in a row (`wary`). */
+  wokeAt: number;
+  stunChain: number;
   /** This tick's strength from behind and from in front (the chain step). */
   pull: number;
   pullFront: number;
@@ -150,6 +167,8 @@ export const createRookStates = (level: LevelDef): RookState[] | null => {
     ticks: 0,
     tilt: 0,
     stunTicks: 0,
+    wokeAt: -ROOK_WARY_TICKS - 1,
+    stunChain: 0,
     pull: 0,
     pullFront: 0,
     parked: false,
@@ -457,6 +476,48 @@ const turn = (r: RookState): void => {
 };
 
 /**
+ * Daily 23 (`pushesCrates`): a resting wooden crate its face meets moves
+ * one step ahead of it, unless stone, another crate or a body is in the
+ * way. Past a floor's edge it falls on its own (the crate step).
+ */
+const shoveCrate = (
+  state: SimulationState,
+  r: RookState,
+  sweep: Box,
+  step: number,
+  platforms: readonly PlatformDef[]
+): void => {
+  const deep = worldHeight(state.level);
+  const box = (c: { x: number; y: number; size: number }): Box => ({
+    x: c.x,
+    y: c.y,
+    w: c.size,
+    h: c.size,
+  });
+  const crate = state.crates.find(
+    (c) =>
+      c.y < deep && !c.heavy && !c.hung && c.vy === 0 && overlaps(sweep, box(c))
+  );
+  if (!crate) return;
+  const to: Box = { ...box(crate), x: crate.x + r.facing * step };
+  // Its sides only: the floor it rests on doesn't stop it.
+  const side: Box = { x: to.x, y: to.y + 4, w: to.w, h: to.h - 8 };
+  for (const p of platforms) {
+    if (p.style === 'ledge' || p.solidFor || p.id === crate.id) continue;
+    if (p.id === `rook-${r.id}` || p.id.startsWith('mite-')) continue;
+    if (overlaps(side, { x: p.x, y: p.y, w: p.width, h: p.height })) return;
+  }
+  for (const c of state.crates) {
+    if (c !== crate && c.y < deep && overlaps(to, box(c))) return;
+  }
+  for (const a of [state.player, ...state.ghosts]) {
+    if (!a.alive && a.fate !== 'petrified') continue;
+    if (overlaps(side, actorBox(a))) return;
+  }
+  crate.x = to.x;
+};
+
+/**
  * The chains a step to `nx` would stretch: taut ones whose length the new
  * ring point is past. A winch's pawl holds it without strain.
  */
@@ -506,6 +567,7 @@ const walk = (
     w: step,
     h: ROOK_H - 8,
   };
+  if (def.pushesCrates) shoveCrate(state, r, sweep, step, platforms);
   if (blocked(state, r, sweep, platforms) || !floorAhead(r, nx, platforms)) {
     turn(r);
     return;
@@ -642,7 +704,10 @@ export const stepRooks = (state: SimulationState, ctx: RookContext): void => {
     r.tilt = 0;
     if (r.stunTicks > 0) {
       r.stunTicks -= 1;
-      if (r.stunTicks === 0) state.events.push(`rook-woke:${r.id}`);
+      if (r.stunTicks === 0) {
+        r.wokeAt = state.tick;
+        state.events.push(`rook-woke:${r.id}`);
+      }
       continue;
     }
     if (r.mode === 'windup') {
@@ -711,9 +776,31 @@ export const rookShotHit = (
 ): boolean => {
   for (const r of state.rooks ?? []) {
     const b = rookBox(r);
-    if (x <= b.x || x >= b.x + b.w || y <= b.y || y >= b.y + b.h) continue;
+    // Arrows fly after it steps, past the solid it was at the tick's start:
+    // its last step behind it counts as its back (else a back shot snaps).
+    const step = (findDef(state.level, r.id)?.speed ?? ROOK_SPEED) / 60;
+    const pad = r.mode === 'down' ? 0 : step + 1;
+    const lo = b.x - (r.facing > 0 ? pad : 0);
+    const hi = b.x + b.w + (r.facing < 0 ? pad : 0);
+    if (x <= lo || x >= hi || y <= b.y || y >= b.y + b.h) continue;
     if (r.mode !== 'down' && shot.vx * r.facing > 0) {
-      r.stunTicks = ROOK_STUN_TICKS;
+      if (findDef(state.level, r.id)?.wary) {
+        // Daily 23: a stun in a row is half as long; a third is shrugged off.
+        const near =
+          r.stunTicks > 0 || state.tick - r.wokeAt <= ROOK_WARY_TICKS;
+        r.stunChain = near ? r.stunChain + 1 : 0;
+        if (r.stunChain >= 2) {
+          state.events.push(`rook-wary:${r.id}`);
+          drop(shot.kind, x, y);
+          return true;
+        }
+      } else {
+        r.stunChain = 0;
+      }
+      r.stunTicks =
+        r.stunChain === 1
+          ? Math.max(r.stunTicks, ROOK_STUN_TICKS / 2)
+          : ROOK_STUN_TICKS;
       if (r.mode !== 'walk') {
         r.mode = 'walk';
         r.attack = '';
