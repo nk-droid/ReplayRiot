@@ -4087,6 +4087,8 @@ export const stepSimulation = (
       if (sw.tetherPlate && !feralRestrained(state, actor)) continue;
       // A feral plate feels only feral echoes (stage 115's pen).
       if (sw.feralOnly && actor.strain !== 'feral') continue;
+      // A loop plate feels only Loop echoes (daily 30).
+      if (sw.loopOnly && actor.strain !== 'loop') continue;
       // A block plate feels only crates and blocks (stage 112).
       if (sw.blocksOnly) continue;
       // A bellows pedal is worked standing on it, not by jumping past.

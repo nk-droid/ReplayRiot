@@ -194,6 +194,12 @@ export type SwitchDef = {
    * `enemyWeight: 'none'` where enemies roam.
    */
   feralOnly?: boolean;
+  /**
+   * A loop plate (daily 30's metronome): only echoes under the Loop strain
+   * weigh it (crates as usual). Pair it with `enemyWeight: 'none'` where
+   * enemies roam.
+   */
+  loopOnly?: boolean;
 };
 
 export type LaserDef = {

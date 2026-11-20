@@ -2723,6 +2723,11 @@ export class Game extends Scene {
         fx.lineStyle(2, 0xe0303a, 0.9);
         fx.strokeEllipse(sw.x + sw.width / 2, sw.y - 4, sw.width + 12, 16);
       }
+      // A loop plate (daily 30) wears the Loop strain's amber rim.
+      if (sw.loopOnly) {
+        fx.lineStyle(2, 0xffbe0b, 0.9);
+        fx.strokeEllipse(sw.x + sw.width / 2, sw.y - 4, sw.width + 12, 16);
+      }
 
       // Heavy plates: one pip per body they need, lit as bodies arrive.
       const weight = switchWeight(sw);

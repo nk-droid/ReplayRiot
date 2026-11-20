@@ -267,7 +267,9 @@ export const frozenEchoLoad = (
   sw: SwitchDef,
   stoneOnly: boolean
 ): number => {
-  if (sw.blocksOnly || sw.feralOnly || sw.tetherPlate) return 0;
+  if (sw.blocksOnly || sw.feralOnly || sw.loopOnly || sw.tetherPlate) {
+    return 0;
+  }
   let load = 0;
   for (const fe of state.frozenEchoes ?? []) {
     const def = frozenEchoDef(state.level, fe.id);
