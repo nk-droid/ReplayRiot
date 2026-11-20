@@ -1,5 +1,11 @@
 import { turnSin } from './fields';
-import type { BatDef, LevelDef, PlatformDef, Point } from './levels';
+import type {
+  BatDef,
+  LevelDef,
+  PlatformDef,
+  Point,
+  SpikeStripDef,
+} from './levels';
 
 /**
  * Chime bats fly a sine wave between two x bounds: 2 px a tick (120 px/s)
@@ -770,6 +776,26 @@ const stepFreeBat = (
 };
 
 /**
+ * The spike strip a bat's 28 × 20 box is in, or null: the reach bodies get
+ * (the strip and 14 px above it, 4 px in from each end).
+ */
+export const batSpikeHit = (
+  b: BatState,
+  spikes: readonly SpikeStripDef[]
+): SpikeStripDef | null => {
+  const box = batBox(b.x, b.y);
+  return (
+    spikes.find(
+      (sp) =>
+        box.x + box.w > sp.x + 4 &&
+        box.x < sp.x + sp.width - 4 &&
+        box.y + box.h >= sp.y - 14 &&
+        box.y <= sp.y + 6
+    ) ?? null
+  );
+};
+
+/**
  * Bats advance to `tick`: flying ones follow their path; stunned ones fall
  * onto the first platform below, lie there as a step until the stun ends,
  * then rise back onto their path. A bat on a chain (or still flying back
@@ -788,6 +814,16 @@ export const stepBats = (
   for (const b of bats) {
     const def = defs.find((d) => d.id === b.id);
     if (!def || b.destroyed) continue;
+    // Reeled into spikes (daily 27): a Light enemy a reel drags onto a strip
+    // is destroyed, as a reeled mite is (`enemyChain.ts`).
+    const spike = b.dragged ? batSpikeHit(b, level.spikes) : null;
+    if (spike) {
+      b.mode = 'gone';
+      b.destroyed = true;
+      b.vy = 0;
+      events.push(`bat-destroyed:${b.id}:spikes`);
+      continue;
+    }
     if (batChained(b)) {
       stepChainedBat(def, b, tick, platforms, worldHeight, events, bodies);
     } else {
