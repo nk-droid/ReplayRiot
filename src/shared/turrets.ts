@@ -54,6 +54,13 @@ export type TurretDef = {
   boltTurnDeg?: number;
   /** Its tail ring takes a chain (default true). */
   ring?: boolean;
+  /**
+   * A tail ring fixed on its bracket (daily 24): it stays at this point
+   * whatever the aim, stunned too. Default: it rides opposite the muzzle.
+   */
+  tailRing?: Point;
+  /** Tied, it locks at any angle: no mount clamp (daily 24). */
+  freeSwivel?: boolean;
 };
 
 export const TURRET_RANGE = 400;
@@ -229,6 +236,7 @@ export const turretRingPoint = (
 ): Point | null => {
   const def = turretDef(state, id);
   if (!def || !turretDefaults(def).ring) return null;
+  if (def.tailRing) return { x: def.tailRing.x, y: def.tailRing.y };
   const a = turretAim(state, id);
   return {
     x: def.x - a.x * TURRET_RING_OFFSET,
@@ -418,7 +426,7 @@ const pickTarget = (
 
 /** Clamps a tied aim to what the mount allows. */
 const clampAim = (def: TurretDef, a: Point): Point => {
-  if (def.mount === 'pedestal') return a;
+  if (def.mount === 'pedestal' || def.freeSwivel) return a;
   if (def.mount === 'ceiling') {
     if (a.y >= 0) return a;
     return { x: a.x >= 0 ? 1 : -1, y: 0 };
@@ -641,6 +649,28 @@ const cutRopes = (
     }
     cutKeyRope(state, x, y);
     cutGoldFragmentRope(state, x, y);
+    cutDrawbridgeRopes(state, x, y);
+  }
+};
+
+/** `simulation.ts` DRAWBRIDGE_FALL_TICKS / DRAWBRIDGE_THICKNESS (no cycle). */
+const DRAWBRIDGE_FALL = 72;
+const DRAWBRIDGE_DECK = 22;
+
+/** A bolt through a standing drawbridge's rope cuts it, as an arrow does. */
+const cutDrawbridgeRopes = (
+  state: SimulationState,
+  x: number,
+  y: number
+): void => {
+  for (const db of state.level.drawbridges ?? []) {
+    const bridge = state.drawbridges[db.id];
+    if (bridge?.phase !== 'up') continue;
+    const top = { x: db.hingeX, y: db.y + DRAWBRIDGE_DECK / 2 - db.length };
+    if (!nearSegment(x, y, top, db.anchor, ROPE_HALF)) continue;
+    bridge.phase = 'falling';
+    bridge.ticks = DRAWBRIDGE_FALL;
+    state.events.push(`rope-cut:${db.id}`);
   }
 };
 
