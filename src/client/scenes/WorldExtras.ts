@@ -991,20 +991,7 @@ export class WorldExtras {
         if (lv.img.texture.key !== key) lv.img.setTexture(key);
       }
       if (!inView(lv.def.x - 40, 80)) continue;
-      // Wires along the floor to each target it drives.
-      for (const id of lv.def.targets ?? []) {
-        const p = this.level.platforms.find((pl) => pl.id === id);
-        if (!p) continue;
-        const tx = p.x + p.width / 2;
-        g.lineStyle(3, on ? AMBER : GREY, on ? 0.75 : 0.3);
-        g.lineBetween(lv.def.x, lv.def.y + 12, tx, lv.def.y + 12);
-        g.lineBetween(
-          tx,
-          lv.def.y + 12,
-          tx,
-          Math.min(lv.def.y + 12, p.y + p.height)
-        );
-      }
+      // What it drives is shown by glyphs and plaques (`SwitchLinkRenderer`).
       // Chevron: the direction of travel that knocks it over next.
       const dir = on ? 1 : -1;
       const cx = lv.def.x + dir * 4;

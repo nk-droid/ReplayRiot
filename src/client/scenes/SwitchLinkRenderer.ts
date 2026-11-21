@@ -4,6 +4,19 @@ import type { SimulationState } from '../../shared/simulation';
 
 type Point = { x: number; y: number };
 
+/**
+ * Something that drives a circuit: a pressure plate, or a lever (its id is
+ * its circuit; armed right is on). Where its glyph sits, and where a spark
+ * leaves it.
+ */
+type Source = {
+  id: string;
+  kind: 'plate' | 'lever';
+  color: number;
+  glyphAt: Point;
+  sparkFrom: Point;
+};
+
 /** One plaque: where it sits and the plates it answers to (in order). */
 type Plaque = { at: Point; switchIds: string[]; flash: number };
 
@@ -201,16 +214,17 @@ const drawGlyph = (
 };
 
 /**
- * Plates and what they open, without wires: each plate carries a glyph in
- * its colour, and everything it controls wears a small brass plaque with
- * one lamp per plate it needs, marked with that plate's glyph and lit while
- * the plate is held. Pressing a plate sends a spark to each of its plaques.
- * Presentation only: the engine owns every rule.
+ * Plates, levers and what they drive, without wires: each plate or lever
+ * carries a glyph in its colour, and everything it controls wears a small
+ * brass plaque with one lamp per plate or lever it needs, marked with that
+ * glyph and lit while its circuit is on. Pressing a plate (or flipping a
+ * lever either way) sends a spark to each of its plaques. Presentation
+ * only: the engine owns every rule.
  */
 export class SwitchLinkRenderer {
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly fx: Phaser.GameObjects.Graphics;
-  private readonly switches = new Map<string, SwitchDef>();
+  private readonly sources = new Map<string, Source>();
   private readonly glyphOf = new Map<string, number>();
   private readonly plaques: Plaque[] = [];
   /** Plates that open something (the others carry no glyph). */
@@ -223,7 +237,7 @@ export class SwitchLinkRenderer {
 
   /** Whether a chamber needs this renderer. */
   public static wanted(level: LevelDef): boolean {
-    return level.switches.length > 0;
+    return level.switches.length > 0 || (level.levers?.length ?? 0) > 0;
   }
 
   constructor(
@@ -232,18 +246,34 @@ export class SwitchLinkRenderer {
   ) {
     this.g = scene.add.graphics().setDepth(13.5);
     this.fx = scene.add.graphics().setDepth(21);
-    level.switches.forEach((sw, i) => {
-      this.switches.set(sw.id, sw);
-      this.glyphOf.set(sw.id, i % GLYPH_COUNT);
+    for (const sw of level.switches) {
+      this.sources.set(sw.id, {
+        id: sw.id,
+        kind: 'plate',
+        color: SWITCH_COLOR[sw.color],
+        glyphAt: { x: sw.x + sw.width / 2, y: sw.y - 7 },
+        sparkFrom: { x: sw.x + sw.width / 2, y: sw.y - 8 },
+      });
+    }
+    for (const lv of level.levers ?? []) {
+      this.sources.set(lv.id, {
+        id: lv.id,
+        kind: 'lever',
+        color: SWITCH_COLOR.amber,
+        glyphAt: { x: lv.x + 18, y: lv.y - 5 },
+        sparkFrom: { x: lv.x, y: lv.y - 30 },
+      });
+    }
+    [...this.sources.keys()].forEach((id, i) => {
+      this.glyphOf.set(id, i % GLYPH_COUNT);
     });
     this.collectPlaques();
   }
 
-  /** Every object in the level that names a plate gets a plaque. */
+  /** Every object in the level that names a plate or lever gets a plaque. */
   private collectPlaques(): void {
-    const plates = new Set(this.switches.keys());
-    const add = (o: Record<string, unknown>, at: Point | null): void => {
-      const ids = refsOf(o, plates);
+    const plates = new Set(this.sources.keys());
+    const addIds = (ids: string[], at: Point | null): void => {
       if (ids.length === 0 || !at) return;
       // A door built of several pieces wears one plaque.
       const twin = this.plaques.find(
@@ -255,8 +285,13 @@ export class SwitchLinkRenderer {
       this.plaques.push({ at, switchIds: ids, flash: -1 });
       for (const id of ids) this.linked.add(id);
     };
+    const add = (o: Record<string, unknown>, at: Point | null): void => {
+      addIds(refsOf(o, plates), at);
+    };
     for (const [key, value] of Object.entries(this.level)) {
-      if (key === 'switches' || !Array.isArray(value)) continue;
+      if (key === 'switches' || key === 'levers' || !Array.isArray(value)) {
+        continue;
+      }
       for (const item of value) {
         if (item && typeof item === 'object') {
           const o = item as Record<string, unknown>;
@@ -266,6 +301,14 @@ export class SwitchLinkRenderer {
     }
     const exit = this.level.exit as unknown as Record<string, unknown>;
     add(exit, anchorOf(exit));
+    // A lever's own target list (what its old wires ran to).
+    for (const lv of this.level.levers ?? []) {
+      for (const id of lv.targets ?? []) {
+        const p = this.level.platforms.find((pl) => pl.id === id);
+        if (p)
+          addIds([lv.id], anchorOf(p as unknown as Record<string, unknown>));
+      }
+    }
     // A beacon that lights only while plates are held.
     for (const seg of this.level.segments ?? []) {
       if (!seg.beacon || !seg.requires) continue;
@@ -295,10 +338,17 @@ export class SwitchLinkRenderer {
     // Presses since last frame: a spark runs to each plaque it lights.
     const toured = TOURED.get(this.level.id) ?? new Set<string>();
     TOURED.set(this.level.id, toured);
-    for (const [id, sw] of this.switches) {
+    for (const [id, src] of this.sources) {
       const on = Boolean(sim.activeSwitches[id]);
-      if (on && !this.wasOn.get(id) && this.linked.has(id)) {
-        const from = { x: sw.x + sw.width / 2, y: sw.y - 8 };
+      const prev = this.wasOn.get(id);
+      this.wasOn.set(id, on);
+      // A plate's press, or a lever's flip either way (not its start).
+      const fired =
+        prev !== undefined &&
+        this.linked.has(id) &&
+        (src.kind === 'lever' ? on !== prev : on && !prev);
+      if (fired) {
+        const from = src.sparkFrom;
         const firstPress = allowTours && !toured.has(id);
         for (const p of this.plaques) {
           if (!p.switchIds.includes(id)) continue;
@@ -308,7 +358,7 @@ export class SwitchLinkRenderer {
           const pulse: Pulse = {
             from,
             to: p.at,
-            color: SWITCH_COLOR[sw.color],
+            color: src.color,
             age: 0,
             dur: tour
               ? Math.min(
@@ -323,26 +373,31 @@ export class SwitchLinkRenderer {
         }
         if (firstPress) toured.add(id);
       }
-      this.wasOn.set(id, on);
     }
 
-    for (const [id, sw] of this.switches) {
+    for (const [id, src] of this.sources) {
       if (!this.linked.has(id)) continue;
-      this.drawPlateGlyph(sw, Boolean(sim.activeSwitches[id]));
+      this.drawSourceGlyph(src, Boolean(sim.activeSwitches[id]));
     }
     for (const p of this.plaques) this.drawPlaque(sim, p, dtSec);
     this.drawPulses(dtSec);
   }
 
-  /** The plate's glyph on its face, bright while it's held. */
-  private drawPlateGlyph(sw: SwitchDef, on: boolean): void {
+  /** A plate's or lever's glyph, bright while its circuit is on. */
+  private drawSourceGlyph(src: Source, on: boolean): void {
     const g = this.g;
-    const color = SWITCH_COLOR[sw.color];
-    const cx = sw.x + sw.width / 2;
-    const cy = sw.y - 7;
+    const { x: cx, y: cy } = src.glyphAt;
     g.fillStyle(LAMP_DARK, 0.75);
     g.fillCircle(cx, cy, 6);
-    drawGlyph(g, this.glyphOf.get(sw.id) ?? 0, cx, cy, 4, color, on ? 1 : 0.7);
+    drawGlyph(
+      g,
+      this.glyphOf.get(src.id) ?? 0,
+      cx,
+      cy,
+      4,
+      src.color,
+      on ? 1 : 0.7
+    );
   }
 
   private drawPlaque(sim: SimulationState, p: Plaque, dtSec: number): void {
@@ -357,9 +412,9 @@ export class SwitchLinkRenderer {
     g.strokeRoundedRect(x0, y0, w, 20, 5);
     const pulse = 0.5 + 0.5 * Math.sin(this.clock * 4);
     p.switchIds.forEach((id, k) => {
-      const sw = this.switches.get(id);
-      if (!sw) return;
-      const color = SWITCH_COLOR[sw.color];
+      const src = this.sources.get(id);
+      if (!src) return;
+      const color = src.color;
       const on = Boolean(sim.activeSwitches[id]);
       const cx = x0 + 2 + LAMP_STEP * k + LAMP_STEP / 2;
       const cy = p.at.y;
