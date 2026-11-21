@@ -72,7 +72,7 @@ export const STAGE_001: LevelDef = {
   },
   hints: [
     'Stand on the plate and the gate rises.',
-    'Press R on the plate. Your echo will hold it for you.',
+    'Press {record} on the plate. Your echo will hold it for you.',
   ],
 };
 

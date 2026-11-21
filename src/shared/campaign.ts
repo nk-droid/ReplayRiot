@@ -106,7 +106,7 @@ export const THE_LAST_ECHO_CHAMBER: LevelDef = {
   },
   hints: [
     'Phase 1: the Grasp locks onto your echo nearest the hourglass. Step away before it lands and it crushes the copy walking 2 s behind.',
-    'Phase 2: when a hand seizes your corrupted echo, hit it with Resonance (Q to swap, F to fire) and the hand burns.',
+    'Phase 2: when a hand seizes your corrupted echo, hit it with Resonance ({swap} to swap, {fire} to fire) and the hand burns.',
     'Phase 3: the Undertow stalls your echo on the stones. Free it fast so it reaches the core while it breathes.',
   ],
 };

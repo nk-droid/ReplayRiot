@@ -168,7 +168,7 @@ export const STAGE_111: LevelDef = {
   hints: [
     'On black ice you cannot brake: run, and jump the pit at its lip.',
     'A block you push on ice slides until something stops it.',
-    'Take the Heavy Arrows at the altar (Q to nock). They break cracked ice.',
+    'Take the Heavy Arrows at the altar (press {swap} to nock). They break cracked ice.',
     'Curling: push the near block and the far one slides on to the plate.',
   ],
 };

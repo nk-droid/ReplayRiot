@@ -129,7 +129,7 @@ export const STAGE_083: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'Q until the brass arrow is nocked, then hold FIRE: it bites wood and becomes a ring.',
+    'Press {swap} until the brass arrow is nocked, then hold {fire}: it bites wood and becomes a ring.',
     'Jump + chain at your ring, swing, and let go on the rise. It rusts in six seconds.',
     'Two anchors each, four rings to cross. Arrows fly through water: shoot from the rowboats.',
   ],

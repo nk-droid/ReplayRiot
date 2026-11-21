@@ -923,6 +923,20 @@ button {
   height: 14px;
 }
 
+/* A button's icon inside a sentence (touch screens). */
+.rr-ctl-btn.inline {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  vertical-align: -4px;
+  margin: 0 1px;
+}
+
+.rr-ctl-btn.inline svg {
+  width: 12px;
+  height: 12px;
+}
+
 .rr-ctl-text {
   display: flex;
   flex-direction: column;
@@ -2548,7 +2562,7 @@ button {
 }
 
 /* No physical keyboard on touch: hide the R keycap hint */
-.rr-touch .rr-dock-controls .rr-kbd {
+.rr-touch .rr-record-btn .rr-kbd {
   display: none;
 }
 

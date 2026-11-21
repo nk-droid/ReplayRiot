@@ -801,6 +801,34 @@ const controlsHtml = (level: LevelDef | null): string => {
   return `<div class="rr-ctl-grid">${tiles}</div>`;
 };
 
+/**
+ * Lesson, hint or title-card text as HTML: `{fire}`, `{swap}`, `{chain}`
+ * and `{record}` become the key on a keyboard and the button's icon on a
+ * touch screen.
+ */
+const controlTextHtml = (text: string): string => {
+  const touch = touchControls();
+  const inline = (svg: string): string =>
+    `<span class="rr-ctl-btn inline">${svg}</span>`;
+  const names: Record<string, string> = touch
+    ? {
+        '{fire}': inline(SVG_ICONS.bow),
+        '{swap}': inline(SVG_ICONS.swap),
+        '{chain}': inline(SVG_ICONS.chain),
+        '{record}': inline(SVG_ICONS.rewind),
+      }
+    : {
+        '{fire}': kbd('F'),
+        '{swap}': kbd('Q'),
+        '{chain}': kbd('E'),
+        '{record}': kbd('R'),
+      };
+  return escapeHtml(text).replace(
+    /\{(?:fire|swap|chain|record)\}/g,
+    (t) => names[t] ?? t
+  );
+};
+
 /** The clone power or hazard a chamber introduces (briefing card). */
 const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   'echo-step': {
@@ -901,11 +929,11 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   },
   'chain-acquired': {
     title: 'The Gaol Chain',
-    body: 'It reaches, it pulls, it holds. Tap the chain button (E) to throw the hook; hold it to reel in what you caught.',
+    body: 'It reaches, it pulls, it holds. Tap {chain} to throw the hook; hold it to reel in what you caught.',
   },
   'chain-hook': {
     title: 'Throwing the hook',
-    body: 'The hook flies level, or 45° up if you hold Jump as you throw. It bites brass rings, lever balls and crates within 200 px, and clanks off stone.',
+    body: 'Tap {chain} to throw. The hook flies level, or 45° up if you hold Jump as you throw. It bites brass rings, lever balls and crates within 200 px, and clanks off stone.',
   },
   'chain-reel': {
     title: 'Reeling in',
@@ -989,7 +1017,7 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   },
   bow: {
     title: 'The Meridian Bow',
-    body: 'Tap Fire for a level shot; hold it, then let go, for 45° up. Arrows light bullseyes and stun sentinels. Echoes fire their own.',
+    body: 'Tap {fire} for a level shot; hold it, then let go, for 45° up. Arrows light bullseyes and stun sentinels. Echoes fire their own.',
   },
   'quiver-rack': {
     title: 'Quiver racks',
@@ -1209,11 +1237,11 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   },
   'resonance-arrow': {
     title: 'Resonance Arrow',
-    body: 'Q swaps to the white arrow. It brings a corrupted echo back at once, wherever it stands, and it carries on its recording from there. It unmakes a rift mote for good. Racks refill it.',
+    body: 'Press {swap} for the white arrow. It brings a corrupted echo back at once, wherever it stands, and it carries on its recording from there. It unmakes a rift mote for good. Racks refill it.',
   },
   'anchor-arrow': {
     title: 'Anchor Arrow',
-    body: 'Q swaps to the brass arrow. Where it strikes wood or stone it becomes a chain ring: hook it, haul, swing, tie off. Anyone can use it, but it rusts away after six seconds, and metal and glass snap it. You never get it back.',
+    body: 'Press {swap} for the brass arrow. Where it strikes wood or stone it becomes a chain ring: hook it, haul, swing, tie off. Anyone can use it, but it rusts away after six seconds, and metal and glass snap it. You never get it back.',
   },
   'chain-bridge': {
     title: 'Chain bridges',
@@ -1341,7 +1369,7 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   },
   'heavy-arrow': {
     title: 'Heavy Arrow',
-    body: 'Q swaps to the iron-headed arrow. It shatters ice, glass and cracked walls, and knocks small and medium foes back two tiles: on ice they keep sliding. One that breaks something is spent.',
+    body: 'Press {swap} for the iron-headed arrow. It shatters ice, glass and cracked walls, and knocks small and medium foes back two tiles: on ice they keep sliding. One that breaks something is spent.',
   },
   'chain-bind': {
     title: 'Bind',
@@ -2962,7 +2990,7 @@ export class GameUI {
           <span class="rr-boss-intro-kicker">${icon}${escapeHtml(card.kicker)}</span>
           <h2>${escapeHtml(card.title)}</h2>
           <p class="rr-boss-intro-epithet">${escapeHtml(card.epithet)}</p>
-          <p class="rr-boss-intro-power">${escapeHtml(card.power)}</p>
+          <p class="rr-boss-intro-power">${controlTextHtml(card.power)}</p>
         </div>
       </div>`;
     this.root.appendChild(intro);
@@ -3159,7 +3187,7 @@ export class GameUI {
       <div class="rr-hints-box">
         <div class="rr-hints-header">${SVG_ICONS.bulb}<span>Hints</span></div>
         <ul>
-          ${lvl.hints.map((h) => `<li>${escapeHtml(h)}</li>`).join('')}
+          ${lvl.hints.map((h) => `<li>${controlTextHtml(h)}</li>`).join('')}
         </ul>
       </div>
     `;
@@ -4464,7 +4492,7 @@ export class GameUI {
         return `
       <div class="rr-context-box teach">
         <div class="rr-context-head">${SVG_ICONS.bulb}<strong>New · ${escapeHtml(lesson.title)}</strong></div>
-        <p>${escapeHtml(lesson.body)}</p>
+        <p>${controlTextHtml(lesson.body)}</p>
       </div>`;
       })
       .join('');

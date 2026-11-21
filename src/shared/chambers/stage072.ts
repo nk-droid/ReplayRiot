@@ -191,7 +191,7 @@ export const STAGE_072: LevelDef = {
   hints: [
     'Resonance brings an echo back at once. It carries on from wherever it stands.',
     'Aim where you want it to stop.',
-    'Q swaps arrows. The rack on the roof refills your Resonance.',
+    'Press {swap} to swap arrows. The rack on the roof refills your Resonance.',
   ],
 };
 
