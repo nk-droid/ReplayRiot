@@ -1,9 +1,5 @@
 import * as Phaser from 'phaser';
-import {
-  HOUND_DAZE_TICKS,
-  HOUND_SIGHT,
-  HOUND_SIGHT_SLOPE,
-} from '../../shared/hounds';
+import { HOUND_DAZE_TICKS, HOUND_SIGHT } from '../../shared/hounds';
 import type { LevelDef } from '../../shared/levels';
 import type { SentinelState, SimulationState } from '../../shared/simulation';
 import { soundManager } from '../audio/SoundManager';
@@ -29,8 +25,6 @@ const WOOD = 0xa0703c;
 const WOOD_DARK = 0x6b4423;
 const SPARK = 0xffe2a0;
 const DUST = 0xcdb89a;
-/** Half the sight cone's angle (20°), for drawing. */
-const HALF_ANGLE = Math.atan(HOUND_SIGHT_SLOPE);
 
 /**
  * The gear-hound sheet's frame for a hound's state (`hounds.ts`): idle 0–3,
@@ -52,20 +46,18 @@ export const houndFrame = (sen: SentinelState, tick: number): number => {
 
 /**
  * Gear hounds (`shared/hounds.ts`), drawn around their sprite (Game.ts):
- * the faint red sight wedge (240 px, ±20°) that flares while it growls,
- * speed streaks and dust on a charge, stars and a draining ring while it
- * is dazed, a red flash where its chain stops a charge, and the splinters
- * of a smashed crate. Presentation only: the engine owns every rule.
+ * the growl's tightening ring, speed streaks and dust on a charge, stars
+ * and a draining ring while it is dazed, a red flash where its chain stops
+ * a charge, and the splinters of a smashed crate. Its sight isn't drawn.
+ * Presentation only: the engine owns every rule.
  */
 export class HoundRenderer {
-  private readonly cone: Phaser.GameObjects.Graphics;
   private readonly fx: Phaser.GameObjects.Graphics;
   private bits: Bit[] = [];
   private leashedAt = new Map<string, number>();
   private clock = 0;
 
   constructor(scene: Phaser.Scene, _level: LevelDef) {
-    this.cone = scene.add.graphics().setDepth(12.5);
     this.fx = scene.add.graphics().setDepth(22);
   }
 
@@ -99,9 +91,7 @@ export class HoundRenderer {
 
   public update(sim: SimulationState, dtSec: number, view: ViewRect): void {
     this.clock += dtSec;
-    const cone = this.cone;
     const fx = this.fx;
-    cone.clear();
     fx.clear();
     for (const sen of sim.sentinels) {
       const h = sen.hound;
@@ -113,7 +103,6 @@ export class HoundRenderer {
         continue;
       }
       const asleep = sen.stunTicks > 0;
-      if (!asleep && !sen.leap) this.drawCone(cone, sen);
       if (asleep && h.dazed) this.drawDaze(fx, sen);
       if (!asleep && h.mode === 'charge') this.drawCharge(fx, sen);
       if (!asleep && h.mode === 'growl') this.drawGrowl(fx, sen, h.ticks);
@@ -156,53 +145,8 @@ export class HoundRenderer {
   }
 
   public destroy(): void {
-    this.cone.destroy();
     this.fx.destroy();
     this.bits = [];
-  }
-
-  /** The red wedge it sees along: faint on patrol, flaring while it growls. */
-  private drawCone(g: Phaser.GameObjects.Graphics, sen: SentinelState): void {
-    const h = sen.hound!;
-    const face = h.facing;
-    const base = face > 0 ? 0 : Math.PI;
-    const a0 = base - HALF_ANGLE;
-    const a1 = base + HALF_ANGLE;
-    const pulse = 0.5 + 0.5 * Math.sin(this.clock * 18);
-    const alpha =
-      h.mode === 'growl'
-        ? 0.16 + 0.12 * pulse
-        : h.mode === 'charge'
-          ? 0.12
-          : h.mode === 'recover'
-            ? 0.03
-            : 0.07;
-    g.fillStyle(RED, alpha);
-    g.slice(sen.x, sen.y, HOUND_SIGHT, a0, a1, false);
-    g.fillPath();
-    g.lineStyle(1.5, RED, Math.min(0.55, alpha * 3));
-    g.beginPath();
-    g.moveTo(sen.x, sen.y);
-    g.lineTo(
-      sen.x + Math.cos(a0) * HOUND_SIGHT,
-      sen.y + Math.sin(a0) * HOUND_SIGHT
-    );
-    g.moveTo(sen.x, sen.y);
-    g.lineTo(
-      sen.x + Math.cos(a1) * HOUND_SIGHT,
-      sen.y + Math.sin(a1) * HOUND_SIGHT
-    );
-    g.strokePath();
-    // Dashes along the far edge of its reach.
-    g.lineStyle(1, RED, Math.min(0.4, alpha * 2.4));
-    const steps = 8;
-    for (let i = 0; i < steps; i += 2) {
-      const t0 = a0 + ((a1 - a0) * i) / steps;
-      const t1 = a0 + ((a1 - a0) * (i + 1)) / steps;
-      g.beginPath();
-      g.arc(sen.x, sen.y, HOUND_SIGHT, t0, t1, false);
-      g.strokePath();
-    }
   }
 
   /** The growl: a red ring tightening on its head over the 0.5 s tell. */

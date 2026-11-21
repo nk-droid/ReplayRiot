@@ -480,7 +480,7 @@ export class Game extends Scene {
   private hoistRenderer: HoistRenderer | null = null;
   /** Braziers, hot chains, clock-bombs, cracked walls (`FireRenderer`). */
   private fireRenderer: FireRenderer | null = null;
-  /** Gear hounds' sight wedges, charges, dazes (`HoundRenderer`). */
+  /** Gear hounds' growls, charges, dazes (`HoundRenderer`). */
   private houndRenderer: HoundRenderer | null = null;
   /** Iron rooks: sprite, mace tell, topple and lying block (`RookRenderer`). */
   private rookRenderer: RookRenderer | null = null;
