@@ -309,6 +309,8 @@ const ACTION_MARGIN = 70;
 const RUNNER_MARGIN = 60;
 /** The camera zooms out at most this far (screens wide) to show an action. */
 const MAX_ACTION_ZOOM_OUT = 2;
+/** How long the camera glides to the next segment after a beacon commit. */
+const BEACON_PAN_SEC = 1.1;
 /** The action stays framed this long after it's over. */
 const ACTION_HOLD_TICKS = 50;
 
@@ -500,6 +502,8 @@ export class Game extends Scene {
   } | null = null;
   private camCenterX = WORLD_WIDTH / 2;
   private camCenterY = WORLD_HEIGHT / 2;
+  /** After a beacon commit: an eased glide from the old view to the new spawn. */
+  private camPan: { fromX: number; fromY: number; age: number } | null = null;
   /** Tall chambers (taller than a screen) follow the runner up and down. */
   private vScroll: { minY: number; maxY: number } | null = null;
   private lookAhead = 0;
@@ -955,6 +959,25 @@ export class Game extends Scene {
     const carriedCrates = gameController.isWatchingReplay
       ? gameController.replayCarriedCrates
       : gameController.carriedCrates;
+    // A beacon just committed: the camera glides on to the next segment's
+    // spawn instead of cutting there.
+    const prev = this.sim;
+    const beaconAdvance =
+      !gameController.isWatchingReplay &&
+      prev?.level.id === gameController.currentLevel.id &&
+      segment === prev.segment + 1 &&
+      Boolean(prev.level.segments?.[prev.segment]?.beacon);
+    // A reset during the glide (recording right away) lets it finish.
+    const panGoesOn =
+      !beaconAdvance &&
+      this.camPan !== null &&
+      prev?.level.id === gameController.currentLevel.id &&
+      segment === prev.segment;
+    const panFrom = beaconAdvance
+      ? { x: this.camCenterX, y: this.camCenterY }
+      : null;
+    const panKept = panGoesOn ? this.camPan : null;
+    const panKeptAt = { x: this.camCenterX, y: this.camCenterY };
     this.sim = createInitialSimulation(
       gameController.currentLevel,
       activeGhosts,
@@ -971,6 +994,18 @@ export class Game extends Scene {
     this.camZoomOut = 1;
     this.applyViewport(getStageLayout());
     this.snapCamera();
+    this.camPan = null;
+    if (panFrom) {
+      this.camPan = { fromX: panFrom.x, fromY: panFrom.y, age: 0 };
+      this.camCenterX = panFrom.x;
+      this.camCenterY = panFrom.y;
+      this.placeCamera();
+    } else if (panKept) {
+      this.camPan = panKept;
+      this.camCenterX = panKeptAt.x;
+      this.camCenterY = panKeptAt.y;
+      this.placeCamera();
+    }
 
     // 0. Switch parallax backdrop to match the current level's biome
     // (newer backdrops load on first visit instead of at boot).
@@ -2470,8 +2505,10 @@ export class Game extends Scene {
     const pulse = 0.5 + 0.5 * Math.sin(this.sim.tick * 0.12);
 
     this.keepLastEchoCoreInView();
-    this.updateCamera(dtSec);
-    this.updateVerticalCamera(dtSec);
+    if (!this.updateBeaconPan(dtSec)) {
+      this.updateCamera(dtSec);
+      this.updateVerticalCamera(dtSec);
+    }
     this.fitBackground(this.backdropOffset());
 
     // 1. Ambient Starlight Motes (across the whole visible view; they wrap
@@ -3803,6 +3840,41 @@ export class Game extends Scene {
     if (best === Infinity && !cutsRopeOf) return null;
     const endX = best === Infinity ? ropeX : trap.x + dir * best;
     return { endX, ropeX, cutsRopeOf };
+  }
+
+  /**
+   * After a beacon commit, glide (ease in and out) from where the camera
+   * was to where it would rest on the new spawn. True while gliding.
+   */
+  private updateBeaconPan(dtSec: number): boolean {
+    const pan = this.camPan;
+    if (!pan) return false;
+    pan.age += dtSec;
+    const cam = this.cameras.main;
+    const viewHeight = cam.height / cam.zoom;
+    const s = this.scroll;
+    const toX = s
+      ? Phaser.Math.Clamp(
+          this.sim.player.x + ACTOR_WIDTH / 2 + this.lookAhead,
+          s.minCenter,
+          s.maxCenter
+        )
+      : (this.frame.left + this.frame.right) / 2;
+    const v = this.vScroll;
+    const toY = v
+      ? Phaser.Math.Clamp(
+          this.sim.player.y + ACTOR_HEIGHT / 2 - viewHeight * 0.08,
+          v.minY,
+          v.maxY
+        )
+      : this.frame.bottom - viewHeight / 2;
+    const u = Math.min(1, pan.age / BEACON_PAN_SEC);
+    const k = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    this.camCenterX = pan.fromX + (toX - pan.fromX) * k;
+    this.camCenterY = pan.fromY + (toY - pan.fromY) * k;
+    this.placeCamera();
+    if (u >= 1) this.camPan = null;
+    return true;
   }
 
   /** Puts the camera straight on the runner (new attempt or chamber). */
