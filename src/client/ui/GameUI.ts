@@ -152,7 +152,12 @@ import {
   matronSealCount,
   matronSealsIntact,
 } from '../../shared/mirrorMatron';
-import { LEVELS, type LevelDef, type MechanicId } from '../../shared/levels';
+import {
+  LEVELS,
+  type LevelDef,
+  type MechanicId,
+  type QuiverDef,
+} from '../../shared/levels';
 import { regionGoldCount, vaultOpenFor } from '../../shared/campaign';
 import {
   lockedSlotCount,
@@ -707,6 +712,94 @@ const CHAMBER_MECHANICS: Array<{
     count: (l) => (quiverCap(l) === null ? 0 : 1),
   },
 ];
+
+/** Whether the player has on-screen buttons rather than a keyboard. */
+const touchControls = (): boolean =>
+  document.documentElement.classList.contains('rr-touch');
+
+const kbd = (key: string): string => `<kbd class="rr-kbd">${key}</kbd>`;
+const touchKey = (svg: string): string =>
+  `<span class="rr-ctl-btn">${svg}</span>`;
+
+/** One control: its keys, its on-screen buttons, what it does. */
+type ControlRow = {
+  keys: string;
+  buttons: string;
+  label: string;
+  note?: string;
+};
+
+/**
+ * The controls a chamber uses, or every control (`level` null): move,
+ * jump and record always; fire with a bow, swap once it has two kinds of
+ * arrow; the chain with a chain kit.
+ */
+const controlRows = (level: LevelDef | null): ControlRow[] => {
+  const or = '<span class="rr-ctl-or">/</span>';
+  const rows: ControlRow[] = [
+    {
+      keys: `${kbd('A')}${kbd('D')}${or}${kbd('←')}${kbd('→')}`,
+      buttons: `${touchKey(SVG_ICONS.left)}${touchKey(SVG_ICONS.right)}`,
+      label: 'Move',
+    },
+    {
+      keys: `${kbd('W')}${or}${kbd('Space')}${or}${kbd('↑')}`,
+      buttons: touchKey(SVG_ICONS.up),
+      label: 'Jump',
+    },
+    {
+      keys: kbd('R'),
+      buttons: touchKey(SVG_ICONS.rewind),
+      label: 'Record clone',
+      note: 'your run becomes an echo',
+    },
+  ];
+  const q: QuiverDef | undefined = level
+    ? level.quiver
+    : { stun: 1, resonance: 1 };
+  if (q) {
+    rows.push({
+      keys: kbd('F'),
+      buttons: touchKey(SVG_ICONS.bow),
+      label: 'Fire',
+      note: 'tap: level · hold: 45° up',
+    });
+    const kinds =
+      [q.stun, q.resonance, q.anchor ?? 0, q.heavy ?? 0].filter((n) => n > 0)
+        .length + ((level?.arrowShrines?.length ?? 0) > 0 ? 1 : 0);
+    if (!level || kinds > 1) {
+      rows.push({
+        keys: kbd('Q'),
+        buttons: touchKey(SVG_ICONS.swap),
+        label: 'Swap arrows',
+      });
+    }
+  }
+  if (!level || level.chain) {
+    rows.push({
+      keys: kbd('E'),
+      buttons: touchKey(SVG_ICONS.chain),
+      label: 'Chain',
+      note: 'tap: throw, tie · hold: reel',
+    });
+  }
+  return rows;
+};
+
+/** A controls list (keys, or buttons on touch screens) as tiles. */
+const controlsHtml = (level: LevelDef | null): string => {
+  const touch = touchControls();
+  const tiles = controlRows(level)
+    .map(
+      (r) => `
+      <div class="rr-ctl">
+        <span class="rr-ctl-keys">${touch ? r.buttons : r.keys}</span>
+        <span class="rr-ctl-text"><strong>${r.label}</strong>${r.note ? `<small>${r.note}</small>` : ''}</span>
+      </div>`
+    )
+    .join('');
+  return `<div class="rr-ctl-grid">${tiles}</div>`;
+};
 
 /** The clone power or hazard a chamber introduces (briefing card). */
 const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
@@ -3058,6 +3151,11 @@ export class GameUI {
         </div>
       </div>
 
+      <div class="rr-hints-box rr-controls-box">
+        <div class="rr-hints-header">${touchControls() ? SVG_ICONS.up : SVG_ICONS.keyboard}<span>Controls</span></div>
+        ${controlsHtml(lvl)}
+      </div>
+
       <div class="rr-hints-box">
         <div class="rr-hints-header">${SVG_ICONS.bulb}<span>Hints</span></div>
         <ul>
@@ -4275,11 +4373,13 @@ export class GameUI {
     // Controls info row
     const ctrlRow = document.createElement('div');
     ctrlRow.className = 'rr-lb-row';
+    ctrlRow.className = 'rr-lb-row rr-ctl-row';
     ctrlRow.innerHTML = `
-      <div class="rr-lb-rank">${SVG_ICONS.keyboard}</div>
+      <div class="rr-lb-rank">${touchControls() ? SVG_ICONS.up : SVG_ICONS.keyboard}</div>
       <div class="rr-lb-user">
         <strong>Controls</strong>
-        <small>Move: A/D or Arrow Keys • Jump: W/Space/Up • Record Clone: R</small>
+        <small>Bow and chain unlock as you play.</small>
+        ${controlsHtml(null)}
       </div>
     `;
     settingsList.appendChild(ctrlRow);
@@ -4667,6 +4767,7 @@ export class GameUI {
       <div class="rr-coach-top"><span class="rr-coach-kicker">${copy.kicker}</span><span class="rr-coach-dots">${dots}</span></div>
       <div class="rr-coach-title">${recordTitle}</div>
       <div class="rr-coach-body ${notice ? 'notice' : ''}">${escapeHtml(notice ?? copy.body)}</div>
+      ${step === 'reach-switch' ? this.coachKeysHtml(touch) : ''}
     `;
     const skip = document.createElement('button');
     skip.type = 'button';
@@ -4678,6 +4779,21 @@ export class GameUI {
       this.openChambersPage({ withSound: false });
     });
     this.coachEl.appendChild(skip);
+  }
+
+  /** Move and jump, for the tutorial's first step. */
+  private coachKeysHtml(touch: boolean): string {
+    const chip = (svg: string): string =>
+      `<span class="rr-coach-chip">${svg}</span>`;
+    const or = '<span class="rr-ctl-or">/</span>';
+    // Each pair wraps as a whole.
+    const group = (keys: string, what: string): string =>
+      `<span class="rr-coach-key-group">${keys}<span>${what}</span></span>`;
+    const move = touch
+      ? `${chip(SVG_ICONS.left)}${chip(SVG_ICONS.right)}`
+      : `${kbd('A')}${kbd('D')}${or}${kbd('←')}${kbd('→')}`;
+    const jump = touch ? chip(SVG_ICONS.up) : `${kbd('W')}${or}${kbd('Space')}`;
+    return `<div class="rr-coach-keys">${group(move, 'move')}${group(jump, 'jump')}</div>`;
   }
 
   public openTutorialCompleteModal(): void {
