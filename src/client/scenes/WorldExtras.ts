@@ -55,6 +55,19 @@ const LEVER_ART_HEIGHT = 64;
 const BAT_ART_HEIGHT = 50;
 /** On-screen height of a tick mite (world px; its hitbox is 24 × 16). */
 const MITE_ART_HEIGHT = 30;
+/** On-screen height of a Sundial Beacon's pedestal (world px). */
+const BEACON_ART_HEIGHT = 64;
+/** Sundial Beacon sheet frames (`assets/sprites/sundial-beacon-sheet.jpg`). */
+const BEACON_FRAME = {
+  dormant: 0,
+  readyA: 1,
+  readyB: 2,
+  commitA: 3,
+  commitB: 4,
+  litA: 5,
+  litB: 6,
+  spent: 7,
+} as const;
 
 /**
  * World machines that aren't platforms or props of their own: echo glass
@@ -85,6 +98,8 @@ export class WorldExtras {
   private miteImgs = new Map<string, Phaser.GameObjects.Image>();
   /** Chime bat sprites, by bat. */
   private batImgs = new Map<string, Phaser.GameObjects.Image>();
+  /** Sundial Beacon sprites, by segment index. */
+  private beaconImgs = new Map<number, Phaser.GameObjects.Image>();
   /** Each bat's last drawn position (a diving bat's streak). */
   private batTrail = new Map<string, { x: number; y: number }>();
   /** Gear-platform sprites for movers. */
@@ -136,6 +151,18 @@ export class WorldExtras {
         .setDepth(17);
       this.miteImgs.set(def.id, img);
     }
+    const beaconMeta = bossFrameMeta['sundial-beacon'];
+    (level.segments ?? []).forEach((seg, i) => {
+      if (!seg.beacon || !beaconMeta || !scene.textures.exists('beacon-f0')) {
+        return;
+      }
+      const img = scene.add
+        .image(seg.beacon.x, seg.beacon.y, 'beacon-f0')
+        .setOrigin(0.5, beaconMeta.baseline / beaconMeta.height)
+        .setScale(BEACON_ART_HEIGHT / Math.max(1, beaconMeta.figureHeight))
+        .setDepth(11);
+      this.beaconImgs.set(i, img);
+    });
     const batMeta = bossFrameMeta['chime-bat'];
     for (const def of level.bats ?? []) {
       if (!batMeta || !scene.textures.exists('bat-f0')) break;
@@ -362,7 +389,9 @@ export class WorldExtras {
       const heat =
         0.35 +
         0.45 * Math.abs(Math.sin(this.clock * 1.1)) +
-        (Object.values(sim.activeSwitches).filter(Boolean).length > 0 ? 0.15 : 0);
+        (Object.values(sim.activeSwitches).filter(Boolean).length > 0
+          ? 0.15
+          : 0);
       for (let x = 200; x < worldW - 120; x += 720) {
         if (!inView(x - 60, 220)) continue;
         // Brass Foundry heat gauge dial.
@@ -436,9 +465,19 @@ export class WorldExtras {
         if (!inView(wx - 40, 140)) continue;
         // Gothic arched window silhouette & drifting mist.
         g.fillStyle(0x131126, 0.68);
-        g.fillRoundedRect(wx - 20, 88, 40, 68, { tl: 20, tr: 20, bl: 2, br: 2 });
+        g.fillRoundedRect(wx - 20, 88, 40, 68, {
+          tl: 20,
+          tr: 20,
+          bl: 2,
+          br: 2,
+        });
         g.lineStyle(1.5, 0x5c537a, 0.55);
-        g.strokeRoundedRect(wx - 20, 88, 40, 68, { tl: 20, tr: 20, bl: 2, br: 2 });
+        g.strokeRoundedRect(wx - 20, 88, 40, 68, {
+          tl: 20,
+          tr: 20,
+          bl: 2,
+          br: 2,
+        });
         g.lineBetween(wx, 88, wx, 156);
         g.lineBetween(wx - 20, 122, wx + 20, 122);
         const drift = Math.sin(this.clock * 0.8 + wx * 0.01) * 10;
@@ -513,9 +552,21 @@ export class WorldExtras {
       const cy = shrine.y + shrine.height / 2;
       const lit = !sim.slotShrineTouched;
       g.fillStyle(0x281e3d, 0.9);
-      g.fillRoundedRect(shrine.x + 4, shrine.y + 8, shrine.width - 8, shrine.height - 8, 6);
+      g.fillRoundedRect(
+        shrine.x + 4,
+        shrine.y + 8,
+        shrine.width - 8,
+        shrine.height - 8,
+        6
+      );
       g.lineStyle(2, lit ? CYAN : 0x6c6386, lit ? 0.9 : 0.45);
-      g.strokeRoundedRect(shrine.x + 4, shrine.y + 8, shrine.width - 8, shrine.height - 8, 6);
+      g.strokeRoundedRect(
+        shrine.x + 4,
+        shrine.y + 8,
+        shrine.width - 8,
+        shrine.height - 8,
+        6
+      );
       if (lit) {
         f.fillStyle(CYAN, 0.2 + 0.16 * pulse);
         f.fillCircle(cx, cy, 14);
@@ -792,6 +843,15 @@ export class WorldExtras {
       // A beacon whose plates or key aren't ready yet stays grey (`vault.ts`).
       const ready =
         i !== sim.segment || (beaconReady(sim) && keyPartsBeaconReady(sim));
+      const img = this.beaconImgs.get(i);
+      if (img) {
+        img.setTexture(`beacon-f${this.beaconFrame(sim, i, ready)}`);
+        if (i === sim.segment && this.beaconFlash >= 0) {
+          g.lineStyle(3, AMBER, Math.max(0, 1 - this.beaconFlash));
+          g.strokeCircle(x, y - 48, 24 + this.beaconFlash * 80);
+        }
+        return;
+      }
       const color =
         i < sim.segment ? CYAN : i === sim.segment && ready ? AMBER : GREY;
       const pulse = 0.5 + 0.5 * Math.sin(this.clock * 3 + i);
@@ -812,6 +872,35 @@ export class WorldExtras {
       this.beaconFlash += 1 / 60;
       if (this.beaconFlash > 1.2) this.beaconFlash = -1;
     }
+  }
+
+  /**
+   * The Sundial Beacon's frame: ahead (or not yet lit) dormant, this
+   * segment's lit beacon sweeping its gems, the beacon you respawned from
+   * bursting on the commit then burning, older ones spent.
+   */
+  private beaconFrame(sim: SimulationState, i: number, ready: boolean): number {
+    const beat = (ticksPer: number): boolean =>
+      Math.floor((this.clock * 60) / ticksPer) % 2 === 0;
+    if (i < sim.segment - 1) return BEACON_FRAME.spent;
+    if (i === sim.segment - 1) {
+      // Committed: the burst plays as the new segment opens.
+      if (sim.tick < 6) return BEACON_FRAME.commitA;
+      if (sim.tick < 16) return BEACON_FRAME.commitB;
+      return beat(12) ? BEACON_FRAME.litA : BEACON_FRAME.litB;
+    }
+    if (i > sim.segment || !ready) return BEACON_FRAME.dormant;
+    // Touched: the commit burst while the segment-clear card shows.
+    if (this.beaconFlash >= 0) {
+      return this.beaconFlash < 0.1
+        ? BEACON_FRAME.commitA
+        : this.beaconFlash < 0.27
+          ? BEACON_FRAME.commitB
+          : beat(12)
+            ? BEACON_FRAME.litA
+            : BEACON_FRAME.litB;
+    }
+    return beat(20) ? BEACON_FRAME.readyA : BEACON_FRAME.readyB;
   }
 
   private drawSparks(f: Phaser.GameObjects.Graphics, dtSec: number): void {
@@ -965,10 +1054,18 @@ export class WorldExtras {
         if (used) {
           // An empty strap swinging from a dark peg.
           g.lineStyle(1.5, 0x4a3f63, 0.9);
-          g.lineBetween(px, top + 14, px + Math.sin(this.clock * 2 + i) * 2, top + 26);
+          g.lineBetween(
+            px,
+            top + 14,
+            px + Math.sin(this.clock * 2 + i) * 2,
+            top + 26
+          );
           continue;
         }
-        g.fillStyle(pegColors[i] ?? GOLD, 0.16 + 0.08 * Math.sin(this.clock * 3 + i));
+        g.fillStyle(
+          pegColors[i] ?? GOLD,
+          0.16 + 0.08 * Math.sin(this.clock * 3 + i)
+        );
         g.fillEllipse(px, top + 28, 14, 32);
         g.lineStyle(1.5, 0xd8c6a0, 1);
         for (let k = -1; k <= 1; k += 1) {
@@ -1038,7 +1135,10 @@ export class WorldExtras {
   }
 
   /** Swooping bats: the wing-flare tell (a closing ring) and the dive streak. */
-  private drawSwoop(g: Phaser.GameObjects.Graphics, b: SimulationState['bats'][number]): void {
+  private drawSwoop(
+    g: Phaser.GameObjects.Graphics,
+    b: SimulationState['bats'][number]
+  ): void {
     const last = this.batTrail.get(b.id);
     this.batTrail.set(b.id, { x: b.x, y: b.y });
     if (b.mode === 'flare') {
@@ -1050,7 +1150,12 @@ export class WorldExtras {
       g.lineBetween(b.x + 22, b.y - 18, b.x + 12, b.y - 10);
     } else if (b.mode === 'dive' && last) {
       g.lineStyle(4, CRIMSON, 0.35);
-      g.lineBetween(last.x - (b.x - last.x) * 3, last.y - (b.y - last.y) * 3, b.x, b.y);
+      g.lineBetween(
+        last.x - (b.x - last.x) * 3,
+        last.y - (b.y - last.y) * 3,
+        b.x,
+        b.y
+      );
     }
   }
 
@@ -1147,6 +1252,7 @@ export class WorldExtras {
     for (const img of this.miteImgs.values()) img.destroy();
     for (const sp of this.springs) sp.img?.destroy();
     for (const img of this.batImgs.values()) img.destroy();
+    for (const img of this.beaconImgs.values()) img.destroy();
     for (const mv of this.movers) mv.img?.destroy();
     this.back.destroy();
     this.front.destroy();

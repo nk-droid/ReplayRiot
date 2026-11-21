@@ -69,6 +69,12 @@ export class Boot extends Scene {
     this.load.image('raw-chime-bat', 'assets/sprites/chime-bat-sheet.jpg');
     // Tick mites: walk (rows 0–1), spring, dazed, wind-up (row 2).
     this.load.image('raw-tick-mite', 'assets/sprites/tick-mite-sheet.jpg');
+    // Sundial Beacons: dormant, ready a/b, commit a (row 0); commit b,
+    // lit a/b, spent (row 1).
+    this.load.image(
+      'raw-sundial-beacon',
+      'assets/sprites/sundial-beacon-sheet.jpg'
+    );
     // The Gaol Chain: links, hook, rings, posts, weights, sockets, cannons
     // (already keyed; cells of 160 px, see ChainRenderer).
     this.load.spritesheet('chain-atlas', 'assets/sprites/chain-atlas.png', {

@@ -922,6 +922,16 @@ export const createTextureSteps = (scene: Phaser.Scene): TextureStep[] => {
               scene.textures.addCanvas(key, frame);
           });
         }
+        const beacon = getSourceImageElement(scene, 'raw-sundial-beacon');
+        if (beacon) {
+          const { frames, meta } = extractAnimationFrames(beacon, 4, 2);
+          bossFrameMeta['sundial-beacon'] = meta;
+          frames.forEach((frame, i) => {
+            const key = `beacon-f${i}`;
+            if (!scene.textures.exists(key))
+              scene.textures.addCanvas(key, frame);
+          });
+        }
         const bat = getSourceImageElement(scene, 'raw-chime-bat');
         if (bat) {
           const { frames, meta } = extractAnimationFrames(bat, 6, 3);
