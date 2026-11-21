@@ -2676,13 +2676,7 @@ export class Game extends Scene {
       } else {
         // Phased-Out State: a faint solid outline and a soft wash, no dashes.
         fx.fillStyle(accentCol, 0.06);
-        fx.fillRoundedRect(
-          plat.x + 1,
-          plat.y,
-          plat.width - 2,
-          plat.height,
-          4
-        );
+        fx.fillRoundedRect(plat.x + 1, plat.y, plat.width - 2, plat.height, 4);
         fx.lineStyle(1, accentCol, 0.4);
         fx.strokeRoundedRect(
           plat.x + 1,
@@ -4428,7 +4422,9 @@ export class Game extends Scene {
       !editing &&
       levelHeight(level) > WORLD_HEIGHT &&
       !levelBand(level, this.sim?.segment ?? 0);
-    const screenWidth = editing ? frameWidth : Math.min(frameWidth, WORLD_WIDTH);
+    const screenWidth = editing
+      ? frameWidth
+      : Math.min(frameWidth, WORLD_WIDTH);
     // The editor frames its whole grid below the HUD.
     const belowHud = editing;
     const cssPerWorld = belowHud
