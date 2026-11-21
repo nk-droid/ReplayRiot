@@ -235,6 +235,8 @@ export type InitResponse = {
   postKind: PostKind;
   daily: DailyInfo | null;
   customLevel: CustomLevelInfo | null;
+  /** Published Reddit user challenges (live Redis chambers plus seeded community picks). */
+  customLevels?: CustomLevelInfo[];
 };
 
 export type ErrorResponse = {

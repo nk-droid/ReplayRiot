@@ -1,3 +1,4 @@
+import type { CustomLevelInfo, GhostRun } from './api';
 import { isRecord, sanitizeText } from './guards';
 import type {
   LaserDef,
@@ -562,3 +563,370 @@ export const parseCustomLevelSpec = (raw: unknown): CustomLevelSpec | null => {
 
 export const sanitizeLevelTitle = (raw: unknown): string =>
   sanitizeText(raw, EDITOR_TITLE_MAX);
+
+const BLANK_SEED_ROW = '........................';
+
+const seedGrid = (rows: Record<number, string>): string =>
+  Array.from({ length: EDITOR_ROWS }, (_, r) => rows[r] ?? BLANK_SEED_ROW).join(
+    ''
+  );
+
+const unpackRle = (
+  runs: ReadonlyArray<readonly [number, number]>
+): number[] => runs.flatMap(([v, n]) => Array<number>(n).fill(v));
+
+const seedGhost = (
+  levelId: string,
+  author: string,
+  attemptNumber: number,
+  roleLabel: string,
+  runs: ReadonlyArray<readonly [number, number]>
+): GhostRun => {
+  const inputs = unpackRle(runs);
+  return {
+    id: `seed-ghost-${levelId}-${attemptNumber}`,
+    author,
+    levelId,
+    attemptNumber,
+    inputs,
+    keyframes: [],
+    durationTicks: inputs.length,
+    moves: inputs.filter((b) => b !== 0).length,
+    roleLabel,
+    skinId: 'hooded-runner',
+  };
+};
+
+/**
+ * Curated community challenges built with the grid editor and verified through
+ * `verifyRun`, so the Reddit Challenges carousel always launches populated.
+ */
+export const SEED_CUSTOM_LEVELS: readonly CustomLevelInfo[] = [
+  {
+    id: 'custom-seed-bell-relay',
+    title: 'Belfry Twin Switch',
+    creator: 'u/ClockworkArchitect',
+    parClones: 1,
+    parTimeMs: 4700,
+    clears: 412,
+    rules: 'echo',
+    spec: {
+      tiles: seedGrid({
+        10: '.....====...............',
+        12: '########################',
+      }),
+      switches: [{ col: 6, row: 9, color: 'amber' }],
+      lasers: [{ col: 14, row: 7, color: 'amber' }],
+      spawn: { col: 1, row: 11 },
+      exit: { col: 21, row: 11 },
+      theme: 1,
+    },
+    solution: {
+      ghostRuns: [
+        seedGhost(
+          'custom-seed-bell-relay',
+          'u/ClockworkArchitect',
+          1,
+          'Holds Amber Switch',
+          [
+            [2, 23],
+            [6, 12],
+            [2, 16],
+            [0, 449],
+          ]
+        ),
+      ],
+      winningInputs: unpackRle([
+        [0, 85],
+        [2, 197],
+      ]),
+    },
+  },
+  {
+    id: 'custom-seed-foundry-gate',
+    title: 'Foundry Crossfire',
+    creator: 'u/Gearsmith_42',
+    parClones: 2,
+    parTimeMs: 6117,
+    clears: 318,
+    rules: 'echo',
+    spec: {
+      tiles: seedGrid({
+        8: '............=====.......',
+        10: '.....=====..............',
+        12: '########################',
+      }),
+      switches: [
+        { col: 7, row: 9, color: 'amber' },
+        { col: 15, row: 7, color: 'cyan' },
+      ],
+      lasers: [
+        { col: 12, row: 4, color: 'amber' },
+        { col: 20, row: 6, color: 'cyan' },
+      ],
+      spawn: { col: 1, row: 11 },
+      exit: { col: 22, row: 11 },
+      theme: 2,
+    },
+    solution: {
+      ghostRuns: [
+        seedGhost(
+          'custom-seed-foundry-gate',
+          'u/Gearsmith_42',
+          1,
+          'Holds Amber Switch',
+          [
+            [2, 23],
+            [6, 12],
+            [2, 27],
+            [0, 498],
+          ]
+        ),
+        seedGhost(
+          'custom-seed-foundry-gate',
+          'u/Gearsmith_42',
+          2,
+          'Holds Cyan Switch',
+          [
+            [2, 23],
+            [6, 12],
+            [2, 42],
+            [6, 12],
+            [2, 54],
+            [0, 417],
+          ]
+        ),
+      ],
+      winningInputs: unpackRle([
+        [0, 160],
+        [2, 207],
+      ]),
+    },
+  },
+  {
+    id: 'custom-seed-crystal-vault',
+    title: 'Crystal Leapfrog',
+    creator: 'u/NeonChronomancer',
+    parClones: 1,
+    parTimeMs: 5117,
+    clears: 274,
+    rules: 'echo',
+    spec: {
+      tiles: seedGrid({
+        10: '.......====.............',
+        12: '########################',
+      }),
+      switches: [{ col: 9, row: 9, color: 'magenta' }],
+      lasers: [
+        { col: 13, row: 4, color: 'magenta' },
+        { col: 17, row: 5, color: 'magenta' },
+      ],
+      spawn: { col: 1, row: 11 },
+      exit: { col: 22, row: 11 },
+      theme: 3,
+    },
+    solution: {
+      ghostRuns: [
+        seedGhost(
+          'custom-seed-crystal-vault',
+          'u/NeonChronomancer',
+          1,
+          'Holds Magenta Switch',
+          [
+            [2, 44],
+            [6, 12],
+            [2, 26],
+            [0, 418],
+          ]
+        ),
+      ],
+      winningInputs: unpackRle([
+        [0, 100],
+        [2, 207],
+      ]),
+    },
+  },
+  {
+    id: 'custom-seed-arcane-bridge',
+    title: 'Archive Laser Grid',
+    creator: 'u/EchoScribe',
+    parClones: 2,
+    parTimeMs: 6617,
+    clears: 196,
+    rules: 'echo',
+    spec: {
+      tiles: seedGrid({
+        10: '....====......====......',
+        12: '########################',
+      }),
+      switches: [
+        { col: 5, row: 9, color: 'cyan' },
+        { col: 15, row: 9, color: 'amber' },
+      ],
+      lasers: [
+        { col: 9, row: 6, color: 'cyan' },
+        { col: 19, row: 6, color: 'amber' },
+      ],
+      spawn: { col: 1, row: 11 },
+      exit: { col: 22, row: 11 },
+      theme: 4,
+    },
+    solution: {
+      ghostRuns: [
+        seedGhost(
+          'custom-seed-arcane-bridge',
+          'u/EchoScribe',
+          1,
+          'Holds Cyan Switch',
+          [
+            [2, 13],
+            [6, 12],
+            [2, 16],
+            [0, 519],
+          ]
+        ),
+        seedGhost(
+          'custom-seed-arcane-bridge',
+          'u/EchoScribe',
+          2,
+          'Holds Amber Switch',
+          [
+            [0, 70],
+            [2, 114],
+            [6, 12],
+            [2, 17],
+            [0, 347],
+          ]
+        ),
+      ],
+      winningInputs: unpackRle([
+        [0, 190],
+        [2, 207],
+      ]),
+    },
+  },
+  {
+    id: 'custom-seed-starlight-step',
+    title: 'Starlight Staircase',
+    creator: 'u/VoidRunner_99',
+    parClones: 1,
+    parTimeMs: 4517,
+    clears: 154,
+    rules: 'echo',
+    spec: {
+      tiles: seedGrid({
+        8: '...........===========..',
+        10: '.....=====..............',
+        12: '########################',
+      }),
+      switches: [{ col: 7, row: 9, color: 'amber' }],
+      lasers: [{ col: 15, row: 4, color: 'amber' }],
+      spawn: { col: 1, row: 11 },
+      exit: { col: 20, row: 7 },
+      theme: 5,
+    },
+    solution: {
+      ghostRuns: [
+        seedGhost(
+          'custom-seed-starlight-step',
+          'u/VoidRunner_99',
+          1,
+          'Holds Amber Switch',
+          [
+            [2, 23],
+            [6, 12],
+            [2, 27],
+            [0, 458],
+          ]
+        ),
+      ],
+      winningInputs: unpackRle([
+        [0, 85],
+        [2, 23],
+        [6, 12],
+        [2, 42],
+        [6, 12],
+        [2, 97],
+      ]),
+    },
+  },
+  {
+    id: 'custom-seed-sovereign-trial',
+    title: 'Throne Ward Gauntlet',
+    creator: 'u/ParadoxKing',
+    parClones: 2,
+    parTimeMs: 5950,
+    clears: 89,
+    rules: 'echo',
+    spec: {
+      tiles: seedGrid({
+        8: '.............======.....',
+        10: '.....======.............',
+        12: '########################',
+      }),
+      switches: [
+        { col: 7, row: 9, color: 'amber' },
+        { col: 15, row: 7, color: 'magenta' },
+      ],
+      lasers: [
+        { col: 12, row: 5, color: 'amber' },
+        { col: 20, row: 5, color: 'magenta' },
+      ],
+      spawn: { col: 1, row: 11 },
+      exit: { col: 22, row: 11 },
+      theme: 9,
+    },
+    solution: {
+      ghostRuns: [
+        seedGhost(
+          'custom-seed-sovereign-trial',
+          'u/ParadoxKing',
+          1,
+          'Holds Amber Switch',
+          [
+            [2, 23],
+            [6, 12],
+            [2, 27],
+            [0, 498],
+          ]
+        ),
+        seedGhost(
+          'custom-seed-sovereign-trial',
+          'u/ParadoxKing',
+          2,
+          'Holds Magenta Switch',
+          [
+            [2, 23],
+            [6, 12],
+            [2, 58],
+            [6, 12],
+            [2, 38],
+            [0, 417],
+          ]
+        ),
+      ],
+      winningInputs: unpackRle([
+        [0, 150],
+        [2, 207],
+      ]),
+    },
+  },
+];
+
+export const buildSeedCustomLevels = (): CustomLevelInfo[] =>
+  SEED_CUSTOM_LEVELS.map((lvl) => ({
+    ...lvl,
+    spec: {
+      ...lvl.spec,
+      switches: [...lvl.spec.switches],
+      lasers: [...lvl.spec.lasers],
+    },
+    solution: {
+      ghostRuns: lvl.solution.ghostRuns.map((g) => ({
+        ...g,
+        inputs: [...g.inputs],
+        keyframes: [...g.keyframes],
+      })),
+      winningInputs: [...lvl.solution.winningInputs],
+    },
+  }));

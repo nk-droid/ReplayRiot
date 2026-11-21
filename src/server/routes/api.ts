@@ -37,6 +37,7 @@ import {
   utcDateString,
 } from '../../shared/daily';
 import {
+  buildSeedCustomLevels,
   compileCustomLevel,
   CUSTOM_LEVEL_PREFIX,
   parseCustomLevelSpec,
@@ -67,6 +68,7 @@ import { LEVELS, segmentMaxClones } from '../../shared/levels';
 import { TUTORIAL_LEVEL_ID } from '../../shared/tutorial';
 import {
   incrementCustomClears,
+  listCustomLevels,
   loadCustomLevel,
   newCustomLevelId,
   resolveLevel,
@@ -119,16 +121,23 @@ api.get('/init', async (c) => {
   try {
     const runner = await getRunner();
     const todayUtc = utcDateString();
-    const [profile, communityGhosts, rawPlayersToday, rawClears, boundLevelId] =
-      await Promise.all([
-        getProfile(runner.name),
-        getCommunityGhosts(),
-        redis.get(`stats:${todayUtc}:players`),
-        redis.get('stats:communityClears'),
-        context.postId
-          ? redis.get(`post:level:${context.postId}`)
-          : Promise.resolve(undefined),
-      ]);
+    const [
+      profile,
+      communityGhosts,
+      rawPlayersToday,
+      rawClears,
+      boundLevelId,
+      listedCustomLevels,
+    ] = await Promise.all([
+      getProfile(runner.name),
+      getCommunityGhosts(),
+      redis.get(`stats:${todayUtc}:players`),
+      redis.get('stats:communityClears'),
+      context.postId
+        ? redis.get(`post:level:${context.postId}`)
+        : Promise.resolve(undefined),
+      listCustomLevels(20),
+    ]);
 
     let postKind: PostKind = boundLevelId ? 'chamber' : 'none';
     let daily: DailyInfo | null = null;
@@ -148,6 +157,13 @@ api.get('/init', async (c) => {
       }
     }
 
+    const customLevels = customLevel
+      ? [
+          customLevel,
+          ...listedCustomLevels.filter((c) => c.id !== customLevel.id),
+        ]
+      : listedCustomLevels;
+
     const leaderboard = await getLeaderboard(customLevel?.id);
     const playersToday = rawPlayersToday ? parseInt(rawPlayersToday, 10) : 0;
     const communityClears = rawClears ? parseInt(rawClears, 10) : 0;
@@ -166,6 +182,7 @@ api.get('/init', async (c) => {
       postKind,
       daily,
       customLevel,
+      customLevels,
     });
   } catch (error) {
     console.error(`API Init Error for post ${postId}:`, error);
@@ -183,6 +200,7 @@ api.get('/init', async (c) => {
       postKind: 'none',
       daily: null,
       customLevel: null,
+      customLevels: buildSeedCustomLevels(),
     });
   }
 });

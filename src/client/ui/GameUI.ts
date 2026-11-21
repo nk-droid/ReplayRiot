@@ -6,8 +6,10 @@ import {
   showToast,
 } from '@devvit/web/client';
 import type { GhostRun, RelicId, SegmentRun, SkinId } from '../../shared/api';
+import { dailyUsesRelay } from '../../shared/daily';
 import { formatDailyDate } from '../../shared/dates';
 import {
+  CUSTOM_LEVEL_PREFIX,
   EDITOR_COLORS,
   EDITOR_THEMES,
   EDITOR_TITLE_MAX,
@@ -153,6 +155,7 @@ import {
   matronSealsIntact,
 } from '../../shared/mirrorMatron';
 import {
+  DAILY_LEVELS,
   LEVELS,
   type LevelDef,
   type MechanicId,
@@ -418,10 +421,13 @@ const escapeHtml = (text: string): string =>
 
 const isBot = (name: string): boolean => name.startsWith('[BOT]');
 
+export type ChamberCategory = 'campaign' | 'daily' | 'community';
+
 type ChamberItem = {
   level: LevelDef;
   badge: string | null;
   tone: 'gold' | 'cyan';
+  category: ChamberCategory;
 };
 
 const mechIcon = (body: string, filled = false): string =>
@@ -1591,6 +1597,8 @@ export class GameUI {
   private modalCleanup: (() => void) | null = null;
   /** Dismissing the open page returns to the main screen (not the run). */
   private returnToMain = false;
+  /** Which main screen (mode hub or category picker) a dock modal returns to. */
+  private lastChamberCategory: ChamberCategory | null = null;
   /** Where the replay banner's Back goes after the run is restored. */
   private replayBack: (() => void) | null = null;
   private modalOpenedAt = 0;
@@ -3129,13 +3137,18 @@ export class GameUI {
 
   private dismissModal(e?: MouseEvent): void {
     const backToMain = this.returnToMain;
+    const category = this.lastChamberCategory;
     const onDismiss = this.modalDismiss;
     if (onDismiss) {
       onDismiss(e);
     } else {
       this.closeModal();
     }
-    if (backToMain) this.openChambersPage({ withSound: false });
+    if (backToMain) {
+      this.openChambersPage(
+        category ? { withSound: false, category } : { withSound: false }
+      );
+    }
   }
 
   /** Pages opened from the main screen go back to it when dismissed. */
@@ -3362,8 +3375,8 @@ export class GameUI {
     const btnRow = document.createElement('div');
     btnRow.className = 'rr-modal-actions';
 
-    const custom = gameController.customLevel;
-    if (custom && custom.id === lvl.id) {
+    const custom = gameController.customLevelFor(lvl.id);
+    if (custom && custom.solution.winningInputs.length > 0) {
       const watchSolutionBtn = document.createElement('button');
       watchSolutionBtn.type = 'button';
       watchSolutionBtn.className = 'rr-btn-ghost';
@@ -3597,8 +3610,21 @@ export class GameUI {
       </div>
     `;
 
-    // Done with this chamber: ✕ / Esc go to the main screen.
-    this.attachModalCloseButton(card, () => this.openChambersPage());
+    const victoryDailyIdx = DAILY_LEVELS.findIndex(
+      (l) => l.id === victory.level.id
+    );
+    const victoryCustom = gameController.customLevelFor(victory.level.id);
+    const victoryCategory: ChamberCategory =
+      victoryDailyIdx !== -1
+        ? 'daily'
+        : victoryCustom
+          ? 'community'
+          : 'campaign';
+
+    // Done with this chamber: ✕ / Esc go back to its category picker.
+    this.attachModalCloseButton(card, () =>
+      this.openChambersPage({ category: victoryCategory })
+    );
 
     const actions = document.createElement('div');
     actions.className = 'rr-modal-actions';
@@ -3662,8 +3688,35 @@ export class GameUI {
     }
 
     const campaignIdx = LEVELS.findIndex((l) => l.id === victory.level.id);
-    if (campaignIdx === -1) {
-      // Player-made chamber: the natural next step is making one.
+    if (victoryDailyIdx !== -1) {
+      const nextDaily = DAILY_LEVELS[victoryDailyIdx + 1];
+      const nextBtn = document.createElement('button');
+      nextBtn.type = 'button';
+      nextBtn.className = 'rr-btn-gold';
+      if (nextDaily) {
+        nextBtn.innerHTML = `<span>Next Daily: ${escapeHtml(nextDaily.title)}</span>${SVG_ICONS.play}`;
+        nextBtn.addEventListener('click', () => {
+          this.closeModal();
+          gameController.selectLevel(nextDaily.id);
+        });
+      } else {
+        nextBtn.innerHTML = `${SVG_ICONS.flame}<span>All Daily Challenges</span>`;
+        nextBtn.addEventListener('click', () =>
+          this.openChambersPage({ category: 'daily' })
+        );
+      }
+      actions.appendChild(nextBtn);
+    } else if (campaignIdx === -1) {
+      // Player-made chamber: browse more Reddit challenges or build your own.
+      const browseBtn = document.createElement('button');
+      browseBtn.type = 'button';
+      browseBtn.className = 'rr-btn-ghost';
+      browseBtn.innerHTML = `${SVG_ICONS.users}<span>Reddit Challenges</span>`;
+      browseBtn.addEventListener('click', () =>
+        this.openChambersPage({ category: 'community' })
+      );
+      actions.appendChild(browseBtn);
+
       const buildBtn = document.createElement('button');
       buildBtn.type = 'button';
       buildBtn.className = 'rr-btn-gold';
@@ -3690,7 +3743,9 @@ export class GameUI {
       } else {
         // Last campaign chamber: no wrap-around to the tutorial.
         nextBtn.innerHTML = `${SVG_ICONS.atlas}<span>All Chambers</span>`;
-        nextBtn.addEventListener('click', () => this.openChambersPage());
+        nextBtn.addEventListener('click', () =>
+          this.openChambersPage({ category: 'campaign' })
+        );
       }
       actions.appendChild(nextBtn);
     }
@@ -3699,27 +3754,41 @@ export class GameUI {
     this.modalContainer.appendChild(card);
   }
 
-  // Modal 4: The Atlas (Level Select, Daily Streak & Community Goal)
-  /** Chambers to offer, in order: this post's player-made chamber, then the campaign. */
-  private chamberItems(): ChamberItem[] {
-    const items: ChamberItem[] = [];
-    const custom = gameController.customLevel;
-    if (custom) {
-      items.push({
-        level: gameController.resolveLevel(custom.id),
-        badge: 'Player-made',
-        tone: 'cyan',
+  // Modal 4: Mode Hub & Category Chambers (Campaign, Daily Challenge, Reddit Users)
+  /** Chambers to offer for the selected category. */
+  private chamberItems(category: ChamberCategory): ChamberItem[] {
+    if (category === 'daily') {
+      const todayId = gameController.todayDailyLevelId();
+      return DAILY_LEVELS.map((level) => {
+        if (level.id === todayId) {
+          return { level, badge: 'Today’s Daily', tone: 'gold', category };
+        }
+        return {
+          level,
+          badge: dailyUsesRelay(level) ? 'Relay Chain' : null,
+          tone: 'cyan',
+          category,
+        };
       });
     }
-    const dailyId = gameController.daily?.levelId;
+    if (category === 'community') {
+      return gameController.customLevels.map((info) => ({
+        level: gameController.resolveLevel(info.id),
+        badge:
+          info.id === gameController.customLevel?.id
+            ? 'This Post'
+            : 'Verified',
+        tone: 'cyan',
+        category,
+      }));
+    }
+    const items: ChamberItem[] = [];
     const newPlayer = gameController.needsTutorial();
     for (const level of LEVELS) {
-      if (level.id === dailyId) {
-        items.push({ level, badge: 'Today’s Relay', tone: 'gold' });
-      } else if (newPlayer && level.id === TUTORIAL_LEVEL_ID) {
-        items.push({ level, badge: 'Start here', tone: 'cyan' });
+      if (newPlayer && level.id === TUTORIAL_LEVEL_ID) {
+        items.push({ level, badge: 'Start here', tone: 'cyan', category });
       } else {
-        items.push({ level, badge: null, tone: 'gold' });
+        items.push({ level, badge: null, tone: 'gold', category });
       }
     }
     return items;
@@ -3731,6 +3800,12 @@ export class GameUI {
     const stars = profile.starsByLevel[level.id] ?? 0;
     const cleared = stars > 0;
     const levelNumber = /^Lv (\d+)/.exec(level.dayLabel)?.[1] ?? null;
+    const dailyNumber = /^Daily (\d+)/.exec(level.dayLabel)?.[1] ?? null;
+    const isCommunity =
+      item.category === 'community' || level.id.startsWith(CUSTOM_LEVEL_PREFIX);
+    const customInfo = isCommunity
+      ? gameController.customLevelFor(level.id)
+      : null;
     const region = level.dayLabel.split('•').pop()?.trim() ?? '';
     const tier = difficultyTier(level);
 
@@ -3790,19 +3865,30 @@ export class GameUI {
     const scoreLine =
       bestMs !== undefined
         ? `Best <strong>${(bestMs / 1000).toFixed(2)}s</strong>`
-        : `3★ in ${level.parAttempts} runs · ${Math.round(level.parTimeMs / 1000)}s`;
+        : customInfo
+          ? `${customInfo.clears} clears · 3★ ${Math.round(level.parTimeMs / 1000)}s`
+          : `3★ in ${level.parAttempts} runs · ${Math.round(level.parTimeMs / 1000)}s`;
+
+    const medalClass = cleared
+      ? 'gold'
+      : dailyNumber
+        ? 'daily'
+        : isCommunity
+          ? 'community'
+          : '';
+    const medalContent = levelNumber
+      ? `<small>LV</small><b>${levelNumber}</b>`
+      : dailyNumber
+        ? `<small>DAY</small><b>${dailyNumber}</b>`
+        : `<small>USER</small>${SVG_ICONS.users}`;
 
     const card = document.createElement('div');
-    card.className = `rr-car-card${cleared ? ' cleared' : ''}${boss ? ' boss' : ''}`;
+    card.className = `rr-car-card${cleared ? ' cleared' : ''}${boss ? ' boss' : ''}${dailyNumber ? ' is-daily' : ''}${isCommunity ? ' is-community' : ''}`;
     card.setAttribute('role', 'button');
     card.setAttribute('aria-label', `${level.dayLabel}: ${level.title}`);
     card.innerHTML = `
       <div class="rr-car-thumb" style="background-image:url('${level.bgAssetUrl}')">
-        <span class="rr-car-medal ${cleared ? 'gold' : ''}"><span class="rr-car-level">${
-          levelNumber
-            ? `<small>LV</small><b>${levelNumber}</b>`
-            : SVG_ICONS.create
-        }</span></span>
+        <span class="rr-car-medal ${medalClass}"><span class="rr-car-level">${medalContent}</span></span>
         ${bossArt}
         ${status}
         <span class="rr-car-region">${escapeHtml(region)}</span>
@@ -3827,78 +3913,7 @@ export class GameUI {
     return card;
   }
 
-  /**
-   * Chamber picker: a horizontal carousel with the current chamber in the
-   * middle, earlier chambers stacked to the left and later ones to the right.
-   * It is the first screen after Play, and is also reachable from the menu.
-   */
-  public openChambersPage(options: { withSound?: boolean } = {}): void {
-    if (options.withSound !== false) soundManager.playUiClick();
-    this.beginModal();
-    this.modalContainer.classList.add('as-page');
-
-    const items = this.chamberItems();
-    const currentId = gameController.needsTutorial()
-      ? TUTORIAL_LEVEL_ID
-      : gameController.currentLevel.id;
-    let index = Math.max(
-      0,
-      items.findIndex((item) => item.level.id === currentId)
-    );
-
-    const page = document.createElement('div');
-    page.className = 'rr-modal-card rr-page rr-chambers';
-    // ✕ leaves the game for the post's main view (the PLAY splash).
-    this.attachModalCloseButton(page, (e) => this.leaveToSplash(e));
-    const closeEl = page.querySelector<HTMLElement>('.rr-modal-close-btn');
-    if (closeEl) {
-      closeEl.title = 'Back to the post';
-      closeEl.setAttribute('aria-label', 'Back to the post');
-    }
-
-    const head = document.createElement('div');
-    head.className = 'rr-car-head';
-    head.innerHTML = `
-      <div>
-        <h2 class="rr-modal-title">Choose a chamber</h2>
-      </div>
-      <div class="rr-streak-badges">
-        <span class="rr-badge-Pill rr-car-count" aria-live="polite"></span>
-        <span class="rr-badge-Pill fire">${SVG_ICONS.flame}${gameController.profile.streak} Day Streak</span>
-      </div>
-    `;
-    page.appendChild(head);
-
-    const stage = document.createElement('div');
-    stage.className = 'rr-car-stage';
-    const prevBtn = document.createElement('button');
-    prevBtn.type = 'button';
-    prevBtn.className = 'rr-car-nav prev';
-    prevBtn.setAttribute('aria-label', 'Previous chamber');
-    prevBtn.innerHTML = SVG_ICONS.left;
-    const nextBtn = document.createElement('button');
-    nextBtn.type = 'button';
-    nextBtn.className = 'rr-car-nav next';
-    nextBtn.setAttribute('aria-label', 'Next chamber');
-    nextBtn.innerHTML = SVG_ICONS.right;
-    const track = document.createElement('div');
-    track.className = 'rr-car-track';
-    stage.appendChild(track);
-    if (items.length === 0) {
-      // No campaign chambers (and no player-made one on this post).
-      const empty = document.createElement('div');
-      empty.className = 'rr-car-empty';
-      empty.innerHTML = `
-        <strong>No chambers yet</strong>
-        <p>New chambers are on the way. Until then, build your own with Create.</p>`;
-      track.appendChild(empty);
-    } else {
-      stage.appendChild(prevBtn);
-      stage.appendChild(nextBtn);
-    }
-    page.appendChild(stage);
-
-    // Everything that isn't a chamber, in one organised row.
+  private buildMainDock(): HTMLElement {
     const dock = document.createElement('nav');
     dock.className = 'rr-car-dock';
     dock.setAttribute('aria-label', 'Main menu');
@@ -3955,7 +3970,297 @@ export class GameUI {
       tile.addEventListener('click', () => item.action());
       dock.appendChild(tile);
     }
-    page.appendChild(dock);
+    return dock;
+  }
+
+  private openModeSelectPage(): void {
+    this.lastChamberCategory = null;
+    const profile = gameController.profile;
+    const campaignCleared = LEVELS.filter(
+      (lvl) => (profile.starsByLevel[lvl.id] ?? 0) > 0
+    ).length;
+    const campaignStars = LEVELS.reduce(
+      (sum, lvl) => sum + (profile.starsByLevel[lvl.id] ?? 0),
+      0
+    );
+
+    const todayDailyId = gameController.todayDailyLevelId();
+    const todayDaily =
+      DAILY_LEVELS.find((lvl) => lvl.id === todayDailyId) ??
+      DAILY_LEVELS[0] ??
+      LEVELS[0]!;
+    const dailyCleared = DAILY_LEVELS.filter(
+      (lvl) => (profile.starsByLevel[lvl.id] ?? 0) > 0
+    ).length;
+
+    const customList = gameController.customLevels;
+    const customCleared = customList.filter(
+      (c) => (profile.starsByLevel[c.id] ?? 0) > 0
+    ).length;
+    const sub = subredditName();
+
+    const campaignBg = 'assets/backgrounds/sovereign-throne.jpg';
+    const dailyBg = todayDaily.bgAssetUrl;
+    const communityBg = 'assets/backgrounds/rift-bridge.jpg';
+    warmBgUrl(campaignBg);
+    warmBgUrl(dailyBg);
+    warmBgUrl(communityBg);
+
+    const page = document.createElement('div');
+    page.className = 'rr-modal-card rr-page rr-chambers rr-mode-hub';
+    this.attachModalCloseButton(page, (e) => this.leaveToSplash(e));
+    const closeEl = page.querySelector<HTMLElement>('.rr-modal-close-btn');
+    if (closeEl) {
+      closeEl.title = 'Back to the post';
+      closeEl.setAttribute('aria-label', 'Back to the post');
+    }
+
+    const head = document.createElement('div');
+    head.className = 'rr-car-head';
+    head.innerHTML = `
+      <div>
+        <h2 class="rr-modal-title">Choose a mode</h2>
+        <p class="rr-mode-lead">Select Campaign, Today’s Daily Challenge, or Reddit community chambers.</p>
+      </div>
+      <div class="rr-streak-badges">
+        <span class="rr-badge-Pill">★ ${campaignStars} / ${LEVELS.length * 3}</span>
+        <span class="rr-badge-Pill fire">${SVG_ICONS.flame}${profile.streak} Day Streak</span>
+      </div>
+    `;
+    page.appendChild(head);
+
+    const modes: Array<{
+      category: ChamberCategory;
+      themeClass: string;
+      bgUrl: string;
+      emblemHtml: string;
+      badge: string;
+      meta: string;
+      title: string;
+      desc: string;
+      chips: string[];
+      ctaIcon: string;
+      ctaLabel: string;
+    }> = [
+      {
+        category: 'campaign',
+        themeClass: 'theme-campaign',
+        bgUrl: campaignBg,
+        emblemHtml:
+          '<img class="rr-mode-art" src="assets/ui/relic-hourglass.png" alt="" />',
+        badge: `7 Regions · ${LEVELS.length} Stages`,
+        meta: `${campaignCleared}/${LEVELS.length} Cleared`,
+        title: 'Campaign',
+        desc: 'Ascend the Clocktower through story chambers, bosses, and hidden vaults.',
+        chips: [`${LEVELS.length} Chambers`, '20 Bosses', 'Echo Vaults'],
+        ctaIcon: SVG_ICONS.atlas,
+        ctaLabel: 'Enter Campaign',
+      },
+      {
+        category: 'daily',
+        themeClass: 'theme-daily',
+        bgUrl: dailyBg,
+        emblemHtml: `<span class="rr-mode-emblem daily">${SVG_ICONS.flame}</span>`,
+        badge: `Today · ${escapeHtml(todayDaily.dayLabel.split('•')[0]?.trim() || 'Daily')}`,
+        meta: `${dailyCleared}/${DAILY_LEVELS.length} Cleared`,
+        title: 'Daily Challenge',
+        desc: `Featured today: ${escapeHtml(todayDaily.title)}. Play bespoke drills with community relay ghosts.`,
+        chips: [
+          `${DAILY_LEVELS.length} Challenges`,
+          'Relay Ghosts',
+          'Daily Ranks',
+        ],
+        ctaIcon: SVG_ICONS.flame,
+        ctaLabel: 'View Dailies',
+      },
+      {
+        category: 'community',
+        themeClass: 'theme-community',
+        bgUrl: communityBg,
+        emblemHtml: `<span class="rr-mode-emblem community">${SVG_ICONS.users}</span>`,
+        badge: gameController.customLevel
+          ? 'Post Challenge'
+          : `r/${escapeHtml(sub)} Creators`,
+        meta: `${customList.length} Chambers · ${customCleared} Done`,
+        title: 'Reddit Challenges',
+        desc: `Player-crafted puzzles designed & verified by r/${escapeHtml(sub)} runners.`,
+        chips: ['User Created', 'Verified Runs', 'Build Your Own'],
+        ctaIcon: SVG_ICONS.create,
+        ctaLabel: 'Explore & Build',
+      },
+    ];
+
+    const grid = document.createElement('div');
+    grid.className = 'rr-mode-grid';
+    for (const m of modes) {
+      const card = document.createElement('div');
+      card.className = `rr-mode-card ${m.themeClass}`;
+      card.setAttribute('role', 'button');
+      card.tabIndex = 0;
+      card.setAttribute('aria-label', `${m.title}: ${m.badge}`);
+      card.innerHTML = `
+        <div class="rr-mode-banner" style="background-image:url('${m.bgUrl}')">
+          <span class="rr-mode-badge">${m.badge}</span>
+          ${m.emblemHtml}
+          <span class="rr-mode-meta">${escapeHtml(m.meta)}</span>
+        </div>
+        <div class="rr-mode-body">
+          <h3>${m.title}</h3>
+          <p class="rr-mode-desc">${m.desc}</p>
+          <div class="rr-mode-chips">
+            ${m.chips.map((c) => `<span>${c}</span>`).join('')}
+          </div>
+          <button type="button" class="rr-mode-cta">${m.ctaIcon}<span>${m.ctaLabel}</span></button>
+        </div>
+      `;
+      const enterMode = (): void => {
+        this.openChambersPage({ category: m.category });
+      };
+      card.addEventListener('click', enterMode);
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          enterMode();
+        }
+      });
+      grid.appendChild(card);
+    }
+    page.appendChild(grid);
+    page.appendChild(this.buildMainDock());
+    this.modalContainer.appendChild(page);
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  }
+
+  /**
+   * Mode hub (when `category` is omitted) or Chamber carousel for the chosen
+   * category (`campaign`, `daily`, or `community`).
+   */
+  public openChambersPage(
+    options: { withSound?: boolean; category?: ChamberCategory } = {}
+  ): void {
+    if (options.withSound !== false) soundManager.playUiClick();
+    this.beginModal();
+    this.modalContainer.classList.add('as-page');
+
+    const category = options.category;
+    if (!category) {
+      this.openModeSelectPage();
+      return;
+    }
+    this.lastChamberCategory = category;
+
+    const items = this.chamberItems(category);
+    const activeId = gameController.currentLevel.id;
+    const preferredId =
+      category === 'daily'
+        ? DAILY_LEVELS.some((d) => d.id === activeId)
+          ? activeId
+          : (gameController.todayDailyLevelId() ?? items[0]?.level.id ?? '')
+        : category === 'community'
+          ? (gameController.customLevel?.id ??
+            (gameController.customLevelFor(activeId) ? activeId : '') ??
+            items[0]?.level.id ??
+            '')
+          : gameController.needsTutorial()
+            ? TUTORIAL_LEVEL_ID
+            : LEVELS.some((l) => l.id === activeId)
+              ? activeId
+              : (gameController.nextCampaignLevelId() ?? activeId);
+
+    let index = Math.max(
+      0,
+      items.findIndex((item) => item.level.id === preferredId)
+    );
+
+    const titleByCat: Record<ChamberCategory, string> = {
+      campaign: 'Campaign chambers',
+      daily: 'Daily challenges',
+      community: 'Reddit challenges',
+    };
+
+    const page = document.createElement('div');
+    page.className = `rr-modal-card rr-page rr-chambers cat-${category}`;
+    // ✕ returns cleanly to the Mode Selection Screen.
+    this.attachModalCloseButton(page, () => this.openChambersPage());
+    const closeEl = page.querySelector<HTMLElement>('.rr-modal-close-btn');
+    if (closeEl) {
+      closeEl.title = 'Back to modes';
+      closeEl.setAttribute('aria-label', 'Back to modes');
+    }
+
+    const head = document.createElement('div');
+    head.className = 'rr-car-head';
+    head.innerHTML = `
+      <div class="rr-car-head-left">
+        <button type="button" class="rr-mode-back-btn">${SVG_ICONS.left}<span>Modes</span></button>
+        <div class="rr-car-title-group">
+          <h2 class="rr-modal-title">${titleByCat[category]}</h2>
+          <div class="rr-cat-tabs" role="tablist" aria-label="Chamber category">
+            <button type="button" class="rr-cat-tab${category === 'campaign' ? ' active' : ''}" data-cat="campaign">Campaign</button>
+            <button type="button" class="rr-cat-tab${category === 'daily' ? ' active' : ''}" data-cat="daily">Daily · ${DAILY_LEVELS.length}</button>
+            <button type="button" class="rr-cat-tab${category === 'community' ? ' active' : ''}" data-cat="community">Reddit · ${gameController.customLevels.length}</button>
+          </div>
+        </div>
+      </div>
+      <div class="rr-streak-badges">
+        ${category === 'community' ? `<button type="button" class="rr-cat-create-btn">${SVG_ICONS.create}<span>Create</span></button>` : ''}
+        <span class="rr-badge-Pill rr-car-count" aria-live="polite"></span>
+        <span class="rr-badge-Pill fire">${SVG_ICONS.flame}${gameController.profile.streak} Day Streak</span>
+      </div>
+    `;
+    head
+      .querySelector('.rr-mode-back-btn')
+      ?.addEventListener('click', () => this.openChambersPage());
+    head.querySelectorAll<HTMLButtonElement>('.rr-cat-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextCat = btn.dataset.cat;
+        if (
+          (nextCat === 'campaign' ||
+            nextCat === 'daily' ||
+            nextCat === 'community') &&
+          nextCat !== category
+        ) {
+          this.openChambersPage({ category: nextCat });
+        }
+      });
+    });
+    head.querySelector('.rr-cat-create-btn')?.addEventListener('click', () => {
+      this.closeModal();
+      gameController.openEditor();
+    });
+    page.appendChild(head);
+
+    const stage = document.createElement('div');
+    stage.className = 'rr-car-stage';
+    const prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
+    prevBtn.className = 'rr-car-nav prev';
+    prevBtn.setAttribute('aria-label', 'Previous chamber');
+    prevBtn.innerHTML = SVG_ICONS.left;
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'rr-car-nav next';
+    nextBtn.setAttribute('aria-label', 'Next chamber');
+    nextBtn.innerHTML = SVG_ICONS.right;
+    const track = document.createElement('div');
+    track.className = 'rr-car-track';
+    stage.appendChild(track);
+    if (items.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'rr-car-empty';
+      empty.innerHTML = `
+        <strong>No chambers yet</strong>
+        <p>${category === 'community' ? 'Be the first Redditor to build and publish a custom chamber!' : 'New chambers are on the way. Until then, build your own with Create.'}</p>`;
+      track.appendChild(empty);
+    } else {
+      stage.appendChild(prevBtn);
+      stage.appendChild(nextBtn);
+    }
+    page.appendChild(stage);
+
+    page.appendChild(this.buildMainDock());
 
     this.modalContainer.appendChild(page);
 
@@ -5019,16 +5324,31 @@ export class GameUI {
           ${top ? `<ol class="rr-mini-board">${top}</ol>` : '<p class="rr-muted">No escapes yet. Be the first on the board.</p>'}
         </div>`;
     }
-    const custom = gameController.customLevel;
-    if (custom && custom.id === levelId) {
+    const custom = gameController.customLevelFor(levelId);
+    if (custom) {
       return `
         <div class="rr-context-box creator">
-          <div class="rr-context-head">${SVG_ICONS.create}<strong>Player-made chamber</strong></div>
+          <div class="rr-context-head">${SVG_ICONS.create}<strong>Reddit user chamber by ${escapeHtml(custom.creator)}</strong></div>
           <div class="rr-chip-row">
             <span class="rr-chip ok">✓ Verified solvable</span>
             <span class="rr-chip">Creator: ${custom.parClones} clone${custom.parClones === 1 ? '' : 's'} · ${(custom.parTimeMs / 1000).toFixed(2)}s</span>
             <span class="rr-chip">${custom.clears} clear${custom.clears === 1 ? '' : 's'}</span>
           </div>
+        </div>`;
+    }
+    const isDaily = DAILY_LEVELS.some((d) => d.id === levelId);
+    if (isDaily) {
+      const lvl = gameController.resolveLevel(levelId);
+      const usesRelay = dailyUsesRelay(lvl);
+      const relay = gameController.relayGhost;
+      return `
+        <div class="rr-context-box relay">
+          <div class="rr-context-head">${SVG_ICONS.flame}<strong>Daily Challenge${usesRelay ? ' · Relay Chain' : ''}</strong></div>
+          <p>${
+            usesRelay && relay
+              ? `Clone slot 1 holds <strong>${escapeHtml(relay.username)}</strong>’s ghost <em>(${escapeHtml(relay.roleLabel)})</em>. Work around it to escape.`
+              : 'Bespoke daily echo drill. Match par attempts and speed for 3 stars.'
+          }</p>
         </div>`;
     }
     return '';
@@ -5177,7 +5497,7 @@ export class GameUI {
     exitBtn.addEventListener('click', () => {
       soundManager.playUiClick();
       gameController.exitEditor();
-      this.openChambersPage({ withSound: false });
+      this.openChambersPage({ withSound: false, category: 'community' });
     });
 
     const testBtn = document.createElement('button');
@@ -5327,12 +5647,17 @@ export class GameUI {
     actions.className = 'rr-modal-actions vertical';
 
     const custom = gameController.customLevel;
+    const customName = gameController.customLevelFor(
+      gameController.currentLevel.id
+    );
     const label =
       gameController.postKind === 'daily'
         ? 'Play Today’s Relay Chain'
         : custom
           ? `Play “${escapeHtml(custom.title)}”`
-          : 'Start the Campaign';
+          : customName
+            ? `Play “${escapeHtml(customName.title)}”`
+            : 'Start the Campaign';
     const goBtn = document.createElement('button');
     goBtn.type = 'button';
     goBtn.className = 'rr-btn-gold large';

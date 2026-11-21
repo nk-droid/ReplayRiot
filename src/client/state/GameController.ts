@@ -28,6 +28,7 @@ import {
   type UpvoteGhostResponse,
 } from '../../shared/api';
 import {
+  buildSeedCustomLevels,
   compileCustomLevel,
   createStarterSpec,
   CUSTOM_LEVEL_PREFIX,
@@ -45,8 +46,15 @@ import {
   type EditorColor,
   type EditorTile,
 } from '../../shared/editor';
+import {
+  dailyUsesRelay,
+  getDailyLevelIdForDate,
+  pickRelayGhost,
+  utcDateString,
+} from '../../shared/daily';
 import { postJson } from '../../shared/http';
 import {
+  DAILY_LEVELS,
   getLevelById,
   LEVELS,
   segmentMaxClones,
@@ -218,10 +226,41 @@ export class GameController {
   public postKind: PostKind = 'none';
   public daily: DailyInfo | null = null;
   public customLevel: CustomLevelInfo | null = null;
+  public customLevels: CustomLevelInfo[] = buildSeedCustomLevels();
   private postLevelIdFromInit: string | null = null;
-  /** Community ghost locked into clone slot 1 on the daily chamber. */
+  /** Community ghost locked into clone slot 1 on the active daily chamber. */
   public relayGhost: CommunityGhost | null = null;
+  private serverRelayGhost: CommunityGhost | null = null;
   private knownLevels = new Map<string, LevelDef>();
+
+  constructor() {
+    this.registerCustomLevels(this.customLevels);
+  }
+
+  private registerCustomLevels(list: readonly CustomLevelInfo[]): void {
+    for (const info of list) {
+      this.knownLevels.set(
+        info.id,
+        compileCustomLevel(info.spec, {
+          id: info.id,
+          title: info.title,
+          creator: info.creator,
+          parClones: info.parClones,
+          parTimeMs: info.parTimeMs,
+          classicClones: info.rules !== 'echo',
+        })
+      );
+    }
+  }
+
+  public customLevelFor(levelId: string): CustomLevelInfo | null {
+    if (this.customLevel?.id === levelId) return this.customLevel;
+    return this.customLevels.find((c) => c.id === levelId) ?? null;
+  }
+
+  public todayDailyLevelId(): string | null {
+    return this.daily?.levelId ?? getDailyLevelIdForDate(utcDateString());
+  }
 
   public tutorialStep: TutorialStep = 'reach-switch';
   public tutorialNotice: string | null = null;
@@ -343,8 +382,7 @@ export class GameController {
       this.mode === 'play' &&
       !this.isWatchingReplay &&
       this.relayGhost !== null &&
-      this.daily !== null &&
-      this.currentLevel.id === this.daily.levelId
+      this.relayGhost.levelId === this.currentLevel.id
     );
   }
 
@@ -433,9 +471,8 @@ export class GameController {
   private baseGhostsFor(levelId: string): GhostRun[] {
     if (
       this.mode === 'play' &&
-      this.daily &&
       this.relayGhost &&
-      levelId === this.daily.levelId
+      this.relayGhost.levelId === levelId
     ) {
       return [this.relayGhost.ghostRun];
     }
@@ -463,27 +500,26 @@ export class GameController {
       this.communityGhosts = data.communityGhosts;
       this.postKind = data.postKind;
       this.daily = data.daily;
-      this.relayGhost = data.daily?.relay ?? null;
+      this.serverRelayGhost = data.daily?.relay ?? null;
       this.customLevel = data.customLevel;
       // Only posts bound to a chamber (mod challenge posts) pin a chamber;
       // plain posts start from the player's next uncleared chamber.
       this.postLevelIdFromInit =
         data.postKind === 'chamber' ? data.dailyLevelId : null;
 
-      if (data.customLevel) {
-        const info = data.customLevel;
-        this.knownLevels.set(
-          info.id,
-          compileCustomLevel(info.spec, {
-            id: info.id,
-            title: info.title,
-            creator: info.creator,
-            parClones: info.parClones,
-            parTimeMs: info.parTimeMs,
-            classicClones: info.rules !== 'echo',
-          })
-        );
+      const mergedCustom: CustomLevelInfo[] = [];
+      const seenCustom = new Set<string>();
+      for (const info of [
+        ...(data.customLevel ? [data.customLevel] : []),
+        ...(data.customLevels ?? []),
+        ...buildSeedCustomLevels(),
+      ]) {
+        if (seenCustom.has(info.id)) continue;
+        seenCustom.add(info.id);
+        mergedCustom.push(info);
       }
+      this.customLevels = mergedCustom;
+      this.registerCustomLevels(this.customLevels);
 
       if (this.profile.tutorialDone) {
         writeStorage(TUTORIAL_STORAGE_KEY, '1');
@@ -520,6 +556,20 @@ export class GameController {
   /** Loads a chamber. Pausing is owned by pages: closing one unpauses. */
   private loadLevel(levelId: string): void {
     this.currentLevel = this.resolveLevel(levelId);
+    if (
+      this.daily &&
+      this.serverRelayGhost &&
+      this.daily.levelId === levelId
+    ) {
+      this.relayGhost = this.serverRelayGhost;
+    } else if (
+      DAILY_LEVELS.some((d) => d.id === levelId) &&
+      dailyUsesRelay(this.currentLevel)
+    ) {
+      this.relayGhost = pickRelayGhost(this.currentLevel, this.communityGhosts);
+    } else {
+      this.relayGhost = null;
+    }
     this.recordUndo = null;
     this.resetSegments();
     this.ghostRuns = this.baseGhostsFor(levelId);
