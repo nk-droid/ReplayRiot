@@ -3994,10 +3994,6 @@ export class GameUI {
     ).length;
 
     const customList = gameController.customLevels;
-    const customCleared = customList.filter(
-      (c) => (profile.starsByLevel[c.id] ?? 0) > 0
-    ).length;
-    const sub = subredditName();
 
     const campaignBg = 'assets/backgrounds/sovereign-throne.jpg';
     const dailyBg = todayDaily.bgAssetUrl;
@@ -4020,7 +4016,6 @@ export class GameUI {
     head.innerHTML = `
       <div>
         <h2 class="rr-modal-title">Choose a mode</h2>
-        <p class="rr-mode-lead">Select Campaign, Today’s Daily Challenge, or Reddit community chambers.</p>
       </div>
       <div class="rr-streak-badges">
         <span class="rr-badge-Pill">★ ${campaignStars} / ${LEVELS.length * 3}</span>
@@ -4035,10 +4030,9 @@ export class GameUI {
       bgUrl: string;
       emblemHtml: string;
       badge: string;
-      meta: string;
       title: string;
       desc: string;
-      chips: string[];
+      stat: string;
       ctaIcon: string;
       ctaLabel: string;
     }> = [
@@ -4048,13 +4042,12 @@ export class GameUI {
         bgUrl: campaignBg,
         emblemHtml:
           '<img class="rr-mode-art" src="assets/ui/relic-hourglass.png" alt="" />',
-        badge: `7 Regions · ${LEVELS.length} Stages`,
-        meta: `${campaignCleared}/${LEVELS.length} Cleared`,
+        badge: '7 Regions',
         title: 'Campaign',
-        desc: 'Ascend the Clocktower through story chambers, bosses, and hidden vaults.',
-        chips: [`${LEVELS.length} Chambers`, '20 Bosses', 'Echo Vaults'],
+        desc: 'Story chambers, bosses & vaults',
+        stat: `${campaignCleared} / ${LEVELS.length} Cleared`,
         ctaIcon: SVG_ICONS.atlas,
-        ctaLabel: 'Enter Campaign',
+        ctaLabel: 'Enter',
       },
       {
         category: 'daily',
@@ -4062,31 +4055,23 @@ export class GameUI {
         bgUrl: dailyBg,
         emblemHtml: `<span class="rr-mode-emblem daily">${SVG_ICONS.flame}</span>`,
         badge: `Today · ${escapeHtml(todayDaily.dayLabel.split('•')[0]?.trim() || 'Daily')}`,
-        meta: `${dailyCleared}/${DAILY_LEVELS.length} Cleared`,
         title: 'Daily Challenge',
-        desc: `Featured today: ${escapeHtml(todayDaily.title)}. Play bespoke drills with community relay ghosts.`,
-        chips: [
-          `${DAILY_LEVELS.length} Challenges`,
-          'Relay Ghosts',
-          'Daily Ranks',
-        ],
+        desc: `Today: ${escapeHtml(todayDaily.title)}`,
+        stat: `${dailyCleared} / ${DAILY_LEVELS.length} Cleared`,
         ctaIcon: SVG_ICONS.flame,
-        ctaLabel: 'View Dailies',
+        ctaLabel: 'Play',
       },
       {
         category: 'community',
         themeClass: 'theme-community',
         bgUrl: communityBg,
         emblemHtml: `<span class="rr-mode-emblem community">${SVG_ICONS.users}</span>`,
-        badge: gameController.customLevel
-          ? 'Post Challenge'
-          : `r/${escapeHtml(sub)} Creators`,
-        meta: `${customList.length} Chambers · ${customCleared} Done`,
+        badge: gameController.customLevel ? 'Featured Post' : 'Community',
         title: 'Reddit Challenges',
-        desc: `Player-crafted puzzles designed & verified by r/${escapeHtml(sub)} runners.`,
-        chips: ['User Created', 'Verified Runs', 'Build Your Own'],
+        desc: 'Player-built puzzles & editor',
+        stat: `${customList.length} Chambers`,
         ctaIcon: SVG_ICONS.create,
-        ctaLabel: 'Explore & Build',
+        ctaLabel: 'Explore',
       },
     ];
 
@@ -4102,15 +4087,14 @@ export class GameUI {
         <div class="rr-mode-banner" style="background-image:url('${m.bgUrl}')">
           <span class="rr-mode-badge">${m.badge}</span>
           ${m.emblemHtml}
-          <span class="rr-mode-meta">${escapeHtml(m.meta)}</span>
         </div>
         <div class="rr-mode-body">
           <h3>${m.title}</h3>
           <p class="rr-mode-desc">${m.desc}</p>
-          <div class="rr-mode-chips">
-            ${m.chips.map((c) => `<span>${c}</span>`).join('')}
+          <div class="rr-mode-foot">
+            <span class="rr-mode-stat">${escapeHtml(m.stat)}</span>
+            <button type="button" class="rr-mode-cta">${m.ctaIcon}<span>${m.ctaLabel}</span></button>
           </div>
-          <button type="button" class="rr-mode-cta">${m.ctaIcon}<span>${m.ctaLabel}</span></button>
         </div>
       `;
       const enterMode = (): void => {

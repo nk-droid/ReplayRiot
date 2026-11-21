@@ -4995,11 +4995,16 @@ button {
 .rr-mode-grid {
   flex: 1 1 auto;
   min-height: 0;
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(3, minmax(0, 286px));
+  justify-content: center;
+  align-content: center;
   align-items: stretch;
-  padding: 2px 0;
+  gap: 16px;
+  padding: 4px 8px;
 }
 
 .rr-mode-card {
@@ -5007,14 +5012,15 @@ button {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-radius: 20px;
+  max-height: 332px;
+  border-radius: 18px;
   overflow: hidden;
   border: 2px solid transparent;
   cursor: pointer;
   transition:
-    transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
-    box-shadow 0.2s ease,
-    filter 0.2s ease;
+    transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.22s ease,
+    filter 0.22s ease;
 }
 
 .rr-mode-card:hover {
@@ -5031,7 +5037,13 @@ button {
     linear-gradient(150deg, #fff1b8 0%, #ffbe0b 45%, #b8893a 100%) border-box;
   box-shadow:
     0 16px 34px rgba(0, 0, 0, 0.52),
-    0 0 28px rgba(255, 190, 11, 0.22);
+    0 0 26px rgba(255, 190, 11, 0.22);
+}
+
+.rr-mode-card.theme-campaign:hover {
+  box-shadow:
+    0 20px 40px rgba(0, 0, 0, 0.6),
+    0 0 34px rgba(255, 190, 11, 0.34);
 }
 
 .rr-mode-card.theme-daily {
@@ -5040,7 +5052,13 @@ button {
     linear-gradient(150deg, #ffd166 0%, #ff6b35 45%, #ff2a85 100%) border-box;
   box-shadow:
     0 16px 34px rgba(0, 0, 0, 0.52),
-    0 0 28px rgba(255, 107, 53, 0.24);
+    0 0 26px rgba(255, 107, 53, 0.24);
+}
+
+.rr-mode-card.theme-daily:hover {
+  box-shadow:
+    0 20px 40px rgba(0, 0, 0, 0.6),
+    0 0 34px rgba(255, 107, 53, 0.36);
 }
 
 .rr-mode-card.theme-community {
@@ -5049,17 +5067,43 @@ button {
     linear-gradient(150deg, #9ff3ea 0%, #00f5d4 45%, #4cc9f0 100%) border-box;
   box-shadow:
     0 16px 34px rgba(0, 0, 0, 0.52),
-    0 0 28px rgba(0, 245, 212, 0.22);
+    0 0 26px rgba(0, 245, 212, 0.22);
+}
+
+.rr-mode-card.theme-community:hover {
+  box-shadow:
+    0 20px 40px rgba(0, 0, 0, 0.6),
+    0 0 34px rgba(0, 245, 212, 0.34);
 }
 
 .rr-mode-banner {
   position: relative;
-  flex: 0 0 44%;
-  min-height: 112px;
+  height: 124px;
+  flex: 0 0 124px;
   background-color: #120926;
   background-size: cover;
   background-position: center;
   overflow: hidden;
+}
+
+.rr-mode-banner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 36%,
+    rgba(255, 255, 255, 0.18) 50%,
+    transparent 64%
+  );
+  transform: translateX(-130%);
+  transition: transform 0.65s ease;
+}
+
+.rr-mode-card:hover .rr-mode-banner::before {
+  transform: translateX(130%);
 }
 
 .rr-mode-banner::after {
@@ -5069,19 +5113,19 @@ button {
   background: linear-gradient(
     180deg,
     rgba(8, 4, 22, 0.45) 0%,
-    rgba(8, 4, 22, 0.12) 45%,
-    rgba(16, 8, 36, 0.96) 100%
+    rgba(8, 4, 22, 0.08) 44%,
+    rgba(18, 9, 38, 0.96) 100%
   );
 }
 
 .rr-mode-badge {
   position: absolute;
-  top: 10px;
-  left: 10px;
+  top: 9px;
+  left: 9px;
   z-index: 2;
-  padding: 4px 10px;
+  padding: 3px 9px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 900;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -5103,33 +5147,19 @@ button {
   color: #052524;
 }
 
-.rr-mode-meta {
-  position: absolute;
-  right: 10px;
-  bottom: 8px;
-  z-index: 2;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: rgba(8, 4, 22, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #f3e8ff;
-  font-size: 10.5px;
-  font-weight: 800;
-}
-
 .rr-mode-art,
 .rr-mode-emblem {
   position: absolute;
-  right: 12px;
-  top: 10px;
+  right: 10px;
+  top: 9px;
   z-index: 2;
 }
 
 .rr-mode-art {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   padding: 3px;
-  border-radius: 12px;
+  border-radius: 11px;
   background: rgba(16, 10, 38, 0.85);
   border: 1px solid rgba(255, 222, 140, 0.65);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
@@ -5139,9 +5169,9 @@ button {
 }
 
 .rr-mode-emblem {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -5149,8 +5179,8 @@ button {
 }
 
 .rr-mode-emblem .rr-svg-icon {
-  width: 20px;
-  height: 20px;
+  width: 19px;
+  height: 19px;
 }
 
 .rr-mode-emblem.daily {
@@ -5169,52 +5199,55 @@ button {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 14px 14px;
+  gap: 4px;
+  padding: 12px 15px 13px;
+  text-align: center;
 }
 
 .rr-mode-body h3 {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 900;
   color: #ffffff;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
 }
 
 .rr-mode-desc {
-  font-size: 12.5px;
-  line-height: 1.4;
-  color: #d6c8ff;
-  flex: 1 1 auto;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #c8b6ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.rr-mode-chips {
+.rr-mode-foot {
+  margin-top: 8px;
   display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
 }
 
-.rr-mode-chips span {
-  padding: 3px 8px;
-  border-radius: 999px;
-  font-size: 10px;
+.rr-mode-stat {
+  font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: #e9e0ff;
+  color: #dcd0ff;
+  white-space: nowrap;
 }
 
 .rr-mode-cta {
-  margin-top: 2px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  height: 40px;
+  gap: 6px;
+  height: 34px;
   padding: 0 14px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 10px;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 900;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -5366,44 +5399,56 @@ button {
 }
 
 /* Compact phone/tablet sizing for 3-card Mode Hub */
-.rr-compact .rr-mode-lead {
-  display: none;
+.rr-compact .rr-mode-grid {
+  gap: 9px;
+  padding: 2px 4px;
 }
 
-.rr-compact .rr-mode-grid {
-  gap: 8px;
+.rr-compact .rr-mode-card {
+  max-height: 220px;
+  border-radius: 15px;
 }
 
 .rr-compact .rr-mode-banner {
-  flex: 0 0 38%;
-  min-height: 68px;
+  height: 76px;
+  flex: 0 0 76px;
 }
 
 .rr-compact .rr-mode-body {
-  gap: 5px;
-  padding: 7px 10px 9px;
+  gap: 3px;
+  padding: 8px 10px 9px;
 }
 
 .rr-compact .rr-mode-body h3 {
-  font-size: 15px;
+  font-size: 14.5px;
 }
 
 .rr-compact .rr-mode-desc {
-  font-size: 11px;
+  font-size: 10.5px;
   line-height: 1.3;
+  min-height: 2.6em;
+  white-space: normal;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
-.rr-compact .rr-mode-chips {
-  display: none;
+.rr-compact .rr-mode-foot {
+  margin-top: 4px;
+  padding-top: 7px;
+  gap: 6px;
+}
+
+.rr-compact .rr-mode-stat {
+  font-size: 10px;
 }
 
 .rr-compact .rr-mode-cta {
-  height: 32px;
-  font-size: 11.5px;
+  height: 28px;
+  padding: 0 11px;
+  font-size: 11px;
+  border-radius: 9px;
 }
 
 .rr-compact .rr-cat-tabs {
