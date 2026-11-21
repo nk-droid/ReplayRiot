@@ -4512,3 +4512,34 @@ button {
   top: 52px;
   font-size: 12px;
 }
+
+.rr-preview-chip {
+  pointer-events: auto;
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(13, 8, 32, 0.88);
+  border: 1.5px solid #b8893a;
+  color: #f3e8ff;
+  font:
+    600 12px/1 Inter,
+    system-ui,
+    sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rr-preview-chip strong {
+  color: #ffd166;
+}
+
+.rr-preview-chip span {
+  opacity: 0.75;
+}

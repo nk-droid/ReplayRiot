@@ -315,6 +315,10 @@ const RUNNER_MARGIN = 60;
 const MAX_ACTION_ZOOM_OUT = 2;
 /** How long the camera glides to the next segment after a beacon commit. */
 const BEACON_PAN_SEC = 1.1;
+/** The stage preview: holds on the exit and each beacon, and sweep speed. */
+const PREVIEW_EXIT_HOLD = 0.5;
+const PREVIEW_BEACON_HOLD = 0.25;
+const PREVIEW_SPEED = 1400;
 /** A plate's link tour: how long it holds on the plaque, and the glide back. */
 const LINK_HOLD_SEC = 0.5;
 const LINK_RETURN_SEC = 0.7;
@@ -517,6 +521,19 @@ export class Game extends Scene {
    * A plate's first press sent its spark off-screen: the camera follows it
    * to the plaque, holds, then glides back (time stands still meanwhile).
    */
+  /**
+   * The stage preview: when a chamber bigger than the screen opens, the
+   * camera starts on the exit and sweeps back along its beacons to the
+   * spawn (time stands still; any key or tap skips).
+   */
+  private preview: {
+    points: Array<{ x: number; y: number; hold: number }>;
+    leg: number;
+    t: number;
+    holding: boolean;
+  } | null = null;
+  /** The chamber last previewed (once per visit, not on every retry). */
+  private previewedLevelId: string | null = null;
   private linkTour: {
     phase: 'follow' | 'hold' | 'return';
     t: number;
@@ -1017,6 +1034,7 @@ export class Game extends Scene {
     this.snapCamera();
     this.camPan = null;
     this.linkTour = null;
+    this.clearPreview();
     if (panFrom) {
       this.camPan = { fromX: panFrom.x, fromY: panFrom.y, age: 0 };
       this.camCenterX = panFrom.x;
@@ -1999,7 +2017,9 @@ export class Game extends Scene {
       return;
     }
 
-    this.maybeShowBossIntro();
+    this.maybeStartPreview();
+    // The boss's entrance (or a segment's card) waits for the preview.
+    if (!this.preview) this.maybeShowBossIntro();
     const bossIntroPlaying = performance.now() < this.bossIntroUntil;
 
     if (
@@ -2007,6 +2027,7 @@ export class Game extends Scene {
       this.sim.status === 'running' &&
       !this.replayHalted &&
       !bossIntroPlaying &&
+      !this.preview &&
       !this.linkTourActive()
     ) {
       this.accumulatorSec += clampedDeltaSec;
@@ -2015,6 +2036,7 @@ export class Game extends Scene {
         this.accumulatorSec >= DT &&
         this.sim.status === 'running' &&
         !gameController.pausedForModal &&
+        !this.preview &&
         !this.linkTourActive()
       ) {
         this.accumulatorSec -= DT;
@@ -2539,7 +2561,11 @@ export class Game extends Scene {
     const pulse = 0.5 + 0.5 * Math.sin(this.sim.tick * 0.12);
 
     this.keepLastEchoCoreInView();
-    if (!this.updateLinkTour(dtSec) && !this.updateBeaconPan(dtSec)) {
+    if (
+      !this.updatePreview(dtSec) &&
+      !this.updateLinkTour(dtSec) &&
+      !this.updateBeaconPan(dtSec)
+    ) {
       this.updateCamera(dtSec);
       this.updateVerticalCamera(dtSec);
     }
@@ -3908,6 +3934,122 @@ export class Game extends Scene {
       x: s ? Phaser.Math.Clamp(p.x, s.minCenter, s.maxCenter) : this.camCenterX,
       y: v ? Phaser.Math.Clamp(p.y, v.minY, v.maxY) : this.camCenterY,
     };
+  }
+
+  /**
+   * Opens the stage preview at the very start of a chamber that doesn't fit
+   * on one screen: exit first, then each beacon (last first), then the
+   * spawn. Once per visit; never in replays or the editor.
+   */
+  private maybeStartPreview(): void {
+    if (
+      this.preview ||
+      gameController.mode !== 'play' ||
+      gameController.isWatchingReplay ||
+      gameController.pausedForModal
+    ) {
+      return;
+    }
+    const level = this.sim.level;
+    if (this.previewedLevelId === level.id) return;
+    if (this.sim.segment !== 0 || this.sim.tick !== 0) return;
+    this.previewedLevelId = level.id;
+    // Phases stacked in bands (stage 150) are a screen each; nothing to sweep.
+    const band0 = levelBand(level, 0);
+    const stacked = (level.segments ?? []).some(
+      (_, i) => levelBand(level, i)?.top !== band0?.top
+    );
+    if ((!this.scroll && !this.vScroll) || stacked) return;
+    const rest = this.runnerRestCenter();
+    const stops = [
+      {
+        ...this.clampedCenter({
+          x: level.exit.x + level.exit.width / 2,
+          y: level.exit.y + level.exit.height / 2,
+        }),
+        hold: PREVIEW_EXIT_HOLD,
+      },
+      ...[...(level.segments ?? [])]
+        .reverse()
+        .flatMap((seg) =>
+          seg.beacon
+            ? [{ ...this.clampedCenter(seg.beacon), hold: PREVIEW_BEACON_HOLD }]
+            : []
+        ),
+      { ...rest, hold: 0 },
+    ];
+    const points: typeof stops = [];
+    for (const p of stops) {
+      const last = points[points.length - 1];
+      if (!last || Math.hypot(p.x - last.x, p.y - last.y) > 60) points.push(p);
+    }
+    // The exit is already on screen from the spawn: no preview.
+    if (points.length < 2) return;
+    this.preview = { points, leg: 0, t: 0, holding: true };
+    this.camCenterX = points[0]!.x;
+    this.camCenterY = points[0]!.y;
+    this.placeCamera();
+    sharedGameUiInstance?.showPreviewChip(() => this.clearPreview());
+    this.input.keyboard?.on('keydown', this.skipPreview, this);
+    this.input.on('pointerdown', this.skipPreview, this);
+  }
+
+  /** Any key or tap during the preview jumps straight to the spawn. */
+  private skipPreview(): void {
+    this.clearPreview();
+  }
+
+  /** Ends the preview (if any) and puts the camera on the runner. */
+  private clearPreview(): void {
+    this.input.keyboard?.off('keydown', this.skipPreview, this);
+    this.input.off('pointerdown', this.skipPreview, this);
+    if (!this.preview) return;
+    this.preview = null;
+    sharedGameUiInstance?.hidePreviewChip();
+    if (this.sim) this.snapCamera();
+  }
+
+  /**
+   * Steps the preview: hold on a stop, then an eased sweep to the next one,
+   * ending exactly where the camera rests on the runner. True while it runs.
+   */
+  private updatePreview(dtSec: number): boolean {
+    const pv = this.preview;
+    if (!pv) return false;
+    pv.t += dtSec;
+    const cur = pv.points[pv.leg]!;
+    const next = pv.points[pv.leg + 1];
+    if (!next) {
+      this.clearPreview();
+      return true;
+    }
+    if (pv.holding) {
+      this.camCenterX = cur.x;
+      this.camCenterY = cur.y;
+      if (pv.t >= cur.hold) {
+        pv.holding = false;
+        pv.t = 0;
+      }
+    } else {
+      const dist = Math.hypot(next.x - cur.x, next.y - cur.y);
+      const dur = Phaser.Math.Clamp(dist / PREVIEW_SPEED, 0.35, 2.4);
+      const u = Math.min(1, pv.t / dur);
+      const k = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      this.camCenterX = cur.x + (next.x - cur.x) * k;
+      this.camCenterY = cur.y + (next.y - cur.y) * k;
+      if (u >= 1) {
+        pv.leg += 1;
+        pv.t = 0;
+        pv.holding = true;
+        if (pv.leg >= pv.points.length - 1) {
+          this.placeCamera();
+          this.clearPreview();
+          return true;
+        }
+      }
+    }
+    this.placeCamera();
+    return true;
   }
 
   /** Whether the camera is showing a plate's link (time stands still). */

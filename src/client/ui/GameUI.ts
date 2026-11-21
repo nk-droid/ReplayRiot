@@ -4465,6 +4465,21 @@ export class GameUI {
     }, 3500);
   }
 
+  /** "Stage preview · tap to skip" while the camera sweeps the chamber. */
+  public showPreviewChip(onSkip: () => void): void {
+    this.hidePreviewChip();
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'rr-preview-chip';
+    chip.innerHTML = `<strong>Stage preview</strong><span>tap to skip</span>`;
+    chip.addEventListener('click', () => onSkip());
+    this.root.appendChild(chip);
+  }
+
+  public hidePreviewChip(): void {
+    this.root.querySelector('.rr-preview-chip')?.remove();
+  }
+
   public flashHint(text: string): void {
     this.hintEl.textContent = text;
     this.hintEl.classList.remove('hidden');
