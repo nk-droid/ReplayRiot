@@ -195,20 +195,33 @@ export class AnchorRenderer {
     g.strokeRect(p.x, p.y, p.width, p.height);
   }
 
-  /** Riveted steel plate: anchors snap on it. */
+  /**
+   * Iron trim on a metal platform (anchors snap on it). The platform keeps
+   * its painted stone, tinted iron by Game.ts; this adds an iron band under
+   * its top edge with a row of rivets, and rivets down the sides of a tall
+   * block, so it reads as iron without hiding the art.
+   */
   private drawSteel(p: PlatformDef): void {
     const g = this.planks;
-    g.fillStyle(STEEL_DARK, 1);
-    g.fillRect(p.x, p.y, p.width, p.height);
-    g.fillStyle(STEEL, 0.35);
-    g.fillRect(p.x + 2, p.y + 2, p.width - 4, Math.min(5, p.height - 4));
-    g.fillStyle(STEEL, 0.9);
-    for (let x = p.x + 6; x < p.x + p.width - 3; x += 14) {
-      g.fillCircle(x, p.y + 4, 1.6);
-      if (p.height > 14) g.fillCircle(x, p.y + p.height - 4, 1.6);
+    const bandY = p.y + Math.min(8, Math.max(3, p.height * 0.3));
+    g.fillStyle(STEEL_DARK, 0.55);
+    g.fillRect(p.x + 3, bandY - 1.5, p.width - 6, 3);
+    for (let x = p.x + 9; x < p.x + p.width - 6; x += 22) {
+      g.fillStyle(STEEL_DARK, 0.8);
+      g.fillCircle(x, bandY, 2.2);
+      g.fillStyle(STEEL, 0.95);
+      g.fillCircle(x - 0.5, bandY - 0.5, 1.2);
     }
-    g.lineStyle(1.5, 0x1e2530, 1);
-    g.strokeRect(p.x, p.y, p.width, p.height);
+    if (p.height > 60) {
+      for (let y = bandY + 28; y < p.y + p.height - 10; y += 28) {
+        for (const x of [p.x + 7, p.x + p.width - 7]) {
+          g.fillStyle(STEEL_DARK, 0.8);
+          g.fillCircle(x, y, 2.2);
+          g.fillStyle(STEEL, 0.95);
+          g.fillCircle(x - 0.5, y - 0.5, 1.2);
+        }
+      }
+    }
   }
 
   /**

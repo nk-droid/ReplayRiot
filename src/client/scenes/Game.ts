@@ -274,6 +274,8 @@ const CRUMBLE_COLOR = 0xffa45c;
 const RIDE_LIFT = 13;
 /** Characters are drawn this size (world px), feet at the bottom edge. */
 const CHARACTER_SIZE = 64;
+/** Tint that turns painted stone into iron for metal platforms. */
+const METAL_TINT = 0xaeb8d4;
 /** A crystal spike cluster's height, and its natural width at that height. */
 const SPIKE_CLUSTER_HEIGHT = 30;
 const SPIKE_CLUSTER_WIDTH = 70;
@@ -1103,6 +1105,9 @@ export class Game extends Scene {
         .setOrigin(0, 0)
         .setDisplaySize(plat.width, displayH)
         .setDepth(10);
+      // Metal (anchors snap on it): the same painted stone, cooled to iron;
+      // AnchorRenderer adds rivets and an iron band.
+      if (plat.material === 'metal') pSprite.setTint(METAL_TINT);
       this.platformSprites.push(pSprite);
       if (plat.crumble) this.crumbleSprites.set(plat.id, pSprite);
     }
