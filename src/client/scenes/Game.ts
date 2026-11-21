@@ -92,6 +92,7 @@ import { GlassRenderer } from './GlassRenderer';
 import { BellRenderer } from './BellRenderer';
 import { TurretRenderer } from './TurretRenderer';
 import { GrateRenderer } from './GrateRenderer';
+import { SwitchLinkRenderer } from './SwitchLinkRenderer';
 import { isGrate } from '../../shared/grates';
 import { SealRenderer } from './SealRenderer';
 import { DriveGearRenderer } from './DriveGearRenderer';
@@ -430,6 +431,8 @@ export class Game extends Scene {
   private turretRenderer: TurretRenderer | null = null;
   /** One-way grates (`GrateRenderer`). */
   private grateRenderer: GrateRenderer | null = null;
+  /** Plate glyphs, target plaques and press sparks (`SwitchLinkRenderer`). */
+  private switchLinks: SwitchLinkRenderer | null = null;
   /** Gate seals: sigils, padlocks, pips (`SealRenderer`). */
   private sealRenderer: SealRenderer | null = null;
   /** Drive gears: wheel, rim rings, clutch lamp, strain dial (`DriveGearRenderer`). */
@@ -857,6 +860,8 @@ export class Game extends Scene {
     this.turretRenderer = null;
     this.grateRenderer?.destroy();
     this.grateRenderer = null;
+    this.switchLinks?.destroy();
+    this.switchLinks = null;
     this.sealRenderer?.destroy();
     this.sealRenderer = null;
     this.driveGearRenderer?.destroy();
@@ -1301,6 +1306,9 @@ export class Game extends Scene {
     }
     if (GrateRenderer.wanted(level)) {
       this.grateRenderer = new GrateRenderer(this, level);
+    }
+    if (gameController.mode !== 'edit' && SwitchLinkRenderer.wanted(level)) {
+      this.switchLinks = new SwitchLinkRenderer(this, level);
     }
     if (SealRenderer.wanted(level)) {
       this.sealRenderer = new SealRenderer(this, level);
@@ -2539,8 +2547,10 @@ export class Game extends Scene {
 
     const relaySlot = gameController.lockedSlotIndex();
 
-    // 3. Embedded Neon Circuit Wires Inside Stone Platforms
-    for (const sw of level.switches) {
+    // 3. Circuit wires, in the editor only: in play, plates and what they
+    // open are paired by glyphs and lamps (`SwitchLinkRenderer`).
+    const showWires = gameController.mode === 'edit';
+    for (const sw of showWires ? level.switches : []) {
       const isPressed = Boolean(this.sim.activeSwitches[sw.id]);
       const wireCol =
         sw.color === 'cyan'
@@ -3036,6 +3046,7 @@ export class Game extends Scene {
     this.bellRenderer?.update(this.sim, dtSec, this.viewRect);
     this.turretRenderer?.update(this.sim, dtSec, this.viewRect);
     this.grateRenderer?.update(dtSec);
+    this.switchLinks?.update(this.sim, dtSec);
     this.sealRenderer?.update(this.sim, dtSec, this.viewRect);
     this.driveGearRenderer?.update(this.sim, dtSec, this.viewRect);
     this.eclipseRenderer?.update(this.sim, dtSec, this.viewRect);

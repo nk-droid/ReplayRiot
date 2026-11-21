@@ -1,0 +1,376 @@
+import * as Phaser from 'phaser';
+import type { LevelDef, SwitchDef } from '../../shared/levels';
+import type { SimulationState } from '../../shared/simulation';
+
+type Point = { x: number; y: number };
+
+/** One plaque: where it sits and the plates it answers to (in order). */
+type Plaque = { at: Point; switchIds: string[]; flash: number };
+
+/** A spark running from a pressed plate to a plaque it lights. */
+type Pulse = { from: Point; to: Point; color: number; age: number };
+
+const SWITCH_COLOR: Record<SwitchDef['color'], number> = {
+  amber: 0xffbe0b,
+  cyan: 0x00f5d4,
+  magenta: 0xff2a85,
+};
+const PLAQUE_FILL = 0x0d0820;
+const PLAQUE_RIM = 0xb8893a;
+const LAMP_DARK = 0x140d26;
+/** World px a plaque's lamp takes, and the lamp's radius. */
+const LAMP_STEP = 18;
+const LAMP_R = 7;
+/** Seconds a pulse takes from plate to plaque, and a plaque's flash. */
+const PULSE_SEC = 0.35;
+const FLASH_SEC = 0.3;
+/** World y under the HUD: plaques stay below it. */
+const HUD_CLEAR_Y = 72;
+
+/** Fields that name the plates an object answers to. */
+const SINGLE_REFS = [
+  'controlledBySwitchId',
+  'switchId',
+  'triggerSwitchId',
+  'liftSwitchId',
+];
+const LIST_REFS = ['controlledBySwitchIds', 'switchIds', 'requiredSwitchIds'];
+
+const num = (v: unknown): v is number => typeof v === 'number';
+
+/** The plate ids an object names, in its own order, without repeats. */
+const refsOf = (o: Record<string, unknown>, plates: Set<string>): string[] => {
+  const ids: string[] = [];
+  for (const k of SINGLE_REFS) {
+    const v = o[k];
+    if (typeof v === 'string') ids.push(v);
+  }
+  for (const k of LIST_REFS) {
+    const v = o[k];
+    if (Array.isArray(v)) {
+      for (const id of v) if (typeof id === 'string') ids.push(id);
+    }
+  }
+  return [...new Set(ids.filter((id) => plates.has(id)))];
+};
+
+/**
+ * Where an object's plaque goes: on the face of a tall gate near its top,
+ * above anything wide (a bridge, a field, a box), beside a laser's emitter,
+ * over a point. Always under the HUD.
+ */
+const anchorOf = (o: Record<string, unknown>): Point | null => {
+  const rect = o['rect'] as Record<string, unknown> | undefined;
+  let x: number | null = null;
+  let y: number | null = null;
+  let w = 0;
+  let h = 0;
+  if (num(o['x']) && num(o['y']) && num(o['width']) && num(o['height'])) {
+    x = o['x'];
+    y = o['y'];
+    w = o['width'];
+    h = o['height'];
+  } else if (rect && num(rect['x']) && num(rect['y'])) {
+    x = rect['x'];
+    y = rect['y'];
+    w = num(rect['w']) ? rect['w'] : 0;
+    h = num(rect['h']) ? rect['h'] : 0;
+  } else if (num(o['x1']) && num(o['y1'])) {
+    return { x: o['x1'] + 20, y: Math.max(HUD_CLEAR_Y, o['y1'] + 12) };
+  } else if (num(o['x']) && num(o['y'])) {
+    return { x: o['x'], y: Math.max(HUD_CLEAR_Y, o['y'] - 26) };
+  }
+  if (x === null || y === null) return null;
+  if (h > w * 1.5) {
+    const top = Math.max(y + 22, HUD_CLEAR_Y);
+    return { x: x + w / 2, y: Math.min(top, y + h - 14) };
+  }
+  const above = y - 16;
+  return { x: x + w / 2, y: above >= HUD_CLEAR_Y ? above : y + h + 16 };
+};
+
+/** Distinct small glyphs, one per plate in a chamber (they repeat after 10). */
+const GLYPH_COUNT = 10;
+
+/** Draws glyph `i` centred on (cx, cy), about 2r across. */
+const drawGlyph = (
+  g: Phaser.GameObjects.Graphics,
+  i: number,
+  cx: number,
+  cy: number,
+  r: number,
+  color: number,
+  alpha: number
+): void => {
+  const poly = (pts: Array<[number, number]>): void => {
+    g.fillPoints(
+      pts.map(([px, py]) => new Phaser.Math.Vector2(cx + px * r, cy + py * r)),
+      true
+    );
+  };
+  g.fillStyle(color, alpha);
+  g.lineStyle(1.5, color, alpha);
+  switch (i % GLYPH_COUNT) {
+    case 0: // diamond
+      poly([
+        [0, -1.2],
+        [1, 0],
+        [0, 1.2],
+        [-1, 0],
+      ]);
+      break;
+    case 1: // triangle
+      poly([
+        [0, -1.1],
+        [1.05, 0.85],
+        [-1.05, 0.85],
+      ]);
+      break;
+    case 2: // disc
+      g.fillCircle(cx, cy, r);
+      break;
+    case 3: // square
+      g.fillRect(cx - r * 0.85, cy - r * 0.85, r * 1.7, r * 1.7);
+      break;
+    case 4: {
+      // star
+      const pts: Array<[number, number]> = [];
+      for (let k = 0; k < 10; k += 1) {
+        const a = -Math.PI / 2 + (k * Math.PI) / 5;
+        const rr = k % 2 === 0 ? 1.2 : 0.5;
+        pts.push([Math.cos(a) * rr, Math.sin(a) * rr]);
+      }
+      poly(pts);
+      break;
+    }
+    case 5: // plus
+      g.fillRect(cx - r * 0.3, cy - r, r * 0.6, r * 2);
+      g.fillRect(cx - r, cy - r * 0.3, r * 2, r * 0.6);
+      break;
+    case 6: {
+      // hexagon
+      const pts: Array<[number, number]> = [];
+      for (let k = 0; k < 6; k += 1) {
+        const a = (k * Math.PI) / 3;
+        pts.push([Math.cos(a), Math.sin(a)]);
+      }
+      poly(pts);
+      break;
+    }
+    case 7: // ring
+      g.strokeCircle(cx, cy, r * 0.85);
+      break;
+    case 8: // down triangle
+      poly([
+        [0, 1.1],
+        [1.05, -0.85],
+        [-1.05, -0.85],
+      ]);
+      break;
+    default: // two bars
+      g.fillRect(cx - r, cy - r * 0.75, r * 2, r * 0.5);
+      g.fillRect(cx - r, cy + r * 0.25, r * 2, r * 0.5);
+      break;
+  }
+};
+
+/**
+ * Plates and what they open, without wires: each plate carries a glyph in
+ * its colour, and everything it controls wears a small brass plaque with
+ * one lamp per plate it needs, marked with that plate's glyph and lit while
+ * the plate is held. Pressing a plate sends a spark to each of its plaques.
+ * Presentation only: the engine owns every rule.
+ */
+export class SwitchLinkRenderer {
+  private readonly g: Phaser.GameObjects.Graphics;
+  private readonly fx: Phaser.GameObjects.Graphics;
+  private readonly switches = new Map<string, SwitchDef>();
+  private readonly glyphOf = new Map<string, number>();
+  private readonly plaques: Plaque[] = [];
+  /** Plates that open something (the others carry no glyph). */
+  private readonly linked = new Set<string>();
+  private readonly wasOn = new Map<string, boolean>();
+  private pulses: Pulse[] = [];
+  private clock = 0;
+
+  /** Whether a chamber needs this renderer. */
+  public static wanted(level: LevelDef): boolean {
+    return level.switches.length > 0;
+  }
+
+  constructor(
+    scene: Phaser.Scene,
+    private readonly level: LevelDef
+  ) {
+    this.g = scene.add.graphics().setDepth(13.5);
+    this.fx = scene.add.graphics().setDepth(21);
+    level.switches.forEach((sw, i) => {
+      this.switches.set(sw.id, sw);
+      this.glyphOf.set(sw.id, i % GLYPH_COUNT);
+    });
+    this.collectPlaques();
+  }
+
+  /** Every object in the level that names a plate gets a plaque. */
+  private collectPlaques(): void {
+    const plates = new Set(this.switches.keys());
+    const add = (o: Record<string, unknown>, at: Point | null): void => {
+      const ids = refsOf(o, plates);
+      if (ids.length === 0 || !at) return;
+      // A door built of several pieces wears one plaque.
+      const twin = this.plaques.find(
+        (p) =>
+          p.switchIds.join() === ids.join() &&
+          Math.hypot(p.at.x - at.x, p.at.y - at.y) < 60
+      );
+      if (twin) return;
+      this.plaques.push({ at, switchIds: ids, flash: -1 });
+      for (const id of ids) this.linked.add(id);
+    };
+    for (const [key, value] of Object.entries(this.level)) {
+      if (key === 'switches' || !Array.isArray(value)) continue;
+      for (const item of value) {
+        if (item && typeof item === 'object') {
+          const o = item as Record<string, unknown>;
+          add(o, anchorOf(o));
+        }
+      }
+    }
+    const exit = this.level.exit as unknown as Record<string, unknown>;
+    add(exit, anchorOf(exit));
+    // A beacon that lights only while plates are held.
+    for (const seg of this.level.segments ?? []) {
+      if (!seg.beacon || !seg.requires) continue;
+      add(seg.requires as Record<string, unknown>, {
+        x: seg.beacon.x,
+        y: Math.max(HUD_CLEAR_Y, seg.beacon.y - 84),
+      });
+    }
+  }
+
+  public update(sim: SimulationState, dtSec: number): void {
+    this.clock += dtSec;
+    const g = this.g;
+    const fx = this.fx;
+    g.clear();
+    fx.clear();
+
+    // Presses since last frame: a spark runs to each plaque it lights.
+    for (const [id, sw] of this.switches) {
+      const on = Boolean(sim.activeSwitches[id]);
+      if (on && !this.wasOn.get(id) && this.linked.has(id)) {
+        const from = { x: sw.x + sw.width / 2, y: sw.y - 8 };
+        for (const p of this.plaques) {
+          if (p.switchIds.includes(id)) {
+            this.pulses.push({
+              from,
+              to: p.at,
+              color: SWITCH_COLOR[sw.color],
+              age: 0,
+            });
+          }
+        }
+      }
+      this.wasOn.set(id, on);
+    }
+
+    for (const [id, sw] of this.switches) {
+      if (!this.linked.has(id)) continue;
+      this.drawPlateGlyph(sw, Boolean(sim.activeSwitches[id]));
+    }
+    for (const p of this.plaques) this.drawPlaque(sim, p, dtSec);
+    this.drawPulses(dtSec);
+  }
+
+  /** The plate's glyph on its face, bright while it's held. */
+  private drawPlateGlyph(sw: SwitchDef, on: boolean): void {
+    const g = this.g;
+    const color = SWITCH_COLOR[sw.color];
+    const cx = sw.x + sw.width / 2;
+    const cy = sw.y - 7;
+    g.fillStyle(LAMP_DARK, 0.75);
+    g.fillCircle(cx, cy, 6);
+    drawGlyph(g, this.glyphOf.get(sw.id) ?? 0, cx, cy, 4, color, on ? 1 : 0.7);
+  }
+
+  private drawPlaque(sim: SimulationState, p: Plaque, dtSec: number): void {
+    const g = this.g;
+    const n = p.switchIds.length;
+    const w = n * LAMP_STEP + 4;
+    const x0 = p.at.x - w / 2;
+    const y0 = p.at.y - 10;
+    g.fillStyle(PLAQUE_FILL, 0.88);
+    g.fillRoundedRect(x0, y0, w, 20, 5);
+    g.lineStyle(1, PLAQUE_RIM, 0.85);
+    g.strokeRoundedRect(x0, y0, w, 20, 5);
+    const pulse = 0.5 + 0.5 * Math.sin(this.clock * 4);
+    p.switchIds.forEach((id, k) => {
+      const sw = this.switches.get(id);
+      if (!sw) return;
+      const color = SWITCH_COLOR[sw.color];
+      const on = Boolean(sim.activeSwitches[id]);
+      const cx = x0 + 2 + LAMP_STEP * k + LAMP_STEP / 2;
+      const cy = p.at.y;
+      if (on) {
+        g.fillStyle(color, 0.18 + 0.12 * pulse);
+        g.fillCircle(cx, cy, LAMP_R + 4);
+        g.fillStyle(color, 0.95);
+        g.fillCircle(cx, cy, LAMP_R);
+      } else {
+        g.fillStyle(LAMP_DARK, 1);
+        g.fillCircle(cx, cy, LAMP_R);
+        g.lineStyle(1, color, 0.55);
+        g.strokeCircle(cx, cy, LAMP_R);
+      }
+      const glyph = this.glyphOf.get(id) ?? 0;
+      drawGlyph(g, glyph, cx, cy, 4, on ? LAMP_DARK : color, on ? 1 : 0.8);
+    });
+    // The flash where a pulse lands.
+    if (p.flash >= 0) {
+      const t = p.flash / FLASH_SEC;
+      this.fx.lineStyle(2, 0xffffff, 0.8 * (1 - t));
+      this.fx.strokeRoundedRect(
+        x0 - 3 * t,
+        y0 - 3 * t,
+        w + 6 * t,
+        20 + 6 * t,
+        6
+      );
+      p.flash += dtSec;
+      if (p.flash > FLASH_SEC) p.flash = -1;
+    }
+  }
+
+  /** Sparks arc from plate to plaque, then the plaque flashes. */
+  private drawPulses(dtSec: number): void {
+    const fx = this.fx;
+    for (let i = this.pulses.length - 1; i >= 0; i -= 1) {
+      const s = this.pulses[i]!;
+      s.age += dtSec;
+      const u = Math.min(1, s.age / PULSE_SEC);
+      const lift = Math.min(
+        90,
+        Math.hypot(s.to.x - s.from.x, s.to.y - s.from.y) * 0.25
+      );
+      const at = (t: number): Point => ({
+        x: s.from.x + (s.to.x - s.from.x) * t,
+        y: s.from.y + (s.to.y - s.from.y) * t - Math.sin(Math.PI * t) * lift,
+      });
+      for (let k = 4; k >= 0; k -= 1) {
+        const p = at(Math.max(0, u - k * 0.05));
+        fx.fillStyle(s.color, 0.9 - k * 0.17);
+        fx.fillCircle(p.x, p.y, 3.5 - k * 0.5);
+      }
+      if (u >= 1) {
+        const plaque = this.plaques.find((p) => p.at === s.to);
+        if (plaque) plaque.flash = 0;
+        this.pulses.splice(i, 1);
+      }
+    }
+  }
+
+  public destroy(): void {
+    this.g.destroy();
+    this.fx.destroy();
+  }
+}
