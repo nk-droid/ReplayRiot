@@ -158,6 +158,7 @@ import {
   type MechanicId,
   type QuiverDef,
 } from '../../shared/levels';
+import { lessonFrame, type WorldBox } from './lessonSpots';
 import { regionGoldCount, vaultOpenFor } from '../../shared/campaign';
 import {
   lockedSlotCount,
@@ -720,6 +721,10 @@ const touchControls = (): boolean =>
 const kbd = (key: string): string => `<kbd class="rr-kbd">${key}</kbd>`;
 const touchKey = (svg: string): string =>
   `<span class="rr-ctl-btn">${svg}</span>`;
+
+/** A lesson picture's size in pixels (shown at half, for sharpness). */
+const LESSON_PIC_W = 300;
+const LESSON_PIC_H = 180;
 
 /** One control: its keys, its on-screen buttons, what it does. */
 type ControlRow = {
@@ -1526,6 +1531,17 @@ export class GameUI {
   private hintEl: HTMLElement;
   private hintTimer: number | null = null;
   private coachEl: HTMLElement;
+  /** Draws the running chamber small, for lesson pictures (Game scene). */
+  private worldCapture:
+    | ((
+        levelId: string,
+        box: WorldBox,
+        width: number,
+        height: number
+      ) => Promise<string | null>)
+    | null = null;
+  /** Lesson pictures drawn so far, by `levelId:lessonId`. */
+  private lessonPics = new Map<string, string>();
   private editorTopEl: HTMLElement;
   private editorBottomEl: HTMLElement;
   private editorStatusEl: HTMLElement;
@@ -3193,6 +3209,7 @@ export class GameUI {
     `;
 
     this.attachModalCloseButton(card);
+    this.fillLessonPics(card, lvl);
 
     const btnRow = document.createElement('div');
     btnRow.className = 'rr-modal-actions';
@@ -4489,13 +4506,75 @@ export class GameUI {
     return (level.teaches ?? [])
       .map((id) => {
         const lesson = MECHANIC_LESSONS[id];
+        // A picture of the thing, drawn from this chamber (`fillLessonPics`);
+        // a boss's power that has no one spot shows the boss.
+        const framed = this.worldCapture !== null && lessonFrame(level, id);
+        const cached = this.lessonPics.get(`${level.id}:${id}`);
+        const boss = level.boss?.boss;
+        const portrait =
+          !framed && boss ? bossPreviewDataUrls[boss.artFrom ?? boss.id] : '';
+        const pic = framed
+          ? `<div class="rr-teach-pic" data-lesson="${id}">${cached ? `<img src="${cached}" alt="" />` : ''}</div>`
+          : portrait
+            ? `<div class="rr-teach-pic boss"><img src="${portrait}" alt="" /></div>`
+            : '';
         return `
-      <div class="rr-context-box teach">
-        <div class="rr-context-head">${SVG_ICONS.bulb}<strong>New · ${escapeHtml(lesson.title)}</strong></div>
-        <p>${controlTextHtml(lesson.body)}</p>
+      <div class="rr-context-box teach${pic ? ' has-pic' : ''}">
+        ${pic}
+        <div class="rr-teach-text">
+          <div class="rr-context-head">${SVG_ICONS.bulb}<strong>New · ${escapeHtml(lesson.title)}</strong></div>
+          <p>${controlTextHtml(lesson.body)}</p>
+        </div>
       </div>`;
       })
       .join('');
+  }
+
+  /** The running chamber draws a world box small (set by the Game scene). */
+  public setWorldCapture(
+    capture:
+      | ((
+          levelId: string,
+          box: WorldBox,
+          width: number,
+          height: number
+        ) => Promise<string | null>)
+      | null
+  ): void {
+    this.worldCapture = capture;
+  }
+
+  /**
+   * Fills each new lesson's picture with its thing as this chamber shows
+   * it; a lesson whose picture can't be drawn loses its frame.
+   */
+  private fillLessonPics(card: HTMLElement, level: LevelDef): void {
+    const capture = this.worldCapture;
+    const slots = card.querySelectorAll<HTMLElement>(
+      '.rr-teach-pic[data-lesson]'
+    );
+    for (const el of slots) {
+      const id = el.dataset['lesson'] as MechanicId;
+      const key = `${level.id}:${id}`;
+      if (this.lessonPics.has(key)) continue;
+      const frame = lessonFrame(level, id);
+      const drop = (): void => {
+        el.closest('.rr-context-box')?.classList.remove('has-pic');
+        el.remove();
+      };
+      if (!capture || !frame) {
+        drop();
+        continue;
+      }
+      void capture(level.id, frame, LESSON_PIC_W, LESSON_PIC_H).then((url) => {
+        if (!url) {
+          drop();
+          return;
+        }
+        this.lessonPics.set(key, url);
+        el.innerHTML = `<img src="${url}" alt="" />`;
+      });
+    }
   }
 
   /** Boss chambers: who you face and how they bend your clones. */

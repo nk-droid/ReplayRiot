@@ -137,6 +137,7 @@ import {
 import { stoneheartDrawsPlatform } from '../../shared/stoneheart';
 import { gameController } from '../state/GameController';
 import type { GameUI } from '../ui/GameUI';
+import type { WorldBox } from '../ui/lessonSpots';
 
 type DustParticle = {
   x: number;
@@ -490,6 +491,23 @@ export class Game extends Scene {
   private grateRenderer: GrateRenderer | null = null;
   /** Plate glyphs, target plaques and press sparks (`SwitchLinkRenderer`). */
   private switchLinks: SwitchLinkRenderer | null = null;
+  /** Lesson pictures taken so far (their texture keys stay unique). */
+  private captureSeq = 0;
+  /** Lesson pictures waiting for the next frame (`captureWorld`). */
+  private captureQueue: Array<{
+    levelId: string;
+    box: WorldBox;
+    width: number;
+    height: number;
+    resolve: (url: string | null) => void;
+  }> = [];
+  /** The real view while a frame is drawn for lesson pictures. */
+  private captureRealView: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  } | null = null;
   /** Gate seals: badges, padlocks, pips (`SealRenderer`). */
   private sealRenderer: SealRenderer | null = null;
   /** Drive gears: wheel, rim rings, clutch lamp, strain dial (`DriveGearRenderer`). */
@@ -677,6 +695,22 @@ export class Game extends Scene {
       this.applyViewport(layout)
     );
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubscribeLayout);
+    // The briefing's lesson pictures are drawn from this chamber.
+    sharedGameUiInstance?.setWorldCapture((levelId, box, width, height) =>
+      this.captureWorld(levelId, box, width, height)
+    );
+    this.events.on(Phaser.Scenes.Events.POST_UPDATE, this.flushCaptures, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      sharedGameUiInstance?.setWorldCapture(null);
+      this.events.off(
+        Phaser.Scenes.Events.POST_UPDATE,
+        this.flushCaptures,
+        this
+      );
+      for (const c of this.captureQueue) c.resolve(null);
+      this.captureQueue = [];
+      this.captureRealView = null;
+    });
 
     // 2. Graphics Layers: worldGraphics (depth 11, over stone for embedded wires) and fxGraphics (depth 25)
     this.worldGraphics = this.add.graphics().setDepth(11);
@@ -807,6 +841,54 @@ export class Game extends Scene {
     });
 
     this.resetLevelSimulation();
+  }
+
+  /**
+   * Draws a box of the running chamber into a small picture (the
+   * briefing's lesson cards) at the end of the next frame. Null if another
+   * chamber is running by then.
+   */
+  private captureWorld(
+    levelId: string,
+    box: WorldBox,
+    width: number,
+    height: number
+  ): Promise<string | null> {
+    return new Promise((resolve) => {
+      this.captureQueue.push({ levelId, box, width, height, resolve });
+    });
+  }
+
+  /** After a frame drawn for lesson pictures: take them, restore the view. */
+  private flushCaptures(): void {
+    const real = this.captureRealView;
+    if (!real) return;
+    this.captureRealView = null;
+    const queue = this.captureQueue;
+    this.captureQueue = [];
+    this.children.depthSort();
+    for (const c of queue) {
+      if (this.sim.level.id !== c.levelId || c.box.w <= 0) {
+        c.resolve(null);
+        continue;
+      }
+      this.captureSeq += 1;
+      const key = `rr-lesson-pic-${this.captureSeq}`;
+      const dt = this.textures.addDynamicTexture(key, c.width, c.height);
+      if (!dt) {
+        c.resolve(null);
+        continue;
+      }
+      dt.camera.setZoom(c.width / c.box.w);
+      dt.camera.centerOn(c.box.x + c.box.w / 2, c.box.y + c.box.h / 2);
+      dt.draw(this.children);
+      dt.render();
+      dt.snapshot((snap) => {
+        c.resolve(snap instanceof HTMLImageElement ? snap.src : null);
+        this.textures.remove(key);
+      });
+    }
+    this.viewRect = real;
   }
 
   private clearDynamicSprites(): void {
@@ -2638,6 +2720,23 @@ export class Game extends Scene {
       const mAlpha = 0.35 + 0.3 * Math.sin(this.sim.tick * 0.05 + mote.phase);
       fx.fillStyle(mote.color, mAlpha);
       fx.fillCircle(mote.x, mote.y, mote.size);
+    }
+
+    // Lesson pictures pending: this frame draws as if the view also took
+    // in their boxes, so things off-screen are drawn for them too. The
+    // view goes back after the frame (`flushCaptures`).
+    if (this.captureQueue.length > 0) {
+      this.captureRealView = this.viewRect;
+      this.viewRect = this.captureQueue.reduce((v, c) => {
+        const x0 = Math.min(v.x, c.box.x);
+        const y0 = Math.min(v.y, c.box.y);
+        return {
+          x: x0,
+          y: y0,
+          width: Math.max(v.x + v.width, c.box.x + c.box.w) - x0,
+          height: Math.max(v.y + v.height, c.box.y + c.box.h) - y0,
+        };
+      }, this.viewRect);
     }
 
     const relaySlot = gameController.lockedSlotIndex();
