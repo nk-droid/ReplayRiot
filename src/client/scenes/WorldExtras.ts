@@ -631,29 +631,60 @@ export class WorldExtras {
   ): void {
     for (const h of this.level.hasteFields ?? []) {
       if (!inView(h.x, h.width)) continue;
-      // A switched field that is off is only a faint wash (`switchId`).
-      if (!hasteFieldOn(sim, h)) {
-        g.fillStyle(GOLD, 0.03);
-        g.fillRect(h.x, h.y, h.width, h.height);
-        continue;
-      }
+      const on = hasteFieldOn(sim, h);
       // A long processional field stays a whisper; a short lane reads
       // clearly, gold-white (cyan is echo glass).
       const express = h.width > 1920;
       const color = express ? GOLD : HASTE_WHITE;
-      g.fillStyle(color, express ? 0.025 : 0.05);
-      g.fillRect(h.x, h.y, h.width, h.height);
-      const lanes = express ? 2 : 4;
+      // Chevrons inlaid in the floor under the lane mark where it runs,
+      // faint while its switch is off (`switchId`).
+      const floor = h.y + h.height;
+      const grounded = this.level.platforms.some(
+        (p) =>
+          Math.abs(p.y - floor) <= 4 &&
+          p.x < h.x + h.width &&
+          p.x + p.width > h.x
+      );
+      if (grounded) {
+        g.lineStyle(1, GOLD, on ? (express ? 0.2 : 0.35) : 0.12);
+        for (let x = h.x + 18; x < h.x + h.width - 12; x += 48) {
+          g.lineBetween(x, floor - 9, x + 5, floor - 5);
+          g.lineBetween(x + 5, floor - 5, x, floor - 1);
+        }
+      }
+      if (!on) continue;
+      // Gust ribbons: thin, tapered, gently curving strokes sweeping along.
+      const lanes = express ? 2 : 3;
+      const speed = express ? 260 : 190;
       for (let lane = 0; lane < lanes; lane += 1) {
         const ly =
-          h.y + h.height * (express ? 0.55 + lane * 0.3 : (lane + 0.5) / lanes);
-        const speed = express ? 260 : 180;
-        const span = express ? 220 : 140;
-        const offset = (this.clock * speed + lane * 53) % span;
-        for (let x = h.x + offset; x < h.x + h.width; x += span) {
-          g.lineStyle(1, color, express ? 0.18 : 0.4);
-          g.lineBetween(x, ly, x + (express ? 36 : 46), ly);
+          h.y + h.height * (express ? 0.55 + lane * 0.3 : (lane + 0.6) / lanes);
+        const span = (express ? 240 : 150) + lane * 23;
+        const len = express ? 40 : 52;
+        const offset = (this.clock * speed + lane * 61) % span;
+        for (let x = h.x + offset; x < h.x + h.width - len; x += span) {
+          for (let k = 0; k < 4; k += 1) {
+            const x0 = x + (len * k) / 4;
+            const x1 = x + (len * (k + 1)) / 4;
+            const bend = (xx: number): number =>
+              ly + Math.sin(xx * 0.05 + this.clock * 2 + lane) * 2;
+            g.lineStyle(1, color, (express ? 0.2 : 0.45) * (0.35 + k * 0.22));
+            g.lineBetween(x0, bend(x0), x1, bend(x1));
+          }
         }
+      }
+      // Dust carried along at haste speed.
+      const specks = Math.max(4, Math.floor((h.width * h.height) / 5000));
+      for (let i = 0; i < specks; i += 1) {
+        const sx =
+          h.x + ((this.clock * speed * 1.4 + i * 97) % Math.max(1, h.width));
+        const sy =
+          h.y +
+          4 +
+          ((i * 53.7) % Math.max(1, h.height - 8)) +
+          Math.sin(this.clock * 4 + i) * 2;
+        g.fillStyle(color, express ? 0.25 : 0.5);
+        g.fillCircle(sx, sy, 1);
       }
     }
     // Anyone on the faster clock trails gold behind them.
