@@ -273,6 +273,9 @@ const CRUMBLE_COLOR = 0xffa45c;
 const RIDE_LIFT = 13;
 /** Characters are drawn this size (world px), feet at the bottom edge. */
 const CHARACTER_SIZE = 64;
+/** A crystal spike cluster's height, and its natural width at that height. */
+const SPIKE_CLUSTER_HEIGHT = 30;
+const SPIKE_CLUSTER_WIDTH = 70;
 /** The sprite's bottom edge sits this far below the hitbox's feet. */
 const CHARACTER_FOOT_DROP = 3;
 
@@ -1093,18 +1096,25 @@ export class Game extends Scene {
       return sprite;
     });
 
-    // 4. Create Painted Crystal Spike Strip Sprites (depth 13)
-    this.spikeSprites = level.spikes.map((sp) => {
+    // 4. Crystal spike strips (depth 13): a row of crystal clusters at
+    // their natural width side by side, never one stretched cluster.
+    this.spikeSprites = level.spikes.flatMap((sp) => {
       const isDown = sp.orientation === 'down';
-      const sprite = this.add
-        .image(sp.x + sp.width / 2, isDown ? sp.y - 3 : sp.y + 3, 'prop-spikes')
-        .setOrigin(0.5, isDown ? 0 : 1)
-        .setDisplaySize(sp.width + 8, 30)
-        .setDepth(13);
-      if (isDown) {
-        sprite.setFlipY(true);
-      }
-      return sprite;
+      const span = sp.width + 8;
+      const count = Math.max(1, Math.round(span / SPIKE_CLUSTER_WIDTH));
+      const piece = span / count;
+      return Array.from({ length: count }, (_, k) =>
+        this.add
+          .image(
+            sp.x - 4 + (k + 0.5) * piece,
+            isDown ? sp.y - 3 : sp.y + 3,
+            'prop-spikes'
+          )
+          .setOrigin(0.5, isDown ? 0 : 1)
+          .setDisplaySize(piece + 6, SPIKE_CLUSTER_HEIGHT)
+          .setFlip(k % 2 === 1, isDown)
+          .setDepth(13)
+      );
     });
 
     // 5. Create Flat Orthogonal 2D Wooden Crate Sprites (depth 14)
