@@ -302,9 +302,10 @@ export class SwitchLinkRenderer {
     const exit = this.level.exit as unknown as Record<string, unknown>;
     add(exit, anchorOf(exit));
     // A lever's own target list (what its old wires ran to).
+    const platformById = new Map(this.level.platforms.map((pl) => [pl.id, pl]));
     for (const lv of this.level.levers ?? []) {
       for (const id of lv.targets ?? []) {
-        const p = this.level.platforms.find((pl) => pl.id === id);
+        const p = platformById.get(id);
         if (p)
           addIds([lv.id], anchorOf(p as unknown as Record<string, unknown>));
       }
@@ -377,9 +378,19 @@ export class SwitchLinkRenderer {
 
     for (const [id, src] of this.sources) {
       if (!this.linked.has(id)) continue;
+      if (view !== null && !inMarginView(view, src.glyphAt, 24)) continue;
       this.drawSourceGlyph(src, Boolean(sim.activeSwitches[id]));
     }
-    for (const p of this.plaques) this.drawPlaque(sim, p, dtSec);
+    for (const p of this.plaques) {
+      if (view !== null && !inMarginView(view, p.at, 48)) {
+        if (p.flash >= 0) {
+          p.flash += dtSec;
+          if (p.flash > FLASH_SEC) p.flash = -1;
+        }
+        continue;
+      }
+      this.drawPlaque(sim, p, dtSec);
+    }
     this.drawPulses(dtSec);
   }
 
@@ -490,7 +501,14 @@ export class SwitchLinkRenderer {
   }
 }
 
-/** Whether a point is on screen, with a small margin. */
+/** Whether a point is on screen, with an outer cull margin. */
+const inMarginView = (v: ViewRect, p: Point, margin: number): boolean =>
+  p.x + margin >= v.x &&
+  p.x - margin <= v.x + v.width &&
+  p.y + margin >= v.y &&
+  p.y - margin <= v.y + v.height;
+
+/** Whether a point is on screen, with a small inset margin. */
 const inView = (v: ViewRect, p: Point): boolean =>
   p.x > v.x + 24 &&
   p.x < v.x + v.width - 24 &&

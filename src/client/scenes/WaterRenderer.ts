@@ -325,8 +325,9 @@ export class WaterRenderer {
       g.fillRect(w.x, base - 14, w.width, 14);
       const secs = (rise.startTick - tick) / 60;
       const cy = Math.max(stop, base - rise.pxPerSec);
+      const nextText = `FLOOD ${secs.toFixed(1)}`;
+      if (scale.countdown.text !== nextText) scale.countdown.setText(nextText);
       scale.countdown
-        .setText(`FLOOD ${secs.toFixed(1)}`)
         .setPosition(w.x + 56, cy)
         .setAlpha(0.6 + 0.4 * pulse)
         .setVisible(true);

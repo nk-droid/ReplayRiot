@@ -26,8 +26,7 @@ import {
 } from '../../shared/simulation';
 import {
   bossFrameMeta,
-  cutBossCells,
-  isRawImageQueued,
+  loadAndCutBossCells,
   type BossFrameMeta,
 } from '../assets/AssetGenerator';
 import { soundManager } from '../audio/SoundManager';
@@ -167,8 +166,6 @@ export class GraveboundBishopStage {
   private rings: Ring[] = [];
   private labels: Phaser.GameObjects.Text[] = [];
   private destroyed = false;
-  /** Cuts the sheets once a lazy load finishes (removed on destroy). */
-  private readonly onLoaded = (): void => this.cutSheets();
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -188,30 +185,34 @@ export class GraveboundBishopStage {
     this.loadSheets();
   }
 
-  /** Cuts both sheets (loading either one Boot didn't load). */
+  /** Cuts both sheets via HTMLImageElement + rAF time-slicing. */
   private loadSheets(): void {
-    this.cutSheets();
-    if (this.mainMeta && this.suppMeta) return;
-    const load = this.scene.load;
-    let needStart = false;
-    if (!this.scene.textures.exists(RAW_MAIN) && !isRawImageQueued(RAW_MAIN)) {
-      load.image(RAW_MAIN, MAIN_URL);
-      needStart = true;
-    }
-    if (!this.scene.textures.exists(RAW_SUPP) && !isRawImageQueued(RAW_SUPP)) {
-      load.image(RAW_SUPP, SUPP_URL);
-      needStart = true;
-    }
-    load.once(Phaser.Loader.Events.COMPLETE, this.onLoaded);
-    if (needStart) load.start();
-  }
-
-  private cutSheets(): void {
-    if (this.destroyed) return;
-    if (cutBossCells(this.scene, RAW_MAIN, MAIN, MAIN_CELLS)) {
+    if (
+      loadAndCutBossCells(
+        this.scene,
+        RAW_MAIN,
+        MAIN_URL,
+        MAIN,
+        MAIN_CELLS,
+        () => {
+          if (!this.destroyed) this.mainMeta = bossFrameMeta[MAIN] ?? null;
+        }
+      )
+    ) {
       this.mainMeta = bossFrameMeta[MAIN] ?? null;
     }
-    if (cutBossCells(this.scene, RAW_SUPP, SUPP, grid(4))) {
+    if (
+      loadAndCutBossCells(
+        this.scene,
+        RAW_SUPP,
+        SUPP_URL,
+        SUPP,
+        grid(4),
+        () => {
+          if (!this.destroyed) this.suppMeta = bossFrameMeta[SUPP] ?? null;
+        }
+      )
+    ) {
       this.suppMeta = bossFrameMeta[SUPP] ?? null;
     }
   }
@@ -1099,7 +1100,6 @@ export class GraveboundBishopStage {
 
   public destroy(): void {
     this.destroyed = true;
-    this.scene.load.off(Phaser.Loader.Events.COMPLETE, this.onLoaded);
     for (const label of this.labels) {
       this.scene.tweens.killTweensOf(label);
       label.destroy();

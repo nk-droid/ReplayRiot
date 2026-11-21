@@ -55,6 +55,7 @@ export class BloomRenderer {
   private readonly fx: Phaser.GameObjects.Graphics;
   private readonly blooms: BloomDef[];
   private readonly vines: Map<string, { from: number; to: number }> = new Map();
+  private readonly vinePoints: Map<string, Phaser.Math.Vector2[]> = new Map();
   /** Where an arrow snapped each bloom (drawn in the bud while shut). */
   private readonly snapAt: Map<string, { x: number; y: number }> = new Map();
   private puffs: Puff[] = [];
@@ -171,24 +172,29 @@ export class BloomRenderer {
   ): void {
     const len = Math.abs(to - from);
     if (len < 4) return;
-    const dir = to > from ? 1 : -1;
-    const steps = Math.max(4, Math.round(len / 12));
-    const pts: Phaser.Math.Vector2[] = [];
-    for (let i = 0; i <= steps; i += 1) {
-      const t = i / steps;
-      const y = from + dir * len * t;
-      const sway = Math.sin(t * 7 + def.x * 0.05) * 4 * Math.min(1, t * 3);
-      pts.push(new Phaser.Math.Vector2(def.x + sway, y));
+    const cacheKey = `${def.id}:${from}:${to}`;
+    let pts = this.vinePoints.get(cacheKey);
+    if (!pts) {
+      const dir = to > from ? 1 : -1;
+      const steps = Math.max(4, Math.round(len / 12));
+      pts = [];
+      for (let i = 0; i <= steps; i += 1) {
+        const t = i / steps;
+        const y = from + dir * len * t;
+        const sway = Math.sin(t * 7 + def.x * 0.05) * 4 * Math.min(1, t * 3);
+        pts.push(new Phaser.Math.Vector2(def.x + sway, y));
+      }
+      this.vinePoints.set(cacheKey, pts);
     }
     gr.lineStyle(5, VINE_DARK, 1);
     gr.strokePoints(pts, false);
     gr.lineStyle(2.5, VINE, 1);
     gr.strokePoints(pts, false);
     // A few leaves along it.
+    gr.fillStyle(LEAF, 0.95);
     for (let i = 2; i < pts.length - 1; i += 3) {
       const p = pts[i]!;
       const side = i % 2 === 0 ? 1 : -1;
-      gr.fillStyle(LEAF, 0.95);
       gr.fillEllipse(p.x + side * 7, p.y, 12, 5);
     }
   }

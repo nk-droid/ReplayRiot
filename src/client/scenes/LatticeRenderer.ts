@@ -70,6 +70,89 @@ export class LatticeRenderer {
     this.front = scene.add.graphics().setDepth(25.5);
   }
 
+  private readonly lookaheadCache = new Map<
+    string,
+    { tick: number; open: boolean; nextOpenTick: number | null }
+  >();
+
+  /** Sliding-window lookahead cache across arbitrary forward tick steps. */
+  private lineWindowState(
+    lineId: string,
+    tick: number
+  ): { open: boolean; soon: number } {
+    const cached = this.lookaheadCache.get(lineId);
+    if (cached && cached.tick === tick) {
+      const soon =
+        !cached.open && cached.nextOpenTick !== null
+          ? 1 - (cached.nextOpenTick - tick) / (PREVIEW_TICKS + 1)
+          : 0;
+      return { open: cached.open, soon };
+    }
+
+    if (cached && tick > cached.tick) {
+      if (cached.open) {
+        if (latticeOpen(this.level, lineId, tick)) {
+          cached.tick = tick;
+          return { open: true, soon: 0 };
+        }
+      } else if (cached.nextOpenTick !== null) {
+        if (tick < cached.nextOpenTick) {
+          cached.tick = tick;
+          return {
+            open: false,
+            soon: 1 - (cached.nextOpenTick - tick) / (PREVIEW_TICKS + 1),
+          };
+        }
+        if (tick === cached.nextOpenTick) {
+          cached.tick = tick;
+          cached.open = true;
+          return { open: true, soon: 0 };
+        }
+      } else if (tick <= cached.tick + PREVIEW_TICKS) {
+        // `[tick .. cached.tick + PREVIEW_TICKS]` are already proven closed.
+        let nextOpenTick: number | null = null;
+        const startProbe = cached.tick + PREVIEW_TICKS + 1;
+        const endProbe = tick + PREVIEW_TICKS;
+        for (let probe = startProbe; probe <= endProbe; probe += 1) {
+          if (latticeOpen(this.level, lineId, probe)) {
+            nextOpenTick = probe;
+            break;
+          }
+        }
+        cached.tick = tick;
+        cached.nextOpenTick = nextOpenTick;
+        return {
+          open: false,
+          soon:
+            nextOpenTick !== null
+              ? 1 - (nextOpenTick - tick) / (PREVIEW_TICKS + 1)
+              : 0,
+        };
+      }
+    }
+
+    const open = latticeOpen(this.level, lineId, tick);
+    if (open) {
+      this.lookaheadCache.set(lineId, { tick, open: true, nextOpenTick: tick });
+      return { open: true, soon: 0 };
+    }
+    let nextOpenTick: number | null = null;
+    for (let k = 1; k <= PREVIEW_TICKS; k += 1) {
+      if (latticeOpen(this.level, lineId, tick + k)) {
+        nextOpenTick = tick + k;
+        break;
+      }
+    }
+    this.lookaheadCache.set(lineId, { tick, open: false, nextOpenTick });
+    return {
+      open: false,
+      soon:
+        nextOpenTick !== null
+          ? 1 - (nextOpenTick - tick) / (PREVIEW_TICKS + 1)
+          : 0,
+    };
+  }
+
   public update(sim: SimulationState, dtSec: number, view: ViewRect): void {
     this.clock += dtSec;
     const { back, front } = this;
@@ -116,16 +199,7 @@ export class LatticeRenderer {
       const fx = line.from.x;
       const fy = line.from.y + 19;
       if (!seen(fx, fy, 60)) continue;
-      const open = latticeOpen(this.level, line.id, sim.tick);
-      let soon = 0;
-      if (!open) {
-        for (let k = 1; k <= PREVIEW_TICKS; k += 1) {
-          if (latticeOpen(this.level, line.id, sim.tick + k)) {
-            soon = 1 - k / (PREVIEW_TICKS + 1);
-            break;
-          }
-        }
-      }
+      const { open, soon } = this.lineWindowState(line.id, sim.tick);
       const glow = open
         ? 0.85 + 0.15 * Math.sin(this.clock * 18)
         : 0.12 + 0.45 * soon;

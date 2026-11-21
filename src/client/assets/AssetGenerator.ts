@@ -15,10 +15,14 @@ type CropBounds = {
   height: number;
 };
 
+const loadedRawImages = new Map<string, HTMLImageElement>();
+
 const getSourceImageElement = (
   scene: Phaser.Scene,
   key: string
 ): HTMLImageElement | HTMLCanvasElement | null => {
+  const cached = loadedRawImages.get(key);
+  if (cached) return cached;
   if (!scene.textures.exists(key)) return null;
   const tex = scene.textures.get(key);
   const src = tex.getSourceImage();
@@ -395,123 +399,14 @@ const buildGlowCanvas = (
   sctx.fillStyle = '#ffffff';
   sctx.fillRect(0, 0, src.width, src.height);
 
-  for (const r of [radius, radius * 0.6, radius * 0.3]) {
-    for (let i = 0; i < 12; i += 1) {
-      const a = (i / 12) * Math.PI * 2;
-      octx.globalAlpha = 0.1;
+  for (const r of [radius, radius * 0.45]) {
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * Math.PI * 2;
+      octx.globalAlpha = 0.14;
       octx.drawImage(silhouette, pad + Math.cos(a) * r, pad + Math.sin(a) * r);
     }
   }
   return out;
-};
-
-/**
- * Generated sheets sometimes put a frame on a fake "transparency"
- * checkerboard instead of green: key out light, colourless pixels.
- */
-const keyLightBackground = (
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number
-): void => {
-  const img = ctx.getImageData(0, 0, w, h);
-  const d = img.data;
-  for (let i = 0; i < d.length; i += 4) {
-    const r = d[i] ?? 0;
-    const g = d[i + 1] ?? 0;
-    const b = d[i + 2] ?? 0;
-    const lo = Math.min(r, g, b);
-    const spread = Math.max(r, g, b) - lo;
-    if (spread < 28 && lo > 150) d[i + 3] = 0;
-  }
-  ctx.putImageData(img, 0, 0);
-};
-
-/** Is this cell on green, or on a light checkerboard? (samples its border) */
-const cellBackground = (
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number
-): 'green' | 'light' => {
-  const d = ctx.getImageData(0, 0, w, h).data;
-  let green = 0;
-  let light = 0;
-  const visit = (x: number, y: number): void => {
-    const i = (y * w + x) * 4;
-    const r = d[i] ?? 0;
-    const g = d[i + 1] ?? 0;
-    const b = d[i + 2] ?? 0;
-    if (g > r + 50 && g > b + 50) green += 1;
-    else if (
-      Math.min(r, g, b) > 150 &&
-      Math.max(r, g, b) - Math.min(r, g, b) < 30
-    )
-      light += 1;
-  };
-  for (let x = 0; x < w; x += 4) {
-    visit(x, 2);
-    visit(x, h - 3);
-  }
-  for (let y = 0; y < h; y += 4) {
-    visit(2, y);
-    visit(w - 3, y);
-  }
-  return light > green ? 'light' : 'green';
-};
-
-/**
- * The figure in a keyed cell: the tallest band of opaque rows (stray labels
- * or specks under the figure form separate bands and are ignored), its
- * horizontal extent, and an anchor x from the centre of mass of its lowest
- * 30% (feet, robe, ground), which arm and spell effects don't move.
- */
-const findFigure = (
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number
-): { top: number; bottom: number; anchorX: number } | null => {
-  const d = ctx.getImageData(0, 0, w, h).data;
-  const rows = new Array<number>(h).fill(0);
-  for (let y = 0; y < h; y += 1) {
-    for (let x = 0; x < w; x += 1) {
-      if ((d[(y * w + x) * 4 + 3] ?? 0) > 128) rows[y] = (rows[y] ?? 0) + 1;
-    }
-  }
-  let best: { top: number; bottom: number; mass: number } | null = null;
-  let start = -1;
-  let last = -1;
-  let mass = 0;
-  for (let y = 0; y <= h; y += 1) {
-    const filled = y < h && (rows[y] ?? 0) > 2;
-    if (filled) {
-      if (start < 0) {
-        start = y;
-        mass = 0;
-      }
-      last = y;
-      mass += rows[y] ?? 0;
-    } else if (start >= 0 && (y === h || y - last > 10)) {
-      if (!best || mass > best.mass) best = { top: start, bottom: last, mass };
-      start = -1;
-    }
-  }
-  if (!best) return null;
-  const from = Math.round(best.bottom - (best.bottom - best.top) * 0.3);
-  let sum = 0;
-  let n = 0;
-  for (let y = from; y <= best.bottom; y += 1) {
-    for (let x = 0; x < w; x += 1) {
-      if ((d[(y * w + x) * 4 + 3] ?? 0) > 128) {
-        sum += x;
-        n += 1;
-      }
-    }
-  }
-  return {
-    top: best.top,
-    bottom: best.bottom,
-    anchorX: n > 0 ? sum / n : w / 2,
-  };
 };
 
 /** Crops a canvas to its visible pixels (for portraits). */
@@ -553,41 +448,167 @@ const trimCanvas = (src: HTMLCanvasElement): HTMLCanvasElement => {
   return out;
 };
 
+/**
+ * Single-pass border sample + chroma-key + figure vertical band detection on a
+ * single `getImageData`/`putImageData` pair (3x fewer readbacks per frame).
+ */
+const keyAndFindFigure = (
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number
+): { top: number; bottom: number; anchorX: number } | null => {
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+
+  let green = 0;
+  let light = 0;
+  const sampleBorder = (x: number, y: number): void => {
+    const i = (y * w + x) * 4;
+    const r = d[i] ?? 0;
+    const g = d[i + 1] ?? 0;
+    const b = d[i + 2] ?? 0;
+    const lo = Math.min(r, g, b);
+    const hi = Math.max(r, g, b);
+    if (g > r + 50 && g > b + 50) green += 1;
+    else if (lo > 150 && hi - lo < 30) light += 1;
+  };
+  const topY = Math.min(2, h - 1);
+  const botY = Math.max(0, h - 3);
+  const leftX = Math.min(2, w - 1);
+  const rightX = Math.max(0, w - 3);
+  for (let x = 0; x < w; x += 4) {
+    sampleBorder(x, topY);
+    sampleBorder(x, botY);
+  }
+  for (let y = 0; y < h; y += 4) {
+    sampleBorder(leftX, y);
+    sampleBorder(rightX, y);
+  }
+  const isLight = light > green;
+  const hardCutoff = 74;
+  const softStart = 20;
+  const rows = new Array<number>(h).fill(0);
+
+  for (let y = 0; y < h; y += 1) {
+    let rowCount = 0;
+    for (let x = 0; x < w; x += 1) {
+      const idx = (y * w + x) * 4;
+      const r = d[idx] ?? 0;
+      let g = d[idx + 1] ?? 0;
+      const b = d[idx + 2] ?? 0;
+      let a = d[idx + 3] ?? 255;
+
+      if (isLight) {
+        const lo = Math.min(r, g, b);
+        const spread = Math.max(r, g, b) - lo;
+        if (spread < 28 && lo > 150) {
+          a = 0;
+          d[idx + 3] = 0;
+        }
+      } else {
+        const maxRB = Math.max(r, b);
+        const greenExcess = g - maxRB;
+        if (greenExcess > hardCutoff) {
+          a = 0;
+          d[idx + 3] = 0;
+        } else if (greenExcess > softStart) {
+          const factor = (greenExcess - softStart) / (hardCutoff - softStart);
+          a = Math.round(a * (1 - factor));
+          d[idx + 3] = a;
+          g = maxRB + Math.round(softStart * 0.25);
+          d[idx + 1] = g;
+        }
+        if (a > 0 && g > maxRB + 6) {
+          d[idx + 1] = maxRB + 4;
+        }
+      }
+      if (a > 128) rowCount += 1;
+    }
+    rows[y] = rowCount;
+  }
+
+  ctx.putImageData(img, 0, 0);
+
+  let best: { top: number; bottom: number; mass: number } | null = null;
+  let start = -1;
+  let last = -1;
+  let mass = 0;
+  for (let y = 0; y <= h; y += 1) {
+    const filled = y < h && (rows[y] ?? 0) > 2;
+    if (filled) {
+      if (start < 0) {
+        start = y;
+        mass = 0;
+      }
+      last = y;
+      mass += rows[y] ?? 0;
+    } else if (start >= 0 && (y === h || y - last > 10)) {
+      if (!best || mass > best.mass) best = { top: start, bottom: last, mass };
+      start = -1;
+    }
+  }
+  if (!best) return null;
+
+  const from = Math.round(best.bottom - (best.bottom - best.top) * 0.3);
+  let sum = 0;
+  let n = 0;
+  for (let y = from; y <= best.bottom; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      if ((d[(y * w + x) * 4 + 3] ?? 0) > 128) {
+        sum += x;
+        n += 1;
+      }
+    }
+  }
+  return {
+    top: best.top,
+    bottom: best.bottom,
+    anchorX: n > 0 ? sum / n : w / 2,
+  };
+};
+
 const extractCellCanvas = (
   src: HTMLImageElement | HTMLCanvasElement,
   cols: number,
   rows: number,
   col: number,
-  row: number
-): { canvas: HTMLCanvasElement; w: number; h: number } => {
+  row: number,
+  maxCellDim = 0
+): {
+  canvas: HTMLCanvasElement;
+  w: number;
+  h: number;
+  figure: { top: number; bottom: number; anchorX: number } | null;
+} => {
   const cellW = Math.floor(src.width / cols);
   const cellH = Math.floor(src.height / rows);
   const inset = Math.round(Math.min(cellW, cellH) * 0.02);
-  const w = cellW - inset * 2;
-  const h = cellH - inset * 2;
+  const srcW = Math.max(1, cellW - inset * 2);
+  const srcH = Math.max(1, cellH - inset * 2);
+  const scale =
+    maxCellDim > 0 ? Math.min(1, maxCellDim / Math.max(srcW, srcH)) : 1;
+  const w = Math.max(1, Math.round(srcW * scale));
+  const h = Math.max(1, Math.round(srcH * scale));
   const work = document.createElement('canvas');
   work.width = w;
   work.height = h;
   const wctx = work.getContext('2d', { willReadFrequently: true });
+  let figure: { top: number; bottom: number; anchorX: number } | null = null;
   if (wctx) {
     wctx.drawImage(
       src,
       col * cellW + inset,
       row * cellH + inset,
-      w,
-      h,
+      srcW,
+      srcH,
       0,
       0,
       w,
       h
     );
-    if (cellBackground(wctx, w, h) === 'light') {
-      keyLightBackground(wctx, w, h);
-    } else {
-      chromaKeyGreenCanvas(wctx, w, h, false);
-    }
+    figure = keyAndFindFigure(wctx, w, h);
   }
-  return { canvas: work, w, h };
+  return { canvas: work, w, h, figure };
 };
 
 /**
@@ -596,63 +617,188 @@ const extractCellCanvas = (
  * figure's feet on the same baseline and its anchor centred, so the boss
  * doesn't jitter when frames change.
  */
-const extractAnimationFrames = (
+type SheetGridSpec = {
+  cols: number;
+  rows: number;
+  maxCellDim: number;
+  w: number;
+  h: number;
+  outW: number;
+  outH: number;
+  baseline: number;
+};
+
+const prepareSheetGrid = (
   src: HTMLImageElement | HTMLCanvasElement,
   cols: number,
-  rows: number
-): { frames: HTMLCanvasElement[]; meta: BossFrameMeta } => {
+  rows: number,
+  maxCellDim: number
+): SheetGridSpec => {
   const cellW = Math.floor(src.width / cols);
   const cellH = Math.floor(src.height / rows);
   const inset = Math.round(Math.min(cellW, cellH) * 0.02);
-  const w = cellW - inset * 2;
-  const h = cellH - inset * 2;
+  const srcW = Math.max(1, cellW - inset * 2);
+  const srcH = Math.max(1, cellH - inset * 2);
+  const scale =
+    maxCellDim > 0 ? Math.min(1, maxCellDim / Math.max(srcW, srcH)) : 1;
+  const w = Math.max(1, Math.round(srcW * scale));
+  const h = Math.max(1, Math.round(srcH * scale));
   const outW = Math.round(w * 1.25);
   const outH = h + 16;
-  const baseline = outH - 8;
-  const frames: HTMLCanvasElement[] = [];
-  let figureHeight = h * 0.85;
+  return {
+    cols,
+    rows,
+    maxCellDim,
+    w,
+    h,
+    outW,
+    outH,
+    baseline: outH - 8,
+  };
+};
 
-  for (let row = 0; row < rows; row += 1) {
-    for (let col = 0; col < cols; col += 1) {
-      const { canvas: work } = extractCellCanvas(src, cols, rows, col, row);
-      const wctx = work.getContext('2d', { willReadFrequently: true });
-      const out = document.createElement('canvas');
-      out.width = outW;
-      out.height = outH;
-      frames.push(out);
-      if (!wctx) continue;
-      const fig = findFigure(wctx, w, h);
-      if (!fig) continue;
-      if (frames.length === 1) figureHeight = fig.bottom - fig.top + 1;
-      const bandH = fig.bottom - fig.top + 1;
-      out
-        .getContext('2d')
-        ?.drawImage(
-          work,
-          0,
-          fig.top,
-          w,
-          bandH,
-          Math.round(outW / 2 - fig.anchorX),
-          baseline - bandH,
-          w,
-          bandH
-        );
-    }
+const extractOneAnimationFrame = (
+  src: HTMLImageElement | HTMLCanvasElement,
+  grid: SheetGridSpec,
+  index: number
+): { frame: HTMLCanvasElement; figureHeight: number | null } => {
+  const row = Math.floor(index / grid.cols);
+  const col = index % grid.cols;
+  const { canvas: work, figure: fig } = extractCellCanvas(
+    src,
+    grid.cols,
+    grid.rows,
+    col,
+    row,
+    grid.maxCellDim
+  );
+  const out = document.createElement('canvas');
+  out.width = grid.outW;
+  out.height = grid.outH;
+  if (!fig) return { frame: out, figureHeight: null };
+  const bandH = fig.bottom - fig.top + 1;
+  out
+    .getContext('2d')
+    ?.drawImage(
+      work,
+      0,
+      fig.top,
+      grid.w,
+      bandH,
+      Math.round(grid.outW / 2 - fig.anchorX),
+      grid.baseline - bandH,
+      grid.w,
+      bandH
+    );
+  return { frame: out, figureHeight: bandH };
+};
+
+const buildBossMetaFromGrid = (
+  grid: SheetGridSpec,
+  figureHeight: number
+): BossFrameMeta => ({
+  count: grid.cols * grid.rows,
+  width: grid.outW,
+  height: grid.outH,
+  baseline: grid.baseline,
+  figureHeight,
+  glowScale: 4,
+  glowPad: 10,
+});
+
+const extractAnimationFrames = (
+  src: HTMLImageElement | HTMLCanvasElement,
+  cols: number,
+  rows: number,
+  maxCellDim = 256
+): { frames: HTMLCanvasElement[]; meta: BossFrameMeta } => {
+  const grid = prepareSheetGrid(src, cols, rows, maxCellDim);
+  const total = cols * rows;
+  const frames: HTMLCanvasElement[] = [];
+  let figureHeight = grid.h * 0.85;
+
+  for (let i = 0; i < total; i += 1) {
+    const { frame, figureHeight: figH } = extractOneAnimationFrame(src, grid, i);
+    frames.push(frame);
+    if (i === 0 && figH !== null) figureHeight = figH;
   }
 
   return {
     frames,
-    meta: {
-      count: frames.length,
-      width: outW,
-      height: outH,
-      baseline,
-      figureHeight,
-      glowScale: 4,
-      glowPad: 10,
-    },
+    meta: buildBossMetaFromGrid(grid, figureHeight),
   };
+};
+
+/**
+ * Queues frame-by-frame sheet extraction onto a slice scheduler so large
+ * 16-frame sprite sheets never block a single animation frame.
+ */
+const enqueueAnimationSheetTasks = (
+  pushTask: (fn: () => void) => void,
+  src: HTMLImageElement | HTMLCanvasElement,
+  cols: number,
+  rows: number,
+  maxCellDim: number,
+  onFrame: (i: number, frame: HTMLCanvasElement, metaHint: BossFrameMeta) => void,
+  onComplete: (meta: BossFrameMeta) => void
+): void => {
+  const grid = prepareSheetGrid(src, cols, rows, maxCellDim);
+  const total = cols * rows;
+  let figureHeight = grid.h * 0.85;
+  for (let i = 0; i < total; i += 1) {
+    pushTask(() => {
+      const { frame, figureHeight: figH } = extractOneAnimationFrame(
+        src,
+        grid,
+        i
+      );
+      if (i === 0 && figH !== null) figureHeight = figH;
+      const metaNow = buildBossMetaFromGrid(grid, figureHeight);
+      onFrame(i, frame, metaNow);
+      if (i === total - 1) onComplete(metaNow);
+    });
+  }
+};
+
+const cutLastEchoSheetByIndex = (
+  scene: Phaser.Scene,
+  sheetId: string
+): boolean => {
+  if (bossFrameMeta[sheetId]) return true;
+  const src = getSourceImageElement(scene, `raw-boss-${sheetId}`);
+  if (!src) return false;
+  const { frames, meta } = extractAnimationFrames(src, 4, 4);
+  bossFrameMeta[sheetId] = meta;
+  frames.forEach((frame, i) => {
+    const key = `boss-${sheetId}-f${i}`;
+    if (!scene.textures.exists(key)) scene.textures.addCanvas(key, frame);
+  });
+  return true;
+};
+
+const enqueueLastEchoSheetTasks = (
+  scene: Phaser.Scene,
+  sheetId: string,
+  pushTask: (fn: () => void) => void
+): boolean => {
+  if (bossFrameMeta[sheetId]) return true;
+  const src = getSourceImageElement(scene, `raw-boss-${sheetId}`);
+  if (!src) return false;
+  enqueueAnimationSheetTasks(
+    pushTask,
+    src,
+    4,
+    4,
+    256,
+    (i, frame) => {
+      const key = `boss-${sheetId}-f${i}`;
+      if (!scene.textures.exists(key)) scene.textures.addCanvas(key, frame);
+    },
+    (meta) => {
+      bossFrameMeta[sheetId] = meta;
+    }
+  );
+  return true;
 };
 
 /**
@@ -662,18 +808,7 @@ const extractAnimationFrames = (
 const cutLastEchoSheets = (scene: Phaser.Scene): boolean => {
   let allReady = true;
   for (const sheet of LAST_ECHO_SHEETS) {
-    if (bossFrameMeta[sheet.id]) continue;
-    const src = getSourceImageElement(scene, `raw-boss-${sheet.id}`);
-    if (!src) {
-      allReady = false;
-      continue;
-    }
-    const { frames, meta } = extractAnimationFrames(src, 4, 4);
-    bossFrameMeta[sheet.id] = meta;
-    frames.forEach((frame, i) => {
-      const key = `boss-${sheet.id}-f${i}`;
-      if (!scene.textures.exists(key)) scene.textures.addCanvas(key, frame);
-    });
+    if (!cutLastEchoSheetByIndex(scene, sheet.id)) allReady = false;
   }
   return allReady;
 };
@@ -694,6 +829,32 @@ const pendingBossPreviewListeners = new Map<
   Array<(url: string) => void>
 >();
 
+const saveBossPreviewFromFrame = (
+  defId: string,
+  idle: HTMLCanvasElement
+): string => {
+  const existing = bossPreviewDataUrls[defId];
+  if (existing) return existing;
+  const trimmed = trimCanvas(idle);
+  const pScale = Math.min(
+    1,
+    128 / Math.max(1, trimmed.width, trimmed.height)
+  );
+  let urlSource = trimmed;
+  if (pScale < 1) {
+    const scaled = document.createElement('canvas');
+    scaled.width = Math.max(1, Math.round(trimmed.width * pScale));
+    scaled.height = Math.max(1, Math.round(trimmed.height * pScale));
+    scaled
+      .getContext('2d')
+      ?.drawImage(trimmed, 0, 0, scaled.width, scaled.height);
+    urlSource = scaled;
+  }
+  const url = urlSource.toDataURL();
+  bossPreviewDataUrls[defId] = url;
+  return url;
+};
+
 /**
  * Loads only a boss's idle frame (cell 0,0) on demand for chamber cards and
  * briefings without decoding or cutting the full 16-frame boss animation sheet.
@@ -710,6 +871,19 @@ export const ensureBossPreviewUrl = (
     return;
   }
   if (!def) return;
+  const cachedRaw = loadedRawImages.get(`raw-boss-${def.id}`);
+  if (cachedRaw) {
+    const { canvas } = extractCellCanvas(
+      cachedRaw,
+      def.sheetGrid.cols,
+      def.sheetGrid.rows,
+      0,
+      0,
+      160
+    );
+    onReady(saveBossPreviewFromFrame(key, canvas));
+    return;
+  }
   const listeners = pendingBossPreviewListeners.get(key);
   if (listeners) {
     listeners.push(onReady);
@@ -717,6 +891,7 @@ export const ensureBossPreviewUrl = (
   }
   pendingBossPreviewListeners.set(key, [onReady]);
   const img = new Image();
+  img.decoding = 'async';
   img.onload = () => {
     const callbacks = pendingBossPreviewListeners.get(key) ?? [];
     pendingBossPreviewListeners.delete(key);
@@ -725,32 +900,54 @@ export const ensureBossPreviewUrl = (
       def.sheetGrid.cols,
       def.sheetGrid.rows,
       0,
-      0
+      0,
+      160
     );
-    const trimmed = trimCanvas(canvas);
-    const maxDim = 256;
-    const scale = Math.min(
-      1,
-      maxDim / Math.max(1, trimmed.width, trimmed.height)
-    );
-    let urlSource = trimmed;
-    if (scale < 1) {
-      const scaled = document.createElement('canvas');
-      scaled.width = Math.max(1, Math.round(trimmed.width * scale));
-      scaled.height = Math.max(1, Math.round(trimmed.height * scale));
-      scaled
-        .getContext('2d')
-        ?.drawImage(trimmed, 0, 0, scaled.width, scaled.height);
-      urlSource = scaled;
-    }
-    const url = urlSource.toDataURL();
-    bossPreviewDataUrls[key] = url;
+    const url = saveBossPreviewFromFrame(key, canvas);
     for (const cb of callbacks) cb(url);
   };
   img.onerror = () => {
     pendingBossPreviewListeners.delete(key);
   };
   img.src = def.sheetUrl;
+};
+
+const uploadBossFrameOnly = (
+  scene: Phaser.Scene,
+  defId: string,
+  i: number,
+  frame: HTMLCanvasElement
+): void => {
+  const key = `boss-${defId}-f${i}`;
+  if (!scene.textures.exists(key)) scene.textures.addCanvas(key, frame);
+};
+
+const uploadBossGlowOnly = (
+  scene: Phaser.Scene,
+  defId: string,
+  i: number,
+  frame: HTMLCanvasElement,
+  meta: BossFrameMeta
+): void => {
+  const glowKey = `boss-${defId}-g${i}`;
+  if (!scene.textures.exists(glowKey)) {
+    const small = document.createElement('canvas');
+    small.width = Math.ceil(frame.width / meta.glowScale);
+    small.height = Math.ceil(frame.height / meta.glowScale);
+    small.getContext('2d')?.drawImage(frame, 0, 0, small.width, small.height);
+    scene.textures.addCanvas(glowKey, buildGlowCanvas(small, meta.glowPad / 2));
+  }
+};
+
+const uploadBossFrameAndGlow = (
+  scene: Phaser.Scene,
+  defId: string,
+  i: number,
+  frame: HTMLCanvasElement,
+  meta: BossFrameMeta
+): void => {
+  uploadBossFrameOnly(scene, defId, i, frame);
+  uploadBossGlowOnly(scene, defId, i, frame, meta);
 };
 
 /**
@@ -773,25 +970,66 @@ export const cutBossSheetById = (
   const { frames, meta } = extractAnimationFrames(
     sheet,
     def.sheetGrid.cols,
-    def.sheetGrid.rows
+    def.sheetGrid.rows,
+    256
   );
   bossFrameMeta[def.id] = meta;
   frames.forEach((frame, i) => {
-    const key = `boss-${def.id}-f${i}`;
-    if (!scene.textures.exists(key)) scene.textures.addCanvas(key, frame);
-
-    const small = document.createElement('canvas');
-    small.width = Math.ceil(frame.width / meta.glowScale);
-    small.height = Math.ceil(frame.height / meta.glowScale);
-    small.getContext('2d')?.drawImage(frame, 0, 0, small.width, small.height);
-    const glowKey = `boss-${def.id}-g${i}`;
-    if (!scene.textures.exists(glowKey)) {
-      scene.textures.addCanvas(glowKey, buildGlowCanvas(small, meta.glowPad / 2));
-    }
+    uploadBossFrameAndGlow(scene, def.id, i, frame, meta);
   });
   const idle = frames[0];
-  if (idle) bossPreviewDataUrls[def.id] = trimCanvas(idle).toDataURL();
+  if (idle && !bossPreviewDataUrls[def.id]) {
+    saveBossPreviewFromFrame(def.id, idle);
+  }
   if (def.power.kind === 'last-echo') return cutLastEchoSheets(scene);
+  return true;
+};
+
+const enqueueBossSheetTasks = (
+  scene: Phaser.Scene,
+  bossId: string,
+  pushTask: (fn: () => void) => void
+): boolean => {
+  const def = getBossDefById(bossId);
+  if (!def) return false;
+  if (bossFrameMeta[def.id]) return true;
+  const sheet = getSourceImageElement(scene, `raw-boss-${def.id}`);
+  if (!sheet) return false;
+  const total = def.sheetGrid.cols * def.sheetGrid.rows;
+  const extractedFrames: Array<HTMLCanvasElement | null> = new Array(
+    total
+  ).fill(null);
+  let resolvedMeta: BossFrameMeta | null = null;
+  enqueueAnimationSheetTasks(
+    pushTask,
+    sheet,
+    def.sheetGrid.cols,
+    def.sheetGrid.rows,
+    256,
+    (i, frame, metaHint) => {
+      uploadBossFrameOnly(scene, def.id, i, frame);
+      extractedFrames[i] = frame;
+      resolvedMeta = metaHint;
+      if (i === 0 && !bossPreviewDataUrls[def.id]) {
+        saveBossPreviewFromFrame(def.id, frame);
+      }
+    },
+    (meta) => {
+      resolvedMeta = meta;
+    }
+  );
+  for (let i = 0; i < total; i += 1) {
+    pushTask(() => {
+      const frame = extractedFrames[i];
+      extractedFrames[i] = null;
+      if (frame && resolvedMeta) {
+        uploadBossGlowOnly(scene, def.id, i, frame, resolvedMeta);
+      }
+      if (i === total - 1 && resolvedMeta) {
+        bossFrameMeta[def.id] = resolvedMeta;
+      }
+    });
+  }
   return true;
 };
 
@@ -844,12 +1082,38 @@ export const cutCreatureSheet = (
   const spec = CREATURE_SPECS[kind];
   const src = getSourceImageElement(scene, spec.rawKey);
   if (!src) return false;
-  const { frames, meta } = extractAnimationFrames(src, spec.cols, spec.rows);
+  const { frames, meta } = extractAnimationFrames(src, spec.cols, spec.rows, 160);
   bossFrameMeta[kind] = meta;
   frames.forEach((frame, i) => {
     const key = `${spec.prefix}${i}`;
     if (!scene.textures.exists(key)) scene.textures.addCanvas(key, frame);
   });
+  return true;
+};
+
+const enqueueCreatureSheetTasks = (
+  scene: Phaser.Scene,
+  kind: CreatureKind,
+  pushTask: (fn: () => void) => void
+): boolean => {
+  if (bossFrameMeta[kind]) return true;
+  const spec = CREATURE_SPECS[kind];
+  const src = getSourceImageElement(scene, spec.rawKey);
+  if (!src) return false;
+  enqueueAnimationSheetTasks(
+    pushTask,
+    src,
+    spec.cols,
+    spec.rows,
+    160,
+    (i, frame) => {
+      const key = `${spec.prefix}${i}`;
+      if (!scene.textures.exists(key)) scene.textures.addCanvas(key, frame);
+    },
+    (meta) => {
+      bossFrameMeta[kind] = meta;
+    }
+  );
   return true;
 };
 
@@ -961,8 +1225,49 @@ export const cutRewardSkinSheet = (
   return true;
 };
 
+const enqueueRewardSkinTasks = (
+  scene: Phaser.Scene,
+  skinId: RewardSkinId,
+  pushTask: (fn: () => void) => void
+): boolean => {
+  if (scene.textures.exists(`char-${skinId}-idle-0`)) return true;
+  const spec = REWARD_SKIN_SPECS[skinId];
+  const src = getSourceImageElement(scene, spec.rawKey);
+  if (!src) return false;
+  pushTask(() => {
+    cutRewardSkinSheet(scene, skinId);
+  });
+  return true;
+};
+
 const isRewardSkinId = (skinId: CharacterVariant): skinId is RewardSkinId =>
   skinId === 'crowned-sovereign' || skinId === 'clockwork-automaton';
+
+const packCellsCanvas = (
+  src: HTMLImageElement | HTMLCanvasElement,
+  cells: ReadonlyArray<{ x: number; y: number; w: number; h: number }>,
+  cellSize: number
+): { packed: HTMLCanvasElement; cols: number; rows: number } | null => {
+  const cols = Math.min(4, cells.length);
+  const rows = Math.ceil(cells.length / cols);
+  const packed = document.createElement('canvas');
+  packed.width = cellSize * cols;
+  packed.height = cellSize * rows;
+  const ctx = packed.getContext('2d');
+  if (!ctx) return null;
+  const maxSrcDim = Math.max(1, ...cells.map((c) => Math.max(c.w, c.h)));
+  const cellScale = Math.min(1, cellSize / maxSrcDim);
+  ctx.fillStyle = '#00ff00';
+  ctx.fillRect(0, 0, packed.width, packed.height);
+  cells.forEach((c, i) => {
+    const dw = Math.max(1, Math.round(c.w * cellScale));
+    const dh = Math.max(1, Math.round(c.h * cellScale));
+    const dx = (i % cols) * cellSize + Math.round((cellSize - dw) / 2);
+    const dy = Math.floor(i / cols) * cellSize + cellSize - dh;
+    ctx.drawImage(src, c.x, c.y, c.w, c.h, dx, dy, dw, dh);
+  });
+  return { packed, cols, rows };
+};
 
 /**
  * Stage 66 (`GraveboundBishopStage`): cuts boss cells from an image already
@@ -977,34 +1282,75 @@ export const cutBossCells = (
   rawKey: string,
   id: string,
   cells: ReadonlyArray<{ x: number; y: number; w: number; h: number }>,
-  cellSize = 512
+  cellSize = 256
 ): boolean => {
   if (bossFrameMeta[id]) return true;
   const src = getSourceImageElement(scene, rawKey);
   if (!src || cells.length === 0) return false;
-  const cols = Math.min(4, cells.length);
-  const rows = Math.ceil(cells.length / cols);
-  const packed = document.createElement('canvas');
-  packed.width = cellSize * cols;
-  packed.height = cellSize * rows;
-  const ctx = packed.getContext('2d');
-  if (!ctx) return false;
-  ctx.fillStyle = '#00ff00';
-  ctx.fillRect(0, 0, packed.width, packed.height);
-  cells.forEach((c, i) => {
-    const w = Math.min(c.w, cellSize);
-    const h = Math.min(c.h, cellSize);
-    const dx = (i % cols) * cellSize + Math.round((cellSize - w) / 2);
-    const dy = Math.floor(i / cols) * cellSize + cellSize - h;
-    ctx.drawImage(src, c.x, c.y, w, h, dx, dy, w, h);
-  });
-  const { frames, meta } = extractAnimationFrames(packed, cols, rows);
+  const pack = packCellsCanvas(src, cells, cellSize);
+  if (!pack) return false;
+  const { frames, meta } = extractAnimationFrames(
+    pack.packed,
+    pack.cols,
+    pack.rows,
+    cellSize
+  );
   bossFrameMeta[id] = meta;
   frames.forEach((frame, i) => {
     const key = `boss-${id}-f${i}`;
     if (!scene.textures.exists(key)) scene.textures.addCanvas(key, frame);
   });
   return true;
+};
+
+/**
+ * Downloads a custom-grid boss sheet via HTMLImageElement (no raw WebGL upload)
+ * and slices each cell across `requestAnimationFrame` frames via `pushTask`.
+ */
+export const loadAndCutBossCells = (
+  scene: Phaser.Scene,
+  rawKey: string,
+  url: string,
+  id: string,
+  cells: ReadonlyArray<{ x: number; y: number; w: number; h: number }>,
+  onReady?: () => void,
+  cellSize = 256
+): boolean => {
+  if (bossFrameMeta[id]) return true;
+  return queueLazySheets(
+    scene,
+    [
+      {
+        rawKey,
+        url,
+        cut: (pushTask) => {
+          if (bossFrameMeta[id]) return true;
+          const src = getSourceImageElement(scene, rawKey);
+          if (!src || cells.length === 0) return false;
+          const pack = packCellsCanvas(src, cells, cellSize);
+          if (!pack) return false;
+          enqueueAnimationSheetTasks(
+            pushTask,
+            pack.packed,
+            pack.cols,
+            pack.rows,
+            cellSize,
+            (i, frame) => {
+              const key = `boss-${id}-f${i}`;
+              if (!scene.textures.exists(key)) {
+                scene.textures.addCanvas(key, frame);
+              }
+            },
+            (meta) => {
+              bossFrameMeta[id] = meta;
+            }
+          );
+          return true;
+        },
+      },
+    ],
+    onReady
+  );
 };
 
 export type TextureStep = {
@@ -1902,16 +2248,88 @@ export const ensureRelicPreviewDataUrls = (): void => {
   }
 };
 
+type SliceTask = () => void;
+
 type LazySheetItem = {
   rawKey: string;
   url: string;
-  cut: () => boolean;
+  cut: (pushTask: (fn: SliceTask) => void) => boolean;
 };
 
+const ASSET_SLICE_BUDGET_MS = 5;
 const queuedImageKeys = new Set<string>();
 const failedImageKeys = new Set<string>();
+const pendingRawImageListeners = new Map<
+  string,
+  Array<(succeeded: boolean) => void>
+>();
+const queuedCutKeys = new Set<string>();
+const pendingCutFinishListeners = new Map<string, Array<() => void>>();
+const pendingSliceQueue: SliceTask[] = [];
+let sliceRafScheduled = false;
 
-/** True while a lazy sheet is already queued or downloading on Phaser's loader. */
+const scheduleSliceDrain = (): void => {
+  if (sliceRafScheduled || pendingSliceQueue.length === 0) return;
+  sliceRafScheduled = true;
+  window.requestAnimationFrame(runNextAssetSlice);
+};
+
+const runNextAssetSlice = (): void => {
+  sliceRafScheduled = false;
+  const start = performance.now();
+  while (pendingSliceQueue.length > 0) {
+    const task = pendingSliceQueue.shift();
+    task?.();
+    if (performance.now() - start >= ASSET_SLICE_BUDGET_MS) break;
+  }
+  if (pendingSliceQueue.length > 0) scheduleSliceDrain();
+};
+
+const enqueueSliceTask = (task: SliceTask): void => {
+  pendingSliceQueue.push(task);
+  scheduleSliceDrain();
+};
+
+const downloadRawImage = (
+  rawKey: string,
+  url: string,
+  onDone: (succeeded: boolean) => void
+): void => {
+  if (loadedRawImages.has(rawKey)) {
+    onDone(true);
+    return;
+  }
+  if (failedImageKeys.has(rawKey)) {
+    onDone(false);
+    return;
+  }
+  const existing = pendingRawImageListeners.get(rawKey);
+  if (existing) {
+    existing.push(onDone);
+    return;
+  }
+  pendingRawImageListeners.set(rawKey, [onDone]);
+  queuedImageKeys.add(rawKey);
+  const img = new Image();
+  img.decoding = 'async';
+  img.onload = () => {
+    queuedImageKeys.delete(rawKey);
+    loadedRawImages.set(rawKey, img);
+    const cbs = pendingRawImageListeners.get(rawKey) ?? [];
+    pendingRawImageListeners.delete(rawKey);
+    for (const cb of cbs) cb(true);
+  };
+  img.onerror = () => {
+    queuedImageKeys.delete(rawKey);
+    failedImageKeys.add(rawKey);
+    const cbs = pendingRawImageListeners.get(rawKey) ?? [];
+    pendingRawImageListeners.delete(rawKey);
+    for (const cb of cbs) cb(false);
+  };
+  img.src = url;
+};
+
+/** True while a lazy sheet is already queued or downloading. */
 export const isRawImageQueued = (rawKey: string): boolean =>
   queuedImageKeys.has(rawKey);
 
@@ -1920,61 +2338,93 @@ const queueLazySheets = (
   items: LazySheetItem[],
   onReady?: () => void
 ): boolean => {
-  const missing: LazySheetItem[] = [];
-  for (const item of items) {
-    if (scene.textures.exists(item.rawKey)) {
-      item.cut();
-    } else if (!failedImageKeys.has(item.rawKey)) {
-      missing.push(item);
-    }
-  }
-  if (missing.length === 0) return true;
-
-  const remaining = new Set(missing.map((m) => m.rawKey));
+  const pendingItems: LazySheetItem[] = [];
+  let pendingSlicesForReady = 0;
   let didCutAny = false;
-  let needStart = false;
 
-  const finishKey = (item: LazySheetItem, succeeded: boolean): void => {
-    queuedImageKeys.delete(item.rawKey);
-    if (!succeeded) {
-      failedImageKeys.add(item.rawKey);
-    } else if (item.cut()) {
-      didCutAny = true;
-    }
-    remaining.delete(item.rawKey);
-    if (remaining.size === 0 && didCutAny) {
+  const maybeNotifyReady = (): void => {
+    if (
+      pendingItems.length === 0 &&
+      pendingSlicesForReady === 0 &&
+      didCutAny
+    ) {
       onReady?.();
     }
   };
 
-  for (const item of missing) {
-    const onErr = (file: { key: string }): void => {
-      if (file.key !== item.rawKey) return;
-      scene.load.off('loaderror', onErr);
-      finishKey(item, false);
-    };
-    scene.load.once(`filecomplete-image-${item.rawKey}`, () => {
-      scene.load.off('loaderror', onErr);
-      finishKey(item, true);
-    });
-    scene.load.on('loaderror', onErr);
+  const scheduleCut = (item: LazySheetItem): boolean => {
+    if (queuedCutKeys.has(item.rawKey)) {
+      pendingSlicesForReady += 1;
+      const listeners = pendingCutFinishListeners.get(item.rawKey) ?? [];
+      listeners.push(() => {
+        pendingSlicesForReady = Math.max(0, pendingSlicesForReady - 1);
+        didCutAny = true;
+        maybeNotifyReady();
+      });
+      pendingCutFinishListeners.set(item.rawKey, listeners);
+      return false;
+    }
 
-    if (!queuedImageKeys.has(item.rawKey)) {
-      queuedImageKeys.add(item.rawKey);
-      scene.load.image(item.rawKey, item.url);
-      needStart = true;
+    const tasks: SliceTask[] = [];
+    const ok = item.cut((fn) => tasks.push(fn));
+    if (!ok) return true;
+    if (tasks.length === 0) {
+      didCutAny = true;
+      return true;
+    }
+
+    queuedCutKeys.add(item.rawKey);
+    pendingSlicesForReady += 1;
+    let remainingTasks = tasks.length;
+    const finishAllForKey = (): void => {
+      queuedCutKeys.delete(item.rawKey);
+      pendingSlicesForReady = Math.max(0, pendingSlicesForReady - 1);
+      didCutAny = true;
+      const listeners = pendingCutFinishListeners.get(item.rawKey) ?? [];
+      pendingCutFinishListeners.delete(item.rawKey);
+      for (const listener of listeners) listener();
+      maybeNotifyReady();
+    };
+    for (const task of tasks) {
+      enqueueSliceTask(() => {
+        if (scene.sys?.textures) task();
+        remainingTasks -= 1;
+        if (remainingTasks === 0) finishAllForKey();
+      });
+    }
+    return false;
+  };
+
+  for (const item of items) {
+    if (loadedRawImages.has(item.rawKey) || scene.textures.exists(item.rawKey)) {
+      scheduleCut(item);
+    } else if (!failedImageKeys.has(item.rawKey)) {
+      pendingItems.push(item);
     }
   }
 
-  if (needStart) scene.load.start();
+  if (pendingItems.length === 0 && pendingSlicesForReady === 0) {
+    return true;
+  }
+
+  for (const item of [...pendingItems]) {
+    downloadRawImage(item.rawKey, item.url, (succeeded) => {
+      const idx = pendingItems.indexOf(item);
+      if (idx !== -1) pendingItems.splice(idx, 1);
+      if (succeeded) {
+        scheduleCut(item);
+      }
+      maybeNotifyReady();
+    });
+  }
   return false;
 };
 
 /**
  * Ensures any lazily-loaded boss, creature, or reward skin sheets needed by
  * `level` and `skinId` are downloaded and cut. Returns true if everything was
- * already ready; otherwise starts background downloads and invokes `onReady`
- * once the batch finishes.
+ * already ready; otherwise starts background downloads/slices and invokes
+ * `onReady` once the batch finishes.
  */
 export const ensureLevelAssets = (
   scene: Phaser.Scene,
@@ -1989,20 +2439,20 @@ export const ensureLevelAssets = (
     items.push({
       rawKey: `raw-boss-${def.id}`,
       url: def.sheetUrl,
-      cut: () => cutBossSheetById(scene, def.id),
+      cut: (pushTask) => enqueueBossSheetTasks(scene, def.id, pushTask),
     });
     if (def.power.kind === 'last-echo' || level.lastEcho) {
       for (const sheet of LAST_ECHO_SHEETS) {
         items.push({
           rawKey: `raw-boss-${sheet.id}`,
           url: sheet.url,
-          cut: () => cutLastEchoSheets(scene),
+          cut: (pushTask) => enqueueLastEchoSheetTasks(scene, sheet.id, pushTask),
         });
       }
     }
   };
 
-  if (level.boss) {
+  if (level.boss && !((level.bishop || level.matron) && !level.reprise)) {
     pushBoss(level.boss.boss.artFrom ?? level.boss.boss.id);
   }
   if (level.reprise) {
@@ -2015,7 +2465,7 @@ export const ensureLevelAssets = (
     items.push({
       rawKey: spec.rawKey,
       url: spec.url,
-      cut: () => cutCreatureSheet(scene, 'tick-mite'),
+      cut: (pushTask) => enqueueCreatureSheetTasks(scene, 'tick-mite', pushTask),
     });
   }
   if (level.segments?.some((s) => s.beacon)) {
@@ -2023,7 +2473,8 @@ export const ensureLevelAssets = (
     items.push({
       rawKey: spec.rawKey,
       url: spec.url,
-      cut: () => cutCreatureSheet(scene, 'sundial-beacon'),
+      cut: (pushTask) =>
+        enqueueCreatureSheetTasks(scene, 'sundial-beacon', pushTask),
     });
   }
   if (level.bats?.length) {
@@ -2031,7 +2482,7 @@ export const ensureLevelAssets = (
     items.push({
       rawKey: spec.rawKey,
       url: spec.url,
-      cut: () => cutCreatureSheet(scene, 'chime-bat'),
+      cut: (pushTask) => enqueueCreatureSheetTasks(scene, 'chime-bat', pushTask),
     });
   }
   if (level.sentinels.some((s) => s.look === 'gear-hound')) {
@@ -2039,7 +2490,7 @@ export const ensureLevelAssets = (
     items.push({
       rawKey: spec.rawKey,
       url: spec.url,
-      cut: () => cutCreatureSheet(scene, 'gear-hound'),
+      cut: (pushTask) => enqueueCreatureSheetTasks(scene, 'gear-hound', pushTask),
     });
   }
   if (isRewardSkinId(skinId)) {
@@ -2047,7 +2498,7 @@ export const ensureLevelAssets = (
     items.push({
       rawKey: spec.rawKey,
       url: spec.url,
-      cut: () => cutRewardSkinSheet(scene, skinId),
+      cut: (pushTask) => enqueueRewardSkinTasks(scene, skinId, pushTask),
     });
   }
 
@@ -2069,7 +2520,7 @@ export const ensureRewardSkinLoaded = (
       {
         rawKey: spec.rawKey,
         url: spec.url,
-        cut: () => cutRewardSkinSheet(scene, skinId),
+        cut: (pushTask) => enqueueRewardSkinTasks(scene, skinId, pushTask),
       },
     ],
     onReady
@@ -2079,45 +2530,19 @@ export const ensureRewardSkinLoaded = (
 let warmupStarted = false;
 
 /**
- * Progressively warms small secondary sprite sheets (creatures + reward skins)
- * in idle time after the first screen opens, leaving heavy 2048px boss sheets
- * strictly on-demand so mobile downloads stay minimal.
+ * Prefetches small secondary creature sprite sheets into the browser HTTP
+ * cache in idle time without running heavy main-thread chroma-keying until
+ * a chamber actually spawns those creatures.
  */
 export const startBackgroundAssetWarmup = (scene: Phaser.Scene): void => {
   if (warmupStarted) return;
   warmupStarted = true;
 
-  const queue: LazySheetItem[] = [
-    {
-      rawKey: CREATURE_SPECS['sundial-beacon'].rawKey,
-      url: CREATURE_SPECS['sundial-beacon'].url,
-      cut: () => cutCreatureSheet(scene, 'sundial-beacon'),
-    },
-    {
-      rawKey: CREATURE_SPECS['tick-mite'].rawKey,
-      url: CREATURE_SPECS['tick-mite'].url,
-      cut: () => cutCreatureSheet(scene, 'tick-mite'),
-    },
-    {
-      rawKey: CREATURE_SPECS['chime-bat'].rawKey,
-      url: CREATURE_SPECS['chime-bat'].url,
-      cut: () => cutCreatureSheet(scene, 'chime-bat'),
-    },
-    {
-      rawKey: CREATURE_SPECS['gear-hound'].rawKey,
-      url: CREATURE_SPECS['gear-hound'].url,
-      cut: () => cutCreatureSheet(scene, 'gear-hound'),
-    },
-    {
-      rawKey: REWARD_SKIN_SPECS['clockwork-automaton'].rawKey,
-      url: REWARD_SKIN_SPECS['clockwork-automaton'].url,
-      cut: () => cutRewardSkinSheet(scene, 'clockwork-automaton'),
-    },
-    {
-      rawKey: REWARD_SKIN_SPECS['crowned-sovereign'].rawKey,
-      url: REWARD_SKIN_SPECS['crowned-sovereign'].url,
-      cut: () => cutRewardSkinSheet(scene, 'crowned-sovereign'),
-    },
+  const urls = [
+    CREATURE_SPECS['sundial-beacon'].url,
+    CREATURE_SPECS['tick-mite'].url,
+    CREATURE_SPECS['chime-bat'].url,
+    CREATURE_SPECS['gear-hound'].url,
   ];
 
   let idx = 0;
@@ -2127,18 +2552,37 @@ export const startBackgroundAssetWarmup = (scene: Phaser.Scene): void => {
   });
 
   const stepNext = (): void => {
-    if (stopped || !scene.scene.isActive() || idx >= queue.length) return;
-    const item = queue[idx]!;
+    if (stopped || !scene.scene.isActive() || idx >= urls.length) return;
+    const url = urls[idx]!;
     idx += 1;
-    const readyNow = queueLazySheets(scene, [item], () => {
-      window.setTimeout(stepNext, 250);
-    });
-    if (readyNow) {
-      window.setTimeout(stepNext, 120);
-    }
+    const img = new Image();
+    img.decoding = 'async';
+    const next = (): void => {
+      if (!stopped) window.setTimeout(stepNext, 250);
+    };
+    img.onload = next;
+    img.onerror = next;
+    img.src = url;
   };
 
-  window.setTimeout(stepNext, 600);
+  window.setTimeout(stepNext, 1200);
+};
+
+const createdPlatformTextureKeys = new Set<string>();
+
+/** Evicts oldest cached `plat-hd-*` platform textures to bound GPU memory. */
+export const prunePlatformTextures = (
+  scene: Phaser.Scene,
+  maxKeep = 96
+): void => {
+  while (createdPlatformTextureKeys.size > maxKeep) {
+    const oldest = createdPlatformTextureKeys.values().next().value;
+    if (!oldest) break;
+    createdPlatformTextureKeys.delete(oldest);
+    if (scene.textures.exists(oldest)) {
+      scene.textures.remove(oldest);
+    }
+  }
 };
 
 /** Runs every step at once (no progress reporting). */
@@ -2156,14 +2600,18 @@ export const getOrCreatePlatformTexture = (
   height: number,
   style: 'stone' | 'ledge' | 'bridge'
 ): string => {
-  const scaleDpi = 2;
+  const scaleDpi = width * height > 45000 ? 1 : 2;
   const w = Math.max(32, Math.round(width)) * scaleDpi;
   const h = Math.max(20, Math.round(height)) * scaleDpi;
   const key = `plat-hd-${style}-${w}x${h}`;
 
   if (scene.textures.exists(key)) {
+    createdPlatformTextureKeys.delete(key);
+    createdPlatformTextureKeys.add(key);
     return key;
   }
+
+  createdPlatformTextureKeys.add(key);
 
   // Horizontal carved purple stone walkway slab with glowing red underside tech-lights
   if (style === 'ledge' && cachedWalkwaySlabCanvas) {

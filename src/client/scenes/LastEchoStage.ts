@@ -923,10 +923,12 @@ export class LastEchoStage {
       }
       sprite.setTint(look.tint);
       const gripped = sim.lastEcho?.grips.some((g) => g.ghost === i) ?? false;
+      const nextText = gripped ? 'HELD' : look.tag;
+      const nextBg = `#${look.tint.toString(16).padStart(6, '0')}`;
+      tag.setVisible(true);
+      if (tag.text !== nextText) tag.setText(nextText);
+      if (tag.style.backgroundColor !== nextBg) tag.setBackgroundColor(nextBg);
       tag
-        .setVisible(true)
-        .setText(gripped ? 'HELD' : look.tag)
-        .setBackgroundColor(`#${look.tint.toString(16).padStart(6, '0')}`)
         .setPosition(ghost.x + ACTOR_WIDTH / 2, ghost.y - 30)
         .setScale(this.labelScale());
       if (ghost.lampTicks > 0) {

@@ -24,8 +24,7 @@ import {
 } from '../../shared/simulation';
 import {
   bossFrameMeta,
-  cutBossCells,
-  isRawImageQueued,
+  loadAndCutBossCells,
   type BossFrameMeta,
 } from '../assets/AssetGenerator';
 import { soundManager } from '../audio/SoundManager';
@@ -138,8 +137,6 @@ export class MirrorMatronStage {
   private rings: Ring[] = [];
   private labels: Phaser.GameObjects.Text[] = [];
   private destroyed = false;
-  /** Cuts the sheet once a lazy load finishes (removed on destroy). */
-  private readonly onLoaded = (): void => this.cutSheet();
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -155,22 +152,11 @@ export class MirrorMatronStage {
       .setDepth(24)
       .setBlendMode(Phaser.BlendModes.ADD);
     this.sprite = scene.add.image(0, 0, '__DEFAULT').setDepth(9).setAlpha(0);
-    this.cutSheet();
-    if (!this.meta) {
-      const load = scene.load;
-      let needStart = false;
-      if (!scene.textures.exists(RAW_MAIN) && !isRawImageQueued(RAW_MAIN)) {
-        load.image(RAW_MAIN, MAIN_URL);
-        needStart = true;
-      }
-      load.once(Phaser.Loader.Events.COMPLETE, this.onLoaded);
-      if (needStart) load.start();
-    }
-  }
-
-  private cutSheet(): void {
-    if (this.destroyed) return;
-    if (cutBossCells(this.scene, RAW_MAIN, MAIN, CELLS)) {
+    if (
+      loadAndCutBossCells(scene, RAW_MAIN, MAIN_URL, MAIN, CELLS, () => {
+        if (!this.destroyed) this.meta = bossFrameMeta[MAIN] ?? null;
+      })
+    ) {
       this.meta = bossFrameMeta[MAIN] ?? null;
     }
   }
@@ -922,7 +908,6 @@ export class MirrorMatronStage {
 
   public destroy(): void {
     this.destroyed = true;
-    this.scene.load.off(Phaser.Loader.Events.COMPLETE, this.onLoaded);
     for (const label of this.labels) {
       this.scene.tweens.killTweensOf(label);
       label.destroy();

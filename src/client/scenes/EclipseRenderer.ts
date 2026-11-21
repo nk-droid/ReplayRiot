@@ -216,8 +216,8 @@ export class EclipseRenderer {
     const g = this.edge;
     const strength = Math.max(step / 3, this.darkMix * 0.6);
     if (strength <= 0) return;
-    const bands = 8;
-    const band = Math.min(view.width, view.height) * 0.018;
+    const bands = 6;
+    const band = Math.min(view.width, view.height) * 0.024;
     for (let i = 0; i < bands; i += 1) {
       const a = 0.32 * strength * (1 - i / bands);
       const d = i * band;

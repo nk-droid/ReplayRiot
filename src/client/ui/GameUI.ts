@@ -427,6 +427,8 @@ type ChamberItem = {
 const mechIcon = (body: string, filled = false): string =>
   `<svg class="rr-svg-icon" viewBox="0 0 16 16" ${filled ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'} aria-hidden="true">${body}</svg>`;
 
+const mechanicsHtmlCache = new Map<string, string>();
+
 /** What a chamber is built from, shown as icon chips on its card. */
 const CHAMBER_MECHANICS: Array<{
   id: string;
@@ -3760,16 +3762,20 @@ export class GameUI {
       : '';
 
     const clones = level.maxClones;
-    const mechanics = CHAMBER_MECHANICS.map((m) => ({
-      ...m,
-      n: m.count(level),
-    }))
-      .filter((m) => m.n > 0)
-      .map(
-        (m) =>
-          `<span class="rr-car-mech m-${m.id}" title="${m.label}${m.n > 1 ? ` ×${m.n}` : ''}">${m.icon}${m.n > 1 ? `<b>${m.n}</b>` : ''}</span>`
-      )
-      .join('');
+    let mechanics = mechanicsHtmlCache.get(level.id);
+    if (mechanics === undefined) {
+      mechanics = CHAMBER_MECHANICS.map((m) => ({
+        ...m,
+        n: m.count(level),
+      }))
+        .filter((m) => m.n > 0)
+        .map(
+          (m) =>
+            `<span class="rr-car-mech m-${m.id}" title="${m.label}${m.n > 1 ? ` ×${m.n}` : ''}">${m.icon}${m.n > 1 ? `<b>${m.n}</b>` : ''}</span>`
+        )
+        .join('');
+      mechanicsHtmlCache.set(level.id, mechanics);
+    }
     const tierBars = [0, 1, 2, 3]
       .map((i) => `<i class="${i <= tier ? 'on' : ''}"></i>`)
       .join('');
@@ -3996,6 +4002,17 @@ export class GameUI {
       card.setAttribute('aria-hidden', ad > 2 ? 'true' : 'false');
     };
 
+    const attachBossImg = (i: number, card: HTMLElement, url: string): void => {
+      if (!page.isConnected || !mountedCards.has(i)) return;
+      const thumb = card.querySelector('.rr-car-thumb');
+      if (!thumb || thumb.querySelector('.rr-car-boss')) return;
+      const img = document.createElement('img');
+      img.className = 'rr-car-boss';
+      img.alt = '';
+      img.src = url;
+      thumb.appendChild(img);
+    };
+
     const mountCard = (i: number): HTMLElement => {
       const existing = mountedCards.get(i);
       if (existing) return existing;
@@ -4012,19 +4029,6 @@ export class GameUI {
           go(i);
         }
       });
-      const boss = item.level.boss?.boss;
-      if (boss && !card.querySelector('.rr-car-boss')) {
-        ensureBossPreviewUrl(boss.artFrom ?? boss.id, (url) => {
-          if (!page.isConnected || !mountedCards.has(i)) return;
-          const thumb = card.querySelector('.rr-car-thumb');
-          if (!thumb || thumb.querySelector('.rr-car-boss')) return;
-          const img = document.createElement('img');
-          img.className = 'rr-car-boss';
-          img.alt = '';
-          img.src = url;
-          thumb.appendChild(img);
-        });
-      }
       mountedCards.set(i, card);
       track.appendChild(card);
       return card;
@@ -4037,14 +4041,32 @@ export class GameUI {
         const bgUrl = items[j]?.level.bgAssetUrl;
         if (bgUrl) warmBgUrl(bgUrl);
       }
-      const bossStart = Math.max(0, index - 4);
-      const bossEnd = Math.min(items.length - 1, index + 5);
-      for (let j = bossStart; j <= bossEnd; j += 1) {
-        const b = items[j]?.level.boss?.boss;
-        if (b) {
-          ensureBossPreviewUrl(b.artFrom ?? b.id, () => undefined);
+      for (const [i, card] of mountedCards) {
+        const b = items[i]?.level.boss?.boss;
+        if (b && !card.querySelector('.rr-car-boss')) {
+          ensureBossPreviewUrl(b.artFrom ?? b.id, (url) =>
+            attachBossImg(i, card, url)
+          );
         }
       }
+    };
+
+    let warmTimer: number | null = null;
+    let firstPlace = true;
+    const scheduleWarm = (): void => {
+      if (warmTimer !== null) {
+        window.clearTimeout(warmTimer);
+        warmTimer = null;
+      }
+      if (firstPlace) {
+        firstPlace = false;
+        warmNearby();
+        return;
+      }
+      warmTimer = window.setTimeout(() => {
+        warmTimer = null;
+        if (page.isConnected) warmNearby();
+      }, 160);
     };
 
     // Virtualized stacked coverflow: keeps at most 7 cards (`|i - index| <= 3`)
@@ -4062,7 +4084,7 @@ export class GameUI {
         const card = mountCard(i);
         positionCardEl(card, i - index);
       }
-      warmNearby();
+      scheduleWarm();
       prevBtn.disabled = index === 0;
       nextBtn.disabled = index === items.length - 1;
       if (countEl) {
@@ -4206,6 +4228,10 @@ export class GameUI {
     const unsubscribe = onStageLayout(() => sizeCards());
     this.modalCleanup = () => {
       clearHoldTimers();
+      if (warmTimer !== null) {
+        window.clearTimeout(warmTimer);
+        warmTimer = null;
+      }
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('pointerup', clearHoldTimers);
       unsubscribe();

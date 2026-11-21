@@ -60,16 +60,24 @@ const chalkFor = (levelId: string): Set<string> => {
   return set;
 };
 
-/** A soft round brush the size of a light (solid core, 24 px feather). */
-const brushKey = (scene: Phaser.Scene, radius: number): string => {
-  const r = Math.max(8, Math.round(radius));
-  const key = `gloom-light-${r}`;
+/** Render gloom mask at half resolution and scale 2x (4x fewer pixel fills). */
+const DARK_RES_SCALE = 0.5;
+
+/** A soft round brush the size of a light (solid core, feathered edge). */
+const brushKey = (
+  scene: Phaser.Scene,
+  radius: number,
+  feather: number
+): string => {
+  const r = Math.max(4, Math.round(radius));
+  const f = Math.max(2, Math.round(feather));
+  const key = `gloom-light-hr-${r}-${f}`;
   if (scene.textures.exists(key)) return key;
   const tex = scene.textures.createCanvas(key, r * 2, r * 2);
   if (!tex) return key;
   const ctx = tex.getContext();
   const grad = ctx.createRadialGradient(r, r, 0, r, r, r);
-  const core = Math.max(0, (r - FEATHER) / r);
+  const core = Math.max(0, (r - f) / r);
   grad.addColorStop(0, 'rgba(255,255,255,1)');
   grad.addColorStop(core, 'rgba(255,255,255,1)');
   grad.addColorStop(core + (1 - core) * 0.5, 'rgba(255,255,255,0.55)');
@@ -114,6 +122,7 @@ export class GloomRenderer {
     this.dark = scene.add
       .renderTexture(0, 0, 64, 64)
       .setOrigin(0, 0)
+      .setScale(1 / DARK_RES_SCALE)
       .setDepth(DARK_DEPTH);
     this.above = scene.add.graphics().setDepth(ABOVE_DEPTH);
   }
@@ -180,8 +189,8 @@ export class GloomRenderer {
     rt.setVisible(true);
     const ox = Math.floor(view.x);
     const oy = Math.floor(view.y);
-    const w = Math.ceil(view.width) + 2;
-    const h = Math.ceil(view.height) + 2;
+    const w = Math.ceil(view.width * DARK_RES_SCALE) + 2;
+    const h = Math.ceil(view.height * DARK_RES_SCALE) + 2;
     if (w !== this.rtW || h !== this.rtH) {
       rt.resize(w, h);
       this.rtW = w;
@@ -207,6 +216,9 @@ export class GloomRenderer {
           this.fillClipped(z.x - ox, z.y + z.h + d - oy, z.w, s, a);
       }
     }
+    const tex = rt.texture;
+    const erasable =
+      tex instanceof Phaser.Textures.DynamicTexture ? tex : null;
     for (const l of lights) {
       if (
         l.x + l.radius < view.x ||
@@ -216,7 +228,11 @@ export class GloomRenderer {
       ) {
         continue;
       }
-      const key = brushKey(this.scene, l.radius);
+      const key = brushKey(
+        this.scene,
+        l.radius * DARK_RES_SCALE,
+        FEATHER * DARK_RES_SCALE
+      );
       // A lantern in its last second flickers.
       let alpha = 1;
       if (l.kind === 'lantern') {
@@ -225,13 +241,17 @@ export class GloomRenderer {
           alpha = 0.7;
         }
       }
-      const tex = rt.texture as Phaser.Textures.DynamicTexture;
-      tex.erase(key, l.x - ox, l.y - oy, alpha);
+      erasable?.erase(
+        key,
+        (l.x - ox) * DARK_RES_SCALE,
+        (l.y - oy) * DARK_RES_SCALE,
+        alpha
+      );
     }
     rt.render();
   }
 
-  /** Fills a rect of the darkness, clipped to the texture. */
+  /** Fills a rect of the darkness, clipped to the half-res texture. */
   private fillClipped(
     x: number,
     y: number,
@@ -239,10 +259,14 @@ export class GloomRenderer {
     h: number,
     alpha: number
   ): void {
-    const x0 = Math.max(0, x);
-    const y0 = Math.max(0, y);
-    const x1 = Math.min(this.rtW, x + w);
-    const y1 = Math.min(this.rtH, y + h);
+    const sx = x * DARK_RES_SCALE;
+    const sy = y * DARK_RES_SCALE;
+    const sw = w * DARK_RES_SCALE;
+    const sh = h * DARK_RES_SCALE;
+    const x0 = Math.max(0, sx);
+    const y0 = Math.max(0, sy);
+    const x1 = Math.min(this.rtW, sx + sw);
+    const y1 = Math.min(this.rtH, sy + sh);
     if (x1 <= x0 || y1 <= y0) return;
     this.dark.fill(DARK, alpha, x0, y0, x1 - x0, y1 - y0);
   }

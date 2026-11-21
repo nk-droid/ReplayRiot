@@ -126,8 +126,10 @@ import { levelUsesChain } from '../../shared/chain';
 import { levelHasMachines } from '../../shared/machines';
 import {
   bossFrameMeta,
+  ensureBossPreviewUrl,
   ensureLevelAssets,
   ensureRewardSkinLoaded,
+  prunePlatformTextures,
   startBackgroundAssetWarmup,
 } from '../assets/AssetGenerator';
 import {
@@ -945,6 +947,7 @@ export class Game extends Scene {
     }
     this.bridgeSprites.clear();
     this.crumbleSprites.clear();
+    prunePlatformTextures(this);
 
     for (const sw of this.switchSprites) {
       sw.destroy();
@@ -1226,6 +1229,11 @@ export class Game extends Scene {
     // (newer backdrops load on first visit instead of at boot), and ensure any
     // boss/creature/reward-skin sheets needed by this chamber are loaded/cut.
     this.showBackdrop(level);
+    if (level.boss && (level.bishop || level.matron) && !level.reprise) {
+      ensureBossPreviewUrl(level.boss.boss.artFrom ?? level.boss.boss.id, () => {
+        if (this.sim?.level === level) sharedGameUiInstance?.refreshStaticHud();
+      });
+    }
     ensureLevelAssets(this, level, this.sim.player.skinId, () => {
       if (this.sim?.level === level && this.sim.tick < 180) {
         this.resetLevelSimulation();
@@ -5707,8 +5715,10 @@ export class Game extends Scene {
       target.x,
       tipY
     );
+    if (this.markerLabel.text !== target.label) {
+      this.markerLabel.setText(target.label);
+    }
     this.markerLabel
-      .setText(target.label)
       .setScale(k)
       .setPosition(target.x, tipY - 13 * k)
       .setVisible(true);

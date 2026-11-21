@@ -192,18 +192,48 @@ export const latticeShotClear = (
   to: Point,
   releaseTick: number
 ): boolean => {
-  const discs = (level.movers ?? []).filter(arrowOnlyMover);
   const up = to.y < from.y - 0.5;
   const facing = to.x >= from.x ? 1 : -1;
   const diag = SHOT_SPEED * Math.SQRT1_2;
   const vx = facing * (up ? diag : SHOT_SPEED);
   const vy = up ? -diag : 0;
+  // Conservative shot envelope `[minX..maxX, minY..maxY]` so distant hubs are pruned once.
+  const shotSteps = Math.ceil((SHOT_RANGE + 1) / (SHOT_SPEED * DT));
+  const endX = from.x + vx * DT * shotSteps;
+  const endY = from.y + vy * DT * shotSteps;
+  const minX = Math.min(from.x, endX) - 2;
+  const maxX = Math.max(from.x, endX) + 2;
+  const minY = Math.min(from.y, endY) - 2;
+  const maxY = Math.max(from.y, endY) + 2;
+  const discs = (level.movers ?? []).filter((m) => {
+    if (!arrowOnlyMover(m)) return false;
+    if (m.mode === 'orbit' && m.center && m.radius !== undefined) {
+      const reachX = m.radius + m.width * 0.5;
+      const reachY = m.radius + m.height * 0.5;
+      if (
+        m.center.x + reachX < minX ||
+        m.center.x - reachX > maxX ||
+        m.center.y + reachY < minY ||
+        m.center.y - reachY > maxY
+      ) {
+        return false;
+      }
+    }
+    return true;
+  });
   let x = from.x;
   let y = from.y;
   let travelled = 0;
+  const bx = new Array<number>(discs.length);
+  const by = new Array<number>(discs.length);
   for (let k = 0; travelled < SHOT_RANGE + 1; k += 1) {
     // Movers stepped first: on flight step k the discs stand at T + 1 + k.
-    const boxes = discs.map((m) => moverTopLeft(m, releaseTick + 1 + k));
+    const t = releaseTick + 1 + k;
+    for (let i = 0; i < discs.length; i += 1) {
+      const box = moverTopLeft(discs[i]!, t);
+      bx[i] = box.x;
+      by[i] = box.y;
+    }
     for (let s = 0; s < SHOT_SUBSTEPS; s += 1) {
       x += (vx * DT) / SHOT_SUBSTEPS;
       y += (vy * DT) / SHOT_SUBSTEPS;
@@ -215,9 +245,10 @@ export const latticeShotClear = (
         return true;
       }
       for (let i = 0; i < discs.length; i += 1) {
-        const b = boxes[i]!;
         const m = discs[i]!;
-        if (x > b.x && x < b.x + m.width && y > b.y && y < b.y + m.height) {
+        const dx = bx[i]!;
+        const dy = by[i]!;
+        if (x > dx && x < dx + m.width && y > dy && y < dy + m.height) {
           return false;
         }
       }

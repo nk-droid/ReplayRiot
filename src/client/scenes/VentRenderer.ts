@@ -100,18 +100,15 @@ export class VentRenderer {
     const r = v.rect;
     const t = this.clock;
     const lines = Math.max(2, Math.round(r.w / 18));
-    for (let k = 0; k < lines; k += 1) {
-      const baseX = r.x + ((k + 0.5) * r.w) / lines;
-      const at = (s: number): { x: number; y: number } => {
-        const y = r.y + r.h - (r.h * s) / 12;
-        const x = baseX + Math.sin(t * 3.1 + k * 1.7 + (y / 38) * 1.3) * 3.5;
-        return { x, y };
-      };
-      for (let s = 0; s < 12; s += 1) {
-        const a = at(s);
-        const b = at(s + 1);
-        back.lineStyle(1, WARM, 0.32 * (1 - s / 12));
-        back.lineBetween(a.x, a.y, b.x, b.y);
+    for (let s = 0; s < 12; s += 1) {
+      back.lineStyle(1, WARM, 0.32 * (1 - s / 12));
+      const y0 = r.y + r.h - (r.h * s) / 12;
+      const y1 = r.y + r.h - (r.h * (s + 1)) / 12;
+      for (let k = 0; k < lines; k += 1) {
+        const baseX = r.x + ((k + 0.5) * r.w) / lines;
+        const x0 = baseX + Math.sin(t * 3.1 + k * 1.7 + (y0 / 38) * 1.3) * 3.5;
+        const x1 = baseX + Math.sin(t * 3.1 + k * 1.7 + (y1 / 38) * 1.3) * 3.5;
+        back.lineBetween(x0, y0, x1, y1);
       }
     }
     // Chevrons over the top show where riders float.
@@ -186,10 +183,8 @@ export class VentRenderer {
       const x = m.x + Math.sin(m.sway) * (m.fluff ? 5 : 2.5);
       const fade = Math.min(1, m.age / 0.4, (m.life - m.age) / 0.8);
       if (m.fluff) {
-        back.lineStyle(1, FLUFF, 0.75 * fade);
-        back.lineBetween(x - 2.5, m.y, x + 2.5, m.y);
-        back.lineBetween(x, m.y - 2.5, x, m.y + 2.5);
-        back.lineBetween(x - 1.8, m.y - 1.8, x + 1.8, m.y + 1.8);
+        back.fillStyle(FLUFF, 0.75 * fade);
+        back.fillCircle(x, m.y, 1.8);
       } else {
         back.fillStyle(POLLEN, 0.85 * fade);
         back.fillCircle(x, m.y, 1.4);
