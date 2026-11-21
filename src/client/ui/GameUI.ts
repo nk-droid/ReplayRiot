@@ -726,6 +726,17 @@ const touchKey = (svg: string): string =>
 const LESSON_PIC_W = 300;
 const LESSON_PIC_H = 180;
 
+/** The least height a modal's tab panels get (px); below it they scroll. */
+const TAB_STAGE_MIN = 140;
+
+/** A tab on a modal card (`GameUI.mountTabs`). */
+type ModalTab = {
+  id: string;
+  label: string;
+  count?: string;
+  panel: HTMLElement;
+};
+
 /** One control: its keys, its on-screen buttons, what it does. */
 type ControlRow = {
   keys: string;
@@ -1563,6 +1574,10 @@ export class GameUI {
   private modalOpenedAt = 0;
   /** Collection tab to reopen on (equipping a skin re-renders the page). */
   private collectionTab: 'skins' | 'relics' = 'skins';
+  /** The briefing's open tab, kept while you stay in that chamber. */
+  private briefingTab: { levelId: string; id: string } | null = null;
+  /** The settings' open tab. */
+  private settingsTab = 'general';
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -3243,46 +3258,80 @@ export class GameUI {
       <div class="rr-modal-badge">${escapeHtml(lvl.dayLabel)}</div>
       <h2 class="rr-modal-title">${escapeHtml(lvl.title)}</h2>
       <p class="rr-modal-subtitle">${escapeHtml(lvl.subtitle)}</p>
-      ${this.renderTeachHtml(lvl)}${this.renderBossHtml(lvl)}${this.renderPostContextHtml(lvl.id)}
-
-      <div class="rr-how-steps">
-        <div class="rr-how-step">
-          <div class="rr-step-num">1</div>
-          <div>
-            <strong>Run & Explore</strong>
-            <p>Hold a plate, stand where you need a step, or throw a run into a hazard.</p>
-          </div>
-        </div>
-        <div class="rr-how-step">
-          <div class="rr-step-num cyan">2</div>
-          <div>
-            <strong>Record Time-Clone (R)</strong>
-            <p>When you fail or click <em>Record Clone</em>, your run is saved as a translucent ghost.</p>
-          </div>
-        </div>
-        <div class="rr-how-step">
-          <div class="rr-step-num purple">3</div>
-          <div>
-            <strong>Team Up With Yourself</strong>
-            <p>Your ghosts automatically repeat your past runs so you can unlock the exit portal together!</p>
-          </div>
-        </div>
-      </div>
-
-      <div class="rr-hints-box rr-controls-box">
-        <div class="rr-hints-header">${touchControls() ? SVG_ICONS.up : SVG_ICONS.keyboard}<span>Controls</span></div>
-        ${controlsHtml(lvl)}
-      </div>
-
-      <div class="rr-hints-box">
-        <div class="rr-hints-header">${SVG_ICONS.bulb}<span>Hints</span></div>
-        <ul>
-          ${lvl.hints.map((h) => `<li>${controlTextHtml(h)}</li>`).join('')}
-        </ul>
-      </div>
+      ${this.renderPostContextHtml(lvl.id)}
     `;
-
     this.attachModalCloseButton(card);
+
+    // One tab each: the boss, what's new, hints, and the basics with the
+    // controls. The boss leads, then what's new.
+    const panel = (html: string): HTMLElement => {
+      const el = document.createElement('div');
+      el.className = 'rr-tab-panel';
+      el.innerHTML = html;
+      return el;
+    };
+    const tabs: ModalTab[] = [];
+    const bossHtml = this.renderBossHtml(lvl);
+    if (bossHtml) {
+      tabs.push({
+        id: 'boss',
+        label: 'Boss',
+        panel: panel(bossHtml),
+      });
+    }
+    const lessons = lvl.teaches ?? [];
+    if (lessons.length > 0) {
+      tabs.push({
+        id: 'new',
+        label: 'New',
+        count: String(lessons.length),
+        panel: this.lessonsPanel(lvl),
+      });
+    }
+    if (lvl.hints.length > 0) {
+      tabs.push({
+        id: 'hints',
+        label: 'Hints',
+        count: String(lvl.hints.length),
+        panel: panel(`
+          <div class="rr-hints-box">
+            <ul>
+              ${lvl.hints.map((h) => `<li>${controlTextHtml(h)}</li>`).join('')}
+            </ul>
+          </div>`),
+      });
+    }
+    tabs.push({
+      id: 'how',
+      label: 'How to play',
+      panel: panel(`
+        <div class="rr-basics">
+          <div class="rr-basic">
+            <div class="rr-step-num">1</div>
+            <strong>Run</strong>
+            <p>Hold a plate, find a step, or test a hazard.</p>
+          </div>
+          <div class="rr-basic">
+            <div class="rr-step-num cyan">2</div>
+            <strong>Record</strong>
+            <p>${controlTextHtml('{record} saves your run as an echo.')}</p>
+          </div>
+          <div class="rr-basic">
+            <div class="rr-step-num purple">3</div>
+            <strong>Team up</strong>
+            <p>Echoes replay their runs; open the exit together.</p>
+          </div>
+        </div>
+        <div class="rr-hints-box rr-controls-box">
+          <div class="rr-hints-header">${touchControls() ? SVG_ICONS.up : SVG_ICONS.keyboard}<span>Controls</span></div>
+          ${controlsHtml(lvl)}
+        </div>`),
+    });
+    const remembered =
+      this.briefingTab?.levelId === lvl.id ? this.briefingTab.id : '';
+    const anchorTabs = this.mountTabs(card, tabs, remembered, (id) => {
+      this.briefingTab = { levelId: lvl.id, id };
+    });
     this.fillLessonPics(card, lvl);
 
     const btnRow = document.createElement('div');
@@ -3333,6 +3382,7 @@ export class GameUI {
 
     card.appendChild(btnRow);
     this.modalContainer.appendChild(card);
+    anchorTabs();
   }
 
   // Modal 2: Run Failed / Clone Recorded Modal
@@ -4463,7 +4513,7 @@ export class GameUI {
     this.attachModalCloseButton(card);
 
     const settingsList = document.createElement('div');
-    settingsList.className = 'rr-how-steps';
+    settingsList.className = 'rr-how-steps rr-tab-panel';
 
     // Audio row
     const audioRow = document.createElement('div');
@@ -4489,19 +4539,15 @@ export class GameUI {
     audioRow.appendChild(toggleAudioBtn);
     settingsList.appendChild(audioRow);
 
-    // Controls info row
-    const ctrlRow = document.createElement('div');
-    ctrlRow.className = 'rr-lb-row';
-    ctrlRow.className = 'rr-lb-row rr-ctl-row';
-    ctrlRow.innerHTML = `
-      <div class="rr-lb-rank">${touchControls() ? SVG_ICONS.up : SVG_ICONS.keyboard}</div>
-      <div class="rr-lb-user">
-        <strong>Controls</strong>
-        <small>Bow and chain unlock as you play.</small>
+    // Controls: every key (or button) in the game.
+    const controlsPanel = document.createElement('div');
+    controlsPanel.className = 'rr-tab-panel';
+    controlsPanel.innerHTML = `
+      <div class="rr-hints-box rr-controls-box">
+        <p class="rr-ctl-note">The bow and chain unlock as you play.</p>
         ${controlsHtml(null)}
       </div>
     `;
-    settingsList.appendChild(ctrlRow);
 
     // Skin row
     const skinRow = document.createElement('div');
@@ -4549,7 +4595,25 @@ export class GameUI {
     flairRow.appendChild(flairBtn);
     settingsList.appendChild(flairRow);
 
-    card.appendChild(settingsList);
+    const anchorTabs = this.mountTabs(
+      card,
+      [
+        {
+          id: 'general',
+          label: 'General',
+          panel: settingsList,
+        },
+        {
+          id: 'controls',
+          label: 'Controls',
+          panel: controlsPanel,
+        },
+      ],
+      this.settingsTab,
+      (id) => {
+        this.settingsTab = id;
+      }
+    );
 
     const actions = document.createElement('div');
     actions.className = 'rr-modal-actions';
@@ -4573,6 +4637,125 @@ export class GameUI {
 
     card.appendChild(actions);
     this.modalContainer.appendChild(card);
+    anchorTabs();
+  }
+
+  /**
+   * Tabs on a modal card: a row of tab buttons, then each tab's panel with
+   * only the chosen one showing (`initial`, else the first). One tab shows
+   * its panel alone. Returns a call to make once the card is on screen: it
+   * gives the panels one height, the tallest tab's (capped to what fits on
+   * screen; a taller tab scrolls inside it), so switching tabs never
+   * changes the card's size.
+   */
+  private mountTabs(
+    card: HTMLElement,
+    tabs: ModalTab[],
+    initial: string,
+    onPick: (id: string) => void
+  ): () => void {
+    if (tabs.length === 1) {
+      card.appendChild(tabs[0]!.panel);
+      return () => {};
+    }
+    let current = tabs.some((t) => t.id === initial) ? initial : tabs[0]!.id;
+    const row = document.createElement('div');
+    row.className = 'rr-tabs-row rr-modal-tabs';
+    row.setAttribute('role', 'tablist');
+    const buttons: HTMLButtonElement[] = [];
+    const show = (id: string): void => {
+      tabs.forEach((t, i) => {
+        const on = t.id === id;
+        buttons[i]?.classList.toggle('active', on);
+        buttons[i]?.setAttribute('aria-selected', String(on));
+        t.panel.classList.toggle('hidden', !on);
+      });
+    };
+    for (const t of tabs) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'rr-tab-btn';
+      btn.setAttribute('role', 'tab');
+      btn.innerHTML = `<span>${t.label}</span>${t.count ? `<span class="rr-tab-count">${t.count}</span>` : ''}`;
+      btn.addEventListener('click', () => {
+        if (current === t.id) return;
+        soundManager.playUiClick();
+        current = t.id;
+        onPick(t.id);
+        show(t.id);
+      });
+      buttons.push(btn);
+      row.appendChild(btn);
+      t.panel.setAttribute('role', 'tabpanel');
+    }
+    const stage = document.createElement('div');
+    stage.className = 'rr-tab-stage';
+    for (const t of tabs) stage.appendChild(t.panel);
+    card.classList.add('tabbed');
+    card.appendChild(row);
+    card.appendChild(stage);
+    show(current);
+    return () => {
+      const size = (): void => {
+        stage.style.height = 'auto';
+        let tallest = 0;
+        for (const t of tabs) {
+          show(t.id);
+          tallest = Math.max(tallest, t.panel.offsetHeight);
+        }
+        show(current);
+        // What's left for the panels once the header, tabs and buttons fit.
+        stage.style.height = '0px';
+        const style = window.getComputedStyle(this.modalContainer);
+        const room =
+          this.modalContainer.clientHeight -
+          parseFloat(style.paddingTop) -
+          parseFloat(style.paddingBottom);
+        const fit = Math.max(TAB_STAGE_MIN, room - card.offsetHeight);
+        stage.style.height = `${Math.ceil(Math.min(tallest, fit))}px`;
+      };
+      size();
+      this.modalCleanup = onStageLayout(() => size());
+    };
+  }
+
+  /**
+   * The briefing's New tab: a chip per lesson, and the chosen lesson's
+   * card. The cards share one grid cell, so the tab keeps the height of
+   * the tallest whichever is showing.
+   */
+  private lessonsPanel(level: LevelDef): HTMLElement {
+    const el = document.createElement('div');
+    el.className = 'rr-tab-panel';
+    const ids = level.teaches ?? [];
+    const chips =
+      ids.length > 1
+        ? `<div class="rr-lesson-chips">${ids
+            .map(
+              (id, i) =>
+                `<button type="button" class="rr-lesson-chip${i === 0 ? ' active' : ''}" data-i="${i}">${escapeHtml(MECHANIC_LESSONS[id].title)}</button>`
+            )
+            .join('')}</div>`
+        : '';
+    el.innerHTML = `${chips}<div class="rr-lesson-stage">${this.renderTeachHtml(level)}</div>`;
+    const cards = [
+      ...el.querySelectorAll<HTMLElement>('.rr-lesson-stage > .rr-context-box'),
+    ];
+    const chipEls = [
+      ...el.querySelectorAll<HTMLButtonElement>('.rr-lesson-chip'),
+    ];
+    const pick = (n: number): void => {
+      cards.forEach((c, i) => c.classList.toggle('off', i !== n));
+      chipEls.forEach((c, i) => c.classList.toggle('active', i === n));
+    };
+    chipEls.forEach((chip, i) => {
+      chip.addEventListener('click', () => {
+        soundManager.playUiClick();
+        pick(i);
+      });
+    });
+    pick(0);
+    return el;
   }
 
   /** The clone powers or hazards this chamber introduces. */

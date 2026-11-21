@@ -875,6 +875,11 @@ button {
   color: #d9b8ff;
 }
 
+.rr-controls-box .rr-hints-header svg {
+  width: 14px;
+  height: 14px;
+}
+
 .rr-ctl-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
@@ -1485,6 +1490,186 @@ button {
 .rr-tab-btn.active .rr-tab-count {
   background: #ffd166;
   color: #2a1a00;
+}
+
+/* Tabs on a modal (briefing, settings): under the header, compact. */
+.rr-modal-card.tabbed {
+  container-type: inline-size;
+}
+
+/* Phones have little height: a tighter header leaves the panels room. */
+.rr-touch .rr-modal-card.tabbed {
+  padding: 14px 18px;
+}
+
+.rr-touch .rr-modal-card.tabbed .rr-modal-badge {
+  margin-bottom: 4px;
+}
+
+.rr-touch .rr-modal-card.tabbed .rr-modal-title {
+  font-size: 20px;
+  margin-bottom: 2px;
+}
+
+.rr-touch .rr-modal-card.tabbed .rr-modal-subtitle {
+  margin-bottom: 8px;
+}
+
+.rr-touch .rr-modal-tabs {
+  margin-bottom: 8px;
+}
+
+.rr-touch .rr-modal-tabs .rr-tab-btn {
+  padding: 6px 10px;
+}
+
+.rr-touch .rr-tab-stage {
+  margin-bottom: 10px;
+}
+
+/* How to play: the three basics as small tiles in a row. */
+.rr-basics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.rr-basic {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: rgba(30, 18, 60, 0.7);
+  border: 1px solid rgba(199, 125, 255, 0.3);
+  text-align: left;
+}
+
+.rr-basic .rr-step-num {
+  width: 22px;
+  height: 22px;
+  font-size: 12px;
+}
+
+.rr-basic strong {
+  font-size: 12.5px;
+  color: #ffffff;
+}
+
+.rr-basic p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #c8b6ff;
+}
+
+/* The panels share one height (set in JS: the tallest tab's, or what
+   fits); a taller tab scrolls inside it. */
+.rr-tab-stage {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 14px;
+}
+
+.rr-tab-stage > .rr-tab-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.rr-modal-tabs {
+  padding-right: 0;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.rr-modal-tabs .rr-tab-btn {
+  min-width: 0;
+  padding: 8px 10px;
+  gap: 6px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.rr-tab-panel > :last-child {
+  margin-bottom: 0;
+}
+
+/* The New tab: a chip per lesson, one lesson card at a time. The cards
+   share a grid cell, so the tab is as tall as the tallest. */
+.rr-lesson-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.rr-lesson-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(32, 18, 64, 0.75);
+  border: 1px solid rgba(127, 231, 255, 0.35);
+  color: #b9e9f5;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.rr-lesson-chip:hover {
+  border-color: #7fe7ff;
+  color: #ffffff;
+}
+
+.rr-lesson-chip.active {
+  background: rgba(127, 231, 255, 0.18);
+  border-color: #7fe7ff;
+  color: #ffffff;
+}
+
+.rr-lesson-stage {
+  display: grid;
+}
+
+.rr-lesson-stage > .rr-context-box {
+  grid-area: 1 / 1;
+  margin-bottom: 0;
+}
+
+.rr-lesson-stage > .rr-context-box.off {
+  visibility: hidden;
+}
+
+.rr-lesson-stage .rr-teach-pic {
+  flex-basis: 168px;
+  height: 100px;
+}
+
+/* A narrow card puts the picture on top, larger; phones have little
+   height, so they keep it beside the text. */
+@container (max-width: 460px) {
+  :root:not(.rr-touch) .rr-lesson-stage .rr-context-box.teach.has-pic {
+    flex-direction: column;
+  }
+
+  :root:not(.rr-touch) .rr-lesson-stage .rr-teach-pic {
+    flex-basis: auto;
+    width: 100%;
+    height: 120px;
+  }
+}
+
+.rr-touch .rr-lesson-stage .rr-teach-pic {
+  flex-basis: 140px;
+  height: 84px;
+}
+
+.rr-ctl-note {
+  margin: 0 0 6px;
+  font-size: 11.5px;
+  color: #c8b6ff;
 }
 
 /* Collection: tabs sit under the header, so no room is kept for the ✕. */
