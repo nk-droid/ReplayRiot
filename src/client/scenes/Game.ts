@@ -274,6 +274,54 @@ const CRUMBLE_COLOR = 0xffa45c;
 const RIDE_LIFT = 13;
 /** Characters are drawn this size (world px), feet at the bottom edge. */
 const CHARACTER_SIZE = 64;
+/** A Heavy Arrow's iron head (as `IceRenderer` draws it in flight). */
+const ARROW_IRON = 0x2f4256;
+const ARROW_IRON_LIGHT = 0x7fa3c4;
+/** A Resonance Arrow's shaft and glow (as `ResonanceRenderer` draws it). */
+const ARROW_NOTE = 0xf4f0ff;
+const ARROW_HUM = 0xc9d8ff;
+
+/** A Heavy Arrow's iron head at (x, y), pointing along `dir`. */
+const drawIronHead = (
+  g: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  dir: number,
+  alpha: number
+): void => {
+  g.fillStyle(ARROW_IRON, alpha);
+  g.fillTriangle(x + dir * 6, y, x - dir * 6, y - 5, x - dir * 6, y + 5);
+  g.fillStyle(ARROW_IRON_LIGHT, 0.5 * alpha);
+  g.fillCircle(x, y, 2);
+};
+
+/**
+ * A level Resonance Arrow from tail to tip: white shaft and fletching,
+ * and its note-shaped head unless the tip is buried in a panel.
+ */
+const drawWhiteArrow = (
+  g: Phaser.GameObjects.Graphics,
+  tailX: number,
+  tipX: number,
+  y: number,
+  alpha: number,
+  head: boolean
+): void => {
+  const dir = Math.sign(tipX - tailX) || 1;
+  g.fillStyle(ARROW_HUM, 0.25 * alpha);
+  g.fillCircle(tipX - dir * 4, y, 7);
+  g.lineStyle(2, ARROW_NOTE, alpha);
+  g.lineBetween(tailX, y, tipX - dir * (head ? 4 : 0), y);
+  g.lineStyle(2, 0xffffff, 0.95 * alpha);
+  for (const side of [-1, 1]) {
+    g.lineBetween(tailX, y, tailX - dir * 6, y + 5 * side);
+  }
+  if (head) {
+    g.fillStyle(ARROW_NOTE, alpha);
+    g.fillEllipse(tipX - dir * 2, y, 8, 6);
+  }
+};
+
 /** Tint that turns painted stone into iron for metal platforms. */
 const METAL_TINT = 0xaeb8d4;
 /** A crystal spike cluster's height, and its natural width at that height. */
@@ -3444,8 +3492,20 @@ export class Game extends Scene {
         }
       }
       const blink = st.ticksLeft < 60 && Math.floor(st.ticksLeft / 5) % 2 === 0;
-      if (img) {
+      // It keeps the look it flew with: white for Resonance, an iron head
+      // for Heavy.
+      const tailX = faceX - st.dir * (STUCK_ARROW_WIDTH * STUCK_ARROW_TIP);
+      if (st.kind === 'resonance') {
+        img?.setVisible(false);
+        drawWhiteArrow(fx, tailX, faceX, st.y + 3, blink ? 0.35 : 1, false);
+      } else if (img) {
         img.setAlpha(blink ? 0.35 : 1);
+        if (st.kind === 'heavy') {
+          // On the sprite's tip, which pokes into the panel.
+          const tipX =
+            faceX + st.dir * STUCK_ARROW_WIDTH * (1 - STUCK_ARROW_TIP);
+          drawIronHead(fx, tipX, st.y + 3, st.dir, blink ? 0.35 : 1);
+        }
       } else {
         fx.lineStyle(3, 0xb08a4a, blink ? 0.35 : 1);
         fx.lineBetween(st.x, st.y + 3, st.x + ARROW_STEP_WIDTH, st.y + 3);
@@ -3471,10 +3531,31 @@ export class Game extends Scene {
       }
       const blink = pk.ticksLeft < 60 && Math.floor(pk.ticksLeft / 5) % 2 === 0;
       const glow = 0.25 + 0.15 * Math.sin(this.sim.tick / 9);
-      fx.fillStyle(pk.kind === 'resonance' ? 0x7fe7ff : 0xffd166, blink ? 0.05 : glow);
+      const glowColor =
+        pk.kind === 'resonance'
+          ? 0x7fe7ff
+          : pk.kind === 'heavy'
+            ? ARROW_IRON_LIGHT
+            : 0xffd166;
+      fx.fillStyle(glowColor, blink ? 0.05 : glow);
       fx.fillEllipse(pk.x, pk.y - 3, 40, 12);
-      if (img) {
+      // Lying, it keeps the look it flew with (tip to the right).
+      const half = PICKUP_ARROW_WIDTH / 2;
+      if (pk.kind === 'resonance') {
+        img?.setVisible(false);
+        drawWhiteArrow(
+          fx,
+          pk.x - half,
+          pk.x + half,
+          pk.y - 4,
+          blink ? 0.35 : 1,
+          true
+        );
+      } else if (img) {
         img.setPosition(pk.x, pk.y - 4).setAlpha(blink ? 0.35 : 1);
+        if (pk.kind === 'heavy') {
+          drawIronHead(fx, pk.x + half, pk.y - 4, 1, blink ? 0.35 : 1);
+        }
       } else {
         fx.lineStyle(3, 0xb08a4a, blink ? 0.35 : 1);
         fx.lineBetween(pk.x - 14, pk.y - 3, pk.x + 14, pk.y - 3);
