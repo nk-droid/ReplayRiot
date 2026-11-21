@@ -315,6 +315,9 @@ const RUNNER_MARGIN = 60;
 const MAX_ACTION_ZOOM_OUT = 2;
 /** How long the camera glides to the next segment after a beacon commit. */
 const BEACON_PAN_SEC = 1.1;
+/** A plate's link tour: how long it holds on the plaque, and the glide back. */
+const LINK_HOLD_SEC = 0.5;
+const LINK_RETURN_SEC = 0.7;
 /** The action stays framed this long after it's over. */
 const ACTION_HOLD_TICKS = 50;
 
@@ -510,6 +513,16 @@ export class Game extends Scene {
   private camCenterY = WORLD_HEIGHT / 2;
   /** After a beacon commit: an eased glide from the old view to the new spawn. */
   private camPan: { fromX: number; fromY: number; age: number } | null = null;
+  /**
+   * A plate's first press sent its spark off-screen: the camera follows it
+   * to the plaque, holds, then glides back (time stands still meanwhile).
+   */
+  private linkTour: {
+    phase: 'follow' | 'hold' | 'return';
+    t: number;
+    fromX: number;
+    fromY: number;
+  } | null = null;
   /** Tall chambers (taller than a screen) follow the runner up and down. */
   private vScroll: { minY: number; maxY: number } | null = null;
   private lookAhead = 0;
@@ -1003,6 +1016,7 @@ export class Game extends Scene {
     this.applyViewport(getStageLayout());
     this.snapCamera();
     this.camPan = null;
+    this.linkTour = null;
     if (panFrom) {
       this.camPan = { fromX: panFrom.x, fromY: panFrom.y, age: 0 };
       this.camCenterX = panFrom.x;
@@ -1992,14 +2006,16 @@ export class Game extends Scene {
       !gameController.pausedForModal &&
       this.sim.status === 'running' &&
       !this.replayHalted &&
-      !bossIntroPlaying
+      !bossIntroPlaying &&
+      !this.linkTourActive()
     ) {
       this.accumulatorSec += clampedDeltaSec;
 
       while (
         this.accumulatorSec >= DT &&
         this.sim.status === 'running' &&
-        !gameController.pausedForModal
+        !gameController.pausedForModal &&
+        !this.linkTourActive()
       ) {
         this.accumulatorSec -= DT;
 
@@ -2523,7 +2539,7 @@ export class Game extends Scene {
     const pulse = 0.5 + 0.5 * Math.sin(this.sim.tick * 0.12);
 
     this.keepLastEchoCoreInView();
-    if (!this.updateBeaconPan(dtSec)) {
+    if (!this.updateLinkTour(dtSec) && !this.updateBeaconPan(dtSec)) {
       this.updateCamera(dtSec);
       this.updateVerticalCamera(dtSec);
     }
@@ -3021,7 +3037,12 @@ export class Game extends Scene {
     this.bellRenderer?.update(this.sim, dtSec, this.viewRect);
     this.turretRenderer?.update(this.sim, dtSec, this.viewRect);
     this.grateRenderer?.update(dtSec);
-    this.switchLinks?.update(this.sim, dtSec);
+    this.switchLinks?.update(
+      this.sim,
+      dtSec,
+      this.viewRect,
+      !gameController.isWatchingReplay
+    );
     this.sealRenderer?.update(this.sim, dtSec, this.viewRect);
     this.driveGearRenderer?.update(this.sim, dtSec, this.viewRect);
     this.eclipseRenderer?.update(this.sim, dtSec, this.viewRect);
@@ -3846,10 +3867,22 @@ export class Game extends Scene {
     const pan = this.camPan;
     if (!pan) return false;
     pan.age += dtSec;
+    const { x: toX, y: toY } = this.runnerRestCenter();
+    const u = Math.min(1, pan.age / BEACON_PAN_SEC);
+    const k = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    this.camCenterX = pan.fromX + (toX - pan.fromX) * k;
+    this.camCenterY = pan.fromY + (toY - pan.fromY) * k;
+    this.placeCamera();
+    if (u >= 1) this.camPan = null;
+    return true;
+  }
+
+  /** Where the camera rests on the runner (clamped to the chamber). */
+  private runnerRestCenter(): { x: number; y: number } {
     const cam = this.cameras.main;
     const viewHeight = cam.height / cam.zoom;
     const s = this.scroll;
-    const toX = s
+    const x = s
       ? Phaser.Math.Clamp(
           this.sim.player.x + ACTOR_WIDTH / 2 + this.lookAhead,
           s.minCenter,
@@ -3857,19 +3890,81 @@ export class Game extends Scene {
         )
       : (this.frame.left + this.frame.right) / 2;
     const v = this.vScroll;
-    const toY = v
+    const y = v
       ? Phaser.Math.Clamp(
           this.sim.player.y + ACTOR_HEIGHT / 2 - viewHeight * 0.08,
           v.minY,
           v.maxY
         )
       : this.frame.bottom - viewHeight / 2;
-    const u = Math.min(1, pan.age / BEACON_PAN_SEC);
-    const k = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
-    this.camCenterX = pan.fromX + (toX - pan.fromX) * k;
-    this.camCenterY = pan.fromY + (toY - pan.fromY) * k;
+    return { x, y };
+  }
+
+  /** A camera centre on `p`, kept inside the chamber's scroll range. */
+  private clampedCenter(p: { x: number; y: number }): { x: number; y: number } {
+    const s = this.scroll;
+    const v = this.vScroll;
+    return {
+      x: s ? Phaser.Math.Clamp(p.x, s.minCenter, s.maxCenter) : this.camCenterX,
+      y: v ? Phaser.Math.Clamp(p.y, v.minY, v.maxY) : this.camCenterY,
+    };
+  }
+
+  /** Whether the camera is showing a plate's link (time stands still). */
+  private linkTourActive(): boolean {
+    return this.linkTour !== null || Boolean(this.switchLinks?.tourTarget());
+  }
+
+  /**
+   * Follows a toured spark to its plaque, holds there, then glides back to
+   * the runner. True while touring.
+   */
+  private updateLinkTour(dtSec: number): boolean {
+    const links = this.switchLinks;
+    if (!this.linkTour) {
+      if (!links?.tourTarget()) return false;
+      this.linkTour = {
+        phase: 'follow',
+        t: 0,
+        fromX: this.camCenterX,
+        fromY: this.camCenterY,
+      };
+    }
+    const tour = this.linkTour;
+    tour.t += dtSec;
+    if (tour.phase !== 'return') {
+      const head = links?.tourTarget() ?? null;
+      if (head) {
+        const to = this.clampedCenter(head.at);
+        const ease = 1 - Math.exp(-dtSec * 7);
+        this.camCenterX += (to.x - this.camCenterX) * ease;
+        this.camCenterY += (to.y - this.camCenterY) * ease;
+        if (head.arrived && tour.phase === 'follow') {
+          tour.phase = 'hold';
+          tour.t = 0;
+        } else if (tour.phase === 'hold' && tour.t >= LINK_HOLD_SEC) {
+          links?.finishTour();
+          tour.phase = links?.tourTarget() ? 'follow' : 'return';
+          tour.t = 0;
+          tour.fromX = this.camCenterX;
+          tour.fromY = this.camCenterY;
+        }
+      } else {
+        tour.phase = 'return';
+        tour.t = 0;
+        tour.fromX = this.camCenterX;
+        tour.fromY = this.camCenterY;
+      }
+    }
+    if (tour.phase === 'return') {
+      const to = this.runnerRestCenter();
+      const u = Math.min(1, tour.t / LINK_RETURN_SEC);
+      const k = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      this.camCenterX = tour.fromX + (to.x - tour.fromX) * k;
+      this.camCenterY = tour.fromY + (to.y - tour.fromY) * k;
+      if (u >= 1) this.linkTour = null;
+    }
     this.placeCamera();
-    if (u >= 1) this.camPan = null;
     return true;
   }
 

@@ -7,8 +7,22 @@ type Point = { x: number; y: number };
 /** One plaque: where it sits and the plates it answers to (in order). */
 type Plaque = { at: Point; switchIds: string[]; flash: number };
 
-/** A spark running from a pressed plate to a plaque it lights. */
-type Pulse = { from: Point; to: Point; color: number; age: number };
+/**
+ * A spark running from a pressed plate to a plaque it lights. A toured one
+ * (its plaque off-screen, first press of the plate) flies slower, eased, for
+ * the camera to follow.
+ */
+type Pulse = {
+  from: Point;
+  to: Point;
+  color: number;
+  age: number;
+  dur: number;
+  tour: boolean;
+};
+
+/** The part of the world on screen. */
+type ViewRect = { x: number; y: number; width: number; height: number };
 
 const SWITCH_COLOR: Record<SwitchDef['color'], number> = {
   amber: 0xffbe0b,
@@ -24,6 +38,18 @@ const LAMP_R = 7;
 /** Seconds a pulse takes from plate to plaque, and a plaque's flash. */
 const PULSE_SEC = 0.35;
 const FLASH_SEC = 0.3;
+/** A toured spark's speed (world px/s) and its shortest and longest flight. */
+const TOUR_SPEED = 650;
+const TOUR_MIN_SEC = 0.6;
+const TOUR_MAX_SEC = 1.6;
+/** At most this many plaques are toured for one press. */
+const TOUR_MAX = 2;
+
+/**
+ * Plates whose link the camera has shown, per chamber, for this session:
+ * each plate's connection is toured on its first press only.
+ */
+const TOURED = new Map<string, Set<string>>();
 /** World y under the HUD: plaques stay below it. */
 const HUD_CLEAR_Y = 72;
 
@@ -191,6 +217,8 @@ export class SwitchLinkRenderer {
   private readonly linked = new Set<string>();
   private readonly wasOn = new Map<string, boolean>();
   private pulses: Pulse[] = [];
+  /** Toured sparks still to show, in order (the camera's queue). */
+  private tours: Pulse[] = [];
   private clock = 0;
 
   /** Whether a chamber needs this renderer. */
@@ -248,7 +276,16 @@ export class SwitchLinkRenderer {
     }
   }
 
-  public update(sim: SimulationState, dtSec: number): void {
+  /**
+   * `view` is what's on screen; with `allowTours`, a plate's first press
+   * queues a tour of each of its plaques that is off-screen.
+   */
+  public update(
+    sim: SimulationState,
+    dtSec: number,
+    view: ViewRect | null = null,
+    allowTours = false
+  ): void {
     this.clock += dtSec;
     const g = this.g;
     const fx = this.fx;
@@ -256,20 +293,35 @@ export class SwitchLinkRenderer {
     fx.clear();
 
     // Presses since last frame: a spark runs to each plaque it lights.
+    const toured = TOURED.get(this.level.id) ?? new Set<string>();
+    TOURED.set(this.level.id, toured);
     for (const [id, sw] of this.switches) {
       const on = Boolean(sim.activeSwitches[id]);
       if (on && !this.wasOn.get(id) && this.linked.has(id)) {
         const from = { x: sw.x + sw.width / 2, y: sw.y - 8 };
+        const firstPress = allowTours && !toured.has(id);
         for (const p of this.plaques) {
-          if (p.switchIds.includes(id)) {
-            this.pulses.push({
-              from,
-              to: p.at,
-              color: SWITCH_COLOR[sw.color],
-              age: 0,
-            });
-          }
+          if (!p.switchIds.includes(id)) continue;
+          const offScreen = view !== null && !inView(view, p.at);
+          const tour = firstPress && offScreen && this.tours.length < TOUR_MAX;
+          const dist = Math.hypot(p.at.x - from.x, p.at.y - from.y);
+          const pulse: Pulse = {
+            from,
+            to: p.at,
+            color: SWITCH_COLOR[sw.color],
+            age: 0,
+            dur: tour
+              ? Math.min(
+                  TOUR_MAX_SEC,
+                  Math.max(TOUR_MIN_SEC, dist / TOUR_SPEED)
+                )
+              : PULSE_SEC,
+            tour,
+          };
+          this.pulses.push(pulse);
+          if (tour) this.tours.push(pulse);
         }
+        if (firstPress) toured.add(id);
       }
       this.wasOn.set(id, on);
     }
@@ -347,17 +399,9 @@ export class SwitchLinkRenderer {
     for (let i = this.pulses.length - 1; i >= 0; i -= 1) {
       const s = this.pulses[i]!;
       s.age += dtSec;
-      const u = Math.min(1, s.age / PULSE_SEC);
-      const lift = Math.min(
-        90,
-        Math.hypot(s.to.x - s.from.x, s.to.y - s.from.y) * 0.25
-      );
-      const at = (t: number): Point => ({
-        x: s.from.x + (s.to.x - s.from.x) * t,
-        y: s.from.y + (s.to.y - s.from.y) * t - Math.sin(Math.PI * t) * lift,
-      });
+      const u = Math.min(1, s.age / s.dur);
       for (let k = 4; k >= 0; k -= 1) {
-        const p = at(Math.max(0, u - k * 0.05));
+        const p = pulseAt(s, Math.max(0, u - k * 0.05));
         fx.fillStyle(s.color, 0.9 - k * 0.17);
         fx.fillCircle(p.x, p.y, 3.5 - k * 0.5);
       }
@@ -369,8 +413,51 @@ export class SwitchLinkRenderer {
     }
   }
 
+  /**
+   * The toured spark the camera should show now: where it is, and whether
+   * it has landed on its plaque. Null when nothing is queued.
+   */
+  public tourTarget(): { at: Point; arrived: boolean } | null {
+    const head = this.tours[0];
+    if (!head) return null;
+    const u = Math.min(1, head.age / head.dur);
+    return { at: pulseAt(head, u), arrived: u >= 1 };
+  }
+
+  /** The camera is done with the current tour. */
+  public finishTour(): void {
+    this.tours.shift();
+  }
+
   public destroy(): void {
     this.g.destroy();
     this.fx.destroy();
   }
 }
+
+/** Whether a point is on screen, with a small margin. */
+const inView = (v: ViewRect, p: Point): boolean =>
+  p.x > v.x + 24 &&
+  p.x < v.x + v.width - 24 &&
+  p.y > v.y + 24 &&
+  p.y < v.y + v.height - 24;
+
+/**
+ * Where a spark is at progress u (0..1): an arc from plate to plaque. A
+ * toured spark eases in and out so the camera can follow it smoothly.
+ */
+const pulseAt = (s: Pulse, u: number): Point => {
+  const t = s.tour
+    ? u < 0.5
+      ? 4 * u * u * u
+      : 1 - Math.pow(-2 * u + 2, 3) / 2
+    : u;
+  const lift = Math.min(
+    90,
+    Math.hypot(s.to.x - s.from.x, s.to.y - s.from.y) * 0.25
+  );
+  return {
+    x: s.from.x + (s.to.x - s.from.x) * t,
+    y: s.from.y + (s.to.y - s.from.y) * t - Math.sin(Math.PI * t) * lift,
+  };
+};
