@@ -30,10 +30,10 @@ export type GateSealInput =
   | { hold: string; ticks: number };
 
 export type GateSealDef = {
-  /** Also the numeral drawn on its sigil ('I' … 'VII'). */
+  /** Also the numeral drawn on its badges ('I' … 'VII'). */
   id: string;
   input: GateSealInput;
-  /** Where its sigil starts (default: the input object's position). */
+  /** Where its one badge sits (default: one on each input object). */
   from?: Point;
 };
 

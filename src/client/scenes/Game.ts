@@ -442,7 +442,7 @@ export class Game extends Scene {
   private grateRenderer: GrateRenderer | null = null;
   /** Plate glyphs, target plaques and press sparks (`SwitchLinkRenderer`). */
   private switchLinks: SwitchLinkRenderer | null = null;
-  /** Gate seals: sigils, padlocks, pips (`SealRenderer`). */
+  /** Gate seals: badges, padlocks, pips (`SealRenderer`). */
   private sealRenderer: SealRenderer | null = null;
   /** Drive gears: wheel, rim rings, clutch lamp, strain dial (`DriveGearRenderer`). */
   private driveGearRenderer: DriveGearRenderer | null = null;
