@@ -90,31 +90,29 @@ export class VentRenderer {
     this.drawTags(sim);
   }
 
-  /** The column: warm haze, swaying heat lines, the bob line at its top. */
+  /**
+   * The column, without a box: heat shimmer (wavering lines rising off the
+   * grate, fading out toward the top), the rising fluff, and chevrons where
+   * riders float.
+   */
   private drawColumn(v: VentDef): void {
     const { back } = this;
     const r = v.rect;
     const t = this.clock;
-    const bands = 6;
-    for (let k = 0; k < bands; k += 1) {
-      const y0 = r.y + (r.h * k) / bands;
-      const alpha = 0.03 + 0.05 * (k / (bands - 1));
-      back.fillStyle(WARM, alpha);
-      back.fillRect(r.x, y0, r.w, r.h / bands + 1);
-    }
-    // Heat lines: thin wavering verticals drifting up.
-    const lines = Math.max(2, Math.round(r.w / 20));
-    back.lineStyle(1.5, WARM, 0.16);
+    const lines = Math.max(2, Math.round(r.w / 18));
     for (let k = 0; k < lines; k += 1) {
       const baseX = r.x + ((k + 0.5) * r.w) / lines;
-      back.beginPath();
-      for (let s = 0; s <= 12; s += 1) {
+      const at = (s: number): { x: number; y: number } => {
         const y = r.y + r.h - (r.h * s) / 12;
         const x = baseX + Math.sin(t * 3.1 + k * 1.7 + (y / 38) * 1.3) * 3.5;
-        if (s === 0) back.moveTo(x, y);
-        else back.lineTo(x, y);
+        return { x, y };
+      };
+      for (let s = 0; s < 12; s += 1) {
+        const a = at(s);
+        const b = at(s + 1);
+        back.lineStyle(1, WARM, 0.32 * (1 - s / 12));
+        back.lineBetween(a.x, a.y, b.x, b.y);
       }
-      back.strokePath();
     }
     // Chevrons over the top show where riders float.
     const chev = Math.max(1, Math.floor(r.w / 40));
