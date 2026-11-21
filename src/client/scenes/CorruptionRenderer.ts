@@ -39,6 +39,25 @@ type Mote = {
   color: number;
 };
 
+/** A wisp of static rising off a rift field's seam, gone by its top. */
+type Wisp = {
+  x: number;
+  y: number;
+  vy: number;
+  sway: number;
+  phase: number;
+  age: number;
+  life: number;
+  color: number;
+  core: boolean;
+};
+
+/** A cheap, stable 0..1 hash for jagged seams and crackle spots. */
+const hash01 = (a: number, b: number): number => {
+  const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
+  return v - Math.floor(v);
+};
+
 type Flash = { x: number; y: number; age: number; color: number };
 
 /** Each strain's colour (`corrupted_clones.md` §4): shape first, colour second. */
@@ -82,6 +101,11 @@ export class CorruptionRenderer {
   private readonly mid: Phaser.GameObjects.Graphics;
   private readonly front: Phaser.GameObjects.Graphics;
   private motes: Mote[] = [];
+  private wisps: Wisp[] = [];
+  /** Wisps owed to each field (fractions carry to the next frame). */
+  private wispDebt = new Map<string, number>();
+  /** This frame's step, for spawning wisps while drawing fields. */
+  private frameDt = 0;
   private flashes: Flash[] = [];
   /** Ghost sprites this renderer tinted (cleared again when they wake). */
   private tinted = new Set<number>();
@@ -160,6 +184,7 @@ export class CorruptionRenderer {
     ghostSprites: Phaser.GameObjects.Image[]
   ): void {
     this.clock += dtSec;
+    this.frameDt = dtSec;
     this.back.clear();
     this.mid.clear();
     this.front.clear();
@@ -187,6 +212,7 @@ export class CorruptionRenderer {
     this.hunt.update(sim, dtSec, view);
     this.mirrored.update(sim, dtSec);
     this.drawRunnerPreview(sim);
+    this.drawWisps(dtSec);
     this.drawMotes(dtSec);
   }
 
@@ -215,7 +241,11 @@ export class CorruptionRenderer {
     }
   }
 
-  /** A box of grey static: a wash, scan-line crackle and its node. */
+  /**
+   * A rift field without a box: a glowing seam along its floor (its lower
+   * edge when it hangs in the air), wisps of static rising off the seam and
+   * fading out at the field's top, a few crackling sparks, and its node.
+   */
   private drawField(sim: SimulationState, def: RiftZoneDef): void {
     const { x, y, w, h } = riftFieldRect(sim, def);
     const color = STRAIN_COLOR[def.strain];
@@ -223,36 +253,79 @@ export class CorruptionRenderer {
     // Stage 135: static thickens in the eclipse's dark (exposure ×2).
     const thick = live && isEclipseDark(sim.level, sim.tick) ? 2 : 1;
     const g = this.back;
-    g.fillStyle(color, live ? 0.13 * (thick === 2 ? 1.7 : 1) : 0.035);
-    g.fillRect(x, y, w, h);
-    if (live) {
-      // Radio-noise crackle: short dashes that jump every few frames.
-      const frame = Math.floor(this.clock * 18);
-      const count = Math.max(6, Math.floor((w * h) / 2600)) * thick;
-      for (let i = 0; i < count; i += 1) {
-        const seed = Math.sin(i * 12.9898 + frame * 78.233) * 43758.5453;
-        const fx = seed - Math.floor(seed);
-        const seed2 = Math.sin(i * 4.1414 + frame * 9.71) * 24634.6345;
-        const fy = seed2 - Math.floor(seed2);
-        const len = 8 + fx * 22;
-        const sx = x + fx * Math.max(1, w - len);
-        const sy = y + 2 + fy * (h - 4);
-        g.lineStyle(1, i % 3 === 0 ? 0xffffff : color, 0.35 + 0.3 * fy);
-        g.lineBetween(sx, sy, sx + len, sy);
+    const bottom = y + h;
+    const flick = 0.75 + 0.25 * Math.sin(this.clock * 9 + x * 0.01);
+    const seam = (): void => {
+      g.beginPath();
+      g.moveTo(x, bottom - 1);
+      for (let k = 1, px = x + 12; px < x + w; k += 1, px += 12) {
+        g.lineTo(px, bottom - 1 - hash01(k, x) * 3);
       }
-      if (Math.random() < Math.min(0.9, (thick * w * h) / 40000)) {
-        this.motes.push({
-          x: x + Math.random() * w,
-          y: y + h - Math.random() * h * 0.4,
-          vx: (Math.random() - 0.5) * 16,
-          vy: -18 - Math.random() * 26,
+      g.lineTo(x + w, bottom - 1);
+      g.strokePath();
+    };
+    g.lineStyle(6, color, (live ? 0.16 * thick : 0.05) * flick);
+    seam();
+    g.lineStyle(1.5, live ? 0xffffff : color, live ? 0.7 * flick : 0.3);
+    seam();
+    if (live) {
+      // Wisps rise off the seam; denser in the dark.
+      const owed =
+        (this.wispDebt.get(def.id) ?? 0) + (w / 24) * thick * this.frameDt;
+      let n = Math.floor(owed);
+      this.wispDebt.set(def.id, owed - n);
+      while (n > 0 && this.wisps.length < 260) {
+        n -= 1;
+        const vy = -(34 + Math.random() * 30);
+        this.wisps.push({
+          x: x + 4 + Math.random() * Math.max(1, w - 8),
+          y: bottom - 2 - Math.random() * 6,
+          vy,
+          sway: 2 + Math.random() * 4,
+          phase: Math.random() * Math.PI * 2,
           age: 0,
-          life: 0.9,
+          life: ((h - 8) / -vy) * (0.75 + Math.random() * 0.25),
           color,
+          core: Math.random() < 0.25,
         });
+      }
+      // A few sparks that crackle and jump about inside.
+      const frame = Math.floor(this.clock * 15);
+      const count = Math.max(2, Math.floor((w * h) / 9000)) * thick;
+      for (let i = 0; i < count; i += 1) {
+        const sx = x + 6 + hash01(i, frame) * Math.max(1, w - 12);
+        const sy = y + 6 + hash01(frame, i + 7) * Math.max(1, h - 12);
+        const d = hash01(i + 3, frame) < 0.5 ? -1 : 1;
+        g.lineStyle(1, i % 2 === 0 ? 0xffffff : color, 0.55);
+        g.beginPath();
+        g.moveTo(sx, sy);
+        g.lineTo(sx + 3, sy - 3 * d);
+        g.lineTo(sx + 6, sy + 2 * d);
+        g.lineTo(sx + 9, sy - 1 * d);
+        g.strokePath();
       }
     }
     this.drawNode(def, live, riftNodeAt(sim, def));
+  }
+
+  /** Steps and draws every field's wisps: short swaying strokes, fading. */
+  private drawWisps(dtSec: number): void {
+    const g = this.back;
+    for (const wp of this.wisps) {
+      wp.age += dtSec;
+      wp.y += wp.vy * dtSec;
+      const t = wp.age / wp.life;
+      const sx = wp.x + Math.sin(this.clock * 3 + wp.phase) * wp.sway;
+      const alpha = Math.sin(Math.PI * Math.min(1, t)) * 0.5;
+      g.lineStyle(1.5, wp.core ? 0xffffff : wp.color, alpha);
+      g.lineBetween(
+        sx,
+        wp.y,
+        sx - Math.cos(this.clock * 3 + wp.phase) * 2,
+        wp.y + 8
+      );
+    }
+    this.wisps = this.wisps.filter((wp) => wp.age < wp.life);
   }
 
   /**
