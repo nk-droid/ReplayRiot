@@ -215,7 +215,7 @@ export class CorruptionRenderer {
     }
   }
 
-  /** A box of grey static: scan-line crackle, a dashed rim, its node. */
+  /** A box of grey static: a wash, scan-line crackle and its node. */
   private drawField(sim: SimulationState, def: RiftZoneDef): void {
     const { x, y, w, h } = riftFieldRect(sim, def);
     const color = STRAIN_COLOR[def.strain];
@@ -237,7 +237,7 @@ export class CorruptionRenderer {
         const len = 8 + fx * 22;
         const sx = x + fx * Math.max(1, w - len);
         const sy = y + 2 + fy * (h - 4);
-        g.lineStyle(1.5, i % 3 === 0 ? 0xffffff : color, 0.35 + 0.3 * fy);
+        g.lineStyle(1, i % 3 === 0 ? 0xffffff : color, 0.35 + 0.3 * fy);
         g.lineBetween(sx, sy, sx + len, sy);
       }
       if (Math.random() < Math.min(0.9, (thick * w * h) / 40000)) {
@@ -251,17 +251,6 @@ export class CorruptionRenderer {
           color,
         });
       }
-    }
-    // A dashed rim, so the edge an echo's centre crosses is readable.
-    g.lineStyle(1.5, color, live ? 0.55 : 0.18);
-    const dash = 10;
-    for (let d = 0; d < w; d += dash * 2) {
-      g.lineBetween(x + d, y, x + Math.min(w, d + dash), y);
-      g.lineBetween(x + d, y + h, x + Math.min(w, d + dash), y + h);
-    }
-    for (let d = 0; d < h; d += dash * 2) {
-      g.lineBetween(x, y + d, x, y + Math.min(h, d + dash));
-      g.lineBetween(x + w, y + d, x + w, y + Math.min(h, d + dash));
     }
     this.drawNode(def, live, riftNodeAt(sim, def));
   }

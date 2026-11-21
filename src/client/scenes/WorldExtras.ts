@@ -631,10 +631,10 @@ export class WorldExtras {
   ): void {
     for (const h of this.level.hasteFields ?? []) {
       if (!inView(h.x, h.width)) continue;
-      // A switched field that is off is only its frame (`switchId`).
+      // A switched field that is off is only a faint wash (`switchId`).
       if (!hasteFieldOn(sim, h)) {
-        g.lineStyle(1, GOLD, 0.14);
-        g.strokeRect(h.x, h.y, h.width, h.height);
+        g.fillStyle(GOLD, 0.03);
+        g.fillRect(h.x, h.y, h.width, h.height);
         continue;
       }
       // A long processional field stays a whisper; a short lane reads
@@ -651,13 +651,9 @@ export class WorldExtras {
         const span = express ? 220 : 140;
         const offset = (this.clock * speed + lane * 53) % span;
         for (let x = h.x + offset; x < h.x + h.width; x += span) {
-          g.lineStyle(2, color, express ? 0.14 : 0.32);
+          g.lineStyle(1, color, express ? 0.18 : 0.4);
           g.lineBetween(x, ly, x + (express ? 36 : 46), ly);
         }
-      }
-      if (!express) {
-        g.lineStyle(1, GOLD, 0.3);
-        g.strokeRect(h.x, h.y, h.width, h.height);
       }
     }
     // Anyone on the faster clock trails gold behind them.
@@ -669,7 +665,7 @@ export class WorldExtras {
       for (let k = 0; k < 3; k += 1) {
         const y = a.y + 10 + k * 9;
         const len = 16 + ((Math.floor(this.clock * 30) + k * 7) % 3) * 6;
-        g.lineStyle(2, GOLD, 0.5 - k * 0.12);
+        g.lineStyle(1, GOLD, 0.55 - k * 0.12);
         g.lineBetween(tail, y, tail - dir * len, y);
       }
     }

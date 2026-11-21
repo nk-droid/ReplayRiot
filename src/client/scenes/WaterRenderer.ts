@@ -233,7 +233,7 @@ export class WaterRenderer {
           const off = dir > 0 ? s + shift : span - s - shift;
           const x = x0 + off;
           if (x < x0 + 4 || x > x1 - 4) continue;
-          g.lineStyle(1.5, STREAK, 0.45);
+          g.lineStyle(1, STREAK, 0.5);
           g.lineBetween(x - dir * 18, y, x, y);
           for (let k = 0; k < chevrons; k += 1) {
             const cx = x + dir * (4 + k * 5);

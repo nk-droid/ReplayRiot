@@ -116,11 +116,7 @@ export class VentRenderer {
       }
       back.strokePath();
     }
-    // The bob line: where riders float.
-    back.lineStyle(1, WARM, 0.45);
-    for (let x = r.x + 2; x < r.x + r.w - 2; x += 10) {
-      back.lineBetween(x, r.y, Math.min(x + 5, r.x + r.w - 2), r.y);
-    }
+    // Chevrons over the top show where riders float.
     const chev = Math.max(1, Math.floor(r.w / 40));
     back.lineStyle(1.5, WARM, 0.5);
     for (let k = 0; k < chev; k += 1) {
