@@ -95,6 +95,7 @@ import { GrateRenderer } from './GrateRenderer';
 import { SwitchLinkRenderer } from './SwitchLinkRenderer';
 import { isGrate } from '../../shared/grates';
 import { SealRenderer } from './SealRenderer';
+import { KeyPromptRenderer } from './KeyPromptRenderer';
 import { DriveGearRenderer } from './DriveGearRenderer';
 import { EclipseRenderer } from './EclipseRenderer';
 import { BoulderRenderer } from './BoulderRenderer';
@@ -491,6 +492,8 @@ export class Game extends Scene {
   private grateRenderer: GrateRenderer | null = null;
   /** Plate glyphs, target plaques and press sparks (`SwitchLinkRenderer`). */
   private switchLinks: SwitchLinkRenderer | null = null;
+  /** Keyboard players' first-use key prompts (`KeyPromptRenderer`). */
+  private keyPrompts: KeyPromptRenderer | null = null;
   /** Lesson pictures taken so far (their texture keys stay unique). */
   private captureSeq = 0;
   /** Lesson pictures waiting for the next frame (`captureWorld`). */
@@ -700,7 +703,10 @@ export class Game extends Scene {
       this.captureWorld(levelId, box, width, height)
     );
     this.events.on(Phaser.Scenes.Events.POST_UPDATE, this.flushCaptures, this);
+    this.keyPrompts = new KeyPromptRenderer(this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.keyPrompts?.destroy();
+      this.keyPrompts = null;
       sharedGameUiInstance?.setWorldCapture(null);
       this.events.off(
         Phaser.Scenes.Events.POST_UPDATE,
@@ -856,6 +862,37 @@ export class Game extends Scene {
   ): Promise<string | null> {
     return new Promise((resolve) => {
       this.captureQueue.push({ levelId, box, width, height, resolve });
+    });
+  }
+
+  /**
+   * A tool's first-use key prompt over the runner's head, on a keyboard
+   * layout while play is running (`KeyPromptRenderer`).
+   */
+  private updateKeyPrompts(dtSec: number): void {
+    const prompts = this.keyPrompts;
+    if (!prompts) return;
+    const p = this.sim.player;
+    const view = this.captureRealView ?? this.viewRect;
+    const active =
+      getStageLayout().controls === 'keyboard' &&
+      gameController.mode !== 'edit' &&
+      !gameController.pausedForModal &&
+      !gameController.isWatchingReplay &&
+      this.sim.status === 'running' &&
+      p.alive &&
+      !this.preview &&
+      !this.camPan &&
+      !this.linkTourActive() &&
+      performance.now() >= this.bossIntroUntil;
+    const head = {
+      x: p.x + ACTOR_WIDTH / 2,
+      y: p.y + ACTOR_HEIGHT - CHARACTER_SIZE - 6,
+    };
+    prompts.update(this.sim, dtSec, head, view, active, {
+      fire: Boolean(this.keyFire?.isDown),
+      swap: Boolean(this.keySwap?.isDown),
+      chain: Boolean(this.keyChain?.isDown),
     });
   }
 
@@ -3231,6 +3268,7 @@ export class Game extends Scene {
     this.latticeRenderer?.update(this.sim, dtSec, this.viewRect);
     this.frozenEchoRenderer?.update(this.sim, dtSec, this.viewRect);
     this.gloomRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.updateKeyPrompts(dtSec);
     this.timerRenderer?.update(this.sim, dtSec, this.viewRect);
     this.pendulumRenderer?.update(this.sim, dtSec, this.viewRect);
     this.waterRenderer?.update(this.sim, dtSec, this.viewRect);

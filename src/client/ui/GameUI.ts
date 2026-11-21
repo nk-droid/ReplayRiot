@@ -1531,6 +1531,8 @@ export class GameUI {
   private hintEl: HTMLElement;
   private hintTimer: number | null = null;
   private coachEl: HTMLElement;
+  /** Keyboard: your arrows and the chain's state, beside the timer. */
+  private toolPillEl: HTMLElement;
   /** Draws the running chamber small, for lesson pictures (Game scene). */
   private worldCapture:
     | ((
@@ -1620,6 +1622,11 @@ export class GameUI {
     this.timerEl.className = 'rr-timer-pill';
     this.timerEl.textContent = '00:00.0';
     rightGroup.appendChild(this.timerEl);
+
+    this.toolPillEl = document.createElement('div');
+    this.toolPillEl.className = 'rr-timer-pill rr-tool-pill hidden';
+    this.toolPillEl.setAttribute('role', 'img');
+    rightGroup.appendChild(this.toolPillEl);
 
     this.keyPartsEl = document.createElement('div');
     this.keyPartsEl.className = 'rr-timer-pill hidden';
@@ -1950,6 +1957,72 @@ export class GameUI {
   }
 
   /**
+   * The keyboard player's readout beside the timer: the loaded arrow and
+   * its count, the other arrows you carry, and the chain's state (it
+   * fills while the chain reforges). Touch screens show these on their
+   * buttons, so CSS hides it there. Runs after `updateChainButton`.
+   */
+  private updateToolPill(sim: SimulationState): void {
+    const editing = gameController.mode === 'edit';
+    const bow = sim.level.quiver && !editing ? sim.player.bow : null;
+    const chainShown =
+      Boolean(sim.level.chain) &&
+      (!sim.level.chain?.fromKey || sim.keyCollected) &&
+      chainOwner(sim, sim.player) !== null &&
+      !editing;
+    this.toolPillEl.classList.toggle('hidden', !bow && !chainShown);
+    if (!bow && !chainShown) return;
+    const parts: string[] = [];
+    const said: string[] = [];
+    if (bow) {
+      const colour = {
+        stun: '#cfe8ff',
+        resonance: '#c9a7ff',
+        anchor: '#e3b85a',
+        heavy: '#8fb3d6',
+      };
+      const name = {
+        stun: 'Stun',
+        resonance: 'Resonance',
+        anchor: 'Anchor',
+        heavy: 'Heavy',
+      };
+      const letter = { stun: 'S', resonance: 'R', anchor: 'A', heavy: 'H' };
+      const kinds = ['stun', 'resonance', 'anchor', 'heavy'] as const;
+      const others = kinds
+        .filter((k) => k !== bow.nocked && bow[k] > 0)
+        .map(
+          (k) =>
+            `<span class="rr-tool-other" style="color:${colour[k]}">${letter[k]}${bow[k]}</span>`
+        )
+        .join('');
+      parts.push(
+        `<span class="rr-tool-arrow" style="color:${colour[bow.nocked]}">${SVG_ICONS.bow}${bow[bow.nocked]}</span>${others}`
+      );
+      said.push(
+        `${bow[bow.nocked]} ${name[bow.nocked]} Arrows (F fires, Q swaps)`
+      );
+    }
+    if (chainShown) {
+      const state = this.chainBtnEl.dataset['state'] ?? 'ready';
+      const forge = this.chainBtnEl.style.getPropertyValue('--forge') || '0%';
+      if (parts.length > 0) parts.push('<span class="rr-tool-sep"></span>');
+      parts.push(
+        `<span class="rr-tool-chain" data-state="${state}" style="--forge:${forge}">${SVG_ICONS.chain}</span>`
+      );
+      said.push(`Chain ${state} (E)`);
+    }
+    const html = parts.join('');
+    if (this.toolPillEl.dataset['html'] !== html) {
+      this.toolPillEl.innerHTML = html;
+      this.toolPillEl.dataset['html'] = html;
+      const label = said.join(' · ');
+      this.toolPillEl.title = label;
+      this.toolPillEl.setAttribute('aria-label', label);
+    }
+  }
+
+  /**
    * Stage 145's quiver chip: under a quiver cap, an arrow glyph per arrow
    * you may hold (tinted by the nocked kind while held, dim once spent),
    * then a dot per echo (tinted while it still holds an arrow).
@@ -2212,6 +2285,7 @@ export class GameUI {
     this.updateQuiverSlate(sim);
     this.eclipseDial.update(sim);
     this.updateChainButton(sim);
+    this.updateToolPill(sim);
 
     // Highlight Record Clone button when player is holding a switch (or took Stage 3's key)
     const playerOnSwitch = playerSwitchId(sim) !== null;

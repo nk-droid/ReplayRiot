@@ -2743,6 +2743,89 @@ button {
   display: none;
 }
 
+/* Keyboard: the arrows you carry and the chain's state, just under the
+   timer and out of the bar's flow so it never pushes the bar (touch
+   screens show them on the bow and chain buttons). */
+.rr-top-actions {
+  position: relative;
+}
+
+.rr-tool-pill {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  height: 28px;
+  gap: 6px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.rr-touch .rr-tool-pill {
+  display: none;
+}
+
+.rr-tool-arrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 900;
+}
+
+.rr-tool-arrow svg {
+  width: 14px;
+  height: 14px;
+}
+
+.rr-tool-other {
+  font-size: 10.5px;
+  font-weight: 800;
+  opacity: 0.55;
+}
+
+.rr-tool-sep {
+  width: 1px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.rr-tool-chain {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: #e3b85a;
+  background: linear-gradient(
+    0deg,
+    rgba(255, 106, 26, 0.6) 0%,
+    rgba(255, 210, 122, 0.6) var(--forge, 0%),
+    transparent var(--forge, 0%)
+  );
+}
+
+.rr-tool-chain svg {
+  width: 14px;
+  height: 14px;
+}
+
+.rr-tool-chain[data-state='out'] {
+  color: #ff8a2a;
+}
+
+.rr-tool-chain[data-state='over'] {
+  color: #ff3048;
+}
+
+.rr-tool-chain[data-state='tied'] {
+  color: #ffd166;
+}
+
+.rr-tool-chain[data-state='broken'] {
+  color: #8a8199;
+}
+
 .rr-touch .rr-bottombar {
   position: absolute;
   left: 0;
