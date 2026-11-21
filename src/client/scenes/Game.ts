@@ -259,12 +259,6 @@ const levelGuardTop = (level: LevelDef, segment = 0): number => {
   return Phaser.Math.Clamp(Math.min(...tops) - 16, 0, WORLD_HEIGHT - 120);
 };
 
-/**
- * Smallest CSS px per world px at which a boss arena is framed whole (below
- * it the actors would be too small to read, so the arena scrolls instead).
- */
-const ARENA_MIN_CSS_PER_WORLD = 0.55;
-
 const RELAY_TINT = 0xffd166;
 /** A gear hound stands this tall (world px; about its sheet's native size). */
 const HOUND_HEIGHT = 70;
@@ -4354,44 +4348,15 @@ export class Game extends Scene {
       : levelFrame(level, this.sim?.segment ?? 0);
     this.frame = frame;
     const frameWidth = frame.right - frame.left;
-    // Wide chambers are framed one screen at a time and scroll. A boss
-    // arena (the Copycat's mirror courtyard, the Lagwarden's hall) is framed
-    // whole so you always see what you're steering, unless that would shrink
-    // the actors too far (small phones): then it scrolls like any chamber.
+    // Every chamber, boss arenas included, is drawn at the same scale: one
+    // screen at a time, scrolling across anything wider or taller.
     const tall =
       !editing &&
       levelHeight(level) > WORLD_HEIGHT &&
       !levelBand(level, this.sim?.segment ?? 0);
-    const wholeArena =
-      (Boolean(level.copycat) ||
-        Boolean(level.lagwarden) ||
-        Boolean(level.wraith) ||
-        Boolean(level.orrery) ||
-        Boolean(level.stoneheart) ||
-        Boolean(level.shacklejaw) ||
-        Boolean(level.gaoler) ||
-        Boolean(level.magnetPrior) ||
-        Boolean(level.leech) ||
-        Boolean(level.hollowTwin) ||
-        Boolean(level.bishop) ||
-        Boolean(level.echoThief) ||
-        Boolean(level.abbot) ||
-        Boolean(level.collector) ||
-        Boolean(level.bellringer) ||
-        Boolean(level.shepherd) ||
-        Boolean(level.jesters) ||
-        Boolean(level.choir) ||
-        Boolean(level.duchess) ||
-        Boolean(level.quickhand) ||
-        Boolean(level.sovereign) ||
-        Boolean(level.seer) ||
-        Boolean(level.matron)) &&
-      layout.stageWidth / frameWidth >= ARENA_MIN_CSS_PER_WORLD;
-    const screenWidth =
-      editing || wholeArena ? frameWidth : Math.min(frameWidth, WORLD_WIDTH);
-    // Stage 23: the Archer rides the top of its arena, so (like the editor)
-    // the whole arena is framed below the HUD, on phones too.
-    const belowHud = editing || Boolean(level.orrery);
+    const screenWidth = editing ? frameWidth : Math.min(frameWidth, WORLD_WIDTH);
+    // The editor frames its whole grid below the HUD.
+    const belowHud = editing;
     const cssPerWorld = belowHud
       ? Math.min(
           layout.stageWidth / frameWidth,
