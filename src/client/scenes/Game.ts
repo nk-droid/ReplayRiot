@@ -2674,8 +2674,16 @@ export class Game extends Scene {
           }
         }
       } else {
-        // Phased-Out State: single clean outer energy rail + evenly spaced centerline dashes
-        fx.lineStyle(1.6, accentCol, 0.55);
+        // Phased-Out State: a faint solid outline and a soft wash, no dashes.
+        fx.fillStyle(accentCol, 0.06);
+        fx.fillRoundedRect(
+          plat.x + 1,
+          plat.y,
+          plat.width - 2,
+          plat.height,
+          4
+        );
+        fx.lineStyle(1, accentCol, 0.4);
         fx.strokeRoundedRect(
           plat.x + 1,
           plat.y,
@@ -2683,33 +2691,6 @@ export class Game extends Scene {
           plat.height,
           4
         );
-
-        const dashStep = 18;
-        if (isHorizontal) {
-          const centerY = plat.y + plat.height / 2;
-          for (
-            let dx = plat.x + 12;
-            dx < plat.x + plat.width - 14;
-            dx += dashStep
-          ) {
-            const dashAlpha =
-              0.4 + 0.35 * Math.sin(this.sim.tick * 0.14 - dx * 0.05);
-            fx.fillStyle(accentCol, dashAlpha);
-            fx.fillRoundedRect(dx, centerY - 1.5, 10, 3, 1.5);
-          }
-        } else {
-          const centerX = plat.x + plat.width / 2;
-          for (
-            let dy = plat.y + 12;
-            dy < plat.y + plat.height - 14;
-            dy += dashStep
-          ) {
-            const dashAlpha =
-              0.4 + 0.35 * Math.sin(this.sim.tick * 0.14 - dy * 0.05);
-            fx.fillStyle(accentCol, dashAlpha);
-            fx.fillRoundedRect(centerX - 1.5, dy, 3, 10, 1.5);
-          }
-        }
       }
 
       // Compact Emitter End-Caps on Both Ends of the Bridge / Gate
