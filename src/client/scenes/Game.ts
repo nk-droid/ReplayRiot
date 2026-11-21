@@ -124,7 +124,12 @@ import { isIceBlock } from '../../shared/ice';
 import { ChainRenderer } from './ChainRenderer';
 import { levelUsesChain } from '../../shared/chain';
 import { levelHasMachines } from '../../shared/machines';
-import { bossFrameMeta } from '../assets/AssetGenerator';
+import {
+  bossFrameMeta,
+  ensureLevelAssets,
+  ensureRewardSkinLoaded,
+  startBackgroundAssetWarmup,
+} from '../assets/AssetGenerator';
 import {
   CORE,
   LAST_ECHO_PHASE_NAMES,
@@ -694,6 +699,7 @@ export class Game extends Scene {
     // The canvas fills the screen; the camera keeps the level in the
     // HUD-free playfield and backdrop art covers the rest.
     this.applyViewport(getStageLayout());
+    startBackgroundAssetWarmup(this);
     const unsubscribeLayout = onStageLayout((layout) =>
       this.applyViewport(layout)
     );
@@ -1217,8 +1223,14 @@ export class Game extends Scene {
     }
 
     // 0. Switch parallax backdrop to match the current level's biome
-    // (newer backdrops load on first visit instead of at boot).
+    // (newer backdrops load on first visit instead of at boot), and ensure any
+    // boss/creature/reward-skin sheets needed by this chamber are loaded/cut.
     this.showBackdrop(level);
+    ensureLevelAssets(this, level, this.sim.player.skinId, () => {
+      if (this.sim?.level === level && this.sim.tick < 180) {
+        this.resetLevelSimulation();
+      }
+    });
 
     // 1. Create High-DPI Painted Stone Platform & Walkway Slab Sprites (depth 10)
     // (a multi-phase chamber shows only its phase's band: the hall's floor
@@ -1397,8 +1409,15 @@ export class Game extends Scene {
     this.spriteLift.clear();
 
     // 8. Create Live Player Sprite (depth 20) — clean, no floating text box
+    const playerStartKey = `char-${this.sim.player.skinId}-idle-0`;
     this.playerSprite = this.add
-      .image(0, 0, `char-${this.sim.player.skinId}-idle-0`)
+      .image(
+        0,
+        0,
+        this.textures.exists(playerStartKey)
+          ? playerStartKey
+          : 'char-hooded-runner-idle-0'
+      )
       .setOrigin(0.5, 1)
       .setDisplaySize(CHARACTER_SIZE, CHARACTER_SIZE)
       .setDepth(20);
@@ -2586,8 +2605,14 @@ export class Game extends Scene {
   ): void {
     const frame = this.selectActorFrame(actor);
     const texKey = `char-${variant}-${frame}`;
+    const fallbackKey = `char-hooded-runner-${frame}`;
     if (this.textures.exists(texKey)) {
       sprite.setTexture(texKey);
+    } else {
+      ensureRewardSkinLoaded(this, variant);
+      if (this.textures.exists(fallbackKey)) {
+        sprite.setTexture(fallbackKey);
+      }
     }
 
     const centerX = actor.x + ACTOR_WIDTH / 2;

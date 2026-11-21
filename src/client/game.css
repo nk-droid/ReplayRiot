@@ -3324,7 +3324,7 @@ button {
     opacity 0.25s ease,
     filter 0.25s ease,
     box-shadow 0.25s ease;
-  will-change: transform;
+  will-change: transform, opacity;
 }
 
 .rr-car-card.is-center {
@@ -3356,6 +3356,7 @@ button {
 .rr-car-thumb {
   position: relative;
   aspect-ratio: 2.1 / 1;
+  background-color: #160c30;
   background-size: cover;
   background-position: center;
   overflow: hidden;

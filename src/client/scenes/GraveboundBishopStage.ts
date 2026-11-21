@@ -27,6 +27,7 @@ import {
 import {
   bossFrameMeta,
   cutBossCells,
+  isRawImageQueued,
   type BossFrameMeta,
 } from '../assets/AssetGenerator';
 import { soundManager } from '../audio/SoundManager';
@@ -192,10 +193,17 @@ export class GraveboundBishopStage {
     this.cutSheets();
     if (this.mainMeta && this.suppMeta) return;
     const load = this.scene.load;
-    if (!this.scene.textures.exists(RAW_MAIN)) load.image(RAW_MAIN, MAIN_URL);
-    if (!this.scene.textures.exists(RAW_SUPP)) load.image(RAW_SUPP, SUPP_URL);
+    let needStart = false;
+    if (!this.scene.textures.exists(RAW_MAIN) && !isRawImageQueued(RAW_MAIN)) {
+      load.image(RAW_MAIN, MAIN_URL);
+      needStart = true;
+    }
+    if (!this.scene.textures.exists(RAW_SUPP) && !isRawImageQueued(RAW_SUPP)) {
+      load.image(RAW_SUPP, SUPP_URL);
+      needStart = true;
+    }
     load.once(Phaser.Loader.Events.COMPLETE, this.onLoaded);
-    load.start();
+    if (needStart) load.start();
   }
 
   private cutSheets(): void {

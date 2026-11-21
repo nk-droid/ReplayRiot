@@ -1457,12 +1457,20 @@ export const solveLevelWithScript = (
   };
 };
 
+let cachedSeedLeaderboard: LeaderboardEntry[] | null = null;
+const cachedSeedGhostsByLimit = new Map<number, CommunityGhost[]>();
+
 /**
- * Seeded bot ghosts: the first solver clone of each campaign chamber, so
- * the Ghosts page and relays have something to show before Redditors post.
+ * Seeded bot ghosts: the first solver clone of up to `maxLevels` campaign
+ * chambers, so the Ghosts page and relays have something to show before
+ * Redditors post without simulating all 150 chambers on mobile startup.
  */
-export const buildSeedCommunityGhosts = (): CommunityGhost[] =>
-  LEVELS.flatMap((level, i) => {
+export const buildSeedCommunityGhosts = (maxLevels = 8): CommunityGhost[] => {
+  const limit =
+    maxLevels > 0 ? Math.min(maxLevels, LEVELS.length) : LEVELS.length;
+  const cached = cachedSeedGhostsByLimit.get(limit);
+  if (cached) return cached;
+  const built = LEVELS.slice(0, limit).flatMap((level, i) => {
     const run = solveCampaignLevel(level).ghostRuns[0];
     if (!run) return [];
     const author = SEED_AUTHORS[i % SEED_AUTHORS.length] ?? '[BOT] Seed';
@@ -1478,9 +1486,13 @@ export const buildSeedCommunityGhosts = (): CommunityGhost[] =>
       },
     ];
   });
+  cachedSeedGhostsByLimit.set(limit, built);
+  return built;
+};
 
 /** Seeded leaderboard: bot runs on the first campaign chamber that solves. */
 export const buildSeedLeaderboard = (): LeaderboardEntry[] => {
+  if (cachedSeedLeaderboard) return cachedSeedLeaderboard;
   for (const level of LEVELS) {
     const solution = solveCampaignLevel(level);
     if (!solution.escaped) continue;
@@ -1496,7 +1508,7 @@ export const buildSeedLeaderboard = (): LeaderboardEntry[] => {
       ghostRuns,
       winningInputs: solution.winningInputs,
     };
-    return [
+    const entries: LeaderboardEntry[] = [
       {
         ...base,
         rank: 1,
@@ -1526,6 +1538,9 @@ export const buildSeedLeaderboard = (): LeaderboardEntry[] => {
         skinId: 'void-knight',
       },
     ];
+    cachedSeedLeaderboard = entries;
+    return entries;
   }
+  cachedSeedLeaderboard = [];
   return [];
 };

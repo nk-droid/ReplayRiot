@@ -186,6 +186,9 @@ import {
 import { getStageLayout, onStageLayout, requestStageLayout } from '../layout';
 import {
   bossPreviewDataUrls,
+  ensureBossPreviewUrl,
+  ensureRelicPreviewDataUrls,
+  ensureSkinPreviewDataUrls,
   relicPreviewDataUrls,
   skinPreviewDataUrls,
 } from '../assets/AssetGenerator';
@@ -197,6 +200,23 @@ import {
   type VerifiedSolution,
   type VictorySummary,
 } from '../state/GameController';
+
+const warmedCarouselBgUrls = new Set<string>();
+const inflightCarouselBgImgs = new Set<HTMLImageElement>();
+
+const warmBgUrl = (url: string): void => {
+  if (warmedCarouselBgUrls.has(url)) return;
+  warmedCarouselBgUrls.add(url);
+  const img = new Image();
+  img.decoding = 'async';
+  inflightCarouselBgImgs.add(img);
+  const done = (): void => {
+    inflightCarouselBgImgs.delete(img);
+  };
+  img.onload = done;
+  img.onerror = done;
+  img.src = url;
+};
 
 const SVG_ICONS = {
   play: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11l9-5.5-9-5.5z"/></svg>`,
@@ -2175,8 +2195,11 @@ export class GameUI {
         this.segmentBarEl.dataset.html = html;
       }
     }
-    if (boss && this.bossBarFor !== lvl.id) {
-      this.bossBarFor = lvl.id;
+    const bossPortraitKey = boss
+      ? `${lvl.id}:${Boolean(bossPreviewDataUrls[boss.artFrom ?? boss.id])}`
+      : '';
+    if (boss && this.bossBarFor !== bossPortraitKey) {
+      this.bossBarFor = bossPortraitKey;
       this.bossBarState = '';
       const seals = lvl.lastEcho
         ? LAST_ECHO_PHASE_SEALS * (lvl.segments?.length ?? 3)
@@ -3483,6 +3506,8 @@ export class GameUI {
 
   // Modal 3: Escaped! Victory & Rewards Modal
   public openVictoryModal(victory: VictorySummary): void {
+    ensureRelicPreviewDataUrls();
+    ensureSkinPreviewDataUrls();
     gameController.pausedForModal = true;
     this.beginModal();
 
@@ -3952,29 +3977,92 @@ export class GameUI {
     };
 
     let cardWidth = 300;
-    const cards = items.map((item) => {
+    const CAROUSEL_WINDOW = 3;
+    const mountedCards = new Map<number, HTMLElement>();
+    const countEl = head.querySelector<HTMLElement>('.rr-car-count');
+    let dragged = false;
+
+    const positionCardEl = (card: HTMLElement, d: number): void => {
+      const ad = Math.abs(d);
+      const offset = ad === 0 ? 0 : ad === 1 ? 0.6 : ad === 2 ? 0.92 : 1.15;
+      const scaleBy = [1, 0.84, 0.7][ad] ?? 0.6;
+      card.style.transform = `translate(-50%, -50%) translateX(${Math.sign(d) * offset * cardWidth}px) scale(${scaleBy})`;
+      card.style.zIndex = String(20 - ad);
+      card.style.opacity = ad > 2 ? '0' : '1';
+      card.style.pointerEvents = ad > 2 ? 'none' : 'auto';
+      card.classList.toggle('is-center', d === 0);
+      card.classList.toggle('is-side', d !== 0);
+      card.tabIndex = d === 0 ? 0 : -1;
+      card.setAttribute('aria-hidden', ad > 2 ? 'true' : 'false');
+    };
+
+    const mountCard = (i: number): HTMLElement => {
+      const existing = mountedCards.get(i);
+      if (existing) return existing;
+      const item = items[i]!;
       const card = this.buildChamberCard(item);
+      // Position before inserting into track so freshly mounted cards animate
+      // smoothly from their entering edge instead of snapping from x=0.
+      positionCardEl(card, i - index);
+      card.addEventListener('click', () => {
+        if (dragged) return;
+        if (i === index) {
+          play(item);
+        } else {
+          go(i);
+        }
+      });
+      const boss = item.level.boss?.boss;
+      if (boss && !card.querySelector('.rr-car-boss')) {
+        ensureBossPreviewUrl(boss.artFrom ?? boss.id, (url) => {
+          if (!page.isConnected || !mountedCards.has(i)) return;
+          const thumb = card.querySelector('.rr-car-thumb');
+          if (!thumb || thumb.querySelector('.rr-car-boss')) return;
+          const img = document.createElement('img');
+          img.className = 'rr-car-boss';
+          img.alt = '';
+          img.src = url;
+          thumb.appendChild(img);
+        });
+      }
+      mountedCards.set(i, card);
       track.appendChild(card);
       return card;
-    });
-    const countEl = head.querySelector<HTMLElement>('.rr-car-count');
+    };
 
-    // Stacked coverflow: neighbours peek out from behind the centre card.
+    const warmNearby = (): void => {
+      const bgStart = Math.max(0, index - 6);
+      const bgEnd = Math.min(items.length - 1, index + 14);
+      for (let j = bgStart; j <= bgEnd; j += 1) {
+        const bgUrl = items[j]?.level.bgAssetUrl;
+        if (bgUrl) warmBgUrl(bgUrl);
+      }
+      const bossStart = Math.max(0, index - 4);
+      const bossEnd = Math.min(items.length - 1, index + 5);
+      for (let j = bossStart; j <= bossEnd; j += 1) {
+        const b = items[j]?.level.boss?.boss;
+        if (b) {
+          ensureBossPreviewUrl(b.artFrom ?? b.id, () => undefined);
+        }
+      }
+    };
+
+    // Virtualized stacked coverflow: keeps at most 7 cards (`|i - index| <= 3`)
+    // mounted in the DOM so scrolling across 150 stages never exhausts GPU layers.
     const placeCards = (): void => {
-      cards.forEach((card, i) => {
-        const d = i - index;
-        const ad = Math.abs(d);
-        const offset = ad === 0 ? 0 : ad === 1 ? 0.6 : ad === 2 ? 0.92 : 1.15;
-        const scaleBy = [1, 0.84, 0.7][ad] ?? 0.6;
-        card.style.transform = `translate(-50%, -50%) translateX(${Math.sign(d) * offset * cardWidth}px) scale(${scaleBy})`;
-        card.style.zIndex = String(20 - ad);
-        card.style.opacity = ad > 2 ? '0' : '1';
-        card.style.pointerEvents = ad > 2 ? 'none' : 'auto';
-        card.classList.toggle('is-center', d === 0);
-        card.classList.toggle('is-side', d !== 0);
-        card.tabIndex = d === 0 ? 0 : -1;
-        card.setAttribute('aria-hidden', ad > 2 ? 'true' : 'false');
-      });
+      const minI = Math.max(0, index - CAROUSEL_WINDOW);
+      const maxI = Math.min(items.length - 1, index + CAROUSEL_WINDOW);
+      for (const [i, card] of mountedCards) {
+        if (i < minI || i > maxI) {
+          card.remove();
+          mountedCards.delete(i);
+        }
+      }
+      for (let i = minI; i <= maxI; i += 1) {
+        const card = mountCard(i);
+        positionCardEl(card, i - index);
+      }
+      warmNearby();
       prevBtn.disabled = index === 0;
       nextBtn.disabled = index === items.length - 1;
       if (countEl) {
@@ -3989,7 +4077,7 @@ export class GameUI {
     const sizeCards = (): void => {
       const layout = getStageLayout();
       const compact = document.documentElement.classList.contains('rr-compact');
-      const body = cards[index]?.querySelector<HTMLElement>('.rr-car-body');
+      const body = mountedCards.get(index)?.querySelector<HTMLElement>('.rr-car-body');
       const bodyHeight = body?.offsetHeight || (compact ? 112 : 168);
       const trackHeight = track.clientHeight || layout.stageHeight * 0.5;
       cardWidth = Math.round(
@@ -4006,30 +4094,57 @@ export class GameUI {
       placeCards();
     };
 
+    let lastClickSoundAt = 0;
     const go = (next: number): void => {
       const clamped = Math.max(0, Math.min(items.length - 1, next));
       if (clamped === index) return;
       index = clamped;
-      soundManager.playUiClick();
+      const now = performance.now();
+      if (now - lastClickSoundAt >= 65) {
+        lastClickSoundAt = now;
+        soundManager.playUiClick();
+      }
       placeCards();
     };
 
-    prevBtn.addEventListener('click', () => go(index - 1));
-    nextBtn.addEventListener('click', () => go(index + 1));
+    let holdDelayTimer: number | null = null;
+    let holdRepeatTimer: number | null = null;
+    const clearHoldTimers = (): void => {
+      if (holdDelayTimer !== null) {
+        window.clearTimeout(holdDelayTimer);
+        holdDelayTimer = null;
+      }
+      if (holdRepeatTimer !== null) {
+        window.clearInterval(holdRepeatTimer);
+        holdRepeatTimer = null;
+      }
+    };
 
-    // Tap a side card to bring it to the middle; tap the middle one to play.
-    let dragged = false;
-    cards.forEach((card, i) => {
-      card.addEventListener('click', () => {
-        if (dragged) return;
-        if (i === index) {
-          const item = items[i];
-          if (item) play(item);
-        } else {
-          go(i);
-        }
+    const bindNavButton = (btn: HTMLButtonElement, delta: -1 | 1): void => {
+      let suppressClick = false;
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        suppressClick = true;
+        clearHoldTimers();
+        go(index + delta);
+        holdDelayTimer = window.setTimeout(() => {
+          holdRepeatTimer = window.setInterval(() => go(index + delta), 65);
+        }, 240);
       });
-    });
+      btn.addEventListener('pointerup', clearHoldTimers);
+      btn.addEventListener('pointercancel', clearHoldTimers);
+      btn.addEventListener('pointerleave', clearHoldTimers);
+      btn.addEventListener('click', () => {
+        if (suppressClick) {
+          suppressClick = false;
+          return;
+        }
+        go(index + delta);
+      });
+    };
+
+    bindNavButton(prevBtn, -1);
+    bindNavButton(nextBtn, 1);
 
     // Swipe in the stage's frame (on rotated phones that is screen-vertical).
     const stageX = (e: PointerEvent): number =>
@@ -4041,10 +4156,11 @@ export class GameUI {
     });
     track.addEventListener('pointermove', (e) => {
       if (dragStart === null) return;
-      // One chamber per swipe, however long the swipe is.
       const dx = stageX(e) - dragStart;
-      if (!dragged && Math.abs(dx) > 42) {
-        go(index + (dx < 0 ? 1 : -1));
+      if (Math.abs(dx) > 42) {
+        const step = dx < 0 ? 1 : -1;
+        dragStart += step * 42;
+        go(index + step);
         dragged = true;
       }
     });
@@ -4086,9 +4202,12 @@ export class GameUI {
       }
     };
     window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerup', clearHoldTimers);
     const unsubscribe = onStageLayout(() => sizeCards());
     this.modalCleanup = () => {
+      clearHoldTimers();
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerup', clearHoldTimers);
       unsubscribe();
     };
 
@@ -4297,6 +4416,8 @@ export class GameUI {
   public openCollectionModal(
     tab: 'skins' | 'relics' = this.collectionTab
   ): void {
+    ensureRelicPreviewDataUrls();
+    ensureSkinPreviewDataUrls();
     soundManager.playUiClick();
     gameController.pausedForModal = true;
     this.beginModal();

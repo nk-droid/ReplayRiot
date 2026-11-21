@@ -34,7 +34,9 @@ export const startGame = (parent: string): PhaserGame => {
 };
 
 /** Never strand players on the loader if the server is slow or down. */
-const INIT_TIMEOUT_MS = 6000;
+const INIT_TIMEOUT_MS = 2500;
+/** Once textures finish processing, wait briefly for /api/init before opening. */
+const POST_TEXTURES_NET_GRACE_MS = 900;
 
 const readInitialModal = (): string => {
   try {
@@ -64,7 +66,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Loader → first screen directly, once sprites AND the player's data are
   // ready, so nothing flashes in between and every page shows real data.
-  void Promise.all([texturesReady, initReady]).then(() => {
+  // Once textures finish, cap additional network wait so slow mobile
+  // connections still open into the Chambers screen promptly.
+  const readyForFirstScreen = Promise.all([texturesReady, initReady]);
+  const postTexturesCap = texturesReady.then(
+    () =>
+      new Promise<void>((resolve) =>
+        window.setTimeout(resolve, POST_TEXTURES_NET_GRACE_MS)
+      )
+  );
+  void Promise.race([readyForFirstScreen, postTexturesCap]).then(() => {
     if (ui) {
       const hash = window.location.hash;
       if (initialModal === 'ranks' || hash === '#leaderboard') {

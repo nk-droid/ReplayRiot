@@ -1,7 +1,7 @@
 import type * as Phaser from 'phaser';
 import type { RelicId, SkinId } from '../../shared/api';
-import { LAST_ECHO_SHEETS } from '../../shared/bosses';
-import { campaignBosses } from '../../shared/levels';
+import { LAST_ECHO_SHEETS, type BossDef } from '../../shared/bosses';
+import { campaignBosses, type LevelDef } from '../../shared/levels';
 
 export type CharacterVariant = SkinId | 'ghost-cyan' | 'ghost-purple';
 
@@ -343,6 +343,11 @@ const createHologramCanvas = (
 
 let cachedStoneBlockCanvas: HTMLCanvasElement | null = null;
 let cachedWalkwaySlabCanvas: HTMLCanvasElement | null = null;
+let cachedMasterSheetEl: HTMLImageElement | HTMLCanvasElement | null = null;
+let cachedHeroIdleCanvas: HTMLCanvasElement | null = null;
+let cachedCyberCatIdleCanvas: HTMLCanvasElement | null = null;
+let cachedChronoMageIdleCanvas: HTMLCanvasElement | null = null;
+let cachedVoidKnightIdleCanvas: HTMLCanvasElement | null = null;
 
 export const skinPreviewDataUrls: Partial<Record<SkinId, string>> = {};
 export const relicPreviewDataUrls: Partial<Record<RelicId, string>> = {};
@@ -548,6 +553,43 @@ const trimCanvas = (src: HTMLCanvasElement): HTMLCanvasElement => {
   return out;
 };
 
+const extractCellCanvas = (
+  src: HTMLImageElement | HTMLCanvasElement,
+  cols: number,
+  rows: number,
+  col: number,
+  row: number
+): { canvas: HTMLCanvasElement; w: number; h: number } => {
+  const cellW = Math.floor(src.width / cols);
+  const cellH = Math.floor(src.height / rows);
+  const inset = Math.round(Math.min(cellW, cellH) * 0.02);
+  const w = cellW - inset * 2;
+  const h = cellH - inset * 2;
+  const work = document.createElement('canvas');
+  work.width = w;
+  work.height = h;
+  const wctx = work.getContext('2d', { willReadFrequently: true });
+  if (wctx) {
+    wctx.drawImage(
+      src,
+      col * cellW + inset,
+      row * cellH + inset,
+      w,
+      h,
+      0,
+      0,
+      w,
+      h
+    );
+    if (cellBackground(wctx, w, h) === 'light') {
+      keyLightBackground(wctx, w, h);
+    } else {
+      chromaKeyGreenCanvas(wctx, w, h, false);
+    }
+  }
+  return { canvas: work, w, h };
+};
+
 /**
  * Cuts a boss animation sheet (cols × rows equal cells on #00FF00, thin grid
  * lines allowed) into frames that all share one canvas size, with every
@@ -572,31 +614,13 @@ const extractAnimationFrames = (
 
   for (let row = 0; row < rows; row += 1) {
     for (let col = 0; col < cols; col += 1) {
-      const work = document.createElement('canvas');
-      work.width = w;
-      work.height = h;
+      const { canvas: work } = extractCellCanvas(src, cols, rows, col, row);
       const wctx = work.getContext('2d', { willReadFrequently: true });
       const out = document.createElement('canvas');
       out.width = outW;
       out.height = outH;
       frames.push(out);
       if (!wctx) continue;
-      wctx.drawImage(
-        src,
-        col * cellW + inset,
-        row * cellH + inset,
-        w,
-        h,
-        0,
-        0,
-        w,
-        h
-      );
-      if (cellBackground(wctx, w, h) === 'light') {
-        keyLightBackground(wctx, w, h);
-      } else {
-        chromaKeyGreenCanvas(wctx, w, h, false);
-      }
       const fig = findFigure(wctx, w, h);
       if (!fig) continue;
       if (frames.length === 1) figureHeight = fig.bottom - fig.top + 1;
@@ -635,10 +659,15 @@ const extractAnimationFrames = (
  * The Last Echo's extra 4×4 sheets (hands, core, effects): cut like a boss
  * sheet into `boss-<sheet id>-f<n>`, without the rim-light glows.
  */
-const cutLastEchoSheets = (scene: Phaser.Scene): void => {
+const cutLastEchoSheets = (scene: Phaser.Scene): boolean => {
+  let allReady = true;
   for (const sheet of LAST_ECHO_SHEETS) {
+    if (bossFrameMeta[sheet.id]) continue;
     const src = getSourceImageElement(scene, `raw-boss-${sheet.id}`);
-    if (!src) continue;
+    if (!src) {
+      allReady = false;
+      continue;
+    }
     const { frames, meta } = extractAnimationFrames(src, 4, 4);
     bossFrameMeta[sheet.id] = meta;
     frames.forEach((frame, i) => {
@@ -646,7 +675,294 @@ const cutLastEchoSheets = (scene: Phaser.Scene): void => {
       if (!scene.textures.exists(key)) scene.textures.addCanvas(key, frame);
     });
   }
+  return allReady;
 };
+
+let bossDefByIdCache: Map<string, BossDef> | null = null;
+const getBossDefById = (id: string): BossDef | undefined => {
+  if (!bossDefByIdCache) {
+    bossDefByIdCache = new Map<string, BossDef>();
+    for (const boss of campaignBosses()) {
+      bossDefByIdCache.set(boss.id, boss);
+    }
+  }
+  return bossDefByIdCache.get(id);
+};
+
+const pendingBossPreviewListeners = new Map<
+  string,
+  Array<(url: string) => void>
+>();
+
+/**
+ * Loads only a boss's idle frame (cell 0,0) on demand for chamber cards and
+ * briefings without decoding or cutting the full 16-frame boss animation sheet.
+ */
+export const ensureBossPreviewUrl = (
+  bossId: string,
+  onReady: (url: string) => void
+): void => {
+  const def = getBossDefById(bossId);
+  const key = def?.id ?? bossId;
+  const existing = bossPreviewDataUrls[key];
+  if (existing) {
+    onReady(existing);
+    return;
+  }
+  if (!def) return;
+  const listeners = pendingBossPreviewListeners.get(key);
+  if (listeners) {
+    listeners.push(onReady);
+    return;
+  }
+  pendingBossPreviewListeners.set(key, [onReady]);
+  const img = new Image();
+  img.onload = () => {
+    const callbacks = pendingBossPreviewListeners.get(key) ?? [];
+    pendingBossPreviewListeners.delete(key);
+    const { canvas } = extractCellCanvas(
+      img,
+      def.sheetGrid.cols,
+      def.sheetGrid.rows,
+      0,
+      0
+    );
+    const trimmed = trimCanvas(canvas);
+    const maxDim = 256;
+    const scale = Math.min(
+      1,
+      maxDim / Math.max(1, trimmed.width, trimmed.height)
+    );
+    let urlSource = trimmed;
+    if (scale < 1) {
+      const scaled = document.createElement('canvas');
+      scaled.width = Math.max(1, Math.round(trimmed.width * scale));
+      scaled.height = Math.max(1, Math.round(trimmed.height * scale));
+      scaled
+        .getContext('2d')
+        ?.drawImage(trimmed, 0, 0, scaled.width, scaled.height);
+      urlSource = scaled;
+    }
+    const url = urlSource.toDataURL();
+    bossPreviewDataUrls[key] = url;
+    for (const cb of callbacks) cb(url);
+  };
+  img.onerror = () => {
+    pendingBossPreviewListeners.delete(key);
+  };
+  img.src = def.sheetUrl;
+};
+
+/**
+ * Cuts one boss sheet (`raw-boss-<id>`) into its animation frames plus
+ * small white glow frames and portrait preview URL. Idempotent and safe if
+ * the raw sheet has not downloaded yet (returns false).
+ */
+export const cutBossSheetById = (
+  scene: Phaser.Scene,
+  bossId: string
+): boolean => {
+  const def = getBossDefById(bossId);
+  if (!def) return false;
+  if (bossFrameMeta[def.id]) {
+    if (def.power.kind === 'last-echo') return cutLastEchoSheets(scene);
+    return true;
+  }
+  const sheet = getSourceImageElement(scene, `raw-boss-${def.id}`);
+  if (!sheet) return false;
+  const { frames, meta } = extractAnimationFrames(
+    sheet,
+    def.sheetGrid.cols,
+    def.sheetGrid.rows
+  );
+  bossFrameMeta[def.id] = meta;
+  frames.forEach((frame, i) => {
+    const key = `boss-${def.id}-f${i}`;
+    if (!scene.textures.exists(key)) scene.textures.addCanvas(key, frame);
+
+    const small = document.createElement('canvas');
+    small.width = Math.ceil(frame.width / meta.glowScale);
+    small.height = Math.ceil(frame.height / meta.glowScale);
+    small.getContext('2d')?.drawImage(frame, 0, 0, small.width, small.height);
+    const glowKey = `boss-${def.id}-g${i}`;
+    if (!scene.textures.exists(glowKey)) {
+      scene.textures.addCanvas(glowKey, buildGlowCanvas(small, meta.glowPad / 2));
+    }
+  });
+  const idle = frames[0];
+  if (idle) bossPreviewDataUrls[def.id] = trimCanvas(idle).toDataURL();
+  if (def.power.kind === 'last-echo') return cutLastEchoSheets(scene);
+  return true;
+};
+
+export type CreatureKind =
+  | 'tick-mite'
+  | 'sundial-beacon'
+  | 'chime-bat'
+  | 'gear-hound';
+
+const CREATURE_SPECS: Record<
+  CreatureKind,
+  { rawKey: string; url: string; prefix: string; cols: number; rows: number }
+> = {
+  'tick-mite': {
+    rawKey: 'raw-tick-mite',
+    url: 'assets/sprites/tick-mite-sheet.jpg',
+    prefix: 'mite-f',
+    cols: 6,
+    rows: 3,
+  },
+  'sundial-beacon': {
+    rawKey: 'raw-sundial-beacon',
+    url: 'assets/sprites/sundial-beacon-sheet.jpg',
+    prefix: 'beacon-f',
+    cols: 4,
+    rows: 2,
+  },
+  'chime-bat': {
+    rawKey: 'raw-chime-bat',
+    url: 'assets/sprites/chime-bat-sheet.jpg',
+    prefix: 'bat-f',
+    cols: 6,
+    rows: 3,
+  },
+  'gear-hound': {
+    rawKey: 'raw-gear-hound',
+    url: 'assets/sprites/gear-hound-sheet.jpg',
+    prefix: 'hound-f',
+    cols: 4,
+    rows: 4,
+  },
+};
+
+/** Cuts a creature/beacon sprite sheet if loaded; returns false otherwise. */
+export const cutCreatureSheet = (
+  scene: Phaser.Scene,
+  kind: CreatureKind
+): boolean => {
+  if (bossFrameMeta[kind]) return true;
+  const spec = CREATURE_SPECS[kind];
+  const src = getSourceImageElement(scene, spec.rawKey);
+  if (!src) return false;
+  const { frames, meta } = extractAnimationFrames(src, spec.cols, spec.rows);
+  bossFrameMeta[kind] = meta;
+  frames.forEach((frame, i) => {
+    const key = `${spec.prefix}${i}`;
+    if (!scene.textures.exists(key)) scene.textures.addCanvas(key, frame);
+  });
+  return true;
+};
+
+const CHAR_TEX_W = 280;
+const CHAR_TEX_H = 280;
+
+/** Registers a skin or clone's 8 character animation frames at high DPI. */
+const registerSkinFrames = (
+  scene: Phaser.Scene,
+  id: SkinId,
+  idleCanvas: HTMLCanvasElement,
+  runCanvas: HTMLCanvasElement
+): void => {
+  registerHighResTexture(
+    scene,
+    `char-${id}-idle-0`,
+    idleCanvas,
+    CHAR_TEX_W,
+    CHAR_TEX_H,
+    true
+  );
+  registerHighResTexture(
+    scene,
+    `char-${id}-idle-1`,
+    idleCanvas,
+    CHAR_TEX_W,
+    CHAR_TEX_H - 6,
+    true
+  );
+  registerHighResTexture(
+    scene,
+    `char-${id}-run-0`,
+    runCanvas,
+    CHAR_TEX_W,
+    CHAR_TEX_H,
+    true
+  );
+  registerHighResTexture(
+    scene,
+    `char-${id}-run-1`,
+    runCanvas,
+    CHAR_TEX_W,
+    CHAR_TEX_H - 6,
+    true
+  );
+  registerHighResTexture(
+    scene,
+    `char-${id}-run-2`,
+    runCanvas,
+    CHAR_TEX_W,
+    CHAR_TEX_H - 3,
+    true
+  );
+  registerHighResTexture(
+    scene,
+    `char-${id}-run-3`,
+    runCanvas,
+    CHAR_TEX_W,
+    CHAR_TEX_H - 8,
+    true
+  );
+  registerHighResTexture(
+    scene,
+    `char-${id}-jump`,
+    runCanvas,
+    CHAR_TEX_W,
+    CHAR_TEX_H,
+    true
+  );
+  registerHighResTexture(
+    scene,
+    `char-${id}-dead`,
+    runCanvas,
+    CHAR_TEX_W,
+    CHAR_TEX_H,
+    true
+  );
+};
+
+export type RewardSkinId = 'crowned-sovereign' | 'clockwork-automaton';
+
+const REWARD_SKIN_SPECS: Record<
+  RewardSkinId,
+  { rawKey: string; url: string }
+> = {
+  'crowned-sovereign': {
+    rawKey: 'raw-skin-crowned-sovereign',
+    url: 'assets/sprites/skin-crowned-sovereign-sheet.jpg',
+  },
+  'clockwork-automaton': {
+    rawKey: 'raw-skin-clockwork-automaton',
+    url: 'assets/sprites/skin-clockwork-automaton-sheet.jpg',
+  },
+};
+
+/** Cuts an endgame reward skin sheet if already downloaded. */
+export const cutRewardSkinSheet = (
+  scene: Phaser.Scene,
+  skinId: RewardSkinId
+): boolean => {
+  if (scene.textures.exists(`char-${skinId}-idle-0`)) return true;
+  const spec = REWARD_SKIN_SPECS[skinId];
+  const src = getSourceImageElement(scene, spec.rawKey);
+  if (!src) return false;
+  const idle = extractQuadrantCanvas(src, 0, 0, false);
+  const run = extractQuadrantCanvas(src, 1, 0, false);
+  skinPreviewDataUrls[skinId] = idle.toDataURL();
+  registerSkinFrames(scene, skinId, idle, run);
+  return true;
+};
+
+const isRewardSkinId = (skinId: CharacterVariant): skinId is RewardSkinId =>
+  skinId === 'crowned-sovereign' || skinId === 'clockwork-automaton';
 
 /**
  * Stage 66 (`GraveboundBishopStage`): cuts boss cells from an image already
@@ -856,7 +1172,7 @@ export const createTextureSteps = (scene: Phaser.Scene): TextureStep[] => {
   );
   const propsSheet = getSourceImageElement(scene, 'raw-props-hazards-sheet');
   const sidePropsSheet = getSourceImageElement(scene, 'raw-side-props-sheet');
-  const masterSheet = getSourceImageElement(scene, 'raw-master-asset-sheet');
+  cachedMasterSheetEl = getSourceImageElement(scene, 'raw-master-asset-sheet');
 
   const artifactsSheet = getSourceImageElement(scene, 'raw-artifacts-sheet');
 
@@ -875,116 +1191,6 @@ export const createTextureSteps = (scene: Phaser.Scene): TextureStep[] => {
       },
     },
     {
-      label: 'Bosses',
-      run: () => {
-        // Cut every boss in the campaign into its animation frames, plus a
-        // small white glow per frame (tinted in-game for the rim light).
-        for (const boss of campaignBosses()) {
-          const sheet = getSourceImageElement(scene, `raw-boss-${boss.id}`);
-          if (!sheet) continue;
-          const { frames, meta } = extractAnimationFrames(
-            sheet,
-            boss.sheetGrid.cols,
-            boss.sheetGrid.rows
-          );
-          bossFrameMeta[boss.id] = meta;
-          frames.forEach((frame, i) => {
-            const key = `boss-${boss.id}-f${i}`;
-            if (!scene.textures.exists(key))
-              scene.textures.addCanvas(key, frame);
-
-            const small = document.createElement('canvas');
-            small.width = Math.ceil(frame.width / meta.glowScale);
-            small.height = Math.ceil(frame.height / meta.glowScale);
-            small
-              .getContext('2d')
-              ?.drawImage(frame, 0, 0, small.width, small.height);
-            const glowKey = `boss-${boss.id}-g${i}`;
-            if (!scene.textures.exists(glowKey)) {
-              scene.textures.addCanvas(
-                glowKey,
-                buildGlowCanvas(small, meta.glowPad / 2)
-              );
-            }
-          });
-          const idle = frames[0];
-          if (idle) bossPreviewDataUrls[boss.id] = trimCanvas(idle).toDataURL();
-          if (boss.power.kind === 'last-echo') cutLastEchoSheets(scene);
-        }
-        // The gear hound (stage 131): idle, walk, growl, howl and nap frames.
-        const mite = getSourceImageElement(scene, 'raw-tick-mite');
-        if (mite) {
-          const { frames, meta } = extractAnimationFrames(mite, 6, 3);
-          bossFrameMeta['tick-mite'] = meta;
-          frames.forEach((frame, i) => {
-            const key = `mite-f${i}`;
-            if (!scene.textures.exists(key))
-              scene.textures.addCanvas(key, frame);
-          });
-        }
-        const beacon = getSourceImageElement(scene, 'raw-sundial-beacon');
-        if (beacon) {
-          const { frames, meta } = extractAnimationFrames(beacon, 4, 2);
-          bossFrameMeta['sundial-beacon'] = meta;
-          frames.forEach((frame, i) => {
-            const key = `beacon-f${i}`;
-            if (!scene.textures.exists(key))
-              scene.textures.addCanvas(key, frame);
-          });
-        }
-        const bat = getSourceImageElement(scene, 'raw-chime-bat');
-        if (bat) {
-          const { frames, meta } = extractAnimationFrames(bat, 6, 3);
-          bossFrameMeta['chime-bat'] = meta;
-          frames.forEach((frame, i) => {
-            const key = `bat-f${i}`;
-            if (!scene.textures.exists(key))
-              scene.textures.addCanvas(key, frame);
-          });
-        }
-        const hound = getSourceImageElement(scene, 'raw-gear-hound');
-        if (hound) {
-          const { frames, meta } = extractAnimationFrames(hound, 4, 4);
-          bossFrameMeta['gear-hound'] = meta;
-          frames.forEach((frame, i) => {
-            const key = `hound-f${i}`;
-            if (!scene.textures.exists(key))
-              scene.textures.addCanvas(key, frame);
-          });
-        }
-      },
-    },
-    {
-      label: 'Relic icons',
-      run: () => {
-        // 0. Extract All 10 Collectible Biome Relic Icons from Master Sheet (2752x1536, Row 6)
-        if (masterSheet) {
-          const relicCoords: Array<{ id: RelicId; x: number; w: number }> = [
-            { id: 'echo-hourglass', x: 45, w: 180 },
-            { id: 'time-shard', x: 305, w: 210 },
-            { id: 'astral-compass', x: 580, w: 215 },
-            { id: 'clockwork-key', x: 855, w: 215 },
-            { id: 'arcane-grimoire', x: 1125, w: 220 },
-            { id: 'foundry-core', x: 1400, w: 225 },
-            { id: 'starlight-lens', x: 1680, w: 220 },
-            { id: 'phantom-lantern', x: 1960, w: 215 },
-            { id: 'alchemical-vial', x: 2235, w: 210 },
-            { id: 'sovereign-crown', x: 2495, w: 230 },
-          ];
-          for (const rc of relicCoords) {
-            const iconCanvas = extractMasterRegionCanvas(
-              masterSheet,
-              rc.x,
-              1315,
-              rc.w,
-              213
-            );
-            relicPreviewDataUrls[rc.id] = iconCanvas.toDataURL();
-          }
-        }
-      },
-    },
-    {
       label: 'Runner & clones',
       run: () => {
         // 1. Extract High-Res Character Frames (280x280 native canvas for Retina crispness!)
@@ -993,11 +1199,10 @@ export const createTextureSteps = (scene: Phaser.Scene): TextureStep[] => {
           const runACanvas = extractQuadrantCanvas(heroSheet, 1, 0, false);
           const runBCanvas = extractQuadrantCanvas(heroSheet, 0, 1, false);
           const jumpCanvas = extractQuadrantCanvas(heroSheet, 1, 1, false);
+          cachedHeroIdleCanvas = idleCanvas;
 
-          skinPreviewDataUrls['hooded-runner'] = idleCanvas.toDataURL();
-
-          const charW = 280;
-          const charH = 280;
+          const charW = CHAR_TEX_W;
+          const charH = CHAR_TEX_H;
 
           registerHighResTexture(
             scene,
@@ -1236,11 +1441,9 @@ export const createTextureSteps = (scene: Phaser.Scene): TextureStep[] => {
               ? extractQuadrantCanvas(skinsPosesSheet, 1, 1, false)
               : ghostPurpleRun;
 
-            skinPreviewDataUrls['cyber-cat'] = cyberCatIdleCanvas.toDataURL();
-            skinPreviewDataUrls['chrono-mage'] =
-              chronoMageIdleCanvas.toDataURL();
-            skinPreviewDataUrls['void-knight'] =
-              voidKnightIdleCanvas.toDataURL();
+            cachedCyberCatIdleCanvas = cyberCatIdleCanvas;
+            cachedChronoMageIdleCanvas = chronoMageIdleCanvas;
+            cachedVoidKnightIdleCanvas = voidKnightIdleCanvas;
 
             const skinMap: Array<{
               id: SkinId;
@@ -1263,101 +1466,9 @@ export const createTextureSteps = (scene: Phaser.Scene): TextureStep[] => {
                 runCanvas: voidKnightRunCanvas,
               },
             ];
-            // Reward skin (stage 150): idle, run, run, jump like the hero sheet.
-            const sovereignSheet = getSourceImageElement(
-              scene,
-              'raw-skin-crowned-sovereign'
-            );
-            if (sovereignSheet) {
-              const idle = extractQuadrantCanvas(sovereignSheet, 0, 0, false);
-              const run = extractQuadrantCanvas(sovereignSheet, 1, 0, false);
-              skinPreviewDataUrls['crowned-sovereign'] = idle.toDataURL();
-              skinMap.push({
-                id: 'crowned-sovereign',
-                idleCanvas: idle,
-                runCanvas: run,
-              });
-            }
-            const clockworkSheet = getSourceImageElement(
-              scene,
-              'raw-skin-clockwork-automaton'
-            );
-            if (clockworkSheet) {
-              const idle = extractQuadrantCanvas(clockworkSheet, 0, 0, false);
-              const run = extractQuadrantCanvas(clockworkSheet, 1, 0, false);
-              skinPreviewDataUrls['clockwork-automaton'] = idle.toDataURL();
-              skinMap.push({
-                id: 'clockwork-automaton',
-                idleCanvas: idle,
-                runCanvas: run,
-              });
-            }
 
             for (const sk of skinMap) {
-              registerHighResTexture(
-                scene,
-                `char-${sk.id}-idle-0`,
-                sk.idleCanvas,
-                charW,
-                charH,
-                true
-              );
-              registerHighResTexture(
-                scene,
-                `char-${sk.id}-idle-1`,
-                sk.idleCanvas,
-                charW,
-                charH - 6,
-                true
-              );
-              registerHighResTexture(
-                scene,
-                `char-${sk.id}-run-0`,
-                sk.runCanvas,
-                charW,
-                charH,
-                true
-              );
-              registerHighResTexture(
-                scene,
-                `char-${sk.id}-run-1`,
-                sk.runCanvas,
-                charW,
-                charH - 6,
-                true
-              );
-              registerHighResTexture(
-                scene,
-                `char-${sk.id}-run-2`,
-                sk.runCanvas,
-                charW,
-                charH - 3,
-                true
-              );
-              registerHighResTexture(
-                scene,
-                `char-${sk.id}-run-3`,
-                sk.runCanvas,
-                charW,
-                charH - 8,
-                true
-              );
-              registerHighResTexture(
-                scene,
-                `char-${sk.id}-jump`,
-                sk.runCanvas,
-                charW,
-                charH,
-                true
-              );
-              registerHighResTexture(
-                scene,
-                `char-${sk.id}-dead`,
-                sk.runCanvas,
-                charW,
-                charH,
-                true
-              );
+              registerSkinFrames(scene, sk.id, sk.idleCanvas, sk.runCanvas);
             }
           }
         }
@@ -1585,167 +1696,449 @@ export const createTextureSteps = (scene: Phaser.Scene): TextureStep[] => {
         }
       },
     },
-    {
-      label: 'Relics',
-      run: () => {
-        // 8. Generate Distinct High-Res Relic Preview Icons for Victory & Collection Modals
-        if (!relicPreviewDataUrls['echo-hourglass']) {
-          relicPreviewDataUrls['echo-hourglass'] =
-            'assets/ui/relic-hourglass.png';
-        }
+  ];
+};
 
-        if (!relicPreviewDataUrls['time-shard']) {
-          const c = document.createElement('canvas');
-          c.width = 128;
-          c.height = 128;
-          const ctx = c.getContext('2d');
-          if (ctx) {
-            const bg = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
-            bg.addColorStop(0, 'rgba(0, 245, 255, 0.35)');
-            bg.addColorStop(0.6, 'rgba(123, 44, 191, 0.25)');
-            bg.addColorStop(1, 'rgba(16, 8, 36, 0)');
-            ctx.fillStyle = bg;
-            ctx.fillRect(0, 0, 128, 128);
+let coreSkinPreviewsBuilt = false;
 
-            // Faceted Prism Crystal
-            ctx.save();
-            ctx.translate(64, 64);
-            ctx.shadowColor = '#00f5ff';
-            ctx.shadowBlur = 16;
+/** Lazily generates data URLs for the core skin cards when Collection/Victory opens. */
+export const ensureSkinPreviewDataUrls = (): void => {
+  if (coreSkinPreviewsBuilt) return;
+  coreSkinPreviewsBuilt = true;
+  if (cachedHeroIdleCanvas && !skinPreviewDataUrls['hooded-runner']) {
+    skinPreviewDataUrls['hooded-runner'] = cachedHeroIdleCanvas.toDataURL();
+  }
+  if (cachedCyberCatIdleCanvas && !skinPreviewDataUrls['cyber-cat']) {
+    skinPreviewDataUrls['cyber-cat'] = cachedCyberCatIdleCanvas.toDataURL();
+  }
+  if (cachedChronoMageIdleCanvas && !skinPreviewDataUrls['chrono-mage']) {
+    skinPreviewDataUrls['chrono-mage'] = cachedChronoMageIdleCanvas.toDataURL();
+  }
+  if (cachedVoidKnightIdleCanvas && !skinPreviewDataUrls['void-knight']) {
+    skinPreviewDataUrls['void-knight'] = cachedVoidKnightIdleCanvas.toDataURL();
+  }
+};
 
-            ctx.beginPath();
-            ctx.moveTo(0, -48);
-            ctx.lineTo(30, -10);
-            ctx.lineTo(18, 42);
-            ctx.lineTo(-18, 42);
-            ctx.lineTo(-30, -10);
-            ctx.closePath();
-            const grad = ctx.createLinearGradient(-28, -44, 28, 44);
-            grad.addColorStop(0, '#00f5ff');
-            grad.addColorStop(0.5, '#9d4edd');
-            grad.addColorStop(1, '#ff2a85');
-            ctx.fillStyle = grad;
-            ctx.fill();
-            ctx.lineWidth = 3;
-            ctx.strokeStyle = '#e0fbfc';
-            ctx.stroke();
+let relicPreviewsBuilt = false;
 
-            // Inner crystal facets
-            ctx.beginPath();
-            ctx.moveTo(0, -48);
-            ctx.lineTo(0, 42);
-            ctx.moveTo(-30, -10);
-            ctx.lineTo(30, -10);
-            ctx.lineWidth = 2;
-            ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-            ctx.stroke();
-            ctx.restore();
-            relicPreviewDataUrls['time-shard'] = c.toDataURL();
-          }
-        }
+/** Lazily generates relic preview data URLs on first Collection/Victory view. */
+export const ensureRelicPreviewDataUrls = (): void => {
+  if (relicPreviewsBuilt) return;
+  relicPreviewsBuilt = true;
 
-        if (!relicPreviewDataUrls['astral-compass']) {
-          const c = document.createElement('canvas');
-          c.width = 128;
-          c.height = 128;
-          const ctx = c.getContext('2d');
-          if (ctx) {
-            const bg = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
-            bg.addColorStop(0, 'rgba(255, 190, 11, 0.3)');
-            bg.addColorStop(0.65, 'rgba(0, 245, 212, 0.2)');
-            bg.addColorStop(1, 'rgba(16, 8, 36, 0)');
-            ctx.fillStyle = bg;
-            ctx.fillRect(0, 0, 128, 128);
+  if (cachedMasterSheetEl) {
+    const relicCoords: Array<{ id: RelicId; x: number; w: number }> = [
+      { id: 'echo-hourglass', x: 45, w: 180 },
+      { id: 'time-shard', x: 305, w: 210 },
+      { id: 'astral-compass', x: 580, w: 215 },
+      { id: 'clockwork-key', x: 855, w: 215 },
+      { id: 'arcane-grimoire', x: 1125, w: 220 },
+      { id: 'foundry-core', x: 1400, w: 225 },
+      { id: 'starlight-lens', x: 1680, w: 220 },
+      { id: 'phantom-lantern', x: 1960, w: 215 },
+      { id: 'alchemical-vial', x: 2235, w: 210 },
+      { id: 'sovereign-crown', x: 2495, w: 230 },
+    ];
+    for (const rc of relicCoords) {
+      if (relicPreviewDataUrls[rc.id]) continue;
+      const iconCanvas = extractMasterRegionCanvas(
+        cachedMasterSheetEl,
+        rc.x,
+        1315,
+        rc.w,
+        213
+      );
+      relicPreviewDataUrls[rc.id] = iconCanvas.toDataURL();
+    }
+  }
 
-            ctx.save();
-            ctx.translate(64, 64);
-            ctx.shadowColor = '#ffbe0b';
-            ctx.shadowBlur = 14;
-            ctx.strokeStyle = '#ffd166';
-            ctx.lineWidth = 4;
-            ctx.beginPath();
-            ctx.arc(0, 0, 40, 0, Math.PI * 2);
-            ctx.stroke();
+  if (!relicPreviewDataUrls['echo-hourglass']) {
+    relicPreviewDataUrls['echo-hourglass'] = 'assets/ui/relic-hourglass.png';
+  }
 
-            ctx.strokeStyle = '#00f5d4';
-            ctx.lineWidth = 2.5;
-            ctx.beginPath();
-            ctx.arc(0, 0, 28, 0, Math.PI * 2);
-            ctx.stroke();
+  if (!relicPreviewDataUrls['time-shard']) {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      const bg = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
+      bg.addColorStop(0, 'rgba(0, 245, 255, 0.35)');
+      bg.addColorStop(0.6, 'rgba(123, 44, 191, 0.25)');
+      bg.addColorStop(1, 'rgba(16, 8, 36, 0)');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 128, 128);
 
-            // 4-point Compass Star
-            ctx.fillStyle = '#ffd166';
-            ctx.beginPath();
-            ctx.moveTo(0, -44);
-            ctx.lineTo(9, -9);
-            ctx.lineTo(44, 0);
-            ctx.lineTo(9, 9);
-            ctx.lineTo(0, 44);
-            ctx.lineTo(-9, 9);
-            ctx.lineTo(-44, 0);
-            ctx.lineTo(-9, -9);
-            ctx.closePath();
-            ctx.fill();
+      ctx.save();
+      ctx.translate(64, 64);
+      ctx.shadowColor = '#00f5ff';
+      ctx.shadowBlur = 16;
 
-            ctx.fillStyle = '#00f5ff';
-            ctx.beginPath();
-            ctx.arc(0, 0, 8, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-            relicPreviewDataUrls['astral-compass'] = c.toDataURL();
-          }
-        }
+      ctx.beginPath();
+      ctx.moveTo(0, -48);
+      ctx.lineTo(30, -10);
+      ctx.lineTo(18, 42);
+      ctx.lineTo(-18, 42);
+      ctx.lineTo(-30, -10);
+      ctx.closePath();
+      const grad = ctx.createLinearGradient(-28, -44, 28, 44);
+      grad.addColorStop(0, '#00f5ff');
+      grad.addColorStop(0.5, '#9d4edd');
+      grad.addColorStop(1, '#ff2a85');
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#e0fbfc';
+      ctx.stroke();
 
-        if (!relicPreviewDataUrls['clockwork-key']) {
-          const c = document.createElement('canvas');
-          c.width = 128;
-          c.height = 128;
-          const ctx = c.getContext('2d');
-          if (ctx) {
-            const bg = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
-            bg.addColorStop(0, 'rgba(255, 209, 102, 0.35)');
-            bg.addColorStop(0.65, 'rgba(199, 125, 255, 0.22)');
-            bg.addColorStop(1, 'rgba(16, 8, 36, 0)');
-            ctx.fillStyle = bg;
-            ctx.fillRect(0, 0, 128, 128);
+      ctx.beginPath();
+      ctx.moveTo(0, -48);
+      ctx.lineTo(0, 42);
+      ctx.moveTo(-30, -10);
+      ctx.lineTo(30, -10);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+      ctx.stroke();
+      ctx.restore();
+      relicPreviewDataUrls['time-shard'] = c.toDataURL();
+    }
+  }
 
-            ctx.save();
-            ctx.translate(64, 64);
-            ctx.rotate(-Math.PI / 4);
-            ctx.shadowColor = '#ffbe0b';
-            ctx.shadowBlur = 16;
+  if (!relicPreviewDataUrls['astral-compass']) {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      const bg = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
+      bg.addColorStop(0, 'rgba(255, 190, 11, 0.3)');
+      bg.addColorStop(0.65, 'rgba(0, 245, 212, 0.2)');
+      bg.addColorStop(1, 'rgba(16, 8, 36, 0)');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 128, 128);
 
-            // Gear-shaped Key Bow
-            ctx.strokeStyle = '#ffd166';
-            ctx.lineWidth = 8;
-            ctx.beginPath();
-            ctx.arc(-20, 0, 19, 0, Math.PI * 2);
-            ctx.stroke();
+      ctx.save();
+      ctx.translate(64, 64);
+      ctx.shadowColor = '#ffbe0b';
+      ctx.shadowBlur = 14;
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 40, 0, Math.PI * 2);
+      ctx.stroke();
 
-            ctx.fillStyle = '#c77dff';
-            ctx.beginPath();
-            ctx.arc(-20, 0, 8, 0, Math.PI * 2);
-            ctx.fill();
+      ctx.strokeStyle = '#00f5d4';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 28, 0, Math.PI * 2);
+      ctx.stroke();
 
-            // Key Blade & Sovereign Teeth
-            ctx.beginPath();
-            ctx.moveTo(-1, 0);
-            ctx.lineTo(38, 0);
-            ctx.lineTo(38, 16);
-            ctx.moveTo(24, 0);
-            ctx.lineTo(24, 14);
-            ctx.moveTo(12, 0);
-            ctx.lineTo(12, 10);
-            ctx.lineWidth = 8;
-            ctx.strokeStyle = '#ffd166';
-            ctx.stroke();
-            ctx.restore();
-            relicPreviewDataUrls['clockwork-key'] = c.toDataURL();
-          }
-        }
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.moveTo(0, -44);
+      ctx.lineTo(9, -9);
+      ctx.lineTo(44, 0);
+      ctx.lineTo(9, 9);
+      ctx.lineTo(0, 44);
+      ctx.lineTo(-9, 9);
+      ctx.lineTo(-44, 0);
+      ctx.lineTo(-9, -9);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#00f5ff';
+      ctx.beginPath();
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      relicPreviewDataUrls['astral-compass'] = c.toDataURL();
+    }
+  }
+
+  if (!relicPreviewDataUrls['clockwork-key']) {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      const bg = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
+      bg.addColorStop(0, 'rgba(255, 209, 102, 0.35)');
+      bg.addColorStop(0.65, 'rgba(199, 125, 255, 0.22)');
+      bg.addColorStop(1, 'rgba(16, 8, 36, 0)');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 128, 128);
+
+      ctx.save();
+      ctx.translate(64, 64);
+      ctx.rotate(-Math.PI / 4);
+      ctx.shadowColor = '#ffbe0b';
+      ctx.shadowBlur = 16;
+
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(-20, 0, 19, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#c77dff';
+      ctx.beginPath();
+      ctx.arc(-20, 0, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(-1, 0);
+      ctx.lineTo(38, 0);
+      ctx.lineTo(38, 16);
+      ctx.moveTo(24, 0);
+      ctx.lineTo(24, 14);
+      ctx.moveTo(12, 0);
+      ctx.lineTo(12, 10);
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = '#ffd166';
+      ctx.stroke();
+      ctx.restore();
+      relicPreviewDataUrls['clockwork-key'] = c.toDataURL();
+    }
+  }
+};
+
+type LazySheetItem = {
+  rawKey: string;
+  url: string;
+  cut: () => boolean;
+};
+
+const queuedImageKeys = new Set<string>();
+const failedImageKeys = new Set<string>();
+
+/** True while a lazy sheet is already queued or downloading on Phaser's loader. */
+export const isRawImageQueued = (rawKey: string): boolean =>
+  queuedImageKeys.has(rawKey);
+
+const queueLazySheets = (
+  scene: Phaser.Scene,
+  items: LazySheetItem[],
+  onReady?: () => void
+): boolean => {
+  const missing: LazySheetItem[] = [];
+  for (const item of items) {
+    if (scene.textures.exists(item.rawKey)) {
+      item.cut();
+    } else if (!failedImageKeys.has(item.rawKey)) {
+      missing.push(item);
+    }
+  }
+  if (missing.length === 0) return true;
+
+  const remaining = new Set(missing.map((m) => m.rawKey));
+  let didCutAny = false;
+  let needStart = false;
+
+  const finishKey = (item: LazySheetItem, succeeded: boolean): void => {
+    queuedImageKeys.delete(item.rawKey);
+    if (!succeeded) {
+      failedImageKeys.add(item.rawKey);
+    } else if (item.cut()) {
+      didCutAny = true;
+    }
+    remaining.delete(item.rawKey);
+    if (remaining.size === 0 && didCutAny) {
+      onReady?.();
+    }
+  };
+
+  for (const item of missing) {
+    const onErr = (file: { key: string }): void => {
+      if (file.key !== item.rawKey) return;
+      scene.load.off('loaderror', onErr);
+      finishKey(item, false);
+    };
+    scene.load.once(`filecomplete-image-${item.rawKey}`, () => {
+      scene.load.off('loaderror', onErr);
+      finishKey(item, true);
+    });
+    scene.load.on('loaderror', onErr);
+
+    if (!queuedImageKeys.has(item.rawKey)) {
+      queuedImageKeys.add(item.rawKey);
+      scene.load.image(item.rawKey, item.url);
+      needStart = true;
+    }
+  }
+
+  if (needStart) scene.load.start();
+  return false;
+};
+
+/**
+ * Ensures any lazily-loaded boss, creature, or reward skin sheets needed by
+ * `level` and `skinId` are downloaded and cut. Returns true if everything was
+ * already ready; otherwise starts background downloads and invokes `onReady`
+ * once the batch finishes.
+ */
+export const ensureLevelAssets = (
+  scene: Phaser.Scene,
+  level: LevelDef,
+  skinId: SkinId,
+  onReady: () => void
+): boolean => {
+  const items: LazySheetItem[] = [];
+  const pushBoss = (id: string): void => {
+    const def = getBossDefById(id);
+    if (!def) return;
+    items.push({
+      rawKey: `raw-boss-${def.id}`,
+      url: def.sheetUrl,
+      cut: () => cutBossSheetById(scene, def.id),
+    });
+    if (def.power.kind === 'last-echo' || level.lastEcho) {
+      for (const sheet of LAST_ECHO_SHEETS) {
+        items.push({
+          rawKey: `raw-boss-${sheet.id}`,
+          url: sheet.url,
+          cut: () => cutLastEchoSheets(scene),
+        });
+      }
+    }
+  };
+
+  if (level.boss) {
+    pushBoss(level.boss.boss.artFrom ?? level.boss.boss.id);
+  }
+  if (level.reprise) {
+    pushBoss('lagwarden');
+    pushBoss('ironchain-gaoler');
+    pushBoss('mirror-matron');
+  }
+  if (level.mites?.length) {
+    const spec = CREATURE_SPECS['tick-mite'];
+    items.push({
+      rawKey: spec.rawKey,
+      url: spec.url,
+      cut: () => cutCreatureSheet(scene, 'tick-mite'),
+    });
+  }
+  if (level.segments?.some((s) => s.beacon)) {
+    const spec = CREATURE_SPECS['sundial-beacon'];
+    items.push({
+      rawKey: spec.rawKey,
+      url: spec.url,
+      cut: () => cutCreatureSheet(scene, 'sundial-beacon'),
+    });
+  }
+  if (level.bats?.length) {
+    const spec = CREATURE_SPECS['chime-bat'];
+    items.push({
+      rawKey: spec.rawKey,
+      url: spec.url,
+      cut: () => cutCreatureSheet(scene, 'chime-bat'),
+    });
+  }
+  if (level.sentinels.some((s) => s.look === 'gear-hound')) {
+    const spec = CREATURE_SPECS['gear-hound'];
+    items.push({
+      rawKey: spec.rawKey,
+      url: spec.url,
+      cut: () => cutCreatureSheet(scene, 'gear-hound'),
+    });
+  }
+  if (isRewardSkinId(skinId)) {
+    const spec = REWARD_SKIN_SPECS[skinId];
+    items.push({
+      rawKey: spec.rawKey,
+      url: spec.url,
+      cut: () => cutRewardSkinSheet(scene, skinId),
+    });
+  }
+
+  if (items.length === 0) return true;
+  return queueLazySheets(scene, items, onReady);
+};
+
+/** Ensures an equipped reward skin finishes downloading and cutting on demand. */
+export const ensureRewardSkinLoaded = (
+  scene: Phaser.Scene,
+  skinId: CharacterVariant,
+  onReady?: () => void
+): boolean => {
+  if (!isRewardSkinId(skinId)) return true;
+  const spec = REWARD_SKIN_SPECS[skinId];
+  return queueLazySheets(
+    scene,
+    [
+      {
+        rawKey: spec.rawKey,
+        url: spec.url,
+        cut: () => cutRewardSkinSheet(scene, skinId),
       },
+    ],
+    onReady
+  );
+};
+
+let warmupStarted = false;
+
+/**
+ * Progressively warms small secondary sprite sheets (creatures + reward skins)
+ * in idle time after the first screen opens, leaving heavy 2048px boss sheets
+ * strictly on-demand so mobile downloads stay minimal.
+ */
+export const startBackgroundAssetWarmup = (scene: Phaser.Scene): void => {
+  if (warmupStarted) return;
+  warmupStarted = true;
+
+  const queue: LazySheetItem[] = [
+    {
+      rawKey: CREATURE_SPECS['sundial-beacon'].rawKey,
+      url: CREATURE_SPECS['sundial-beacon'].url,
+      cut: () => cutCreatureSheet(scene, 'sundial-beacon'),
+    },
+    {
+      rawKey: CREATURE_SPECS['tick-mite'].rawKey,
+      url: CREATURE_SPECS['tick-mite'].url,
+      cut: () => cutCreatureSheet(scene, 'tick-mite'),
+    },
+    {
+      rawKey: CREATURE_SPECS['chime-bat'].rawKey,
+      url: CREATURE_SPECS['chime-bat'].url,
+      cut: () => cutCreatureSheet(scene, 'chime-bat'),
+    },
+    {
+      rawKey: CREATURE_SPECS['gear-hound'].rawKey,
+      url: CREATURE_SPECS['gear-hound'].url,
+      cut: () => cutCreatureSheet(scene, 'gear-hound'),
+    },
+    {
+      rawKey: REWARD_SKIN_SPECS['clockwork-automaton'].rawKey,
+      url: REWARD_SKIN_SPECS['clockwork-automaton'].url,
+      cut: () => cutRewardSkinSheet(scene, 'clockwork-automaton'),
+    },
+    {
+      rawKey: REWARD_SKIN_SPECS['crowned-sovereign'].rawKey,
+      url: REWARD_SKIN_SPECS['crowned-sovereign'].url,
+      cut: () => cutRewardSkinSheet(scene, 'crowned-sovereign'),
     },
   ];
+
+  let idx = 0;
+  let stopped = false;
+  scene.events.once('shutdown', () => {
+    stopped = true;
+  });
+
+  const stepNext = (): void => {
+    if (stopped || !scene.scene.isActive() || idx >= queue.length) return;
+    const item = queue[idx]!;
+    idx += 1;
+    const readyNow = queueLazySheets(scene, [item], () => {
+      window.setTimeout(stepNext, 250);
+    });
+    if (readyNow) {
+      window.setTimeout(stepNext, 120);
+    }
+  };
+
+  window.setTimeout(stepNext, 600);
 };
 
 /** Runs every step at once (no progress reporting). */

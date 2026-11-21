@@ -209,8 +209,8 @@ export class GameController {
     flairOptOut: false,
     flairText: '',
   };
-  public leaderboard: LeaderboardEntry[] = buildSeedLeaderboard();
-  public communityGhosts: CommunityGhost[] = buildSeedCommunityGhosts();
+  public leaderboard: LeaderboardEntry[] = [];
+  public communityGhosts: CommunityGhost[] = [];
 
   public mode: PlayMode = readStorage(TUTORIAL_STORAGE_KEY)
     ? 'play'
@@ -507,6 +507,13 @@ export class GameController {
       this.notifyUi();
     } catch (err) {
       console.error('Failed to fetch init data, using local defaults:', err);
+      if (this.leaderboard.length === 0) {
+        this.leaderboard = buildSeedLeaderboard();
+      }
+      if (this.communityGhosts.length === 0) {
+        this.communityGhosts = buildSeedCommunityGhosts();
+      }
+      this.notifyUi();
     }
   }
 

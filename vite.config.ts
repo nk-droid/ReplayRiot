@@ -6,7 +6,18 @@ export default defineConfig({
     devvit({
       client: {
         build: {
-          chunkSizeWarningLimit: 2000,
+          sourcemap: false,
+          chunkSizeWarningLimit: 3000,
+          rollupOptions: {
+            output: {
+              manualChunks(id) {
+                if (id.includes('node_modules/phaser/')) {
+                  return 'phaser';
+                }
+                return undefined;
+              },
+            },
+          },
         },
       },
     }),

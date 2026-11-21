@@ -25,6 +25,7 @@ import {
 import {
   bossFrameMeta,
   cutBossCells,
+  isRawImageQueued,
   type BossFrameMeta,
 } from '../assets/AssetGenerator';
 import { soundManager } from '../audio/SoundManager';
@@ -157,9 +158,13 @@ export class MirrorMatronStage {
     this.cutSheet();
     if (!this.meta) {
       const load = scene.load;
-      if (!scene.textures.exists(RAW_MAIN)) load.image(RAW_MAIN, MAIN_URL);
+      let needStart = false;
+      if (!scene.textures.exists(RAW_MAIN) && !isRawImageQueued(RAW_MAIN)) {
+        load.image(RAW_MAIN, MAIN_URL);
+        needStart = true;
+      }
       load.once(Phaser.Loader.Events.COMPLETE, this.onLoaded);
-      load.start();
+      if (needStart) load.start();
     }
   }
 
