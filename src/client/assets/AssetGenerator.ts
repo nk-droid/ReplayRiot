@@ -3,7 +3,24 @@ import type { RelicId, SkinId } from '../../shared/api';
 import { LAST_ECHO_SHEETS, type BossDef } from '../../shared/bosses';
 import { campaignBosses, type LevelDef } from '../../shared/levels';
 
-export type CharacterVariant = SkinId | 'ghost-cyan' | 'ghost-purple';
+export type GhostTintMode = 'cyan' | 'purple';
+
+export type CharacterVariant =
+  | SkinId
+  | 'ghost-cyan'
+  | 'ghost-purple'
+  | `${SkinId}-ghost-cyan`
+  | `${SkinId}-ghost-purple`;
+
+export const ghostVariantForSkin = (
+  skinId: SkinId,
+  mode: GhostTintMode
+): CharacterVariant =>
+  skinId === 'hooded-runner'
+    ? mode === 'cyan'
+      ? 'ghost-cyan'
+      : 'ghost-purple'
+    : `${skinId}-ghost-${mode}`;
 
 export type CharacterFrame =
   'idle-0' | 'idle-1' | 'run-0' | 'run-1' | 'run-2' | 'run-3' | 'jump' | 'dead';
@@ -1120,10 +1137,10 @@ const enqueueCreatureSheetTasks = (
 const CHAR_TEX_W = 280;
 const CHAR_TEX_H = 280;
 
-/** Registers a skin or clone's 8 character animation frames at high DPI. */
-const registerSkinFrames = (
+/** Registers all 8 character animation frames at high DPI. */
+const registerCharacterFrames = (
   scene: Phaser.Scene,
-  id: SkinId,
+  id: CharacterVariant,
   idleCanvas: HTMLCanvasElement,
   runCanvas: HTMLCanvasElement
 ): void => {
@@ -1193,6 +1210,32 @@ const registerSkinFrames = (
   );
 };
 
+/**
+ * Registers a skin's 8 base frames plus its cyan/purple clone hologram
+ * frames so clones automatically match the player's equipped skin.
+ */
+const registerSkinFrames = (
+  scene: Phaser.Scene,
+  id: SkinId,
+  idleCanvas: HTMLCanvasElement,
+  runCanvas: HTMLCanvasElement
+): void => {
+  registerCharacterFrames(scene, id, idleCanvas, runCanvas);
+  if (id === 'hooded-runner') return;
+  registerCharacterFrames(
+    scene,
+    `${id}-ghost-cyan`,
+    createHologramCanvas(idleCanvas, 'cyan'),
+    createHologramCanvas(runCanvas, 'cyan')
+  );
+  registerCharacterFrames(
+    scene,
+    `${id}-ghost-purple`,
+    createHologramCanvas(idleCanvas, 'purple'),
+    createHologramCanvas(runCanvas, 'purple')
+  );
+};
+
 export type RewardSkinId = 'crowned-sovereign' | 'clockwork-automaton';
 
 const REWARD_SKIN_SPECS: Record<
@@ -1240,8 +1283,13 @@ const enqueueRewardSkinTasks = (
   return true;
 };
 
-const isRewardSkinId = (skinId: CharacterVariant): skinId is RewardSkinId =>
-  skinId === 'crowned-sovereign' || skinId === 'clockwork-automaton';
+const resolveRewardSkinId = (
+  variant: CharacterVariant
+): RewardSkinId | null => {
+  if (variant.startsWith('crowned-sovereign')) return 'crowned-sovereign';
+  if (variant.startsWith('clockwork-automaton')) return 'clockwork-automaton';
+  return null;
+};
 
 const packCellsCanvas = (
   src: HTMLImageElement | HTMLCanvasElement,
@@ -2493,12 +2541,13 @@ export const ensureLevelAssets = (
       cut: (pushTask) => enqueueCreatureSheetTasks(scene, 'gear-hound', pushTask),
     });
   }
-  if (isRewardSkinId(skinId)) {
-    const spec = REWARD_SKIN_SPECS[skinId];
+  const baseRewardSkin = resolveRewardSkinId(skinId);
+  if (baseRewardSkin) {
+    const spec = REWARD_SKIN_SPECS[baseRewardSkin];
     items.push({
       rawKey: spec.rawKey,
       url: spec.url,
-      cut: (pushTask) => enqueueRewardSkinTasks(scene, skinId, pushTask),
+      cut: (pushTask) => enqueueRewardSkinTasks(scene, baseRewardSkin, pushTask),
     });
   }
 
@@ -2512,15 +2561,16 @@ export const ensureRewardSkinLoaded = (
   skinId: CharacterVariant,
   onReady?: () => void
 ): boolean => {
-  if (!isRewardSkinId(skinId)) return true;
-  const spec = REWARD_SKIN_SPECS[skinId];
+  const rewardSkin = resolveRewardSkinId(skinId);
+  if (!rewardSkin) return true;
+  const spec = REWARD_SKIN_SPECS[rewardSkin];
   return queueLazySheets(
     scene,
     [
       {
         rawKey: spec.rawKey,
         url: spec.url,
-        cut: (pushTask) => enqueueRewardSkinTasks(scene, skinId, pushTask),
+        cut: (pushTask) => enqueueRewardSkinTasks(scene, rewardSkin, pushTask),
       },
     ],
     onReady

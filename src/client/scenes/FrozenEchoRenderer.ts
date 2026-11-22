@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
-import { INPUT_NONE } from '../../shared/api';
+import { INPUT_NONE, type SkinId } from '../../shared/api';
+import { ghostVariantForSkin } from '../assets/AssetGenerator';
 import {
   frozenEchoPreview,
   type FrozenEchoPreview,
@@ -108,7 +109,7 @@ export class FrozenEchoRenderer {
         if (line) this.drawMemoryLine(line);
         if (seen) this.drawKneeling(b.x, b.y, b.facing);
       } else if (sprite) {
-        this.drawFreed(fe, sprite, sim.tick);
+        this.drawFreed(fe, sprite, sim.tick, sim.player.skinId);
       }
     }
   }
@@ -230,7 +231,8 @@ export class FrozenEchoRenderer {
   private drawFreed(
     fe: FrozenEchoState,
     sprite: Phaser.GameObjects.Image,
-    tick: number
+    tick: number,
+    skinId: SkinId
   ): void {
     const b = fe.body;
     const walking = fe.phase === 'walking' && Math.abs(b.vx) > 5;
@@ -239,8 +241,14 @@ export class FrozenEchoRenderer {
       : Math.floor(tick / 24) % 2 === 0
         ? 'idle-0'
         : 'idle-1';
-    const key = `char-ghost-purple-${frame}`;
-    if (this.scene.textures.exists(key)) sprite.setTexture(key);
+    const variant = ghostVariantForSkin(skinId, 'purple');
+    const key = `char-${variant}-${frame}`;
+    const fallbackKey = `char-ghost-purple-${frame}`;
+    if (this.scene.textures.exists(key)) {
+      sprite.setTexture(key);
+    } else if (this.scene.textures.exists(fallbackKey)) {
+      sprite.setTexture(fallbackKey);
+    }
     sprite
       .setVisible(true)
       .setPosition(b.x + ACTOR_WIDTH / 2, b.y + ACTOR_HEIGHT + 3)

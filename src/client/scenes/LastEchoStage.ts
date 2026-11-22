@@ -500,7 +500,7 @@ export class LastEchoStage {
     this.drawBells(dtSec);
     this.drawLampAndTarget(sim);
     this.drawStrains(sim, ghostSprites);
-    this.drawCounterfeits(le, drawActor);
+    this.drawCounterfeits(le, drawActor, sim);
     this.drawShade(le, drawActor, sim);
     this.drawShots(sim);
     this.drawWaves(dtSec);
@@ -947,7 +947,11 @@ export class LastEchoStage {
     });
   }
 
-  private drawCounterfeits(le: LastEchoState, drawActor: DrawActor): void {
+  private drawCounterfeits(
+    le: LastEchoState,
+    drawActor: DrawActor,
+    sim: SimulationState
+  ): void {
     le.counterfeits.forEach((cf, i) => {
       let sprite = this.counterfeitSprites[i];
       if (!sprite) {
@@ -962,7 +966,7 @@ export class LastEchoStage {
         sprite.setVisible(false);
         return;
       }
-      drawActor(sprite, cf, 'hooded-runner');
+      drawActor(sprite, cf, sim.player.skinId);
       sprite
         .setVisible(true)
         .setTint(0x2b1747)

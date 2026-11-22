@@ -1018,6 +1018,7 @@ export class GameController {
   public async selectSkin(skinId: SkinId): Promise<void> {
     soundManager.playUiClick();
     this.profile.selectedSkin = skinId;
+    this.ghostRuns = this.ghostRuns.map((g) => ({ ...g, skinId }));
     this.notifyUi();
     const result = await postJson<SelectSkinResponse>('/api/select-skin', {
       skinId,

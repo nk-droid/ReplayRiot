@@ -56,6 +56,7 @@ import {
 } from '../layout';
 import {
   getOrCreatePlatformTexture,
+  ghostVariantForSkin,
   type CharacterFrame,
   type CharacterVariant,
 } from '../assets/AssetGenerator';
@@ -1404,8 +1405,11 @@ export class Game extends Scene {
     // the cyan ghost art would turn it green).
     const relaySlot = gameController.lockedSlotIndex();
     this.ghostSprites = this.sim.ghosts.map((_, idx) => {
+      const variant = this.ghostVariant(idx, relaySlot);
+      const startKey = `char-${variant}-idle-0`;
+      const fallbackKey = this.ghostFallbackKey(variant, 'idle-0');
       const sprite = this.add
-        .image(0, 0, `char-${this.ghostVariant(idx, relaySlot)}-idle-0`)
+        .image(0, 0, this.textures.exists(startKey) ? startKey : fallbackKey)
         .setOrigin(0.5, 1)
         .setDisplaySize(CHARACTER_SIZE, CHARACTER_SIZE)
         .setDepth(16);
@@ -2613,7 +2617,7 @@ export class Game extends Scene {
   ): void {
     const frame = this.selectActorFrame(actor);
     const texKey = `char-${variant}-${frame}`;
-    const fallbackKey = `char-hooded-runner-${frame}`;
+    const fallbackKey = this.ghostFallbackKey(variant, frame);
     if (this.textures.exists(texKey)) {
       sprite.setTexture(texKey);
     } else {
@@ -2635,9 +2639,9 @@ export class Game extends Scene {
 
     if (actor.alive && Math.abs(actor.vx) > 10 && this.sim.tick % 4 === 0) {
       const trailCol =
-        variant === 'ghost-cyan'
+        variant === 'ghost-cyan' || variant.endsWith('-ghost-cyan')
           ? 0x00f5ff
-          : variant === 'ghost-purple'
+          : variant === 'ghost-purple' || variant.endsWith('-ghost-purple')
             ? 0xc77dff
             : 0xffffff;
       this.particles.push({
@@ -2692,7 +2696,7 @@ export class Game extends Scene {
     const relaySlot = gameController.lockedSlotIndex();
     const mountVariant: CharacterVariant =
       mount.fate === 'petrified'
-        ? 'hooded-runner'
+        ? gameController.profile.selectedSkin
         : this.ghostVariant(actor.rideIdx, relaySlot);
     return (
       this.rideStep(mountVariant, variant) +
@@ -3215,16 +3219,21 @@ export class Game extends Scene {
     // 10. Update Ghost & Player Sprites. Living clones are solid (you and
     // later clones can stand on their heads). Statues stay as stone;
     // shattered, eaten and lost clones are gone.
+    const selectedSkin = gameController.profile.selectedSkin;
     for (let i = 0; i < this.sim.ghosts.length; i += 1) {
       const ghost = this.sim.ghosts[i]!;
       const gs = this.ghostSprites[i];
       if (!gs) continue;
+      ghost.skinId = selectedSkin;
       const variant = this.ghostVariant(i, relaySlot);
       if (ghost.fate === 'active') {
         this.updateActorSprite(gs, ghost, variant);
       } else if (ghost.fate === 'petrified') {
         // A solid stone silhouette (the ghost art is see-through), cracked.
-        const tex = 'char-hooded-runner-idle-0';
+        const skinTex = `char-${selectedSkin}-idle-0`;
+        const tex = this.textures.exists(skinTex)
+          ? skinTex
+          : 'char-hooded-runner-idle-0';
         if (this.textures.exists(tex)) gs.setTexture(tex);
         gs.setTint(STONE_TINT).setTintMode(Phaser.TintModes.FILL).setAlpha(1);
         gs.setPosition(ghost.x + ACTOR_WIDTH / 2, ghost.y + ACTOR_HEIGHT + 3);
@@ -3254,7 +3263,7 @@ export class Game extends Scene {
       }
     }
 
-    this.sim.player.skinId = gameController.profile.selectedSkin;
+    this.sim.player.skinId = selectedSkin;
     if (!this.playerExiting) {
       this.updateActorSprite(
         this.playerSprite,
@@ -5658,8 +5667,18 @@ export class Game extends Scene {
   }
 
   private ghostVariant(idx: number, relaySlot: number): CharacterVariant {
-    if (idx === relaySlot) return 'hooded-runner';
-    return idx % 2 === 0 ? 'ghost-cyan' : 'ghost-purple';
+    const skinId = gameController.profile.selectedSkin;
+    if (idx === relaySlot) return skinId;
+    return ghostVariantForSkin(skinId, idx % 2 === 0 ? 'cyan' : 'purple');
+  }
+
+  private ghostFallbackKey(
+    variant: CharacterVariant,
+    frame: CharacterFrame
+  ): string {
+    if (variant.endsWith('-ghost-cyan')) return `char-ghost-cyan-${frame}`;
+    if (variant.endsWith('-ghost-purple')) return `char-ghost-purple-${frame}`;
+    return `char-hooded-runner-${frame}`;
   }
 
   /** Bouncing pointer + label that tells first-time players exactly where to go. */
