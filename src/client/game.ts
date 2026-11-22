@@ -78,7 +78,12 @@ document.addEventListener('DOMContentLoaded', () => {
   void Promise.race([readyForFirstScreen, postTexturesCap]).then(() => {
     if (ui) {
       const hash = window.location.hash;
-      if (initialModal === 'ranks' || hash === '#leaderboard') {
+      if (initialModal === 'daily' || hash === '#daily') {
+        ui.openChambersPage({ withSound: false, category: 'daily' });
+      } else if (initialModal === 'create' || hash === '#create') {
+        ui.closeModal();
+        gameController.openEditor();
+      } else if (initialModal === 'ranks' || hash === '#leaderboard') {
         ui.openLeaderboardModal('leaderboard');
       } else if (initialModal === 'ghosts') {
         ui.openLeaderboardModal('ghosts');
@@ -86,11 +91,20 @@ document.addEventListener('DOMContentLoaded', () => {
         ui.openBriefingModal();
       } else if (initialModal === 'settings') {
         ui.openSettingsModal();
+      } else if (
+        gameController.postKind === 'custom' &&
+        gameController.customLevel
+      ) {
+        ui.openChambersPage({ withSound: false, category: 'community' });
+      } else if (gameController.postKind === 'daily') {
+        ui.openChambersPage({ withSound: false, category: 'daily' });
       } else {
         ui.openChambersPage({ withSound: false });
       }
       // Splash shortcuts close to the main screen, not straight into a run.
-      if (!ui.isChambersPageOpen()) ui.markReturnToMain();
+      if (!ui.isChambersPageOpen() && gameController.mode !== 'edit') {
+        ui.markReturnToMain();
+      }
     }
     hideLoadingScreen();
   });
