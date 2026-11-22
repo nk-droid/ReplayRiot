@@ -538,7 +538,7 @@ export const compileCustomLevel = (
 
   return {
     id: meta.id,
-    dayLabel: `Community • ${meta.creator}`,
+    dayLabel: `Community — ${meta.creator}`,
     title: meta.title,
     subtitle: `Built by ${meta.creator}. ${key ? 'Grab the Chrono-Key and hold every switch to open the portal.' : 'Hold every switch to open the portal.'}`,
     bgKey: theme.key,

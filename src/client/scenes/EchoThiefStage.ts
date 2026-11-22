@@ -235,7 +235,7 @@ export class EchoThiefStage {
             radius: 50,
           });
           this.floatLabel(
-            `STOLEN · ${(b ?? '').toUpperCase()}`,
+            `STOLEN — ${(b ?? '').toUpperCase()}`,
             cx,
             ghost.y - 10,
             '#c9a6ff'
@@ -244,11 +244,11 @@ export class EchoThiefStage {
         break;
       }
       case 'thief-sniff':
-        this.floatLabel('*SNIFF* · NOTHING IN SIGHT', g.x, head, '#c9c4dc');
+        this.floatLabel('*SNIFF* — NOTHING IN SIGHT', g.x, head, '#c9c4dc');
         break;
       case 'thief-gloat':
         soundManager.playBossLaugh();
-        this.floatLabel('GLOATING · FACE GOLD', g.x, head, '#ffd166');
+        this.floatLabel('GLOATING — FACE GOLD', g.x, head, '#ffd166');
         break;
       case 'thief-claw':
         soundManager.playHoundGrowl();
@@ -265,11 +265,11 @@ export class EchoThiefStage {
         break;
       case 'thief-snatch':
         soundManager.playBossRoar();
-        this.floatLabel('SNATCH · HOOK THE RING', g.x, head, '#e3b85a');
+        this.floatLabel('SNATCH — HOOK THE RING', g.x, head, '#e3b85a');
         break;
       case 'thief-bag':
         soundManager.playBossRoar();
-        this.floatLabel('BAG · PIN IT OR GET CLEAR', g.x, head, '#e3b85a');
+        this.floatLabel('BAG — PIN IT OR GET CLEAR', g.x, head, '#e3b85a');
         break;
       case 'thief-swing':
         soundManager.playDrawbridgeSlam();
@@ -285,7 +285,7 @@ export class EchoThiefStage {
       case 'thief-bound':
         soundManager.playSwitchOn();
         this.rings.push({ ...g.ring, age: 0, color: BRASS, radius: 40 });
-        this.floatLabel('SACK-BOUND · SHOOT HIS FACE', g.x, head, '#ffd166');
+        this.floatLabel('SACK-BOUND — SHOOT HIS FACE', g.x, head, '#ffd166');
         break;
       case 'thief-tore':
       case 'thief-ripped':
@@ -333,7 +333,7 @@ export class EchoThiefStage {
       }
       case 'thief-drop':
         this.floatLabel(
-          g.lootAtDrop ? 'SACK DROPPED · ROB IT' : 'SACK DROPPED',
+          g.lootAtDrop ? 'SACK DROPPED — ROB IT' : 'SACK DROPPED',
           Number(a ?? g.sackX),
           floor - 60,
           g.lootAtDrop ? '#9ff3ff' : '#c9c4dc'
@@ -351,7 +351,7 @@ export class EchoThiefStage {
             age: 0,
           });
         }
-        this.floatLabel('YOUR WISP · FREED', g.sackX, floor - 70, '#9ff3ff');
+        this.floatLabel('YOUR WISP — FREED', g.sackX, floor - 70, '#9ff3ff');
         break;
       case 'thief-mouth':
         soundManager.playOrganChord();

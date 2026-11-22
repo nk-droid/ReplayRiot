@@ -427,6 +427,9 @@ const SKIN_META: Array<{
   },
 ];
 
+const cleanDayLabel = (label: string): string =>
+  label.replace(/\s*[\u2022\u00b7]\s*/g, " — ");
+
 const formatTimeMs = (ms: number): string => {
   const totalSec = Math.max(0, ms / 1000);
   const mins = Math.floor(totalSec / 60);
@@ -830,7 +833,7 @@ const controlRows = (level: LevelDef | null): ControlRow[] => {
       keys: kbd('F'),
       buttons: touchKey(SVG_ICONS.bow),
       label: 'Fire',
-      note: 'tap: level · hold: 45° up',
+      note: 'tap: level — hold: 45° up',
     });
     const kinds =
       [q.stun, q.resonance, q.anchor ?? 0, q.heavy ?? 0].filter((n) => n > 0)
@@ -848,7 +851,7 @@ const controlRows = (level: LevelDef | null): ControlRow[] => {
       keys: kbd('E'),
       buttons: touchKey(SVG_ICONS.chain),
       label: 'Chain',
-      note: 'tap: throw, tie · hold: reel',
+      note: 'tap: throw, tie — hold: reel',
     });
   }
   return rows;
@@ -1795,7 +1798,7 @@ export class GameUI {
     this.verifyBannerEl.className = 'rr-replay-banner verify hidden';
     const verifyText = document.createElement('span');
     verifyText.className = 'rr-banner-text';
-    verifyText.innerHTML = `${SVG_ICONS.wrench}<span>Test run · escape to unlock Publish</span>`;
+    verifyText.innerHTML = `${SVG_ICONS.wrench}<span>Test run — escape to unlock Publish</span>`;
     const backToEditorBtn = document.createElement('button');
     backToEditorBtn.type = 'button';
     backToEditorBtn.className = 'rr-btn-small-gold';
@@ -2094,7 +2097,7 @@ export class GameUI {
     if (this.toolPillEl.dataset['html'] !== html) {
       this.toolPillEl.innerHTML = html;
       this.toolPillEl.dataset['html'] = html;
-      const label = said.join(' · ');
+      const label = said.join(' | ');
       this.toolPillEl.title = label;
       this.toolPillEl.setAttribute('aria-label', label);
     }
@@ -2503,13 +2506,13 @@ export class GameUI {
         sim.lagwarden && !sim.lagwarden.defeated ? 'Phase broken' : 'Defeated!';
     } else if (sim.exitUnlocked) {
       state = 'vulnerable';
-      status = 'Seals broken · escape!';
+      status = 'Seals broken — escape!';
     } else if (phase.kind === 'opening' && sim.ghosts.length > 0) {
       state = 'opening';
-      status = `Holding clones · ${secs(phase.ticksLeft)}s`;
+      status = `Holding clones — ${secs(phase.ticksLeft)}s`;
     } else if (phase.kind === 'stop') {
       state = 'stop';
-      status = `TIME STOP · ${secs(phase.ticksLeft)}s`;
+      status = `TIME STOP — ${secs(phase.ticksLeft)}s`;
     } else if (phase.kind === 'windup') {
       state = 'windup';
       status = `Time stop in ${secs(phase.ticksLeft)}s`;
@@ -2525,7 +2528,7 @@ export class GameUI {
     const phaseName = sim.lagwarden
       ? sim.level.segments?.[sim.segment]?.title
       : undefined;
-    if (phaseName) status = `${phaseName} · ${status}`;
+    if (phaseName) status = `${phaseName} — ${status}`;
     const intact = sim.lagwarden
       ? lagwardenSealsIntact(sim)
       : [
@@ -2806,7 +2809,7 @@ export class GameUI {
         echo: ['ECHO', '#38e0ff'],
         sweep: ['PHASING', '#9aa3b5'],
         torn: ['TORN', 'linear-gradient(90deg,#b38cff,#38e0ff)'],
-        both: ['NOW · ECHO', 'linear-gradient(90deg,#b38cff 50%,#38e0ff 50%)'],
+        both: ['NOW / ECHO', 'linear-gradient(90deg,#b38cff 50%,#38e0ff 50%)'],
       };
       const [text, bg] = chip ? (look[chip] ?? ['', 'none']) : ['', 'none'];
       chipEl.textContent = text;
@@ -2991,7 +2994,7 @@ export class GameUI {
     let status: string;
     if (cc.mode === 'defeated') {
       state = 'defeated';
-      status = sim.status === 'escaped' ? 'Out of step' : 'Down for good · walk out';
+      status = sim.status === 'escaped' ? 'Out of step' : 'Down for good — walk out';
     } else if (sim.status === 'escaped') {
       state = 'defeated';
       status = 'Phase broken';
@@ -3004,7 +3007,7 @@ export class GameUI {
       state = 'windup';
       status = 'AFTERIMAGE!';
     } else if (cc.phase >= 2) {
-      status = 'One second behind · its touch kills';
+      status = 'One second behind — its touch kills';
     } else {
       status = `Afterimage in ${secs(ticksToAfterimage(cc.phase, sim.tick))}s`;
     }
@@ -3018,7 +3021,7 @@ export class GameUI {
     this.bossBarState = key;
     this.bossBarEl.className = `rr-boss-bar state-${state}`;
     const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
-    if (statusEl) statusEl.textContent = `${phaseName} · ${status}`;
+    if (statusEl) statusEl.textContent = `${phaseName} — ${status}`;
     this.bossBarEl
       .querySelectorAll('.rr-boss-bar-seals i')
       .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
@@ -3036,10 +3039,10 @@ export class GameUI {
     let status: string;
     if (sim.status === 'escaped') {
       state = 'defeated';
-      status = le.phase >= 2 ? 'Purified' : `${phaseName} · broken`;
+      status = le.phase >= 2 ? 'Purified' : `${phaseName} — broken`;
     } else if (hourglassOpen(le, sim.tick)) {
       state = 'vulnerable';
-      status = `Hourglass open · ${secs(le.hourglassOpenUntil - sim.tick)}s`;
+      status = `Hourglass open — ${secs(le.hourglassOpenUntil - sim.tick)}s`;
     } else if (le.phase === 0) {
       if (le.grasp) {
         state = 'windup';
@@ -3075,7 +3078,7 @@ export class GameUI {
     this.bossBarState = key;
     this.bossBarEl.className = `rr-boss-bar state-${state}`;
     const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
-    if (statusEl) statusEl.textContent = `${phaseName} · ${status}`;
+    if (statusEl) statusEl.textContent = `${phaseName} — ${status}`;
     this.bossBarEl
       .querySelectorAll('.rr-boss-bar-seals i')
       .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
@@ -3227,7 +3230,7 @@ export class GameUI {
       const clones = result.attempts - 1;
       const stars = '★'.repeat(result.stars) + '☆'.repeat(3 - result.stars);
       this.replayBannerEl.classList.add('result');
-      this.replayTextEl.innerHTML = `<span>✓ Escaped · ${(result.timeMs / 1000).toFixed(2)}s · ${clones} clone${clones === 1 ? '' : 's'} · <span class="rr-banner-stars">${stars}</span></span>`;
+      this.replayTextEl.innerHTML = `<span>✓ Escaped — ${(result.timeMs / 1000).toFixed(2)}s, ${clones} clone${clones === 1 ? '' : 's'} — <span class="rr-banner-stars">${stars}</span></span>`;
     } else {
       this.replayBannerEl.classList.add('broken');
       this.replayTextEl.innerHTML = `<span>This replay doesn’t reach the exit (recorded on an older version)</span>`;
@@ -3329,7 +3332,7 @@ export class GameUI {
     card.className = 'rr-modal-card';
 
     card.innerHTML = `
-      <div class="rr-modal-badge">${escapeHtml(lvl.dayLabel)}</div>
+      <div class="rr-modal-badge">${escapeHtml(cleanDayLabel(lvl.dayLabel))}</div>
       <h2 class="rr-modal-title">${escapeHtml(lvl.title)}</h2>
       <p class="rr-modal-subtitle">${escapeHtml(lvl.subtitle)}</p>
       ${this.renderPostContextHtml(lvl.id)}
@@ -3538,7 +3541,7 @@ export class GameUI {
       () =>
         gameController.shareGhostToCommunity(
           summary.recordedGhost,
-          `${summary.level.title} • ${summary.recordedGhost.roleLabel}`
+          `${summary.level.title} — ${summary.recordedGhost.roleLabel}`
         ),
       {
         ok: `Clone shared with r/${subredditName()}!`,
@@ -3587,7 +3590,7 @@ export class GameUI {
         const board = gameController.daily?.relay
           ? 'Today’s Relay Board'
           : 'Today’s Daily Board';
-        return `<div class="rr-result-chip relay">${SVG_ICONS.link}${rank ? `#${rank} of ${victory.daily.runners}` : 'On the board'} · ${board}</div>`;
+        return `<div class="rr-result-chip relay">${SVG_ICONS.link}${rank ? `#${rank} of ${victory.daily.runners}` : 'On the board'} — ${board}</div>`;
       }
       return `<div class="rr-result-chip muted">Today’s board only counts runs that keep the relay ghost</div>`;
     })();
@@ -3602,7 +3605,7 @@ export class GameUI {
       : '';
 
     card.innerHTML = `
-      <div class="rr-modal-badge">Run Complete • ${escapeHtml(victory.level.title)}</div>
+      <div class="rr-modal-badge">Run Complete — ${escapeHtml(victory.level.title)}</div>
       <h2 class="rr-victory-title">ESCAPED!</h2>
       <div class="rr-stars-row">${starsHtml}</div>
       ${rejectedLine}${bossLine}${dailyLine}${flairLine}
@@ -3851,7 +3854,7 @@ export class GameUI {
     const customInfo = isCommunity
       ? gameController.customLevelFor(level.id)
       : null;
-    const region = level.dayLabel.split('•').pop()?.trim() ?? '';
+    const region = level.dayLabel.split(/[\u2022\u00b7—]/).pop()?.trim() ?? '';
     const tier = difficultyTier(level);
 
     const boss = level.boss?.boss ?? null;
@@ -3863,7 +3866,7 @@ export class GameUI {
     const status = item.badge
       ? `<span class="rr-car-badge ${item.tone}">${escapeHtml(item.badge)}</span>`
       : vaultLocked && vaultReq
-        ? `<span class="rr-car-badge new" title="Collect ${vaultReq.goldFragments} Gold Fragments in Region ${vaultReq.region} to unseal">Vault · ${goldCount}/${vaultReq.goldFragments} Gold</span>`
+        ? `<span class="rr-car-badge new" title="Collect ${vaultReq.goldFragments} Gold Fragments in Region ${vaultReq.region} to unseal">Vault (${goldCount}/${vaultReq.goldFragments} Gold)</span>`
         : boss
           ? cleared
             ? '<span class="rr-car-badge cleared">✓ Defeated</span>'
@@ -3911,8 +3914,8 @@ export class GameUI {
       bestMs !== undefined
         ? `Best <strong>${(bestMs / 1000).toFixed(2)}s</strong>`
         : customInfo
-          ? `${customInfo.clears} clears · 3★ ${Math.round(level.parTimeMs / 1000)}s`
-          : `3★ in ${level.parAttempts} runs · ${Math.round(level.parTimeMs / 1000)}s`;
+          ? `${customInfo.clears} clears | 3★ ${Math.round(level.parTimeMs / 1000)}s`
+          : `3★ in ${level.parAttempts} runs | ${Math.round(level.parTimeMs / 1000)}s`;
 
     const medalClass = cleared
       ? 'gold'
@@ -3930,7 +3933,7 @@ export class GameUI {
     const card = document.createElement('div');
     card.className = `rr-car-card${cleared ? ' cleared' : ''}${boss ? ' boss' : ''}${dailyNumber ? ' is-daily' : ''}${isCommunity ? ' is-community' : ''}`;
     card.setAttribute('role', 'button');
-    card.setAttribute('aria-label', `${level.dayLabel}: ${level.title}`);
+    card.setAttribute('aria-label', `${cleanDayLabel(level.dayLabel)}: ${level.title}`);
     card.innerHTML = `
       <div class="rr-car-thumb" style="background-image:url('${level.bgAssetUrl}')">
         <span class="rr-car-medal ${medalClass}"><span class="rr-car-level">${medalContent}</span></span>
@@ -4099,7 +4102,7 @@ export class GameUI {
         themeClass: 'theme-daily',
         bgUrl: dailyBg,
         emblemHtml: `<span class="rr-mode-emblem daily">${SVG_ICONS.flame}</span>`,
-        badge: `Today · ${escapeHtml(todayDaily.dayLabel.split('•')[0]?.trim() || 'Daily')}`,
+        badge: `Today: ${escapeHtml(todayDaily.dayLabel.split(/[\u2022\u00b7—]/)[0]?.trim() || 'Daily')}`,
         title: 'Daily Challenge',
         desc: `Today: ${escapeHtml(todayDaily.title)}`,
         stat: `${dailyCleared} / ${DAILY_LEVELS.length} Cleared`,
@@ -4228,8 +4231,8 @@ export class GameUI {
           <h2 class="rr-modal-title">${titleByCat[category]}</h2>
           <div class="rr-cat-tabs" role="tablist" aria-label="Chamber category">
             <button type="button" class="rr-cat-tab${category === 'campaign' ? ' active' : ''}" data-cat="campaign">Campaign</button>
-            <button type="button" class="rr-cat-tab${category === 'daily' ? ' active' : ''}" data-cat="daily">Daily · ${DAILY_LEVELS.length}</button>
-            <button type="button" class="rr-cat-tab${category === 'community' ? ' active' : ''}" data-cat="community">Reddit · ${gameController.customLevels.length}</button>
+            <button type="button" class="rr-cat-tab${category === 'daily' ? ' active' : ''}" data-cat="daily">Daily (${DAILY_LEVELS.length})</button>
+            <button type="button" class="rr-cat-tab${category === 'community' ? ' active' : ''}" data-cat="community">Reddit (${gameController.customLevels.length})</button>
           </div>
         </div>
       </div>
@@ -4626,7 +4629,7 @@ export class GameUI {
         const head = document.createElement('div');
         head.className = 'rr-board-heading';
         const relayDay = Boolean(daily.relay);
-        head.innerHTML = `${SVG_ICONS.link}<span>${relayDay ? 'Today’s Relay Board' : 'Today’s Daily Board'} · ${escapeHtml(formatDailyDate(daily.date))}</span><small>${daily.runners} runner${daily.runners === 1 ? '' : 's'}</small>`;
+        head.innerHTML = `${SVG_ICONS.link}<span>${relayDay ? 'Today’s Relay Board' : 'Today’s Daily Board'} — ${escapeHtml(formatDailyDate(daily.date))}</span><small>${daily.runners} runner${daily.runners === 1 ? '' : 's'}</small>`;
         listContainer.appendChild(head);
         if (daily.board.length === 0) {
           const empty = document.createElement('div');
@@ -4673,7 +4676,7 @@ export class GameUI {
           <div class="rr-lb-rank">${rankBadge(entry.rank)}</div>
           <div class="rr-lb-user">
             <strong>${escapeHtml(entry.username)}</strong>
-            <small>${escapeHtml(lvlName)} • ${entry.attempts} attempts • ${entry.moves} moves</small>
+            <small>${escapeHtml(lvlName)} | ${entry.attempts} attempts | ${entry.moves} moves</small>
           </div>
           <div class="rr-lb-time">${(entry.timeMs / 1000).toFixed(2)}s <span class="rr-lb-stars">${stars}</span></div>
         `;
@@ -4722,7 +4725,7 @@ export class GameUI {
           <div class="rr-lb-rank">${isRelay ? SVG_ICONS.link : SVG_ICONS.ghost}</div>
           <div class="rr-lb-user">
             <strong>${escapeHtml(cg.title)}${isRelay ? ' <span class="rr-relay-tag">RELAY</span>' : ''}</strong>
-            <small>by ${escapeHtml(cg.username)} • ${escapeHtml(lvlName)} • <em>${escapeHtml(cg.roleLabel)}</em></small>
+            <small>by ${escapeHtml(cg.username)} | ${escapeHtml(lvlName)} | <em>${escapeHtml(cg.roleLabel)}</em></small>
           </div>
         `;
         const upvoteBtn = document.createElement('button');
@@ -5058,7 +5061,7 @@ export class GameUI {
       <div class="rr-lb-rank">${SVG_ICONS.tag}</div>
       <div class="rr-lb-user">
         <strong>Streak flair on r/${escapeHtml(subredditName())}</strong>
-        <small>${gameController.profile.flairText ? `Showing “${escapeHtml(gameController.profile.flairText)}”` : 'e.g. “⏳ 7-Day Riot · 🏁 12 Clears”. Never replaces flair you picked.'}</small>
+        <small>${gameController.profile.flairText ? `Showing “${escapeHtml(gameController.profile.flairText)}”` : 'e.g. “⏳ 7-Day Riot | 🏁 12 Clears”. Never replaces flair you picked.'}</small>
       </div>
     `;
     const flairBtn = document.createElement('button');
@@ -5260,7 +5263,7 @@ export class GameUI {
       <div class="rr-context-box teach${pic ? ' has-pic' : ''}">
         ${pic}
         <div class="rr-teach-text">
-          <div class="rr-context-head">${SVG_ICONS.bulb}<strong>New · ${escapeHtml(lesson.title)}</strong></div>
+          <div class="rr-context-head">${SVG_ICONS.bulb}<strong>New: ${escapeHtml(lesson.title)}</strong></div>
           <p>${controlTextHtml(lesson.body)}</p>
         </div>
       </div>`;
@@ -5324,7 +5327,7 @@ export class GameUI {
       <div class="rr-context-box boss">
         ${portrait ? `<img class="rr-boss-portrait" src="${portrait}" alt="" />` : ''}
         <div>
-          <div class="rr-context-head">${SVG_ICONS.skull}<strong>Boss · ${escapeHtml(boss.name)}</strong></div>
+          <div class="rr-context-head">${SVG_ICONS.skull}<strong>Boss: ${escapeHtml(boss.name)}</strong></div>
           <p class="rr-boss-epithet">${escapeHtml(boss.epithet)}</p>
           <p>${escapeHtml(boss.powerText)} Escape to beat the boss.</p>
         </div>
@@ -5339,12 +5342,12 @@ export class GameUI {
         .slice(0, 3)
         .map(
           (e, i) =>
-            `<li>${rankBadge(i + 1)}${escapeHtml(e.username)} · ${e.clones} clone${e.clones === 1 ? '' : 's'} · ${(e.timeMs / 1000).toFixed(2)}s</li>`
+            `<li>${rankBadge(i + 1)}${escapeHtml(e.username)} — ${e.clones} clone${e.clones === 1 ? '' : 's'} (${(e.timeMs / 1000).toFixed(2)}s)</li>`
         )
         .join('');
       return `
         <div class="rr-context-box relay">
-          <div class="rr-context-head">${SVG_ICONS.link}<strong>${daily.relay ? 'Relay Chain' : 'Daily Challenge'} · ${escapeHtml(formatDailyDate(daily.date))}</strong></div>
+          <div class="rr-context-head">${SVG_ICONS.link}<strong>${daily.relay ? 'Relay Chain' : 'Daily Challenge'} — ${escapeHtml(formatDailyDate(daily.date))}</strong></div>
           <p>${
             relay
               ? `Clone slot 1 is <strong>${escapeHtml(relay.username)}</strong>’s ghost <em>(${escapeHtml(relay.roleLabel)})</em>, the community’s top pick for this chamber. Finish with it to get on today’s board.`
@@ -5360,7 +5363,7 @@ export class GameUI {
           <div class="rr-context-head">${SVG_ICONS.create}<strong>Reddit user chamber by ${escapeHtml(custom.creator)}</strong></div>
           <div class="rr-chip-row">
             <span class="rr-chip ok">✓ Verified solvable</span>
-            <span class="rr-chip">Creator: ${custom.parClones} clone${custom.parClones === 1 ? '' : 's'} · ${(custom.parTimeMs / 1000).toFixed(2)}s</span>
+            <span class="rr-chip">Creator: ${custom.parClones} clone${custom.parClones === 1 ? '' : 's'} (${(custom.parTimeMs / 1000).toFixed(2)}s)</span>
             <span class="rr-chip">${custom.clears} clear${custom.clears === 1 ? '' : 's'}</span>
           </div>
         </div>`;
@@ -5372,7 +5375,7 @@ export class GameUI {
       const relay = gameController.relayGhost;
       return `
         <div class="rr-context-box relay">
-          <div class="rr-context-head">${SVG_ICONS.flame}<strong>Daily Challenge${usesRelay ? ' · Relay Chain' : ''}</strong></div>
+          <div class="rr-context-head">${SVG_ICONS.flame}<strong>Daily Challenge${usesRelay ? ' — Relay Chain' : ''}</strong></div>
           <p>${
             usesRelay && relay
               ? `Clone slot 1 holds <strong>${escapeHtml(relay.username)}</strong>’s ghost <em>(${escapeHtml(relay.roleLabel)})</em>. Work around it to escape.`
@@ -5397,7 +5400,7 @@ export class GameUI {
     toast.innerHTML = `
       ${SVG_ICONS.rewind}
       <span><strong>Clone ${info.slot} recorded</strong>${
-        info.replaced ? ' · replaced the oldest' : ''
+        info.replaced ? ' (replaced the oldest)' : ''
       }</span>`;
     const undo = document.createElement('button');
     undo.type = 'button';
@@ -5425,7 +5428,7 @@ export class GameUI {
     }, 3500);
   }
 
-  /** "Stage preview · tap to skip" while the camera sweeps the chamber. */
+  /** "Stage preview: tap to skip" while the camera sweeps the chamber. */
   public showPreviewChip(onSkip: () => void): void {
     this.hidePreviewChip();
     const chip = document.createElement('button');
@@ -5504,7 +5507,7 @@ export class GameUI {
     this.relayCalloutEl.classList.toggle('starter', !relay);
 
     const kicker = relay
-      ? 'Golden Relay Ghost · Slot 1'
+      ? 'Golden Relay Ghost — Slot 1'
       : 'Starter Daily Drill';
     const roleNote =
       relay && relay.roleLabel ? ` (${escapeHtml(relay.roleLabel)})` : '';
@@ -5663,18 +5666,18 @@ export class GameUI {
       `Sw ${spec.switches.length}/3`,
       `Ls ${spec.lasers.length}/4`,
       ...extras,
-    ].join(' · ');
+    ].join(' | ');
     if (notice) {
       this.editorStatusEl.className = 'rr-editor-status error';
       this.editorStatusEl.textContent = notice;
     } else if (problems[0]) {
       this.editorStatusEl.className = 'rr-editor-status warn';
-      this.editorStatusEl.textContent = `${problems[0]}  ·  ${counts}`;
+      this.editorStatusEl.textContent = `${problems[0]} — ${counts}`;
     } else {
       this.editorStatusEl.className = 'rr-editor-status ok';
       this.editorStatusEl.textContent = gameController.verifiedSolution
         ? '✓ Beaten! Ready to publish.'
-        : `✓ Ready. Beat it once to publish  ·  ${counts}`;
+        : `✓ Ready. Beat it once to publish — ${counts}`;
     }
 
     const testBtn =
@@ -5760,9 +5763,9 @@ export class GameUI {
       <h2 class="rr-victory-title small">${TUTORIAL_COPY.done.title}!</h2>
       <p class="rr-modal-subtitle">${TUTORIAL_COPY.done.body} Record a run, and your past self holds the door.</p>
       <div class="rr-chip-row center">
-        <span class="rr-chip">1 · Stand on a switch</span>
-        <span class="rr-chip">2 · Press R</span>
-        <span class="rr-chip">3 · Escape together</span>
+        <span class="rr-chip">1. Stand on a switch</span>
+        <span class="rr-chip">2. Press R</span>
+        <span class="rr-chip">3. Escape together</span>
       </div>
     `;
     const actions = document.createElement('div');

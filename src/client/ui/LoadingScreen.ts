@@ -15,7 +15,7 @@ const setProgress = (fraction: number, label: string): void => {
   shown = Math.max(shown, Math.min(1, fraction));
   const pct = Math.round(shown * 100);
   fill.style.transform = `scaleX(${shown})`;
-  text.textContent = `${label} · ${pct}%`;
+  text.textContent = `${label} (${pct}%)`;
   root.setAttribute('aria-valuenow', String(pct));
 };
 

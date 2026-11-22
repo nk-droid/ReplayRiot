@@ -19,7 +19,7 @@ const isOursToReplace = (
   isRiotFlairText(currentText);
 
 /**
- * Sets "⏳ 7-Day Riot · 🏁 12 Clears"-style flair when it changed. Mutates
+ * Sets "⏳ 7-Day Riot | 🏁 12 Clears"-style flair when it changed. Mutates
  * profile.flairText; the caller persists the profile. Needs the app account to
  * moderate the subreddit with flair permission, so failures are non-fatal.
  */

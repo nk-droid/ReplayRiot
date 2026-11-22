@@ -115,10 +115,10 @@ const REVERSAL_COLOR: Record<Reversal, number> = {
   unring: AMBER,
 };
 const REVERSAL_LABEL: Record<Reversal, string> = {
-  turnabout: 'TURNABOUT · LEFT IS RIGHT',
-  upfall: 'UPFALL · CRATES FALL UP',
-  counterlever: 'COUNTERLEVER · EVERY LEVER FLIPS',
-  unring: 'UNRING · ECHOES NEAR HIM LOOP',
+  turnabout: 'TURNABOUT — LEFT IS RIGHT',
+  upfall: 'UPFALL — CRATES FALL UP',
+  counterlever: 'COUNTERLEVER — EVERY LEVER FLIPS',
+  unring: 'UNRING — ECHOES NEAR HIM LOOP',
 };
 
 /**
@@ -294,7 +294,7 @@ export class BellringerStage {
       }
       case 'bellringer-lone':
         this.floatLabel(
-          'ONE CHAIN ALONE · IT WILL SNAP',
+          'ONE CHAIN ALONE — IT WILL SNAP',
           feet.x - 80,
           Math.max(90, head + 10),
           '#ff8a5c'
@@ -330,7 +330,7 @@ export class BellringerStage {
           this.floatLabel('WHITE RIM', c.x, c.y - 30, '#ffffff');
         } else if (a === 'shut' || a === 'bronze') {
           this.floatLabel(
-            'BRONZE · HUSH THE BELL FIRST',
+            'BRONZE — HUSH THE BELL FIRST',
             c.x,
             c.y - 30,
             '#c9c4dc'

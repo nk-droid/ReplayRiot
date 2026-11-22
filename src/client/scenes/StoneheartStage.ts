@@ -315,7 +315,7 @@ export class StoneheartStage {
         this.rings.push({ ...heart, age: 0, color: HEART_CORE, radius: 140 });
         this.burst(heart.x, heart.y, 26, HEART, 200);
         this.floatLabel(
-          `STAGGER · SEAL ${b ?? ''}`,
+          `STAGGER — SEAL ${b ?? ''}`,
           heart.x,
           heart.y - 90,
           '#ffd166'
@@ -341,7 +341,7 @@ export class StoneheartStage {
         this.rings.push({ ...heart, age: 0, color: WHITE, radius: 260 });
         this.burst(heart.x, heart.y - 30, 40, STONE, 260);
         this.floatLabel(
-          'TAKEDOWN · 2 SEALS',
+          'TAKEDOWN — 2 SEALS',
           heart.x,
           heart.y - 120,
           '#ffd166'

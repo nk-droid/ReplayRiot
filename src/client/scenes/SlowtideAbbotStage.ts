@@ -282,11 +282,11 @@ export class SlowtideAbbotStage {
       }
       case 'abbot-brace':
         soundManager.playSwitchOn();
-        this.floatLabel('BRACING · HIS WATER DRAINS', g.x, head, '#e3b85a');
+        this.floatLabel('BRACING — HIS WATER DRAINS', g.x, head, '#e3b85a');
         break;
       case 'abbot-refill':
         soundManager.playBossRoar();
-        this.floatLabel('REFILL · DRAIN IN HIS WINDOW', g.x, head, '#ff3fb4');
+        this.floatLabel('REFILL — DRAIN IN HIS WINDOW', g.x, head, '#ff3fb4');
         break;
       case 'abbot-refilled':
         this.splash(g.x, basin.surfaceY, 20);

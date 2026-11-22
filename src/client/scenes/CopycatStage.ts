@@ -266,7 +266,7 @@ export class CopycatStage {
           color: MAGENTA,
         });
         this.floatLabelAt(
-          `TAKEDOWN · ${b ?? ''} SEALS`,
+          `TAKEDOWN — ${b ?? ''} SEALS`,
           x,
           COPYCAT.floorY - 40,
           '#ffd166'

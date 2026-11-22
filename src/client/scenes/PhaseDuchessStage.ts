@@ -329,7 +329,7 @@ export class PhaseDuchessStage {
         });
         this.burst(x, g.self.y - 160, 22, GOLD, 240);
         this.floatLabel(
-          'RUNG OUT · VEIL TORN',
+          'RUNG OUT — VEIL TORN',
           x,
           g.self.y - power.body.h - 16,
           '#ffd166'

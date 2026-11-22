@@ -284,7 +284,7 @@ export class GaolerStage {
         soundManager.playBossRoar();
         const gl = gaolerGauntlet(g, power);
         // Above where "SHEARS HELD" appears when the hand is tied soon after.
-        this.floatLabel('SHEARS · TIE HIS HAND', gl.x, gl.y - 60, '#ff9a5a');
+        this.floatLabel('SHEARS — TIE HIS HAND', gl.x, gl.y - 60, '#ff9a5a');
         break;
       }
       case 'gaoler-shears-held':
@@ -300,8 +300,8 @@ export class GaolerStage {
       case 'gaoler-snap': {
         soundManager.playArrowSnap();
         const say: Record<string, string> = {
-          shut: 'LOCKED · TIE BOTH HANDS',
-          bound: 'YOUR CHAIN IS ON HIM · A FREE HAND MUST SHOOT',
+          shut: 'LOCKED — TIE BOTH HANDS',
+          bound: 'YOUR CHAIN IS ON HIM — A FREE HAND MUST SHOOT',
           staggered: 'DOWN',
         };
         const text = a ? say[a] : undefined;
@@ -316,7 +316,7 @@ export class GaolerStage {
         this.rings.push({ ...key, age: 0, color: GOLD, radius: 130 });
         this.burst(key.x, key.y, 26, GOLD, 220);
         this.floatLabel(
-          `UNLOCKED · ${b ?? '2'} SEALS`,
+          `UNLOCKED — ${b ?? '2'} SEALS`,
           key.x,
           key.y - 60,
           '#ffd166'

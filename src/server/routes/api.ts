@@ -170,9 +170,18 @@ api.get('/init', async (c) => {
 
     const todayDailyId = getDailyLevelIdForDate(todayUtc);
     const resolvedDailyId = daily?.levelId ?? todayDailyId;
-    const todayDailyTitle =
-      (resolvedDailyId ? getLevelById(resolvedDailyId)?.title : undefined) ??
-      'Clocktower Relay';
+    const dailyLevel = resolvedDailyId
+      ? getLevelById(resolvedDailyId)
+      : undefined;
+    const todayDailyTitle = dailyLevel?.title ?? 'Clocktower Relay';
+    const todayDailySubtitle =
+      dailyLevel?.subtitle ??
+      'Co-op time-clone puzzle with a community relay ghost.';
+    const todayDailyDayLabel = (
+      dailyLevel?.dayLabel ?? 'Daily Challenge'
+    ).replace(/\s*[\u2022\u00b7]\s*/g, ' — ');
+    const todayDailyBg =
+      dailyLevel?.bgAssetUrl ?? 'assets/backgrounds/gearwork-foundry.jpg';
 
     return c.json<InitResponse>({
       type: 'init',
@@ -180,6 +189,9 @@ api.get('/init', async (c) => {
       username: runner.name,
       dailyLevelId: customLevel?.id ?? boundLevelId ?? todayDailyId,
       todayDailyTitle,
+      todayDailySubtitle,
+      todayDailyDayLabel,
+      todayDailyBg,
       playersToday,
       communityGoalProgress: Math.min(100, communityClears * 5),
       profile,
@@ -194,15 +206,27 @@ api.get('/init', async (c) => {
     console.error(`API Init Error for post ${postId}:`, error);
     const fallbackUsername = 'u/TimeRunner';
     const fallbackDailyId = getDailyLevelIdForDate(utcDateString());
-    const todayDailyTitle =
-      (fallbackDailyId ? getLevelById(fallbackDailyId)?.title : undefined) ??
-      'Clocktower Relay';
+    const fallbackDailyLevel = fallbackDailyId
+      ? getLevelById(fallbackDailyId)
+      : undefined;
+    const todayDailyTitle = fallbackDailyLevel?.title ?? 'Clocktower Relay';
+    const todayDailySubtitle =
+      fallbackDailyLevel?.subtitle ??
+      'Co-op time-clone puzzle with a community relay ghost.';
+    const todayDailyDayLabel = (
+      fallbackDailyLevel?.dayLabel ?? 'Daily Challenge'
+    ).replace(/\s*[\u2022\u00b7]\s*/g, ' — ');
+    const todayDailyBg =
+      fallbackDailyLevel?.bgAssetUrl ?? 'assets/backgrounds/gearwork-foundry.jpg';
     return c.json<InitResponse>({
       type: 'init',
       postId,
       username: fallbackUsername,
       dailyLevelId: fallbackDailyId,
       todayDailyTitle,
+      todayDailySubtitle,
+      todayDailyDayLabel,
+      todayDailyBg,
       playersToday: 0,
       communityGoalProgress: 0,
       profile: createDefaultProfile(fallbackUsername),
@@ -544,7 +568,7 @@ api.post('/levels/publish', async (c) => {
       creator: runner.name,
     };
     const post = await reddit.submitCustomPost({
-      title: `Replay Riot • "${title}" — a chamber by ${runner.name}`,
+      title: `Replay Riot — "${title}" by ${runner.name}`,
       postData,
     });
 
@@ -614,9 +638,10 @@ api.post('/share-ghost', async (c) => {
     if (context.postId) {
       const sec = (run.durationTicks / 60).toFixed(1);
       try {
+        const cleanLabel = level.dayLabel.replace(/\s*[\u2022\u00b7]\s*/g, ' — ');
         await reddit.submitComment({
           id: context.postId,
-          text: `👻 **${runner.name} shared a Time-Clone!**\n\n- **Chamber:** ${level.dayLabel} — ${level.title}\n- **Clone Role:** ${newEntry.roleLabel}\n- **Timeline:** ${sec}s (${run.moves} moves)\n\n*Upvote it under **Ghosts & Ranks → Community Relay Ghosts**. The top useful ghost becomes the relay the next time this chamber is the daily.*`,
+          text: `👻 **${runner.name} shared a Time-Clone!**\n\n- **Chamber:** ${cleanLabel} — ${level.title}\n- **Clone Role:** ${newEntry.roleLabel}\n- **Timeline:** ${sec}s (${run.moves} moves)\n\n*Upvote it under **Ghosts & Ranks → Community Relay Ghosts**. The top useful ghost becomes the relay the next time this chamber is the daily.*`,
         });
         commentPosted = true;
       } catch (commentErr) {
@@ -683,9 +708,10 @@ api.post('/post-victory-comment', async (c) => {
     let posted = false;
     if (context.postId && isT3(context.postId)) {
       try {
+        const cleanLabel = level.dayLabel.replace(/\s*[\u2022\u00b7]\s*/g, ' — ');
         await reddit.submitComment({
           id: context.postId,
-          text: `⏱ **${runner.name} Escaped ${level.title}!** (${starDisplay})\n\n- **Chamber:** ${level.dayLabel}\n- **Time:** ${timeSec}s\n- **Attempts:** ${Number(body.attempts) || 1} | **Moves:** ${Number(body.moves) || 1}\n\n*Think you can beat ${timeSec}s? Click Play above to challenge this timeline!*`,
+          text: `⏱ **${runner.name} Escaped ${level.title}!** (${starDisplay})\n\n- **Chamber:** ${cleanLabel}\n- **Time:** ${timeSec}s\n- **Attempts:** ${Number(body.attempts) || 1} | **Moves:** ${Number(body.moves) || 1}\n\n*Think you can beat ${timeSec}s? Click Play above to challenge this timeline!*`,
         });
         posted = true;
       } catch (commentErr) {

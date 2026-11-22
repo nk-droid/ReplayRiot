@@ -306,7 +306,7 @@ export class LeadenCollectorStage {
         break;
       case 'collector-resist':
         this.floatLabel(
-          'ONE ANCHOR ALONE · HE RESISTS',
+          'ONE ANCHOR ALONE — HE RESISTS',
           feet.x,
           Math.min(head, 330),
           '#ff8a5c'
@@ -315,7 +315,7 @@ export class LeadenCollectorStage {
       case 'collector-slipped':
         soundManager.playRopeSnap();
         this.floatLabel(
-          'THE TIE SLIPPED · STAY BY THE BUOY',
+          'THE TIE SLIPPED — STAY BY THE BUOY',
           def.haul.x,
           def.haul.feetY - 260,
           '#ff8a5c'
@@ -359,7 +359,7 @@ export class LeadenCollectorStage {
           );
         } else if (a === 'plate') {
           this.floatLabel(
-            'RIVETED PLATE · AIM FOR THE VALVE',
+            'RIVETED PLATE — AIM FOR THE VALVE',
             v.x,
             v.y - 24,
             '#c9c4dc'

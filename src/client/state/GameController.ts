@@ -115,7 +115,7 @@ export type AttemptSummary = {
   recordedGhost: GhostRun;
 };
 
-/** play: normal chambers · tutorial: guided first run · edit: chamber editor · verify: creator test run */
+/** play: normal chambers | tutorial: guided first run | edit: chamber editor | verify: creator test run */
 export type PlayMode = 'play' | 'tutorial' | 'edit' | 'verify';
 
 export type EditorTool =

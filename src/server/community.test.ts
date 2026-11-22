@@ -488,12 +488,12 @@ void describe('Reddit-native rewards', () => {
     assert.equal(computeRiotFlair(0, 0), null);
     assert.equal(computeRiotFlair(1, 1)?.text, '🏁 1 Clear');
     const week = computeRiotFlair(7, 12);
-    assert.equal(week?.text, '⏳ 7-Day Riot · 🏁 12 Clears');
+    assert.equal(week?.text, '⏳ 7-Day Riot | 🏁 12 Clears');
     assert.equal(week?.backgroundColor, '#d6246e');
     assert.equal(computeRiotFlair(30, 40)?.textColor, 'dark');
-    assert.ok(isRiotFlairText('⏳ 7-Day Riot · 🏁 12 Clears'));
+    assert.ok(isRiotFlairText('⏳ 7-Day Riot | 🏁 12 Clears'));
     assert.ok(isRiotFlairText('🏁 1 Clear'));
-    assert.equal(isRiotFlairText('Mod • Clockmaker'), false);
+    assert.equal(isRiotFlairText('Mod - Clockmaker'), false);
   });
 });
 

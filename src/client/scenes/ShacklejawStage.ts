@@ -286,7 +286,7 @@ export class ShacklejawStage {
         this.rings.push({ ...latch, age: 0, color: WHITE, radius: 130 });
         this.burst(latch.x, latch.y, 24, GOLD, 200);
         this.floatLabel(
-          `STAGGER · SEAL ${b ?? ''}`,
+          `STAGGER — SEAL ${b ?? ''}`,
           latch.x,
           latch.y - 90,
           '#ffd166'
@@ -318,7 +318,7 @@ export class ShacklejawStage {
         });
         this.burst(sj.x, sj.feet - 30, 40, IRON_LIGHT, 280);
         this.burst(sj.x, sj.feet - 30, 14, FURNACE, 200);
-        this.floatLabel('TAKEDOWN · 2 SEALS', sj.x, sj.feet - 130, '#ffd166');
+        this.floatLabel('TAKEDOWN — 2 SEALS', sj.x, sj.feet - 130, '#ffd166');
         break;
       case 'shacklejaw-leap':
         soundManager.playHoundLeap();
@@ -333,7 +333,7 @@ export class ShacklejawStage {
         soundManager.playRopeSnap();
         this.burst(collar.x, collar.y, 10, FURNACE_CORE, 140);
         this.floatLabel(
-          'NOBODY AT THE KNOT · BITTEN THROUGH',
+          'NOBODY AT THE KNOT — BITTEN THROUGH',
           collar.x,
           collar.y - 46,
           '#ff9a5a'
@@ -342,7 +342,7 @@ export class ShacklejawStage {
       }
       case 'shacklejaw-tore':
         this.floatLabel(
-          'TORN AWAY · TIE IT',
+          'TORN AWAY — TIE IT',
           collar.x,
           collar.y - 40,
           '#ff9a5a'

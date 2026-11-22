@@ -6,6 +6,12 @@ const startButtonLabel = document.getElementById('start-button-label');
 const modePill = document.getElementById('splash-mode-pill');
 const streakPill = document.getElementById('splash-streak-pill');
 const contextPill = document.getElementById('splash-context-pill');
+const dailyCard = document.getElementById('splash-daily-card');
+const dailyDayEl = document.getElementById('splash-daily-day');
+const dailyTitleEl = document.getElementById('splash-daily-title');
+const dailySubEl = document.getElementById('splash-daily-sub');
+const dailyRelayEl = document.getElementById('splash-daily-relay');
+const dailyRunnersEl = document.getElementById('splash-daily-runners');
 
 const btnDaily = document.getElementById('btn-daily');
 const btnCreate = document.getElementById('btn-create');
@@ -17,9 +23,13 @@ type SplashInitSummary = {
   postKind?: string;
   playersToday?: number;
   todayDailyTitle?: string;
+  todayDailySubtitle?: string;
+  todayDailyDayLabel?: string;
+  todayDailyBg?: string;
   daily?: {
     levelTitle?: string;
     relayAuthor?: string;
+    relayUsername?: string;
     runners?: number;
   } | null;
   customLevel?: {
@@ -45,6 +55,8 @@ const readSplashInit = async (): Promise<SplashInitSummary | null> => {
     const raw: unknown = await res.json();
     if (!isPlainObject(raw)) return null;
     const dailyRaw = isPlainObject(raw.daily) ? raw.daily : null;
+    const relayRaw =
+      dailyRaw && isPlainObject(dailyRaw.relay) ? dailyRaw.relay : null;
     const customRaw = isPlainObject(raw.customLevel) ? raw.customLevel : null;
     const profileRaw = isPlainObject(raw.profile) ? raw.profile : null;
     return {
@@ -55,6 +67,15 @@ const readSplashInit = async (): Promise<SplashInitSummary | null> => {
       ...(typeof raw.todayDailyTitle === 'string'
         ? { todayDailyTitle: raw.todayDailyTitle }
         : {}),
+      ...(typeof raw.todayDailySubtitle === 'string'
+        ? { todayDailySubtitle: raw.todayDailySubtitle }
+        : {}),
+      ...(typeof raw.todayDailyDayLabel === 'string'
+        ? { todayDailyDayLabel: raw.todayDailyDayLabel }
+        : {}),
+      ...(typeof raw.todayDailyBg === 'string'
+        ? { todayDailyBg: raw.todayDailyBg }
+        : {}),
       daily: dailyRaw
         ? {
             ...(typeof dailyRaw.levelTitle === 'string'
@@ -62,6 +83,9 @@ const readSplashInit = async (): Promise<SplashInitSummary | null> => {
               : {}),
             ...(typeof dailyRaw.relayAuthor === 'string'
               ? { relayAuthor: dailyRaw.relayAuthor }
+              : {}),
+            ...(relayRaw && typeof relayRaw.username === 'string'
+              ? { relayUsername: relayRaw.username }
               : {}),
             ...(typeof dailyRaw.runners === 'number'
               ? { runners: dailyRaw.runners }
@@ -101,33 +125,66 @@ const readSplashInit = async (): Promise<SplashInitSummary | null> => {
   }
 };
 
+const stripDots = (text: string): string =>
+  text.replace(/\s*[\u2022\u00b7]\s*/g, ' — ');
+
 const applyPostContext = (data: SplashInitSummary): void => {
   const players = Math.max(1, data.playersToday ?? data.daily?.runners ?? 1);
   const streak = data.profile?.streak ?? 0;
 
-  if (streakPill) {
-    streakPill.textContent =
-      streak > 0
-        ? `🔥 ${streak} Day Streak · ${players} Today`
-        : `👥 ${players} Runners Today`;
-  }
-
-  if (data.postKind === 'daily' && data.daily) {
-    const title = data.daily.levelTitle || 'Daily Chamber';
-    const relay = data.daily.relayAuthor || '[BOT] Relay Keeper';
+  if (data.postKind === 'daily') {
+    splashCard?.classList.add('is-daily');
+    if (splashCard && data.todayDailyBg) {
+      const bgPath = data.todayDailyBg.replace(/^\/+/, '');
+      splashCard.style.setProperty('--daily-bg', `url('/${bgPath}')`);
+    }
     if (modePill) {
       modePill.className = 'splash-mode-pill daily';
-      modePill.textContent = "🔥 Today's Daily Challenge";
+      modePill.textContent = '🔥 Daily Challenge';
+    }
+    if (streakPill) {
+      streakPill.textContent =
+        streak > 0
+          ? `🔥 ${streak} Day Streak`
+          : `⚡ ${players} Runner${players === 1 ? '' : 's'} Today`;
+    }
+    if (dailyCard) {
+      dailyCard.classList.remove('hidden');
+    }
+    if (dailyDayEl) {
+      dailyDayEl.textContent = stripDots(data.todayDailyDayLabel || 'Today');
+    }
+    if (dailyTitleEl) {
+      dailyTitleEl.textContent =
+        data.todayDailyTitle || data.daily?.levelTitle || 'Clocktower Relay';
+    }
+    if (dailySubEl) {
+      dailySubEl.textContent =
+        data.todayDailySubtitle ||
+        'Escape the chamber alongside today’s community Relay Ghost.';
+    }
+    const relayAuthor = data.daily?.relayUsername || data.daily?.relayAuthor;
+    if (dailyRelayEl) {
+      dailyRelayEl.textContent =
+        relayAuthor && !relayAuthor.startsWith('[BOT]')
+          ? `👻 Relay Ghost: ${relayAuthor}`
+          : '👻 Co-op Relay Ghost Active';
+    }
+    if (dailyRunnersEl) {
+      dailyRunnersEl.textContent = `⚡ ${players} Runner${players === 1 ? '' : 's'} Today`;
     }
     if (contextPill) {
-      contextPill.classList.remove('hidden');
-      contextPill.textContent = `${title} · Relay Ghost by ${relay}`;
+      contextPill.classList.add('hidden');
     }
     if (startButtonLabel) {
-      startButtonLabel.textContent = "PLAY TODAY'S DAILY";
+      startButtonLabel.textContent = 'PLAY DAILY CHALLENGE';
     }
     return;
   }
+
+  splashCard?.classList.remove('is-daily');
+  splashCard?.style.removeProperty('--daily-bg');
+  dailyCard?.classList.add('hidden');
 
   if (data.postKind === 'custom' && data.customLevel) {
     const title = data.customLevel.title || 'Community Chamber';
@@ -137,9 +194,15 @@ const applyPostContext = (data: SplashInitSummary): void => {
       modePill.className = 'splash-mode-pill custom';
       modePill.textContent = '🛠️ Reddit User Challenge';
     }
+    if (streakPill) {
+      streakPill.textContent =
+        streak > 0
+          ? `🔥 ${streak} Day Streak`
+          : `👥 ${players} Runner${players === 1 ? '' : 's'} Today`;
+    }
     if (contextPill) {
       contextPill.classList.remove('hidden');
-      contextPill.textContent = `“${title}” by ${creator} · ${clears} Clear${clears === 1 ? '' : 's'}`;
+      contextPill.textContent = `“${title}” by ${creator} (${clears} Clear${clears === 1 ? '' : 's'})`;
     }
     if (startButtonLabel) {
       startButtonLabel.textContent = 'PLAY CHALLENGE';
@@ -147,15 +210,19 @@ const applyPostContext = (data: SplashInitSummary): void => {
     return;
   }
 
-  const dailyName = data.todayDailyTitle || 'Clocktower Relay';
-  const communityCount = data.customLevels?.length ?? 6;
   if (modePill) {
-    modePill.className = 'splash-mode-pill daily';
-    modePill.textContent = `🔥 Daily: ${dailyName}`;
+    modePill.className = 'splash-mode-pill';
+    modePill.textContent = 'Clocktower Time-Clone Puzzle';
+  }
+  if (streakPill) {
+    streakPill.textContent =
+      streak > 0 ? `🔥 ${streak} Day Streak` : '150 Campaign Stages';
   }
   if (contextPill) {
-    contextPill.classList.remove('hidden');
-    contextPill.textContent = `150 Campaign · 30 Dailies · ${communityCount} Reddit Challenges`;
+    contextPill.classList.add('hidden');
+  }
+  if (startButtonLabel) {
+    startButtonLabel.textContent = 'PLAY';
   }
 };
 

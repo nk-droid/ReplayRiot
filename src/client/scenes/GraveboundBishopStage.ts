@@ -258,7 +258,7 @@ export class GraveboundBishopStage {
         soundManager.playClockTick();
         this.floatLabel(
           c === 'swipe'
-            ? 'SWIPE · NOBODY IS STILL'
+            ? 'SWIPE — NOBODY IS STILL'
             : kind === 'bishop-sanctus'
               ? 'SANCTUS'
               : 'LOW MASS',
@@ -305,7 +305,7 @@ export class GraveboundBishopStage {
         const body = bodyActor(sim, Number(a));
         if (body) {
           this.floatLabel(
-            'IT STIRRED · HE HAULS UP',
+            'IT STIRRED — HE HAULS UP',
             body.x + ACTOR_WIDTH / 2,
             body.y - 14,
             '#ffd27a'
@@ -328,10 +328,10 @@ export class GraveboundBishopStage {
       case 'bishop-snap': {
         soundManager.playArrowSnap();
         const say: Record<string, string> = {
-          shut: 'NOT PINNED · HIS FACE IS SHUT',
+          shut: 'NOT PINNED — HIS FACE IS SHUT',
           rim: 'WHITE RIM',
-          bound: 'YOUR CHAIN HOLDS HIM · A FREE HAND MUST SHOOT',
-          mitre: 'HIS FACE IS TURNED AWAY · SHOOT FROM THE FAR SIDE',
+          bound: 'YOUR CHAIN HOLDS HIM — A FREE HAND MUST SHOOT',
+          mitre: 'HIS FACE IS TURNED AWAY — SHOOT FROM THE FAR SIDE',
           stirred: 'HIS BLESSED ONE STIRRED',
           robes: 'ONLY A STUN ARROW',
         };

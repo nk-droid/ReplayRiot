@@ -239,6 +239,9 @@ export type InitResponse = {
   customLevels?: CustomLevelInfo[];
   /** Title of today's scheduled Daily Challenge for context-aware feed cards. */
   todayDailyTitle?: string;
+  todayDailySubtitle?: string;
+  todayDailyDayLabel?: string;
+  todayDailyBg?: string;
 };
 
 export type ErrorResponse = {

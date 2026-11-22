@@ -2900,7 +2900,7 @@ button {
 }
 
 /* ───────────────────────── Compact HUD (phones) ─────────────────────────
-   One-row top bar: chamber title · clone slots · timer · menu. */
+   One-row top bar: chamber title, clone slots, timer, menu. */
 .rr-compact .rr-ui-layer {
   padding: 8px 10px;
 }
@@ -3292,7 +3292,7 @@ button {
   background: rgba(14, 8, 34, 0.72);
 }
 
-/* Compact editor: one icon row (tools · colours · backdrop · actions) so the
+/* Compact editor: one icon row (tools, colours, backdrop, actions) so the
    grid keeps as much width as possible; the status floats over the sky and
    never blocks painting. */
 .rr-compact .rr-ui-layer.editing {
@@ -4312,7 +4312,7 @@ button {
 }
 
 /* ───────────────────────── Main screen dock ─────────────────────────
-   Ghosts & Ranks · Create · Collection · How it works · Settings, as one
+   Ghosts & Ranks, Create, Collection, How it works, Settings, as one
    organised row of glass tiles under the chamber carousel. */
 .rr-car-dock {
   flex-shrink: 0;

@@ -234,7 +234,7 @@ export class QuickhandRegentStage {
         soundManager.playArrowSnap();
         const z = quickhandZone(g, power);
         this.burst(z.x, z.y - 40, 6, WHITE, 140);
-        this.floatLabel('SAME BOW · SWATTED', z.x, z.y - z.r, '#e8ecf6');
+        this.floatLabel('SAME BOW — SWATTED', z.x, z.y - z.r, '#e8ecf6');
         break;
       }
       case 'quickhand-through': {
@@ -266,7 +266,7 @@ export class QuickhandRegentStage {
         this.burst(m.x, m.y, 18, GOLD, 240);
         this.burst(m.x, m.y, 8, BRASS, 160);
         if (parts[1] === 'stagger') {
-          this.floatLabel('NO SEAL · VOLLEY IT', m.x, m.y - 30, '#e8ecf6');
+          this.floatLabel('NO SEAL — VOLLEY IT', m.x, m.y - 30, '#e8ecf6');
         }
         break;
       }

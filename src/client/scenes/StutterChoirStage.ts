@@ -266,7 +266,7 @@ export class StutterChoirStage {
         if ((need ?? 1) > 1 && (cut ?? 0) === 0 && !this.mendShown) {
           this.mendShown = true;
           this.floatLabel(
-            'DOUBLE-STITCHED · only an arrow and its echo cut it',
+            'DOUBLE-STITCHED — only an arrow and its echo cut it',
             bx.centre.x - 80,
             bx.face.y - 6,
             '#bfe9ff'
@@ -303,7 +303,7 @@ export class StutterChoirStage {
         if (bx) {
           this.burst(bx.centre.x, bx.centre.y, 26, STITCH_RED, 260);
           this.floatLabel(
-            'DISCORD · out of order',
+            'DISCORD — out of order',
             bx.centre.x - 60,
             bx.face.y - 8,
             '#ff3048'
@@ -318,7 +318,7 @@ export class StutterChoirStage {
           const bx = this.boxes[1];
           if (bx)
             this.floatLabel(
-              'THE HYMN MOVED ON · the verse wakes',
+              'THE HYMN MOVED ON — the verse wakes',
               bx.centre.x - 60,
               bx.face.y - 24,
               '#ff9a8a'

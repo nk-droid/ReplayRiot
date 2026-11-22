@@ -251,7 +251,7 @@ export class MagnetPriorStage {
         const y = Number(c);
         soundManager.playRopeSnap();
         this.burst(x, y, 10, ATTRACT, 160);
-        this.floatLabel('TORN · TIE IT DOWN', x, y - 24, '#8fd0ff');
+        this.floatLabel('TORN — TIE IT DOWN', x, y - 24, '#8fd0ff');
         break;
       }
       case 'magnet-crate-in':
@@ -278,7 +278,7 @@ export class MagnetPriorStage {
         this.scene.cameras.main.shake(380, 0.01);
         this.burst(x, m.feet - 30, 26, GOLD, 260);
         this.rings.push({ ...key, age: 0, color: GOLD, radius: 160 });
-        this.floatLabel('SLAMMED · 2 SEALS', m.x, key.y - 40, '#ffd166');
+        this.floatLabel('SLAMMED — 2 SEALS', m.x, key.y - 40, '#ffd166');
         break;
       }
       case 'magnet-clang': {
@@ -287,7 +287,7 @@ export class MagnetPriorStage {
           soundManager.playDrawbridgeSlam();
           this.burst(crate.x + crate.size, crate.y + 20, 10, IRON, 160);
           this.floatLabel(
-            c === '1' ? 'CLANG · TOO SLOW' : 'CLANG · STAGGER HIM FIRST',
+            c === '1' ? 'CLANG — TOO SLOW' : 'CLANG — STAGGER HIM FIRST',
             crate.x + crate.size / 2,
             crate.y - 20,
             '#c9c7d6'
@@ -324,7 +324,7 @@ export class MagnetPriorStage {
         this.burst(key.x, key.y, 22, GOLD, 220);
         this.dropNails(m, power, 8);
         this.floatLabel(
-          `KEEPER CRACKED · ${b ?? '1'} SEAL${b === '1' ? '' : 'S'}`,
+          `KEEPER CRACKED — ${b ?? '1'} SEAL${b === '1' ? '' : 'S'}`,
           key.x,
           key.y - 50,
           '#ffd166'
@@ -345,12 +345,12 @@ export class MagnetPriorStage {
         soundManager.playPortalUnlock();
         this.dropNails(m, power, 12);
         this.rings.push({ ...key, age: 0, color: ARC, radius: 160 });
-        this.floatLabel('GROUNDED · KEEPER BARE', key.x, key.y - 50, '#ff9a4a');
+        this.floatLabel('GROUNDED — KEEPER BARE', key.x, key.y - 50, '#ff9a4a');
         break;
       case 'magnet-overheat':
         soundManager.playRopeSnap();
         this.floatLabel(
-          a === 'released' ? 'A PLATE LET GO · OVERHEATED' : 'RODS OVERHEATED',
+          a === 'released' ? 'A PLATE LET GO — OVERHEATED' : 'RODS OVERHEATED',
           key.x,
           key.y - 50,
           '#ff7a5a'

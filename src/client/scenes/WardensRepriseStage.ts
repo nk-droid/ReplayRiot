@@ -229,7 +229,7 @@ export class WardensRepriseStage {
           soundManager.playTimeStop();
           const d = lagDial(r.lag, power);
           this.rings.push({ x: d.x, y: d.y, age: 0, color: CYAN, radius: 90 });
-          this.floatLabel('REBOUND · HE FREEZES', d.x, d.y - 50, '#9fe8ff');
+          this.floatLabel('REBOUND — HE FREEZES', d.x, d.y - 50, '#9fe8ff');
         }
         break;
       case 'reprise-dial':
@@ -241,7 +241,7 @@ export class WardensRepriseStage {
           this.floatLabel(
             parts[1] === 'break'
               ? 'THE DIAL CRACKS'
-              : 'STAGGERED · STOP CANCELLED',
+              : 'STAGGERED — STOP CANCELLED',
             d.x,
             d.y - 46,
             '#ffd166'
@@ -298,7 +298,7 @@ export class WardensRepriseStage {
           const k = gaolerRepriseKeyhole(r.gaoler);
           this.burst(k.x, k.y, 16, GOLD, 200);
           this.floatLabel(
-            parts[1] === 'break' ? 'BOUND · UNLOCKED' : 'UNLOCKED',
+            parts[1] === 'break' ? 'BOUND — UNLOCKED' : 'UNLOCKED',
             k.x,
             k.y - 40,
             '#ffd166'
@@ -321,7 +321,7 @@ export class WardensRepriseStage {
         break;
       case 'reprise-encore-hit': {
         const p = this.slotPoint(r, power, parts[1] ?? '');
-        if (p) this.floatLabel('ENCORE · 1 s', p.x, p.y - 50, '#e8ecf6');
+        if (p) this.floatLabel('ENCORE — 1 s', p.x, p.y - 50, '#e8ecf6');
         break;
       }
       case 'reprise-encore':

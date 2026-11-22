@@ -63,7 +63,7 @@ menu.post('/custom-challenge-form', async (c) => {
               type: 'select',
               required: true,
               options: LEVELS.map((lvl) => ({
-                label: `${lvl.dayLabel} — ${lvl.title}`,
+                label: `${lvl.dayLabel.replace(/\s*[\u2022\u00b7]\s*/g, ' — ')} — ${lvl.title}`,
                 value: lvl.id,
               })),
             },

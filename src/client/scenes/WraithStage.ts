@@ -265,7 +265,7 @@ export class WraithStage {
         this.rings.push({ ...hg, age: 0, color: SAND, radius: 160 });
         this.burst(hg.x, hg.y, 24, SAND, 190);
         this.floatLabel(
-          `STAGGER · SEAL ${b ?? ''}`,
+          `STAGGER — SEAL ${b ?? ''}`,
           hg.x,
           hg.y - 120,
           '#ffd166'
@@ -285,7 +285,7 @@ export class WraithStage {
         soundManager.playBossHit();
         this.scene.cameras.main.shake(360, 0.009);
         this.burst(hg.x, hg.y - 60, 30, BRASS_LIGHT, 220);
-        this.floatLabel('TAKEDOWN · 2 SEALS', hg.x, hg.y - 140, '#ffd166');
+        this.floatLabel('TAKEDOWN — 2 SEALS', hg.x, hg.y - 140, '#ffd166');
         break;
       case 'wraith-snap': {
         this.flashT = a === 'rim' ? 0.25 : 0.12;

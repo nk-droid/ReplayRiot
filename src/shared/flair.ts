@@ -30,7 +30,7 @@ export const computeRiotFlair = (
     backgroundColor = '#7b2cbf';
   }
   return {
-    text: parts.join(' · ').slice(0, FLAIR_MAX),
+    text: parts.join(' | ').slice(0, FLAIR_MAX),
     backgroundColor,
     textColor,
   };

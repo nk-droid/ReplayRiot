@@ -222,7 +222,7 @@ export class HourglassLeechStage {
         soundManager.playTimeStop();
         this.rings.push({ ...def.mouth, age: 0, color: VIOLET, radius: 220 });
         this.floatLabel(
-          `DRINK · ${a ?? '0'} SECOND${a === '1' ? '' : 'S'}`,
+          `DRINK — ${a ?? '0'} SECOND${a === '1' ? '' : 'S'}`,
           def.mouth.x,
           def.mouth.y - 50,
           '#b98cff'
@@ -268,7 +268,7 @@ export class HourglassLeechStage {
         soundManager.playBossHit();
         this.sand(def.sac.x, def.sac.y, 14);
         this.floatLabel(
-          `GULP BURST · ${b ?? '0'} SEAL${b === '1' ? '' : 'S'}`,
+          `GULP BURST — ${b ?? '0'} SEAL${b === '1' ? '' : 'S'}`,
           def.sac.x,
           def.sac.y - 40,
           '#ffd166'
@@ -289,9 +289,9 @@ export class HourglassLeechStage {
       case 'leech-snap': {
         soundManager.playArrowSnap();
         const say: Record<string, string> = {
-          shut: 'GREY SAC · LET IT DRINK',
+          shut: 'GREY SAC — LET IT DRINK',
           dry: 'IT HASN’T DRUNK YET',
-          bound: 'YOUR CHAIN IS ON IT · A FREE HAND MUST SHOOT',
+          bound: 'YOUR CHAIN IS ON IT — A FREE HAND MUST SHOOT',
           rim: 'WHITE RIM',
         };
         const text = a ? say[a] : undefined;

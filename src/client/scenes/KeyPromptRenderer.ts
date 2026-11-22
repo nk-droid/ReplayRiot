@@ -29,13 +29,13 @@ const canSwapTo =
 const PROMPTS: Record<string, PromptDef> = {
   fire: {
     key: 'F',
-    text: 'Fire · hold for 45° up',
+    text: 'Fire — hold for 45° up',
     input: 'fire',
     ready: hasBow,
   },
   chain: {
     key: 'E',
-    text: 'Chain · tap to throw, hold to reel',
+    text: 'Chain — tap to throw, hold to reel',
     input: 'chain',
     ready: (sim) =>
       Boolean(sim.level.chain) &&
@@ -89,7 +89,7 @@ const saveSeen = (seen: Set<string>): void => {
 /**
  * Keyboard players' first-use key prompts: the first time a tool becomes
  * usable (the bow, the chain, each new kind of arrow), a small key chip
- * floats over the runner's head, e.g. "[F] Fire · hold for 45° up". It
+ * floats over the runner's head, e.g. "[F] Fire — hold for 45° up". It
  * goes the moment that key is pressed, or after 10 s of play, and each
  * player sees each one once (remembered on this device). Touch screens
  * have buttons instead, so the scene only asks on a keyboard layout.

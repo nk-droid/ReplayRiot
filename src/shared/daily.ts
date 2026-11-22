@@ -135,7 +135,7 @@ export const renderDailyScoreboard = (input: ScoreboardInput): string => {
   );
   lines.push('');
   lines.push(
-    `**Chamber:** ${escapeMarkdown(level.dayLabel)} — ${escapeMarkdown(level.title)}`
+    `**Chamber:** ${escapeMarkdown(level.dayLabel.replace(/\s*[\u2022\u00b7]\s*/g, ' — '))} — ${escapeMarkdown(level.title)}`
   );
   if (relay) {
     lines.push(

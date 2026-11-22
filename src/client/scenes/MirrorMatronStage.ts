@@ -243,7 +243,7 @@ export class MirrorMatronStage {
       case 'matron-snap': {
         soundManager.playArrowSnap();
         const say: Record<string, string> = {
-          front: 'HER SERENE FACE · SHOOT FROM BEHIND',
+          front: 'HER SERENE FACE — SHOOT FROM BEHIND',
           watched: 'SHE IS WATCHING YOU',
           armoured: 'WHITE RIM',
           shut: 'ONLY WHILE SHE CASTS',

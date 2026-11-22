@@ -158,8 +158,8 @@ export const ensureDailyPost = async (
     };
     const post = await reddit.submitCustomPost({
       title: relay
-        ? `Replay Riot Daily • ${formatDailyDate(date)}: ${level.title} — relay with ${relayAuthor}'s ghost`
-        : `Replay Riot Daily • ${formatDailyDate(date)}: ${level.title}`,
+        ? `Replay Riot Daily — ${formatDailyDate(date)}: ${level.title} (${relayAuthor})`
+        : `Replay Riot Daily — ${formatDailyDate(date)}: ${level.title}`,
       postData,
     });
 

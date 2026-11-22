@@ -248,20 +248,20 @@ export class HollowTwinStage {
         this.steam(g.x, floor - 110, 14);
         break;
       case 'twin-flinch':
-        this.floatLabel('SCORCHED · NOW THE OTHER LAMP', g.x, head, '#ffffff');
+        this.floatLabel('SCORCHED — NOW THE OTHER LAMP', g.x, head, '#ffffff');
         break;
       case 'twin-scorch-faded':
         this.floatLabel('THE SCORCH FADED', g.x, head, '#c9c4dc');
         break;
       case 'twin-kneel':
         soundManager.playBossRoar();
-        this.floatLabel('KNEELING · PIN ITS ANKLE', g.x, head + 50, '#e3b85a');
+        this.floatLabel('KNEELING — PIN ITS ANKLE', g.x, head + 50, '#e3b85a');
         break;
       case 'twin-pinned': {
         const ankle = twinAnklePoint(g, def, power);
         soundManager.playSwitchOn();
         this.rings.push({ ...ankle, age: 0, color: BRASS, radius: 40 });
-        this.floatLabel('PINNED · SHOOT THE CRACK', g.x, head + 50, '#ffd166');
+        this.floatLabel('PINNED — SHOOT THE CRACK', g.x, head + 50, '#ffd166');
         break;
       }
       case 'twin-ripped': {
