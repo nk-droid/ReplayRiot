@@ -1569,6 +1569,10 @@ export class GameUI {
   private verifyBannerEl: HTMLElement;
   private hintEl: HTMLElement;
   private hintTimer: number | null = null;
+  private relayCalloutEl: HTMLElement;
+  private relayCalloutTimer: number | null = null;
+  private relayCalloutRaf: number | null = null;
+  private seenRelayCallouts = new Set<string>();
   private coachEl: HTMLElement;
   /** Keyboard: your arrows and the chain's state, beside the timer. */
   private toolPillEl: HTMLElement;
@@ -1783,6 +1787,11 @@ export class GameUI {
     this.hintEl = document.createElement('div');
     this.hintEl.className = 'rr-switch-prompt hint hidden';
     this.root.appendChild(this.hintEl);
+
+    // Golden Relay Ghost & Starter Daily HUD callout (first daily launch)
+    this.relayCalloutEl = document.createElement('div');
+    this.relayCalloutEl.className = 'rr-relay-callout hidden';
+    this.root.appendChild(this.relayCalloutEl);
 
     // Tutorial coach card
     this.coachEl = document.createElement('div');
@@ -2182,6 +2191,7 @@ export class GameUI {
       this.refreshEditorChrome();
     }
     this.refreshCoach();
+    this.scheduleRelayCallout();
     const boss = lvl.boss?.boss;
     this.bossBarEl.classList.toggle('hidden', !boss || editing);
     // Beacon stages: which segment you're on, beacons behind you lit.
@@ -3167,6 +3177,7 @@ export class GameUI {
    * listeners, full-page styling and close behaviour, and pauses the run.
    */
   private beginModal(): void {
+    this.hideRelayCallout();
     this.modalCleanup?.();
     this.modalCleanup = null;
     this.modalDismiss = null;
@@ -3279,6 +3290,7 @@ export class GameUI {
     this.modalContainer.classList.add('hidden');
     this.modalContainer.innerHTML = '';
     gameController.pausedForModal = false;
+    this.scheduleRelayCallout();
   }
 
   // Modal 1: Challenge Briefing & How It Works
@@ -3759,9 +3771,18 @@ export class GameUI {
   private chamberItems(category: ChamberCategory): ChamberItem[] {
     if (category === 'daily') {
       const todayId = gameController.todayDailyLevelId();
+      const starters = new Set([
+        'daily-001-perfect-stack',
+        'daily-002-relay-baton',
+        'daily-003-crumble-clockwork',
+      ]);
       return DAILY_LEVELS.map((level) => {
         if (level.id === todayId) {
           return { level, badge: 'Today’s Daily', tone: 'gold', category };
+        }
+        const cleared = (gameController.profile.starsByLevel[level.id] ?? 0) > 0;
+        if (starters.has(level.id) && !cleared) {
+          return { level, badge: 'Starter Drill', tone: 'gold', category };
         }
         return {
           level,
@@ -5403,6 +5424,84 @@ export class GameUI {
       this.hintEl.classList.add('hidden');
       this.hintTimer = null;
     }, 2600);
+  }
+
+  public hideRelayCallout(): void {
+    this.relayCalloutEl.classList.add('hidden');
+    if (this.relayCalloutRaf !== null) {
+      window.cancelAnimationFrame(this.relayCalloutRaf);
+      this.relayCalloutRaf = null;
+    }
+    if (this.relayCalloutTimer !== null) {
+      window.clearTimeout(this.relayCalloutTimer);
+      this.relayCalloutTimer = null;
+    }
+  }
+
+  private scheduleRelayCallout(): void {
+    if (this.relayCalloutRaf !== null) {
+      window.cancelAnimationFrame(this.relayCalloutRaf);
+    }
+    this.relayCalloutRaf = window.requestAnimationFrame(() => {
+      this.relayCalloutRaf = null;
+      this.maybeShowRelayCallout();
+    });
+  }
+
+  private maybeShowRelayCallout(): void {
+    if (gameController.mode !== 'play' || gameController.isWatchingReplay) {
+      this.hideRelayCallout();
+      return;
+    }
+    if (
+      gameController.pausedForModal ||
+      !this.modalContainer.classList.contains('hidden')
+    ) {
+      return;
+    }
+    const lvl = gameController.currentLevel;
+    const isDaily = DAILY_LEVELS.some((d) => d.id === lvl.id);
+    if (!isDaily) {
+      this.hideRelayCallout();
+      return;
+    }
+    if (this.seenRelayCallouts.has(lvl.id)) return;
+    const relay = gameController.isRelayRun()
+      ? gameController.relayGhost
+      : null;
+    const isStarter =
+      lvl.id === 'daily-001-perfect-stack' ||
+      lvl.id === 'daily-002-relay-baton' ||
+      lvl.id === 'daily-003-crumble-clockwork';
+    if (!relay && !isStarter) return;
+
+    this.hideRelayCallout();
+    this.seenRelayCallouts.add(lvl.id);
+    this.relayCalloutEl.classList.toggle('starter', !relay);
+
+    const kicker = relay
+      ? 'Golden Relay Ghost · Slot 1'
+      : 'Starter Daily Drill';
+    const roleNote =
+      relay && relay.roleLabel ? ` (${escapeHtml(relay.roleLabel)})` : '';
+    const bodyHtml = relay
+      ? `<strong>${escapeHtml(relay.username)}</strong> replays automatically in <strong>Slot 1</strong>${roleNote}. Watch their path and record your own echo alongside them!`
+      : `<strong>${escapeHtml(lvl.title)}</strong> is a warm-up Daily Drill — clear solo drills to sharpen timing or tackle <strong>Today’s Daily</strong> for community Relay Ghosts.`;
+
+    this.relayCalloutEl.innerHTML = `
+      <div class="rr-relay-callout-top">
+        <span class="rr-relay-callout-kicker"><i class="rr-relay-callout-dot" aria-hidden="true"></i><span>${kicker}</span></span>
+        <button type="button" class="rr-relay-callout-close" aria-label="Dismiss callout">×</button>
+      </div>
+      <div class="rr-relay-callout-body">${bodyHtml}</div>`;
+    this.relayCalloutEl
+      .querySelector('.rr-relay-callout-close')
+      ?.addEventListener('click', () => this.hideRelayCallout());
+    this.relayCalloutEl.classList.remove('hidden');
+    this.relayCalloutTimer = window.setTimeout(
+      () => this.hideRelayCallout(),
+      6500
+    );
   }
 
   // ── Chamber editor chrome ────────────────────────────────────────────────
