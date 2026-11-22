@@ -35,6 +35,7 @@ import {
   EDITOR_COLS,
   EDITOR_ROWS,
   laserFloorRow,
+  type EditorObjectKind,
 } from '../../shared/editor';
 import {
   levelHeight,
@@ -5783,7 +5784,7 @@ export class Game extends Scene {
 
     // Objects that are no longer valid (e.g. the floor under a switch was erased)
     const flagIfInvalid = (
-      kind: 'switch' | 'laser' | 'spawn' | 'exit',
+      kind: EditorObjectKind,
       pos: { col: number; row: number }
     ): void => {
       if (describePlacementProblem(spec, kind, pos)) {
@@ -5797,21 +5798,22 @@ export class Game extends Scene {
     };
     if (spec.spawn) flagIfInvalid('spawn', spec.spawn);
     if (spec.exit) flagIfInvalid('exit', spec.exit);
+    if (spec.key) flagIfInvalid('key', spec.key);
     for (const sw of spec.switches) flagIfInvalid('switch', sw);
     for (const ls of spec.lasers) flagIfInvalid('laser', ls);
+    for (const sp of spec.spikes ?? []) flagIfInvalid('spike', sp);
+    for (const cr of spec.crates ?? []) flagIfInvalid('crate', cr);
+    for (const spr of spec.springs ?? []) flagIfInvalid('spring', spr);
 
     // Hover cursor, red when the current tool can't go there
     const hover = this.hoverCell;
     if (hover) {
       const tool = gameController.editorTool;
-      const isObject =
-        tool === 'switch' ||
-        tool === 'laser' ||
-        tool === 'spawn' ||
-        tool === 'exit';
+      const objectTool: EditorObjectKind | null =
+        tool === 'stone' || tool === 'ledge' || tool === 'erase' ? null : tool;
       const blocked =
-        isObject &&
-        describePlacementProblem(spec, tool, {
+        objectTool !== null &&
+        describePlacementProblem(spec, objectTool, {
           ...hover,
           color: gameController.editorColor,
         }) !== null;
@@ -5819,9 +5821,17 @@ export class Game extends Scene {
         ? 0xff2a55
         : tool === 'erase'
           ? 0xff85b3
-          : isObject && (tool === 'switch' || tool === 'laser')
+          : objectTool === 'switch' || objectTool === 'laser'
             ? switchColorHex(gameController.editorColor)
-            : 0x00f5ff;
+            : objectTool === 'key'
+              ? 0xffd166
+              : objectTool === 'spike'
+                ? 0xff5c8a
+                : objectTool === 'spring'
+                  ? 0x72efdd
+                  : objectTool === 'crate'
+                    ? 0xf4a261
+                    : 0x00f5ff;
       g.fillStyle(color, 0.18);
       g.fillRect(
         hover.col * EDITOR_CELL,

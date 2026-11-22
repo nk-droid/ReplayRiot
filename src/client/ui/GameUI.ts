@@ -271,6 +271,10 @@ const TOOL_ICONS: Record<EditorTool, string> = {
   ledge: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="1.5" y="6" width="13" height="3.5" rx="1.5"/><path d="M4 12.5v-3M12 12.5v-3" stroke-dasharray="1.5 1.5"/></svg>`,
   switch: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 10.5h10"/><rect x="4.5" y="7.5" width="7" height="3" rx="1.2" fill="currentColor"/><path d="M1.5 13.5h13"/></svg>`,
   laser: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.5 1L3.5 9h4l-1 6 6-8h-4l1-6z"/></svg>`,
+  spike: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1 14L4 4l3 10L10 4l3 10h2v1.5H1z"/></svg>`,
+  crate: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M2.5 2.5l11 11M13.5 2.5l-11 11"/></svg>`,
+  spring: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h10M4.5 7.8l7 1.8-7 1.8 7 1.6M2.5 14h11"/></svg>`,
+  key: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="8" r="3"/><path d="M8 8h6M12 8v2.5M14 8v2"/></svg>`,
   exit: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 14.5V7a5 5 0 0 1 10 0v7.5z"/><path d="M1.5 14.5h13"/></svg>`,
   spawn: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.5v-12"/><path d="M4 2.5h8l-2 3 2 3H4"/></svg>`,
   erase: `<svg class="rr-svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 14h8"/><path d="M2.5 10.5l6-6.5 5 4.5-5.5 5.5H6z"/></svg>`,
@@ -296,6 +300,26 @@ const EDITOR_TOOLS: Array<{ id: EditorTool; label: string; hint: string }> = [
     id: 'laser',
     label: 'Laser',
     hint: 'Tap where the emitter goes; it fires down. Its colour’s switches turn it off.',
+  },
+  {
+    id: 'spike',
+    label: 'Spike',
+    hint: 'Deadly spikes on a floor — petrify clones into stepping statues!',
+  },
+  {
+    id: 'crate',
+    label: 'Crate',
+    hint: 'Pushable crate that can hold switches down or build steps.',
+  },
+  {
+    id: 'spring',
+    label: 'Spring',
+    hint: 'Launch pad on a floor that catapults runners and crates high up.',
+  },
+  {
+    id: 'key',
+    label: 'Key',
+    hint: 'Chrono-Key: placing one locks the exit until a runner or clone collects it.',
   },
   { id: 'exit', label: 'Exit', hint: 'The portal. Sits on a platform.' },
   {
@@ -5624,7 +5648,22 @@ export class GameUI {
 
     const problems = gameController.editorProblems();
     const notice = gameController.editorNotice;
-    const counts = `Switches ${spec.switches.length}/3 · Lasers ${spec.lasers.length}/4`;
+    const extras: string[] = [];
+    if ((spec.spikes?.length ?? 0) > 0) {
+      extras.push(`Spikes ${spec.spikes?.length}`);
+    }
+    if ((spec.crates?.length ?? 0) > 0) {
+      extras.push(`Crates ${spec.crates?.length}`);
+    }
+    if ((spec.springs?.length ?? 0) > 0) {
+      extras.push(`Springs ${spec.springs?.length}`);
+    }
+    if (spec.key) extras.push('Key ✓');
+    const counts = [
+      `Sw ${spec.switches.length}/3`,
+      `Ls ${spec.lasers.length}/4`,
+      ...extras,
+    ].join(' · ');
     if (notice) {
       this.editorStatusEl.className = 'rr-editor-status error';
       this.editorStatusEl.textContent = notice;

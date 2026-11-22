@@ -1,10 +1,14 @@
 import type { CustomLevelInfo, GhostRun } from './api';
 import { isRecord, sanitizeText } from './guards';
 import type {
+  CrateDef,
+  KeyDef,
   LaserDef,
   LevelDef,
   PlatformDef,
   Point,
+  SpikeStripDef,
+  SpringDef,
   SwitchDef,
 } from './levels';
 import { ACTOR_HEIGHT, ACTOR_WIDTH } from './simulation';
@@ -20,6 +24,9 @@ export const EDITOR_COLS = 24; // 24 * 40 = 960 = WORLD_WIDTH
 export const EDITOR_ROWS = 13; // 13 * 40 = 520 (world is 540 tall)
 export const EDITOR_MAX_SWITCHES = 3;
 export const EDITOR_MAX_LASERS = 4;
+export const EDITOR_MAX_SPIKES = 8;
+export const EDITOR_MAX_CRATES = 4;
+export const EDITOR_MAX_SPRINGS = 4;
 export const EDITOR_TITLE_MAX = 40;
 /** Level ids of player-made chambers start with this. */
 export const CUSTOM_LEVEL_PREFIX = 'custom-';
@@ -43,12 +50,24 @@ export type CustomLevelSpec = {
   tiles: string;
   switches: EditorSwitch[];
   lasers: EditorLaser[];
+  spikes?: GridPos[];
+  crates?: GridPos[];
+  springs?: GridPos[];
+  key?: GridPos | null;
   spawn: GridPos | null;
   exit: GridPos | null;
   theme: number;
 };
 
-export type EditorObjectKind = 'switch' | 'laser' | 'spawn' | 'exit';
+export type EditorObjectKind =
+  | 'switch'
+  | 'laser'
+  | 'spawn'
+  | 'exit'
+  | 'spike'
+  | 'crate'
+  | 'spring'
+  | 'key';
 
 export type EditorTheme = { key: string; url: string; name: string };
 
@@ -155,8 +174,12 @@ export const objectAt = (
 ): EditorObjectKind | null => {
   if (spec.spawn && samePos(spec.spawn, col, row)) return 'spawn';
   if (spec.exit && samePos(spec.exit, col, row)) return 'exit';
+  if (spec.key && samePos(spec.key, col, row)) return 'key';
   if (spec.switches.some((s) => samePos(s, col, row))) return 'switch';
   if (spec.lasers.some((l) => samePos(l, col, row))) return 'laser';
+  if ((spec.spikes ?? []).some((s) => samePos(s, col, row))) return 'spike';
+  if ((spec.crates ?? []).some((c) => samePos(c, col, row))) return 'crate';
+  if ((spec.springs ?? []).some((s) => samePos(s, col, row))) return 'spring';
   return null;
 };
 
@@ -168,8 +191,12 @@ export const withoutObjectAt = (
   ...spec,
   spawn: spec.spawn && samePos(spec.spawn, col, row) ? null : spec.spawn,
   exit: spec.exit && samePos(spec.exit, col, row) ? null : spec.exit,
+  key: spec.key && samePos(spec.key, col, row) ? null : (spec.key ?? null),
   switches: spec.switches.filter((s) => !samePos(s, col, row)),
   lasers: spec.lasers.filter((l) => !samePos(l, col, row)),
+  spikes: (spec.spikes ?? []).filter((s) => !samePos(s, col, row)),
+  crates: (spec.crates ?? []).filter((c) => !samePos(c, col, row)),
+  springs: (spec.springs ?? []).filter((s) => !samePos(s, col, row)),
 });
 
 /** First solid row under the emitter; EDITOR_ROWS means the beam runs off the bottom. */
@@ -200,11 +227,20 @@ export const describePlacementProblem = (
 ): string | null => {
   if (!inGrid(pos.col, pos.row)) return 'That spot is outside the chamber.';
   if (isSolidAt(spec, pos.col, pos.row)) return 'That cell is solid stone.';
-  if (kind === 'switch' || kind === 'exit') {
+  if (
+    kind === 'switch' ||
+    kind === 'exit' ||
+    kind === 'spike' ||
+    kind === 'spring' ||
+    kind === 'crate'
+  ) {
     if (!isSolidAt(spec, pos.col, pos.row + 1)) {
-      return kind === 'switch'
-        ? 'Switches must sit directly on a platform.'
-        : 'The exit portal must sit directly on a platform.';
+      if (kind === 'switch') return 'Switches must sit directly on a platform.';
+      if (kind === 'exit')
+        return 'The exit portal must sit directly on a platform.';
+      if (kind === 'spike') return 'Spikes must sit directly on a platform.';
+      if (kind === 'spring') return 'Springs must sit directly on a platform.';
+      return 'Crates must start directly on a platform.';
     }
   }
   if (kind === 'switch' && inLaserBeam(spec, pos)) {
@@ -212,6 +248,15 @@ export const describePlacementProblem = (
   }
   if (kind === 'spawn' && inLaserBeam(spec, pos)) {
     return 'The spawn point cannot sit inside a laser beam.';
+  }
+  if (
+    (kind === 'spike' ||
+      kind === 'spring' ||
+      kind === 'crate' ||
+      kind === 'key') &&
+    inLaserBeam(spec, pos)
+  ) {
+    return 'That object cannot sit inside a laser beam.';
   }
   if (kind === 'laser') {
     if (
@@ -237,6 +282,18 @@ export const validateCustomLevelSpec = (spec: CustomLevelSpec): string[] => {
   if (spec.lasers.length > EDITOR_MAX_LASERS) {
     errors.push(`Use at most ${EDITOR_MAX_LASERS} lasers.`);
   }
+  const spikes = spec.spikes ?? [];
+  const crates = spec.crates ?? [];
+  const springs = spec.springs ?? [];
+  if (spikes.length > EDITOR_MAX_SPIKES) {
+    errors.push(`Use at most ${EDITOR_MAX_SPIKES} spike strips.`);
+  }
+  if (crates.length > EDITOR_MAX_CRATES) {
+    errors.push(`Use at most ${EDITOR_MAX_CRATES} crates.`);
+  }
+  if (springs.length > EDITOR_MAX_SPRINGS) {
+    errors.push(`Use at most ${EDITOR_MAX_SPRINGS} springs.`);
+  }
 
   const occupied = new Set<string>();
   const claim = (pos: GridPos, label: string): void => {
@@ -255,6 +312,11 @@ export const validateCustomLevelSpec = (spec: CustomLevelSpec): string[] => {
     const problem = describePlacementProblem(spec, 'exit', spec.exit);
     if (problem) errors.push(problem);
   }
+  if (spec.key) {
+    claim(spec.key, 'Chrono-Key');
+    const problem = describePlacementProblem(spec, 'key', spec.key);
+    if (problem) errors.push(problem);
+  }
   for (const sw of spec.switches) {
     claim(sw, `${colorName(sw.color)} switch`);
     const problem = describePlacementProblem(spec, 'switch', sw);
@@ -269,6 +331,21 @@ export const validateCustomLevelSpec = (spec: CustomLevelSpec): string[] => {
         `The ${colorName(ls.color).toLowerCase()} laser needs a ${colorName(ls.color).toLowerCase()} switch to turn it off.`
       );
     }
+  }
+  for (const sp of spikes) {
+    claim(sp, 'Spikes');
+    const problem = describePlacementProblem(spec, 'spike', sp);
+    if (problem) errors.push(problem);
+  }
+  for (const cr of crates) {
+    claim(cr, 'Crate');
+    const problem = describePlacementProblem(spec, 'crate', cr);
+    if (problem) errors.push(problem);
+  }
+  for (const spr of springs) {
+    claim(spr, 'Spring');
+    const problem = describePlacementProblem(spec, 'spring', spr);
+    if (problem) errors.push(problem);
   }
   if (
     !Number.isInteger(spec.theme) ||
@@ -431,11 +508,39 @@ export const compileCustomLevel = (
   );
   const parSec = (meta.parTimeMs / 1000).toFixed(1);
 
+  const spikes: SpikeStripDef[] = (spec.spikes ?? []).map((sp, i) => ({
+    id: `sp-c${i}`,
+    x: sp.col * EDITOR_CELL,
+    y: (sp.row + 1) * EDITOR_CELL,
+    width: EDITOR_CELL,
+    orientation: 'up',
+  }));
+  const crates: CrateDef[] = (spec.crates ?? []).map((c, i) => ({
+    id: `cr-c${i}`,
+    x: c.col * EDITOR_CELL + 2,
+    y: (c.row + 1) * EDITOR_CELL - 36,
+    size: 36,
+  }));
+  const springs: SpringDef[] = (spec.springs ?? []).map((s, i) => ({
+    id: `spr-c${i}`,
+    x: s.col * EDITOR_CELL,
+    y: (s.row + 1) * EDITOR_CELL,
+    width: EDITOR_CELL,
+    power: 1,
+  }));
+  const key: KeyDef | null = spec.key
+    ? {
+        id: 'key-c0',
+        x: cellCenterX(spec.key.col),
+        y: (spec.key.row + 1) * EDITOR_CELL - 14,
+      }
+    : null;
+
   return {
     id: meta.id,
     dayLabel: `Community • ${meta.creator}`,
     title: meta.title,
-    subtitle: `Built by ${meta.creator}. Hold every switch to open the portal.`,
+    subtitle: `Built by ${meta.creator}. ${key ? 'Grab the Chrono-Key and hold every switch to open the portal.' : 'Hold every switch to open the portal.'}`,
     bgKey: theme.key,
     bgAssetUrl: theme.url,
     maxClones: clones,
@@ -452,21 +557,24 @@ export const compileCustomLevel = (
     platforms: buildPlatforms(spec),
     switches,
     lasers,
-    spikes: [],
-    crates: [],
+    spikes,
+    crates,
+    ...(springs.length > 0 ? { springs } : {}),
     sentinels: [],
-    key: null,
+    key,
     exit: {
       x: exitPoint.x,
       y: exitPoint.y,
       width: 68,
       height: 86,
       requiredSwitchIds: switchIds,
-      requiresKey: false,
+      requiresKey: Boolean(key),
     },
     ...(meta.classicClones ? { classicClones: true } : {}),
     hints: [
-      'The portal opens only while every switch is held. A laser switches off while all switches of its colour are held.',
+      key
+        ? 'Grab the Chrono-Key and hold every switch to open the portal. A laser switches off while all switches of its colour are held.'
+        : 'The portal opens only while every switch is held. A laser switches off while all switches of its colour are held.',
       `3 stars: escape with ${meta.parClones} clone${meta.parClones === 1 ? '' : 's'} in ${parSec}s or less, like the creator.`,
     ],
   };
@@ -493,6 +601,10 @@ export const createStarterSpec = (): CustomLevelSpec => ({
   tiles: STARTER_ROWS.join(''),
   switches: [{ col: 11, row: 11, color: 'amber' }],
   lasers: [{ col: 14, row: 7, color: 'amber' }],
+  spikes: [],
+  crates: [],
+  springs: [],
+  key: null,
   spawn: { col: 2, row: 9 },
   exit: { col: 20, row: 8 },
   theme: 0,
@@ -502,6 +614,10 @@ export const createBlankSpec = (theme = 0): CustomLevelSpec => ({
   tiles: '.'.repeat(TILE_COUNT - EDITOR_COLS) + '#'.repeat(EDITOR_COLS),
   switches: [],
   lasers: [],
+  spikes: [],
+  crates: [],
+  springs: [],
+  key: null,
   spawn: null,
   exit: null,
   theme,
@@ -533,6 +649,18 @@ const parseColoredList = (
   return out;
 };
 
+const parsePosList = (raw: unknown, max: number): GridPos[] | null => {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw) || raw.length > max) return null;
+  const out: GridPos[] = [];
+  for (const item of raw) {
+    const pos = parseGridPos(item);
+    if (!pos) return null;
+    out.push(pos);
+  }
+  return out;
+};
+
 /** Strict runtime parser for specs coming from clients or storage. */
 export const parseCustomLevelSpec = (raw: unknown): CustomLevelSpec | null => {
   if (!isRecord(raw)) return null;
@@ -546,10 +674,19 @@ export const parseCustomLevelSpec = (raw: unknown): CustomLevelSpec | null => {
   }
   const switches = parseColoredList(raw.switches, EDITOR_MAX_SWITCHES);
   const lasers = parseColoredList(raw.lasers, EDITOR_MAX_LASERS);
-  if (!switches || !lasers) return null;
+  const spikes = parsePosList(raw.spikes, EDITOR_MAX_SPIKES);
+  const crates = parsePosList(raw.crates, EDITOR_MAX_CRATES);
+  const springs = parsePosList(raw.springs, EDITOR_MAX_SPRINGS);
+  if (!switches || !lasers || !spikes || !crates || !springs) return null;
   const spawn = raw.spawn === null ? null : parseGridPos(raw.spawn);
   const exit = raw.exit === null ? null : parseGridPos(raw.exit);
-  if ((raw.spawn !== null && !spawn) || (raw.exit !== null && !exit))
+  const key =
+    raw.key === undefined || raw.key === null ? null : parseGridPos(raw.key);
+  if (
+    (raw.spawn !== null && !spawn) ||
+    (raw.exit !== null && !exit) ||
+    (raw.key !== undefined && raw.key !== null && !key)
+  )
     return null;
   const themeIdx =
     typeof theme === 'number' &&
@@ -558,7 +695,18 @@ export const parseCustomLevelSpec = (raw: unknown): CustomLevelSpec | null => {
     theme < EDITOR_THEMES.length
       ? theme
       : 0;
-  return { tiles, switches, lasers, spawn, exit, theme: themeIdx };
+  return {
+    tiles,
+    switches,
+    lasers,
+    spikes,
+    crates,
+    springs,
+    key,
+    spawn,
+    exit,
+    theme: themeIdx,
+  };
 };
 
 export const sanitizeLevelTitle = (raw: unknown): string =>

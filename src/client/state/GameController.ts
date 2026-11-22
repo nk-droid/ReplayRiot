@@ -33,7 +33,10 @@ import {
   createStarterSpec,
   CUSTOM_LEVEL_PREFIX,
   describePlacementProblem,
+  EDITOR_MAX_CRATES,
   EDITOR_MAX_LASERS,
+  EDITOR_MAX_SPIKES,
+  EDITOR_MAX_SPRINGS,
   EDITOR_MAX_SWITCHES,
   EDITOR_THEMES,
   objectAt,
@@ -116,7 +119,17 @@ export type AttemptSummary = {
 export type PlayMode = 'play' | 'tutorial' | 'edit' | 'verify';
 
 export type EditorTool =
-  'stone' | 'ledge' | 'switch' | 'laser' | 'exit' | 'spawn' | 'erase';
+  | 'stone'
+  | 'ledge'
+  | 'switch'
+  | 'laser'
+  | 'spike'
+  | 'crate'
+  | 'spring'
+  | 'key'
+  | 'exit'
+  | 'spawn'
+  | 'erase';
 
 export type VerifiedSolution = {
   ghostRuns: GhostRun[];
@@ -1214,6 +1227,31 @@ export class GameController {
         ...spec,
         lasers: [...spec.lasers, { col, row, color }],
       });
+    } else if (tool === 'spike') {
+      const spikes = spec.spikes ?? [];
+      if (spikes.length >= EDITOR_MAX_SPIKES) {
+        this.setNotice(`Chambers can have up to ${EDITOR_MAX_SPIKES} spikes.`);
+        return;
+      }
+      this.commitSpec({ ...spec, spikes: [...spikes, { col, row }] });
+    } else if (tool === 'crate') {
+      const crates = spec.crates ?? [];
+      if (crates.length >= EDITOR_MAX_CRATES) {
+        this.setNotice(`Chambers can have up to ${EDITOR_MAX_CRATES} crates.`);
+        return;
+      }
+      this.commitSpec({ ...spec, crates: [...crates, { col, row }] });
+    } else if (tool === 'spring') {
+      const springs = spec.springs ?? [];
+      if (springs.length >= EDITOR_MAX_SPRINGS) {
+        this.setNotice(
+          `Chambers can have up to ${EDITOR_MAX_SPRINGS} springs.`
+        );
+        return;
+      }
+      this.commitSpec({ ...spec, springs: [...springs, { col, row }] });
+    } else if (tool === 'key') {
+      this.commitSpec({ ...spec, key: { col, row } });
     } else if (tool === 'spawn') {
       this.commitSpec({ ...spec, spawn: { col, row } });
     } else {

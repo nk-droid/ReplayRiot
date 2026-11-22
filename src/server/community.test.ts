@@ -1,11 +1,14 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { INPUT_NONE, type CommunityGhost } from '../shared/api';
+import { INPUT_NONE, INPUT_RIGHT, type CommunityGhost } from '../shared/api';
 import {
   compileCustomLevel,
   createBlankSpec,
   createStarterSpec,
   EDITOR_COLS,
+  EDITOR_MAX_CRATES,
+  EDITOR_MAX_SPIKES,
+  EDITOR_MAX_SPRINGS,
   parseCustomLevelSpec,
   validateCustomLevelSpec,
   withTile,
@@ -178,6 +181,176 @@ void describe('Player-made chamber editor', () => {
       }),
       null
     );
+  });
+
+  void it('validates, compiles, and parses spikes, crates, springs, and Chrono-Key', () => {
+    const base = createBlankSpec();
+    const fullSpec: CustomLevelSpec = {
+      ...base,
+      spawn: { col: 2, row: 11 },
+      switches: [{ col: 3, row: 11, color: 'amber' }],
+      spikes: [{ col: 6, row: 11 }],
+      crates: [{ col: 8, row: 11 }],
+      springs: [{ col: 10, row: 11 }],
+      key: { col: 10, row: 7 },
+      exit: { col: 16, row: 11 },
+    };
+    assert.deepEqual(validateCustomLevelSpec(fullSpec), []);
+
+    const compiled = compileDraft(fullSpec);
+    assert.equal(compiled.spikes.length, 1);
+    assert.deepEqual(compiled.spikes[0], {
+      id: 'sp-c0',
+      x: 240,
+      y: 480,
+      width: 40,
+      orientation: 'up',
+    });
+    assert.equal(compiled.crates.length, 1);
+    assert.deepEqual(compiled.crates[0], {
+      id: 'cr-c0',
+      x: 322,
+      y: 444,
+      size: 36,
+    });
+    assert.equal(compiled.springs?.length, 1);
+    assert.deepEqual(compiled.springs?.[0], {
+      id: 'spr-c0',
+      x: 400,
+      y: 480,
+      width: 40,
+      power: 1,
+    });
+    assert.deepEqual(compiled.key, { id: 'key-c0', x: 420, y: 306 });
+    assert.equal(compiled.exit.requiresKey, true);
+
+    // Legacy specs missing optional fields parse with empty defaults.
+    const starter = createStarterSpec();
+    const parsedLegacy = parseCustomLevelSpec({
+      tiles: starter.tiles,
+      switches: starter.switches,
+      lasers: starter.lasers,
+      spawn: starter.spawn,
+      exit: starter.exit,
+      theme: starter.theme,
+    });
+    assert.ok(parsedLegacy);
+    assert.deepEqual(parsedLegacy.spikes, []);
+    assert.deepEqual(parsedLegacy.crates, []);
+    assert.deepEqual(parsedLegacy.springs, []);
+    assert.equal(parsedLegacy.key, null);
+
+    // Reject oversized or malformed gadget lists.
+    assert.equal(
+      parseCustomLevelSpec({
+        ...fullSpec,
+        spikes: Array.from({ length: EDITOR_MAX_SPIKES + 1 }, (_, i) => ({
+          col: i,
+          row: 11,
+        })),
+      }),
+      null
+    );
+    assert.equal(
+      parseCustomLevelSpec({
+        ...fullSpec,
+        crates: Array.from({ length: EDITOR_MAX_CRATES + 1 }, (_, i) => ({
+          col: i,
+          row: 11,
+        })),
+      }),
+      null
+    );
+    assert.equal(
+      parseCustomLevelSpec({
+        ...fullSpec,
+        springs: Array.from({ length: EDITOR_MAX_SPRINGS + 1 }, (_, i) => ({
+          col: i,
+          row: 11,
+        })),
+      }),
+      null
+    );
+    assert.equal(
+      parseCustomLevelSpec({ ...fullSpec, key: { col: EDITOR_COLS, row: 2 } }),
+      null
+    );
+
+    // Floating spikes/crates/springs fail validation, while floating keys are allowed.
+    assert.ok(
+      validateCustomLevelSpec({
+        ...fullSpec,
+        spikes: [{ col: 6, row: 9 }],
+      }).some((e) => e.includes('Spikes must sit'))
+    );
+    assert.ok(
+      validateCustomLevelSpec({
+        ...fullSpec,
+        crates: [{ col: 8, row: 9 }],
+      }).some((e) => e.includes('Crates must start'))
+    );
+    assert.ok(
+      validateCustomLevelSpec({
+        ...fullSpec,
+        springs: [{ col: 10, row: 9 }],
+      }).some((e) => e.includes('Springs must sit'))
+    );
+  });
+
+  void it('simulates compiled springs, spikes, and key-gated exits deterministically', () => {
+    const base = createBlankSpec();
+    const springKeySpec: CustomLevelSpec = {
+      ...base,
+      spawn: { col: 2, row: 11 },
+      switches: [{ col: 3, row: 11, color: 'amber' }],
+      springs: [{ col: 10, row: 11 }],
+      key: { col: 11, row: 7 },
+      exit: { col: 19, row: 11 },
+    };
+    const level = compileDraft(springKeySpec);
+    const cloneInputs = Array.from({ length: 240 }, (_, i) =>
+      i < 16 ? INPUT_RIGHT : INPUT_NONE
+    );
+    const cloneGhost = {
+      id: 'clone-sw',
+      author: 'u/tester',
+      levelId: level.id,
+      attemptNumber: 1,
+      inputs: cloneInputs,
+      keyframes: [],
+      durationTicks: cloneInputs.length,
+      moves: 16,
+      roleLabel: 'Holds Amber Switch',
+      skinId: 'hooded-runner',
+    };
+    const playerInputs = Array.from({ length: 240 }, () => INPUT_RIGHT);
+
+    const cleared = verifyRun(level, [cloneGhost], playerInputs);
+    assert.equal(cleared.escaped, true, cleared.failReason);
+
+    // Put key behind exit so player reaches portal without key: portal stays locked.
+    const uncollectedKeyLevel = compileDraft({
+      ...springKeySpec,
+      springs: [],
+      key: { col: 22, row: 11 },
+    });
+    const blocked = verifyRun(uncollectedKeyLevel, [cloneGhost], playerInputs);
+    assert.equal(blocked.escaped, false);
+
+    // Touching compiled spikes kills the runner.
+    const spikedLevel = compileDraft({
+      ...base,
+      spawn: { col: 2, row: 11 },
+      switches: [{ col: 18, row: 11, color: 'amber' }],
+      spikes: [{ col: 5, row: 11 }],
+      exit: { col: 20, row: 11 },
+    });
+    const sim = createInitialSimulation(spikedLevel, []);
+    for (let t = 0; t < 120 && sim.status === 'running'; t += 1) {
+      stepSimulation(sim, INPUT_RIGHT);
+    }
+    assert.equal(sim.status, 'failed');
+    assert.equal(sim.failCause, 'spikes');
   });
 });
 
