@@ -264,5 +264,6 @@ if (btnGhosts) {
 
 void readSplashInit().then((data) => {
   if (data) applyPostContext(data);
+  splashCard?.classList.remove('is-loading');
 });
 

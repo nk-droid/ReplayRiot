@@ -49,6 +49,10 @@ button {
   cursor: pointer;
 }
 
+.splash-card.is-loading {
+  visibility: hidden;
+}
+
 .splash-card.is-daily {
   --daily-bg: url('/assets/backgrounds/gearwork-foundry.jpg');
   background-image:
