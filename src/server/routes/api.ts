@@ -64,7 +64,7 @@ import {
   verifyRun,
   verifySegmentedRun,
 } from '../../shared/simulation';
-import { LEVELS, segmentMaxClones } from '../../shared/levels';
+import { getLevelById, LEVELS, segmentMaxClones } from '../../shared/levels';
 import { TUTORIAL_LEVEL_ID } from '../../shared/tutorial';
 import {
   incrementCustomClears,
@@ -168,12 +168,18 @@ api.get('/init', async (c) => {
     const playersToday = rawPlayersToday ? parseInt(rawPlayersToday, 10) : 0;
     const communityClears = rawClears ? parseInt(rawClears, 10) : 0;
 
+    const todayDailyId = getDailyLevelIdForDate(todayUtc);
+    const resolvedDailyId = daily?.levelId ?? todayDailyId;
+    const todayDailyTitle =
+      (resolvedDailyId ? getLevelById(resolvedDailyId)?.title : undefined) ??
+      'Clocktower Relay';
+
     return c.json<InitResponse>({
       type: 'init',
       postId,
       username: runner.name,
-      dailyLevelId:
-        customLevel?.id ?? boundLevelId ?? getDailyLevelIdForDate(todayUtc),
+      dailyLevelId: customLevel?.id ?? boundLevelId ?? todayDailyId,
+      todayDailyTitle,
       playersToday,
       communityGoalProgress: Math.min(100, communityClears * 5),
       profile,
@@ -187,11 +193,16 @@ api.get('/init', async (c) => {
   } catch (error) {
     console.error(`API Init Error for post ${postId}:`, error);
     const fallbackUsername = 'u/TimeRunner';
+    const fallbackDailyId = getDailyLevelIdForDate(utcDateString());
+    const todayDailyTitle =
+      (fallbackDailyId ? getLevelById(fallbackDailyId)?.title : undefined) ??
+      'Clocktower Relay';
     return c.json<InitResponse>({
       type: 'init',
       postId,
       username: fallbackUsername,
-      dailyLevelId: getDailyLevelIdForDate(utcDateString()),
+      dailyLevelId: fallbackDailyId,
+      todayDailyTitle,
       playersToday: 0,
       communityGoalProgress: 0,
       profile: createDefaultProfile(fallbackUsername),

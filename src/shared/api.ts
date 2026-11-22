@@ -237,6 +237,8 @@ export type InitResponse = {
   customLevel: CustomLevelInfo | null;
   /** Published Reddit user challenges (live Redis chambers plus seeded community picks). */
   customLevels?: CustomLevelInfo[];
+  /** Title of today's scheduled Daily Challenge for context-aware feed cards. */
+  todayDailyTitle?: string;
 };
 
 export type ErrorResponse = {

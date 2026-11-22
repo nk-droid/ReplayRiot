@@ -33,14 +33,15 @@ button {
   height: 100%;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  padding: 16px 22px 20px;
+  justify-content: space-between;
+  padding: 14px 18px 18px;
   background-image:
     linear-gradient(
       180deg,
-      rgba(12, 6, 30, 0.05) 0%,
-      rgba(12, 6, 30, 0.02) 60%,
-      rgba(10, 5, 26, 0.86) 100%
+      rgba(12, 6, 30, 0.52) 0%,
+      rgba(12, 6, 30, 0.04) 36%,
+      rgba(12, 6, 30, 0.14) 64%,
+      rgba(10, 5, 26, 0.9) 100%
     ),
     url('/assets/ui/splash-hero.jpg');
   background-size: cover;
@@ -48,12 +49,68 @@ button {
   cursor: pointer;
 }
 
-/* Bottom Centered Play + 4 Action Buttons (kept minimal so the art leads) */
+.splash-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.splash-mode-pill,
+.splash-streak-pill,
+.splash-context-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: rgba(13, 6, 32, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(8px);
+  color: #f3e8ff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.splash-mode-pill.daily {
+  border-color: rgba(255, 138, 61, 0.72);
+  color: #ffd9a8;
+}
+
+.splash-mode-pill.custom {
+  border-color: rgba(0, 245, 212, 0.68);
+  color: #9ff3ea;
+}
+
+.splash-streak-pill {
+  border-color: rgba(255, 209, 102, 0.45);
+  color: #ffe39b;
+}
+
+.splash-context-pill {
+  max-width: 100%;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #e9e0ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.splash-context-pill.hidden {
+  display: none;
+}
+
+/* Bottom Centered Play + Live Context + Action Shortcuts */
 .splash-actions {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
 }
 
