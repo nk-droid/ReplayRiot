@@ -3171,6 +3171,11 @@ button {
   backdrop-filter: none;
 }
 
+/* Ghosts & Ranks, Collection and Settings opened from the main screen keep its backdrop */
+.rr-modal-backdrop.from-main {
+  background: radial-gradient(circle at 50% 30%, #1d113b 0%, #090514 100%);
+  backdrop-filter: none;
+}
 .rr-modal-backdrop.as-page .rr-modal-card.rr-page {
   max-width: none;
   width: 100%;

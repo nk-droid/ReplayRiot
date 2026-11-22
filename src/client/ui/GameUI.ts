@@ -3195,6 +3195,7 @@ export class GameUI {
 
   private openFromMain(open: () => void): void {
     this.closeModal();
+    this.returnToMain = true;
     open();
     this.returnToMain = true;
   }
@@ -3209,6 +3210,8 @@ export class GameUI {
     this.modalCleanup = null;
     this.modalDismiss = null;
     this.modalContainer.classList.remove('as-page');
+    // Opened from the main screen: keep that screen's backdrop.
+    this.modalContainer.classList.toggle('from-main', this.returnToMain);
     this.modalContainer.innerHTML = '';
     this.modalContainer.classList.remove('hidden');
     gameController.pausedForModal = true;
@@ -3313,7 +3316,7 @@ export class GameUI {
     this.returnToMain = false;
     this.modalCleanup?.();
     this.modalCleanup = null;
-    this.modalContainer.classList.remove('as-page');
+    this.modalContainer.classList.remove('as-page', 'from-main');
     this.modalContainer.classList.add('hidden');
     this.modalContainer.innerHTML = '';
     gameController.pausedForModal = false;
