@@ -47,7 +47,7 @@ const PERCH = 300;
  *   only rings the bell in the way); it all happens in cycle 0.
  * - **A partner freed mid-dance is dizzy** (60 ticks without arrows), so a
  *   Resonance-purified partner can't shoot her pin itself (one echo).
- * - No relic (`moonbloom-veil` isn't a `RelicId`); Quick-Release is the
+ * - The Moonbloom Seed is the collection relic; Quick-Release is the
  *   upgrade (`rewardUpgradeId`) and its card is taught on clear.
  */
 export const STAGE_126: LevelDef = {
@@ -82,6 +82,7 @@ export const STAGE_126: LevelDef = {
     height: 180,
     faceLeft: true,
   },
+  rewardRelicId: 'moonbloom-seed',
   spawn: spawnOn(66, FLOOR),
   segments: [
     { id: 'p1', title: 'The Veil', spawn: spawnOn(66, FLOOR), maxClones: 2 },

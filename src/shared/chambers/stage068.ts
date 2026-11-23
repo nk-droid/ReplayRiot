@@ -62,6 +62,7 @@ export const STAGE_068: LevelDef = {
   teaches: ['mirror-reflector'],
   quiver: { stun: 1, resonance: 0, recover: false },
   chain: { tier: 1, ratchet: true },
+  rewardRelicId: 'mirror-charm',
   spawn: { x: 80, y: 1002 },
   platforms: [
     block('rf-wall-l', 0, 0, 25, 1080),

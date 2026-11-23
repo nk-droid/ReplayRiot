@@ -93,6 +93,7 @@ export const STAGE_124: LevelDef = {
   corruption: true,
   quiver: { stun: 5, resonance: 2, anchor: 2, heavy: 2 },
   chain: { tier: 3, ratchet: true, tempered: true, bind: true },
+  rewardSkinId: 'bloom-keeper',
   spawn: spawnOn(60, 420),
   platforms: [
     { ...block('gr-ww', 0, 0, 25), material: 'metal' },

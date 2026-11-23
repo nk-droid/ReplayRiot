@@ -26,6 +26,7 @@ import type {
   UpvoteGhostResponse,
 } from '../../shared/api';
 import { vaultOpenFor } from '../../shared/campaign';
+import { grantCollectionReward } from '../../shared/collection';
 import {
   awardRunSecrets,
   isAssistedLoadout,
@@ -369,22 +370,10 @@ api.post('/submit-run', async (c) => {
     profile.spiritInk += inkEarned;
     profile.mapFragments += fragmentEarned;
 
-    let newlyUnlockedRelic = null;
-    if (
-      level.rewardRelicId &&
-      !profile.unlockedRelics.includes(level.rewardRelicId)
-    ) {
-      profile.unlockedRelics.push(level.rewardRelicId);
-      newlyUnlockedRelic = level.rewardRelicId;
-    }
-    let newlyUnlockedSkin = null;
-    if (
-      level.rewardSkinId &&
-      !profile.unlockedSkins.includes(level.rewardSkinId)
-    ) {
-      profile.unlockedSkins.push(level.rewardSkinId);
-      newlyUnlockedSkin = level.rewardSkinId;
-    }
+    const { newlyUnlockedRelic, newlyUnlockedSkin } = grantCollectionReward(
+      profile,
+      level
+    );
 
     // Secrets come from the server's replay, never from the client.
     const { goldFragmentEarned, inkCachesEarned } = awardRunSecrets(

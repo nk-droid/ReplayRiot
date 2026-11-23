@@ -25,6 +25,7 @@ export const STAGE_003: LevelDef = {
   parTimeMs: 8000,
   parMoves: 4,
   echoVault: false,
+  rewardSkinId: 'starfall-fox',
   spawn: spawnOn(160, 400),
   platforms: [
     block('fe-floor-w', 25, 400, 975),

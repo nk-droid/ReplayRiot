@@ -27,6 +27,7 @@ import {
   type TutorialCompleteResponse,
   type UpvoteGhostResponse,
 } from '../../shared/api';
+import { STARTER_SKINS, grantCollectionReward } from '../../shared/collection';
 import {
   buildSeedCustomLevels,
   compileCustomLevel,
@@ -223,7 +224,7 @@ export class GameController {
     bestTimeMsByLevel: {},
     bestAttemptsByLevel: {},
     unlockedRelics: ['echo-hourglass'],
-    unlockedSkins: ['hooded-runner'],
+    unlockedSkins: [...STARTER_SKINS],
     selectedSkin: 'hooded-runner',
     tutorialDone: false,
     totalClears: 0,
@@ -925,10 +926,10 @@ export class GameController {
     );
     this.profile.spiritInk += 50;
     this.profile.mapFragments += 1;
-    const rewardSkin = this.currentLevel.rewardSkinId;
-    if (rewardSkin && !this.profile.unlockedSkins.includes(rewardSkin)) {
-      this.profile.unlockedSkins.push(rewardSkin);
-    }
+    const { newlyUnlockedSkin, newlyUnlockedRelic } = grantCollectionReward(
+      this.profile,
+      this.currentLevel
+    );
     this.notifyUi();
 
     return {
@@ -939,8 +940,8 @@ export class GameController {
       stars,
       inkEarned: 50,
       fragmentEarned: 1,
-      newlyUnlockedRelic: this.currentLevel.rewardRelicId ?? null,
-      newlyUnlockedSkin: this.currentLevel.rewardSkinId ?? null,
+      newlyUnlockedRelic,
+      newlyUnlockedSkin,
       ghostRuns: [...this.ghostRuns],
       winningInputs,
       ...(shade ? { shadeInputs: shade } : {}),
@@ -1029,6 +1030,7 @@ export class GameController {
   }
 
   public async selectSkin(skinId: SkinId): Promise<void> {
+    if (!this.profile.unlockedSkins.includes(skinId)) return;
     soundManager.playUiClick();
     this.profile.selectedSkin = skinId;
     this.ghostRuns = this.ghostRuns.map((g) => ({ ...g, skinId }));

@@ -3,32 +3,26 @@ import type {
   CommunityGhost,
   LeaderboardEntry,
   PlayerProfile,
-  SkinId,
 } from '../../shared/api';
 import { CUSTOM_LEVEL_PREFIX } from '../../shared/editor';
+import {
+  STARTER_SKINS,
+  REWARD_SKINS,
+  restoreCollectionRewards,
+} from '../../shared/collection';
 import {
   LEADERBOARD_ENGINE_VERSION,
   reverifyLeaderboard,
 } from '../../shared/leaderboard';
-import { DAILY_LEVELS, type LevelDef } from '../../shared/levels';
+import { DAILY_LEVELS, LEVELS, type LevelDef } from '../../shared/levels';
 import { resolveLevel } from './customLevels';
 import {
   buildSeedCommunityGhosts,
   buildSeedLeaderboard,
 } from '../../shared/presets';
 
-export const ALL_SKINS: SkinId[] = [
-  'hooded-runner',
-  'cyber-cat',
-  'chrono-mage',
-  'void-knight',
-];
-
-/** Skins earned by clearing a chamber (`LevelDef.rewardSkinId`), never free. */
-export const REWARD_SKINS: SkinId[] = [
-  'crowned-sovereign',
-  'clockwork-automaton',
-];
+export const ALL_SKINS = STARTER_SKINS;
+export { REWARD_SKINS };
 
 const COMMUNITY_GHOST_CAP = 40;
 const LEADERBOARD_PER_LEVEL = 10;
@@ -81,9 +75,11 @@ export const getProfile = async (username: string): Promise<PlayerProfile> => {
         merged.tutorialDone = true;
       }
       const earned = merged.unlockedSkins.filter((s) =>
-        REWARD_SKINS.includes(s)
+        REWARD_SKINS.some((id) => id === s)
       );
-      return { ...merged, unlockedSkins: [...ALL_SKINS, ...earned] };
+      const profile = { ...merged, unlockedSkins: [...ALL_SKINS, ...earned] };
+      restoreCollectionRewards(profile, LEVELS);
+      return profile;
     }
   } catch (err) {
     console.error('Failed to parse profile from redis:', err);

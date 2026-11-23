@@ -6,6 +6,7 @@ import {
   showToast,
 } from '@devvit/web/client';
 import type { GhostRun, RelicId, SegmentRun, SkinId } from '../../shared/api';
+import { RELIC_IDS, RELIC_META, SKIN_META } from '../../shared/collection';
 import { dailyUsesRelay } from '../../shared/daily';
 import { formatDailyDate } from '../../shared/dates';
 import {
@@ -336,99 +337,41 @@ const COLOR_HEX: Record<EditorColor, string> = {
   magenta: '#ff2a85',
 };
 
-const RELIC_META: Record<RelicId, { name: string; desc: string }> = {
-  'echo-hourglass': {
-    name: 'Echo Hourglass',
-    desc: 'A fragment of time that remembers your past attempts across the Clocktower.',
-  },
-  'time-shard': {
-    name: 'Chrono Prism Shard',
-    desc: 'Refracts a single runner into synchronized cyan and violet echoes.',
-  },
-  'astral-compass': {
-    name: 'Astral Relay Compass',
-    desc: 'Aligns community ghost timelines across the Relay Tower.',
-  },
-  'clockwork-key': {
-    name: 'Grand Sovereign Key',
-    desc: 'Forged in the Clocktower Vault to pacify ancient mechanical sentinels.',
-  },
-  'arcane-grimoire': {
-    name: 'Arcane Grimoire',
-    desc: 'Suspended spellbook inscribed with repeating relay incantations.',
-  },
-  'foundry-core': {
-    name: 'Foundry Core',
-    desc: 'A blazing molten gear heart harvested from the Gearwork Foundry.',
-  },
-  'starlight-lens': {
-    name: 'Starlight Lens',
-    desc: 'Refracts temporal lightning across the Shattered Rift Causeway.',
-  },
-  'phantom-lantern': {
-    name: 'Phantom Lantern',
-    desc: 'Guides echoes safely past the crypt sentinels of the Catacombs.',
-  },
-  'alchemical-vial': {
-    name: 'Alchemical Vial',
-    desc: 'Dual-helix spirit ink distilled inside the Neon Aqueduct.',
-  },
-  'sovereign-crown': {
-    name: 'Sovereign Crown',
-    desc: 'The apex crown of time recovered from the Final Sanctum.',
-  },
+/** Use one atlas download for the six new collection relics. */
+const relicArt = (id: RelicId, className: string): string => {
+  const meta = RELIC_META[id];
+  if (meta.atlasIndex !== undefined) {
+    const x = (meta.atlasIndex % 3) * 50;
+    const y = Math.floor(meta.atlasIndex / 3) * 100;
+    return `<span class="${className} rr-relic-atlas" style="--relic-x:${x}%;--relic-y:${y}%" role="img" aria-label="${meta.name}"></span>`;
+  }
+  return `<img src="${relicPreviewDataUrls[id] ?? 'assets/ui/relic-hourglass.png'}" alt="${meta.name}" class="${className}" />`;
 };
 
-const SKIN_META: Array<{
-  id: SkinId;
-  name: string;
-  desc: string;
-  accent: string;
-  /** Reward skins: earned by clearing a chamber, locked until then. */
-  unlockHint?: string;
-}> = [
-  {
-    id: 'hooded-runner',
-    name: 'Hooded Runner',
-    desc: 'White clocktower hood & crimson scarf.',
-    accent: '#ff2a55',
-  },
-  {
-    id: 'cyber-cat',
-    name: 'Neon Cyber-Cat',
-    desc: 'Glowing cyan visor goggles & neon ears.',
-    accent: '#00f5d4',
-  },
-  {
-    id: 'chrono-mage',
-    name: 'Chrono Mage',
-    desc: 'Arcane violet spire hat & golden eyes.',
-    accent: '#ffbe0b',
-  },
-  {
-    id: 'void-knight',
-    name: 'Void Rift Knight',
-    desc: 'Crystalline shadow helm & starlight cloak.',
-    accent: '#4cc9f0',
-  },
-  {
-    id: 'crowned-sovereign',
-    name: 'Crowned Sovereign',
-    desc: 'The crown of the last hour, worn openly.',
-    accent: '#ffd166',
-    unlockHint: 'Beat Lv 150 to unlock',
-  },
-  {
-    id: 'clockwork-automaton',
-    name: 'Clockwork Automaton',
-    desc: 'Brass mainspring chassis & a blue lens eye.',
-    accent: '#e3b85a',
-    unlockHint: 'Beat Lv 8 to unlock',
-  },
-];
+/** Update a mounted card after its lazily downloaded portraits are ready. */
+const refreshSkinArt = (root: HTMLElement): void => {
+  if (!root.isConnected) return;
+  for (const slot of root.querySelectorAll<HTMLElement>(
+    '[data-skin-preview-id]'
+  )) {
+    const skin = SKIN_META.find(
+      (entry) => entry.id === slot.dataset.skinPreviewId
+    );
+    const url = skin && skinPreviewDataUrls[skin.id];
+    if (!skin || !url) continue;
+    if (slot.querySelector('img')?.getAttribute('src') === url) continue;
+    const img = document.createElement('img');
+    img.src = url;
+    img.alt = skin.name;
+    img.className = slot.classList.contains('rr-relic-thumb')
+      ? 'rr-relic-thumb'
+      : 'rr-item-img';
+    slot.replaceChildren(img);
+  }
+};
 
 const cleanDayLabel = (label: string): string =>
-  label.replace(/\s*[\u2022\u00b7]\s*/g, " — ");
+  label.replace(/\s*[\u2022\u00b7]\s*/g, ' — ');
 
 const formatTimeMs = (ms: number): string => {
   const totalSec = Math.max(0, ms / 1000);
@@ -1424,7 +1367,7 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   },
   'bloom-platform': {
     title: 'Night blooms',
-    body: 'An open bloom is a floor. Its petals tremble for half a second before it closes, and then it drops you. An arrow snaps an open bloom shut for 2 s, and whatever stands on it falls. A shut bud is a wall to arrows, bolts, hooks and a turret\'s eye. Nothing stands on its round tip: bodies slide off to either side.',
+    body: "An open bloom is a floor. Its petals tremble for half a second before it closes, and then it drops you. An arrow snaps an open bloom shut for 2 s, and whatever stands on it falls. A shut bud is a wall to arrows, bolts, hooks and a turret's eye. Nothing stands on its round tip: bodies slide off to either side.",
   },
   'ice-floor': {
     title: 'Black ice',
@@ -1635,6 +1578,7 @@ export class GameUI {
   private modalOpenedAt = 0;
   /** Collection tab to reopen on (equipping a skin re-renders the page). */
   private collectionTab: 'skins' | 'relics' = 'skins';
+  private collectionFilter: 'all' | 'characters' | 'halloween' = 'all';
   /** The briefing's open tab, kept while you stay in that chamber. */
   private briefingTab: { levelId: string; id: string } | null = null;
   /** The settings' open tab. */
@@ -3564,7 +3508,7 @@ export class GameUI {
   // Modal 3: Escaped! Victory & Rewards Modal
   public openVictoryModal(victory: VictorySummary): void {
     ensureRelicPreviewDataUrls();
-    ensureSkinPreviewDataUrls();
+    ensureSkinPreviewDataUrls(undefined, []);
     gameController.pausedForModal = true;
     this.beginModal();
 
@@ -3642,13 +3586,13 @@ export class GameUI {
         ${
           relicId && relicInfo
             ? `<div class="rr-reward-item highlight">
-          <img src="${relicPreviewDataUrls[relicId] ?? 'assets/ui/relic-hourglass.png'}" alt="${relicInfo.name}" class="rr-relic-thumb" />
+          ${relicArt(relicId, 'rr-relic-thumb')}
           <strong>${relicInfo.name}</strong>
           <small>${victory.newlyUnlockedRelic ? 'New Relic!' : 'Relic Synced'}</small>
         </div>`
             : ''
         }
-        ${newSkin ? `<div class="rr-reward-item highlight">${skinPreviewDataUrls[newSkin.id] ? `<img src="${skinPreviewDataUrls[newSkin.id]}" alt="${newSkin.name}" class="rr-relic-thumb" />` : ''}<strong>${newSkin.name}</strong><small>New Skin!</small></div>` : ''}
+        ${newSkin ? `<div class="rr-reward-item highlight"><span class="rr-relic-thumb" data-skin-preview-id="${newSkin.id}"></span><strong>${newSkin.name}</strong><small>New ${newSkin.kind === 'character' ? 'Hero' : 'Skin'}!</small></div>` : ''}
       </div>
     `;
 
@@ -3794,6 +3738,10 @@ export class GameUI {
 
     card.appendChild(actions);
     this.modalContainer.appendChild(card);
+    if (newSkin) {
+      refreshSkinArt(card);
+      ensureSkinPreviewDataUrls(() => refreshSkinArt(card), [newSkin.id]);
+    }
   }
 
   // Modal 4: Mode Hub & Category Chambers (Campaign, Daily Challenge, Reddit Users)
@@ -4783,7 +4731,7 @@ export class GameUI {
     tab: 'skins' | 'relics' = this.collectionTab
   ): void {
     ensureRelicPreviewDataUrls();
-    ensureSkinPreviewDataUrls();
+    ensureSkinPreviewDataUrls(undefined, []);
     soundManager.playUiClick();
     gameController.pausedForModal = true;
     this.beginModal();
@@ -4796,8 +4744,8 @@ export class GameUI {
     card.innerHTML = `
       <div class="rr-modal-header-bar">
         <div>
-          <h2 class="rr-modal-title">Clocktower Collection & Skins</h2>
-          <p class="rr-modal-subtitle">Equip runner skins and inspect ancient time relics recovered from your runs.</p>
+          <h2 class="rr-modal-title">Heroes, Skins & Time Relics</h2>
+          <p class="rr-modal-subtitle">Choose a hero, try Halloween outfits, and collect time relics from campaign clears.</p>
         </div>
         <div class="rr-streak-badges">
           <span class="rr-badge-Pill">${SVG_ICONS.gem}${profile.spiritInk} Spirit Ink</span>
@@ -4812,6 +4760,7 @@ export class GameUI {
     // (bobs) on a glowing pedestal, offset per card so they don't move in sync.
     const itemCard = (opts: {
       index: number;
+      skinId?: SkinId;
       glow: string;
       state: string;
       art: string;
@@ -4824,7 +4773,7 @@ export class GameUI {
       box.style.setProperty('--glow', opts.glow);
       box.style.setProperty('--i', String(opts.index));
       box.innerHTML = `
-        <div class="rr-item-art">${opts.art}</div>
+        <div class="rr-item-art" ${opts.skinId ? `data-skin-preview-id="${opts.skinId}"` : ''}>${opts.art}</div>
         <strong title="${opts.name}">${opts.name}</strong>
         <p title="${opts.desc}">${opts.desc}</p>
         ${opts.foot}
@@ -4843,17 +4792,20 @@ export class GameUI {
       const previewUrl = skinPreviewDataUrls[sk.id];
       const box = itemCard({
         index,
+        skinId: sk.id,
         glow: locked ? '#8a7bb0' : sk.accent,
         state: locked ? 'locked' : isSelected ? 'selected' : '',
         art: previewUrl
           ? `<img src="${previewUrl}" alt="${sk.name}" class="rr-item-img" />`
           : `<div class="rr-skin-dot" style="background:${sk.accent}"></div>`,
         name: sk.name,
-        desc: sk.desc,
+        desc: `${sk.kind === 'character' ? 'Hero character · ' : sk.theme === 'halloween' ? 'Halloween · ' : ''}${sk.desc}`,
         foot: locked
           ? `<span class="rr-relic-status">${SVG_ICONS.lock}${sk.unlockHint ?? ''}</span>`
           : `<button type="button" class="rr-btn-small-gold">${isSelected ? '<span>✓ Equipped</span>' : '<span>Equip</span>'}</button>`,
       });
+      box.dataset.skinKind = sk.kind ?? 'skin';
+      box.dataset.skinTheme = sk.theme ?? '';
       if (locked) {
         skinGrid.appendChild(box);
         return;
@@ -4869,35 +4821,77 @@ export class GameUI {
     const relicGrid = document.createElement('div');
     relicGrid.className = 'rr-skins-grid';
 
-    const relicKeys: RelicId[] = [
-      'echo-hourglass',
-      'time-shard',
-      'astral-compass',
-      'clockwork-key',
-      'arcane-grimoire',
-      'foundry-core',
-      'starlight-lens',
-      'phantom-lantern',
-      'alchemical-vial',
-      'sovereign-crown',
-    ];
+    const relicKeys = RELIC_IDS;
     relicKeys.forEach((rId, index) => {
       const unlocked = profile.unlockedRelics.includes(rId);
       const meta = RELIC_META[rId];
-      const relicImgUrl =
-        relicPreviewDataUrls[rId] ?? 'assets/ui/relic-hourglass.png';
       relicGrid.appendChild(
         itemCard({
           index,
           glow: unlocked ? '#ffbe0b' : '#8a7bb0',
           state: unlocked ? 'selected' : 'locked',
-          art: `<img src="${relicImgUrl}" alt="${meta.name}" class="rr-item-img" />`,
+          art: relicArt(rId, 'rr-item-img'),
           name: meta.name,
           desc: meta.desc,
-          foot: `<span class="rr-relic-status">${unlocked ? '✓ Unlocked' : `${SVG_ICONS.lock}Beat level to unlock`}</span>`,
+          foot: `<span class="rr-relic-status">${unlocked ? '✓ Unlocked' : `${SVG_ICONS.lock}${meta.unlockHint ?? LEVELS.find((level) => level.rewardRelicId === rId)?.dayLabel.replace(/\s*[\u2022\u00b7]\s*/g, ' — ') ?? 'Beat level to unlock'}`}</span>`,
         })
       );
     });
+
+    const skinPanel = document.createElement('div');
+    const filters = document.createElement('div');
+    filters.className = 'rr-collection-filters';
+    filters.setAttribute('role', 'group');
+    filters.setAttribute('aria-label', 'Hero and skin filters');
+    const filterButtons: Array<{
+      id: 'all' | 'characters' | 'halloween';
+      button: HTMLButtonElement;
+    }> = [];
+    const applyFilter = (): void => {
+      for (const box of skinGrid.querySelectorAll<HTMLElement>(
+        '[data-skin-kind]'
+      )) {
+        box.hidden =
+          this.collectionFilter === 'characters'
+            ? box.dataset.skinKind !== 'character'
+            : this.collectionFilter === 'halloween' &&
+              box.dataset.skinTheme !== 'halloween';
+      }
+      for (const entry of filterButtons) {
+        const active = entry.id === this.collectionFilter;
+        entry.button.classList.toggle('active', active);
+        entry.button.setAttribute('aria-pressed', String(active));
+      }
+    };
+    const filterOptions: Array<{
+      id: 'all' | 'characters' | 'halloween';
+      label: string;
+    }> = [
+      { id: 'all', label: `All (${SKIN_META.length})` },
+      {
+        id: 'characters',
+        label: `Characters (${SKIN_META.filter((skin) => skin.kind === 'character').length})`,
+      },
+      {
+        id: 'halloween',
+        label: `Halloween (${SKIN_META.filter((skin) => skin.theme === 'halloween').length})`,
+      },
+    ];
+    for (const filter of filterOptions) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'rr-tab-btn';
+      button.textContent = filter.label;
+      button.addEventListener('click', () => {
+        this.collectionFilter = filter.id;
+        applyFilter();
+        anchorDialog();
+      });
+      filterButtons.push({ id: filter.id, button });
+      filters.appendChild(button);
+    }
+    applyFilter();
+    skinPanel.append(filters, skinGrid);
 
     // Tabs: one category at a time, switched in place.
     const relicsFound = relicKeys.filter((id) =>
@@ -4912,10 +4906,10 @@ export class GameUI {
     }> = [
       {
         id: 'skins',
-        label: 'Skins',
+        label: 'Heroes & Skins',
         icon: SVG_ICONS.outfit,
         count: String(SKIN_META.length),
-        panel: skinGrid,
+        panel: skinPanel,
       },
       {
         id: 'relics',
@@ -4955,10 +4949,11 @@ export class GameUI {
       t.panel.setAttribute('role', 'tabpanel');
     }
     card.appendChild(tabsRow);
-    card.appendChild(skinGrid);
+    card.appendChild(skinPanel);
     card.appendChild(relicGrid);
 
     this.modalContainer.appendChild(card);
+    ensureSkinPreviewDataUrls(() => refreshSkinArt(card));
 
     // The tabs differ in height. Pin the dialog's top where the taller tab
     // (relics) sits when centred, so the header and tabs never move; a

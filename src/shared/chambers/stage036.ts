@@ -71,6 +71,7 @@ export const STAGE_036: LevelDef = {
     height: 235,
     faceLeft: true,
   },
+  rewardSkinId: 'pocket-golem',
   spawn: spawnOn(40, FLOOR),
   segments: [
     {

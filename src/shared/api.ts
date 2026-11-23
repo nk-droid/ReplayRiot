@@ -43,7 +43,16 @@ export type SkinId =
   | 'chrono-mage'
   | 'void-knight'
   | 'crowned-sovereign'
-  | 'clockwork-automaton';
+  | 'clockwork-automaton'
+  | 'pumpkin-trickster'
+  | 'midnight-witch'
+  | 'ember-scout'
+  | 'tide-runner'
+  | 'frost-warden'
+  | 'bloom-keeper'
+  | 'starfall-fox'
+  | 'brass-hare'
+  | 'pocket-golem';
 
 export type UpgradeId =
   | 'second-echo-slot'
@@ -114,7 +123,13 @@ export type RelicId =
   | 'starlight-lens'
   | 'phantom-lantern'
   | 'alchemical-vial'
-  | 'sovereign-crown';
+  | 'sovereign-crown'
+  | 'pendulum-sigil'
+  | 'lodestone-heart'
+  | 'mirror-charm'
+  | 'tide-pearl'
+  | 'frost-medallion'
+  | 'moonbloom-seed';
 
 export type PlayerProfile = {
   username: string;

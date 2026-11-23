@@ -71,6 +71,8 @@ export const STAGE_118: LevelDef = {
     y: CONSOLE,
     height: 200,
   },
+  rewardSkinId: 'frost-warden',
+  rewardRelicId: 'frost-medallion',
   spawn: spawnOn(46, FLOOR),
   segments: [
     {

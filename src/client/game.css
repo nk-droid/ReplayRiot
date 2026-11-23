@@ -1687,8 +1687,38 @@ button {
   align-self: flex-start;
 }
 
-/* Skins and relics: one card size (five per row, so the ten relics make two
-   full rows and the skins centre), each item idling on a glowing pedestal. */
+/* Heroes, skins and relics share one card size and an idle pedestal. */
+.rr-collection-filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.rr-collection-filters .rr-tab-btn {
+  flex: 0 1 auto;
+  padding: 6px 12px;
+  font-size: 11px;
+}
+
+.rr-collection .rr-item-card[hidden] {
+  display: none;
+}
+
+.rr-relic-atlas {
+  display: inline-block;
+  flex-shrink: 0;
+  background-image: url('/assets/ui/collection-relics.png');
+  background-size: 300% 200%;
+  background-repeat: no-repeat;
+  background-position: var(--relic-x) var(--relic-y);
+}
+
+.rr-relic-atlas.rr-item-img {
+  width: 62px;
+}
+
 .rr-collection .rr-skins-grid {
   --cols: 5;
   display: flex;

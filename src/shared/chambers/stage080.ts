@@ -89,6 +89,7 @@ export const STAGE_080: LevelDef = {
     height: 190,
     faceLeft: true,
   },
+  rewardRelicId: 'arcane-grimoire',
   spawn: spawnOn(200, FLOOR),
   segments: [
     {

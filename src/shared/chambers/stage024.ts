@@ -32,6 +32,7 @@ export const STAGE_024: LevelDef = {
   echoVault: false,
   teaches: ['bow', 'quiver-rack'],
   quiver: { stun: 3, resonance: 0 },
+  rewardRelicId: 'pendulum-sigil',
   spawn: spawnOn(60, 420),
   platforms: [
     block('wall', 0, 0, 40),

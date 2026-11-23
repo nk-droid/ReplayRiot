@@ -1,5 +1,11 @@
 import type * as Phaser from 'phaser';
 import type { RelicId, SkinId } from '../../shared/api';
+import {
+  REWARD_SKINS,
+  SKIN_SHEETS,
+  rewardSkinForVariant,
+  type RewardSkinId,
+} from '../../shared/collection';
 import { LAST_ECHO_SHEETS, type BossDef } from '../../shared/bosses';
 import { campaignBosses, type LevelDef } from '../../shared/levels';
 
@@ -1051,10 +1057,7 @@ const enqueueBossSheetTasks = (
 };
 
 export type CreatureKind =
-  | 'tick-mite'
-  | 'sundial-beacon'
-  | 'chime-bat'
-  | 'gear-hound';
+  'tick-mite' | 'sundial-beacon' | 'chime-bat' | 'gear-hound';
 
 const CREATURE_SPECS: Record<
   CreatureKind,
@@ -1142,7 +1145,9 @@ const registerCharacterFrames = (
   scene: Phaser.Scene,
   id: CharacterVariant,
   idleCanvas: HTMLCanvasElement,
-  runCanvas: HTMLCanvasElement
+  runCanvas: HTMLCanvasElement,
+  runBCanvas: HTMLCanvasElement = runCanvas,
+  jumpCanvas: HTMLCanvasElement = runCanvas
 ): void => {
   registerHighResTexture(
     scene,
@@ -1179,7 +1184,7 @@ const registerCharacterFrames = (
   registerHighResTexture(
     scene,
     `char-${id}-run-2`,
-    runCanvas,
+    runBCanvas,
     CHAR_TEX_W,
     CHAR_TEX_H - 3,
     true
@@ -1187,7 +1192,7 @@ const registerCharacterFrames = (
   registerHighResTexture(
     scene,
     `char-${id}-run-3`,
-    runCanvas,
+    runBCanvas,
     CHAR_TEX_W,
     CHAR_TEX_H - 8,
     true
@@ -1195,7 +1200,7 @@ const registerCharacterFrames = (
   registerHighResTexture(
     scene,
     `char-${id}-jump`,
-    runCanvas,
+    jumpCanvas,
     CHAR_TEX_W,
     CHAR_TEX_H,
     true
@@ -1203,7 +1208,7 @@ const registerCharacterFrames = (
   registerHighResTexture(
     scene,
     `char-${id}-dead`,
-    runCanvas,
+    jumpCanvas,
     CHAR_TEX_W,
     CHAR_TEX_H,
     true
@@ -1218,39 +1223,38 @@ const registerSkinFrames = (
   scene: Phaser.Scene,
   id: SkinId,
   idleCanvas: HTMLCanvasElement,
-  runCanvas: HTMLCanvasElement
+  runCanvas: HTMLCanvasElement,
+  runBCanvas: HTMLCanvasElement = runCanvas,
+  jumpCanvas: HTMLCanvasElement = runCanvas
 ): void => {
-  registerCharacterFrames(scene, id, idleCanvas, runCanvas);
+  registerCharacterFrames(
+    scene,
+    id,
+    idleCanvas,
+    runCanvas,
+    runBCanvas,
+    jumpCanvas
+  );
   if (id === 'hooded-runner') return;
   registerCharacterFrames(
     scene,
     `${id}-ghost-cyan`,
     createHologramCanvas(idleCanvas, 'cyan'),
-    createHologramCanvas(runCanvas, 'cyan')
+    createHologramCanvas(runCanvas, 'cyan'),
+    createHologramCanvas(runBCanvas, 'cyan'),
+    createHologramCanvas(jumpCanvas, 'cyan')
   );
   registerCharacterFrames(
     scene,
     `${id}-ghost-purple`,
     createHologramCanvas(idleCanvas, 'purple'),
-    createHologramCanvas(runCanvas, 'purple')
+    createHologramCanvas(runCanvas, 'purple'),
+    createHologramCanvas(runBCanvas, 'purple'),
+    createHologramCanvas(jumpCanvas, 'purple')
   );
 };
 
-export type RewardSkinId = 'crowned-sovereign' | 'clockwork-automaton';
-
-const REWARD_SKIN_SPECS: Record<
-  RewardSkinId,
-  { rawKey: string; url: string }
-> = {
-  'crowned-sovereign': {
-    rawKey: 'raw-skin-crowned-sovereign',
-    url: 'assets/sprites/skin-crowned-sovereign-sheet.jpg',
-  },
-  'clockwork-automaton': {
-    rawKey: 'raw-skin-clockwork-automaton',
-    url: 'assets/sprites/skin-clockwork-automaton-sheet.jpg',
-  },
-};
+const REWARD_SKIN_SPECS = SKIN_SHEETS;
 
 /** Cuts an endgame reward skin sheet if already downloaded. */
 export const cutRewardSkinSheet = (
@@ -1264,7 +1268,9 @@ export const cutRewardSkinSheet = (
   const idle = extractQuadrantCanvas(src, 0, 0, false);
   const run = extractQuadrantCanvas(src, 1, 0, false);
   skinPreviewDataUrls[skinId] = idle.toDataURL();
-  registerSkinFrames(scene, skinId, idle, run);
+  const runB = extractQuadrantCanvas(src, 0, 1, false);
+  const jump = extractQuadrantCanvas(src, 1, 1, false);
+  registerSkinFrames(scene, skinId, idle, run, runB, jump);
   return true;
 };
 
@@ -1283,13 +1289,8 @@ const enqueueRewardSkinTasks = (
   return true;
 };
 
-const resolveRewardSkinId = (
-  variant: CharacterVariant
-): RewardSkinId | null => {
-  if (variant.startsWith('crowned-sovereign')) return 'crowned-sovereign';
-  if (variant.startsWith('clockwork-automaton')) return 'clockwork-automaton';
-  return null;
-};
+const resolveRewardSkinId = (variant: CharacterVariant): RewardSkinId | null =>
+  rewardSkinForVariant(variant);
 
 const packCellsCanvas = (
   src: HTMLImageElement | HTMLCanvasElement,
@@ -2096,20 +2097,40 @@ export const createTextureSteps = (scene: Phaser.Scene): TextureStep[] => {
 let coreSkinPreviewsBuilt = false;
 
 /** Lazily generates data URLs for the core skin cards when Collection/Victory opens. */
-export const ensureSkinPreviewDataUrls = (): void => {
-  if (coreSkinPreviewsBuilt) return;
-  coreSkinPreviewsBuilt = true;
-  if (cachedHeroIdleCanvas && !skinPreviewDataUrls['hooded-runner']) {
-    skinPreviewDataUrls['hooded-runner'] = cachedHeroIdleCanvas.toDataURL();
+export const ensureSkinPreviewDataUrls = (
+  onReady?: () => void,
+  skinIds: readonly SkinId[] = REWARD_SKINS
+): void => {
+  if (!coreSkinPreviewsBuilt) {
+    coreSkinPreviewsBuilt = true;
+    if (cachedHeroIdleCanvas)
+      skinPreviewDataUrls['hooded-runner'] = cachedHeroIdleCanvas.toDataURL();
+    if (cachedCyberCatIdleCanvas)
+      skinPreviewDataUrls['cyber-cat'] = cachedCyberCatIdleCanvas.toDataURL();
+    if (cachedChronoMageIdleCanvas)
+      skinPreviewDataUrls['chrono-mage'] =
+        cachedChronoMageIdleCanvas.toDataURL();
+    if (cachedVoidKnightIdleCanvas)
+      skinPreviewDataUrls['void-knight'] =
+        cachedVoidKnightIdleCanvas.toDataURL();
   }
-  if (cachedCyberCatIdleCanvas && !skinPreviewDataUrls['cyber-cat']) {
-    skinPreviewDataUrls['cyber-cat'] = cachedCyberCatIdleCanvas.toDataURL();
-  }
-  if (cachedChronoMageIdleCanvas && !skinPreviewDataUrls['chrono-mage']) {
-    skinPreviewDataUrls['chrono-mage'] = cachedChronoMageIdleCanvas.toDataURL();
-  }
-  if (cachedVoidKnightIdleCanvas && !skinPreviewDataUrls['void-knight']) {
-    skinPreviewDataUrls['void-knight'] = cachedVoidKnightIdleCanvas.toDataURL();
+  for (const id of REWARD_SKINS) {
+    if (!skinIds.includes(id) || skinPreviewDataUrls[id]) continue;
+    const spec = REWARD_SKIN_SPECS[id];
+    downloadRawImage(spec.rawKey, spec.url, (succeeded) => {
+      if (!succeeded) return;
+      if (!skinPreviewDataUrls[id]) {
+        const src = loadedRawImages.get(spec.rawKey);
+        if (!src) return;
+        skinPreviewDataUrls[id] = extractQuadrantCanvas(
+          src,
+          0,
+          0,
+          false
+        ).toDataURL();
+      }
+      onReady?.();
+    });
   }
 };
 

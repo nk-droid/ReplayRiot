@@ -155,6 +155,8 @@ export const STAGE_088: LevelDef = {
     // ≈ 395 px cells: 196 world px keeps the art at ≤ 0.5× (doc 200).
     height: 196,
   },
+  rewardSkinId: 'tide-runner',
+  rewardRelicId: 'tide-pearl',
   spawn: spawnOn(640, BANK),
   segments: [
     { id: 'p1', title: 'Vespers', spawn: spawnOn(640, BANK), maxClones: 2 },

@@ -73,6 +73,7 @@ export const STAGE_044: LevelDef = {
     y: FLOOR,
     height: 220,
   },
+  rewardSkinId: 'ember-scout',
   spawn: spawnOn(620, FLOOR),
   segments: [
     {

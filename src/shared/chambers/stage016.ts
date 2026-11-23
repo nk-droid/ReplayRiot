@@ -63,6 +63,7 @@ export const STAGE_016: LevelDef = {
   teaches: [],
   // His 512 px cells hold a ~460 px figure: 220 world px keeps him ≤ 0.5×.
   boss: { boss: LAGWARDEN, x: 960, y: FLOOR, height: 220, faceLeft: true },
+  rewardSkinId: 'pumpkin-trickster',
   spawn: spawnOn(40, FLOOR),
   segments: [
     {

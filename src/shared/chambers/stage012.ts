@@ -25,6 +25,7 @@ export const STAGE_012: LevelDef = {
   parMoves: 4,
   echoVault: false,
   teaches: ['laser-short'],
+  rewardSkinId: 'brass-hare',
   spawn: spawnOn(80, 420),
   platforms: [
     block('sc-floor-1', 25, 420, 855),

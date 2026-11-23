@@ -76,6 +76,7 @@ export const STAGE_051: LevelDef = {
     height: 220,
     faceLeft: true,
   },
+  rewardRelicId: 'lodestone-heart',
   spawn: spawnOn(660, FLOOR),
   segments: [
     { id: 'curve', title: 'Curve', spawn: spawnOn(660, FLOOR), maxClones: 2 },

@@ -162,6 +162,24 @@ A chamber can introduce a power with a "New" card in its briefing (`LevelDef.tea
 - **User flair:** e.g. `⏳ 7-Day Riot · 🏁 12 Clears`, coloured by streak tier. It is applied only when it changes, and never replaces flair a user or mod set themselves. Players can turn it off in Settings.
 - Needs the app account to be a moderator with flair + posts permissions (for flair and stickying). Without that, these steps log a warning and gameplay is unaffected.
 
+### Heroes, skins and collection relics
+
+Collection contains 15 playable heroes/outfits and 16 time relics. The Characters and Halloween filters make the expanded roster easy to browse. New sheets load when Collection opens or a hero is equipped; the feed splash keeps its light bundle. All heroes use the same movement and collision rules, and their cyan/violet clones match the selected character.
+
+| New hero or outfit            | Unlock       |
+| ----------------------------- | ------------ |
+| Starfall Fox                  | Clear Lv 3   |
+| Brass Hare                    | Clear Lv 12  |
+| Pumpkin Trickster (Halloween) | Clear Lv 16  |
+| Midnight Witch (Halloween)    | Clear Lv 21  |
+| Pocket Golem                  | Clear Lv 36  |
+| Ember Scout                   | Clear Lv 44  |
+| Tide Runner                   | Clear Lv 88  |
+| Frost Warden                  | Clear Lv 118 |
+| Bloom Keeper                  | Clear Lv 124 |
+
+New collection relics are Pendulum Sigil (Lv 24), Lodestone Heart (Lv 51), Mirror Charm (Lv 68), Tide Pearl (Lv 88), Frost Medallion (Lv 118), and Moonbloom Seed (Lv 126). The existing Arcane Grimoire is awarded at Lv 80. These are collection trophies; Satchel loadouts keep their existing effects. Existing positive-star clears receive the corresponding collection rewards on profile load, so players do not have to repeat completed stages. Halloween outfits remain earnable throughout the year.
+
 ### First 30 seconds
 
 - New players start in a guided tutorial once the campaign has its tutorial chamber (`clocktower-tutorial`). **R only works while standing on the switch**, then the next attempt starts immediately so they watch their clone hold the switch while they walk out. Falls retry instantly without saving a junk clone.

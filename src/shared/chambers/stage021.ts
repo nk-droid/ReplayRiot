@@ -29,6 +29,7 @@ export const STAGE_021: LevelDef = {
   rewardRelicId: 'astral-compass',
   echoVault: false,
   teaches: [],
+  rewardSkinId: 'midnight-witch',
   spawn: spawnOn(60, 420),
   platforms: [
     // Screen 1: the corridor, with the ladder wire at the bottom of a pit
