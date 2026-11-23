@@ -1,4 +1,10 @@
-import { requestExpandedMode } from '@devvit/web/client';
+import { context, requestExpandedMode } from '@devvit/web/client';
+import { isRecord } from '../shared/guards';
+import {
+  mergeSplashSummary,
+  splashFromPostData,
+  type SplashSummary,
+} from '../shared/splash';
 
 const splashCard = document.getElementById('splash-card-clickable');
 const startButton = document.getElementById('start-button');
@@ -19,48 +25,26 @@ const btnRanks = document.getElementById('btn-ranks');
 const btnGuide = document.getElementById('btn-guide');
 const btnGhosts = document.getElementById('btn-ghosts');
 
-type SplashInitSummary = {
-  postKind?: string;
-  playersToday?: number;
-  todayDailyTitle?: string;
-  todayDailySubtitle?: string;
-  todayDailyDayLabel?: string;
-  todayDailyBg?: string;
-  daily?: {
-    levelTitle?: string;
-    relayAuthor?: string;
-    relayUsername?: string;
-    runners?: number;
-  } | null;
-  customLevel?: {
-    title?: string;
-    creator?: string;
-    clears?: number;
-  } | null;
-  customLevels?: unknown[];
-  profile?: {
-    streak?: number;
-  };
-};
-
-const isPlainObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
-
-const readSplashInit = async (): Promise<SplashInitSummary | null> => {
+const readSplashInit = async (): Promise<SplashSummary | null> => {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 2200);
   try {
-    const res = await fetch('/api/init', { signal: controller.signal });
+    const res = await fetch('/api/splash', { signal: controller.signal });
     if (!res.ok) return null;
     const raw: unknown = await res.json();
-    if (!isPlainObject(raw)) return null;
-    const dailyRaw = isPlainObject(raw.daily) ? raw.daily : null;
-    const relayRaw =
-      dailyRaw && isPlainObject(dailyRaw.relay) ? dailyRaw.relay : null;
-    const customRaw = isPlainObject(raw.customLevel) ? raw.customLevel : null;
-    const profileRaw = isPlainObject(raw.profile) ? raw.profile : null;
+    if (
+      !isRecord(raw) ||
+      (raw.postKind !== 'daily' &&
+        raw.postKind !== 'custom' &&
+        raw.postKind !== 'chamber' &&
+        raw.postKind !== 'none')
+    )
+      return null;
+    const dailyRaw = isRecord(raw.daily) ? raw.daily : null;
+    const customRaw = isRecord(raw.customLevel) ? raw.customLevel : null;
+    const profileRaw = isRecord(raw.profile) ? raw.profile : null;
     return {
-      ...(typeof raw.postKind === 'string' ? { postKind: raw.postKind } : {}),
+      postKind: raw.postKind,
       ...(typeof raw.playersToday === 'number'
         ? { playersToday: raw.playersToday }
         : {}),
@@ -76,37 +60,41 @@ const readSplashInit = async (): Promise<SplashInitSummary | null> => {
       ...(typeof raw.todayDailyBg === 'string'
         ? { todayDailyBg: raw.todayDailyBg }
         : {}),
-      daily: dailyRaw
+      ...(dailyRaw
         ? {
-            ...(typeof dailyRaw.levelTitle === 'string'
-              ? { levelTitle: dailyRaw.levelTitle }
-              : {}),
-            ...(typeof dailyRaw.relayAuthor === 'string'
-              ? { relayAuthor: dailyRaw.relayAuthor }
-              : {}),
-            ...(relayRaw && typeof relayRaw.username === 'string'
-              ? { relayUsername: relayRaw.username }
-              : {}),
-            ...(typeof dailyRaw.runners === 'number'
-              ? { runners: dailyRaw.runners }
-              : {}),
+            daily: {
+              ...(typeof dailyRaw.levelTitle === 'string'
+                ? { levelTitle: dailyRaw.levelTitle }
+                : {}),
+              ...(typeof dailyRaw.relayAuthor === 'string'
+                ? { relayAuthor: dailyRaw.relayAuthor }
+                : {}),
+              ...(typeof dailyRaw.date === 'string'
+                ? { date: dailyRaw.date }
+                : {}),
+              ...(typeof dailyRaw.usesRelay === 'boolean'
+                ? { usesRelay: dailyRaw.usesRelay }
+                : {}),
+              ...(typeof dailyRaw.runners === 'number'
+                ? { runners: dailyRaw.runners }
+                : {}),
+            },
           }
-        : null,
-      customLevel: customRaw
+        : {}),
+      ...(customRaw
         ? {
-            ...(typeof customRaw.title === 'string'
-              ? { title: customRaw.title }
-              : {}),
-            ...(typeof customRaw.creator === 'string'
-              ? { creator: customRaw.creator }
-              : {}),
-            ...(typeof customRaw.clears === 'number'
-              ? { clears: customRaw.clears }
-              : {}),
+            customLevel: {
+              ...(typeof customRaw.title === 'string'
+                ? { title: customRaw.title }
+                : {}),
+              ...(typeof customRaw.creator === 'string'
+                ? { creator: customRaw.creator }
+                : {}),
+              ...(typeof customRaw.clears === 'number'
+                ? { clears: customRaw.clears }
+                : {}),
+            },
           }
-        : null,
-      ...(Array.isArray(raw.customLevels)
-        ? { customLevels: raw.customLevels }
         : {}),
       ...(profileRaw
         ? {
@@ -128,8 +116,9 @@ const readSplashInit = async (): Promise<SplashInitSummary | null> => {
 const stripDots = (text: string): string =>
   text.replace(/\s*[\u2022\u00b7]\s*/g, ' — ');
 
-const applyPostContext = (data: SplashInitSummary): void => {
-  const players = Math.max(1, data.playersToday ?? data.daily?.runners ?? 1);
+const applyPostContext = (data: SplashSummary): void => {
+  splashCard?.classList.remove('is-unresolved');
+  const players = Math.max(0, data.daily?.runners ?? data.playersToday ?? 0);
   const streak = data.profile?.streak ?? 0;
 
   if (data.postKind === 'daily') {
@@ -163,8 +152,9 @@ const applyPostContext = (data: SplashInitSummary): void => {
         data.todayDailySubtitle ||
         'Escape the chamber alongside today’s community Relay Ghost.';
     }
-    const relayAuthor = data.daily?.relayUsername || data.daily?.relayAuthor;
+    const relayAuthor = data.daily?.relayAuthor;
     if (dailyRelayEl) {
+      dailyRelayEl.classList.toggle('hidden', data.daily?.usesRelay === false);
       dailyRelayEl.textContent =
         relayAuthor && !relayAuthor.startsWith('[BOT]')
           ? `👻 Relay Ghost: ${relayAuthor}`
@@ -262,8 +252,15 @@ if (btnGhosts) {
   btnGhosts.addEventListener('click', (e) => openGameWithModal(e, 'ghosts'));
 }
 
+// Reddit injects postData into both feed and expanded views. Render it before
+// waiting on Redis, and keep it if the optional refresh fails.
+const initialSummary = splashFromPostData(context?.postData);
+if (initialSummary) {
+  applyPostContext(initialSummary);
+  splashCard?.classList.remove('is-loading');
+}
+
 void readSplashInit().then((data) => {
-  if (data) applyPostContext(data);
+  if (data) applyPostContext(mergeSplashSummary(initialSummary, data));
   splashCard?.classList.remove('is-loading');
 });
-

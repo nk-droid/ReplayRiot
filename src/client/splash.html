@@ -10,10 +10,15 @@
     <title>Replay Riot</title>
   </head>
   <body class="splash-body">
-    <div class="splash-card is-loading" id="splash-card-clickable">
+    <div
+      class="splash-card is-loading is-unresolved"
+      id="splash-card-clickable"
+    >
       <header class="splash-topbar">
-        <span class="splash-mode-pill" id="splash-mode-pill">Clocktower Time-Clone Puzzle</span>
-        <span class="splash-streak-pill" id="splash-streak-pill">150 Campaign Stages</span>
+        <span class="splash-mode-pill" id="splash-mode-pill">Replay Riot</span>
+        <span class="splash-streak-pill" id="splash-streak-pill"
+          >Clocktower Puzzles</span
+        >
       </header>
 
       <section
@@ -22,16 +27,24 @@
         aria-label="Today's Daily Challenge"
       >
         <div class="splash-daily-head">
-          <span class="splash-daily-kicker" id="splash-daily-kicker">DAILY RELAY CHALLENGE</span>
+          <span class="splash-daily-kicker" id="splash-daily-kicker"
+            >DAILY CHALLENGE</span
+          >
           <span class="splash-daily-day" id="splash-daily-day">TODAY</span>
         </div>
-        <h1 class="splash-daily-title" id="splash-daily-title">Clocktower Relay</h1>
+        <h1 class="splash-daily-title" id="splash-daily-title">
+          Clocktower Relay
+        </h1>
         <p class="splash-daily-sub" id="splash-daily-sub">
           Co-op time-clone puzzle with a community relay ghost.
         </p>
         <div class="splash-daily-chips">
-          <span class="splash-daily-chip gold" id="splash-daily-relay">Co-op Relay Slot 1 Active</span>
-          <span class="splash-daily-chip" id="splash-daily-runners">1 Runner Today</span>
+          <span class="splash-daily-chip gold" id="splash-daily-relay"
+            >Co-op Relay Slot 1 Active</span
+          >
+          <span class="splash-daily-chip" id="splash-daily-runners"
+            >1 Runner Today</span
+          >
         </div>
       </section>
 
@@ -67,7 +80,9 @@
               stroke-linejoin="round"
               aria-hidden="true"
             >
-              <path d="M8.5 1.8C10.8 4 12.5 6 12.5 8.8a4.5 4.5 0 1 1-9 0c0-1.6.7-3 1.7-4.1.2 1.1.9 1.8 1.6 2 .1-1.9.8-3.6 1.7-4.9z" />
+              <path
+                d="M8.5 1.8C10.8 4 12.5 6 12.5 8.8a4.5 4.5 0 1 1-9 0c0-1.6.7-3 1.7-4.1.2 1.1.9 1.8 1.6 2 .1-1.9.8-3.6 1.7-4.9z"
+              />
             </svg>
             <span>Daily</span>
           </button>
@@ -156,9 +171,7 @@
               stroke-linejoin="round"
               aria-hidden="true"
             >
-              <path
-                d="M6.2 5.8a2 2 0 1 1 2.9 1.8c-.7.4-1.1.9-1.1 1.7"
-              />
+              <path d="M6.2 5.8a2 2 0 1 1 2.9 1.8c-.7.4-1.1.9-1.1 1.7" />
               <circle cx="8" cy="12.2" r="0.6" fill="currentColor" />
             </svg>
             <span>Guide</span>

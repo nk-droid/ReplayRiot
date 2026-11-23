@@ -53,6 +53,10 @@ button {
   visibility: hidden;
 }
 
+.splash-card.is-unresolved {
+  background-image: linear-gradient(145deg, #24143f, #0d0620);
+}
+
 .splash-card.is-daily {
   --daily-bg: url('/assets/backgrounds/gearwork-foundry.jpg');
   background-image:
@@ -88,7 +92,8 @@ button {
   text-align: left;
 }
 
-.splash-daily-card.hidden {
+.splash-daily-card.hidden,
+.splash-daily-chip.hidden {
   display: none;
 }
 

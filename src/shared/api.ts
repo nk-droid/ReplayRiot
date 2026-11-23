@@ -218,6 +218,10 @@ export type ReplayRiotPostData =
       levelId: string;
       levelTitle: string;
       relayAuthor: string;
+      levelSubtitle?: string;
+      levelDayLabel?: string;
+      levelBg?: string;
+      usesRelay?: boolean;
     }
   | { kind: 'custom'; levelId: string; title: string; creator: string };
 

@@ -82,6 +82,7 @@ import {
   toDailyInfo,
 } from '../core/daily';
 import { applyRiotFlair, removeRiotFlair } from '../core/flair';
+import { getSplashSummary } from '../core/splash';
 import {
   ALL_SKINS,
   REWARD_SKINS,
@@ -114,6 +115,15 @@ const readJson = async (req: {
 const isSkinId = (value: unknown): value is (typeof ALL_SKINS)[number] =>
   typeof value === 'string' &&
   [...ALL_SKINS, ...REWARD_SKINS].some((s) => s === value);
+
+api.get('/splash', async (c) => {
+  try {
+    return c.json(await getSplashSummary(redis, context));
+  } catch (error) {
+    console.error('Could not load feed card context:', error);
+    return c.json(fail('Could not load feed card context'), 503);
+  }
+});
 
 api.get('/init', async (c) => {
   const postId = context.postId ?? 'local-post';

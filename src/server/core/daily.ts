@@ -155,6 +155,10 @@ export const ensureDailyPost = async (
       levelId: level.id,
       levelTitle: level.title,
       relayAuthor,
+      levelSubtitle: level.subtitle,
+      levelDayLabel: level.dayLabel,
+      levelBg: level.bgAssetUrl,
+      usesRelay: relay !== null,
     };
     const post = await reddit.submitCustomPost({
       title: relay
