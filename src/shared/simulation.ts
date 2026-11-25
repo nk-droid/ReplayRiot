@@ -275,6 +275,7 @@ import {
 } from './enemyChain';
 import {
   houndAhead,
+  houndGlances,
   houndIgnores,
   houndLeapReady,
   initHounds,
@@ -2929,6 +2930,15 @@ const stepShots = (
                 planarDistance(x - sen.x, y - sen.y) <= sen.radius
             )
           : undefined;
+      // Daily 55: a braced hound shrugs off a close shot (`hounds.ts`).
+      if (sleeper && houndGlances(level, sleeper.id, shot.travelled)) {
+        state.events.push(
+          `hound-glance:${sleeper.id}`,
+          `arrow-snap:${Math.round(x)}:${Math.round(y)}`
+        );
+        done = true;
+        break;
+      }
       if (sleeper) {
         stunSentinelByArrow(state, sleeper);
         dropPickup(state, shot.kind, sleeper.x, sleeper.y);

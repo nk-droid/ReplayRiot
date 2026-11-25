@@ -1,5 +1,6 @@
 import { BAT_HIT_RADIUS, batHittable, stunBat } from './bats';
 import { GLASS_REGROW_TICKS } from './glass';
+import { houndGlances } from './hounds';
 import { heavyKnock, isIceBlock } from './ice';
 import { miteHurtHit } from './mites';
 import { ROOK_STUN_TICKS, rookBox } from './rooks';
@@ -118,6 +119,14 @@ export const heavyShotHit = (
     const dx = x - sen.x;
     const dy = y - sen.y;
     if (dx * dx + dy * dy > sen.radius * sen.radius) continue;
+    // Daily 55: a braced hound throws only for a long shot (`hounds.ts`).
+    if (houndGlances(level, sen.id, shot.travelled)) {
+      state.events.push(
+        `hound-glance:${sen.id}`,
+        `arrow-snap:${Math.round(x)}:${Math.round(y)}`
+      );
+      return true;
+    }
     heavyKnock(state, 'sentinel', sen.id, dir);
     drop(shot.kind, sen.x, sen.y);
     return true;

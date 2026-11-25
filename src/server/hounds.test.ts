@@ -600,4 +600,60 @@ void describe('Gear hounds', () => {
       assert.ok(longest <= 180, `${level.id}: idle ${longest} ticks`);
     }
   });
+
+  // Daily 55: the braced hound (`HoundDef.minFlight`).
+  void it('a braced hound shrugs off a close Stun or Heavy Arrow; a long one stuns or throws it', () => {
+    const braced = (spawnX: number): LevelDef =>
+      lab(
+        {
+          quiver: { stun: 1, resonance: 0, heavy: 1 },
+          sentinels: [
+            {
+              // Ambling away from you at 10 px/s: it never turns to look.
+              ...gearHound({
+                id: 'h',
+                x: 900,
+                y: 420,
+                minX: 700,
+                maxX: 1100,
+                speed: 10,
+              }),
+              hound: { dir: 1, minFlight: 400 },
+            },
+          ],
+        },
+        spawnX
+      );
+    const shoot = (spawnX: number, arrow: 'stun' | 'heavy'): string[] => {
+      const level = braced(spawnX);
+      const sol = solveLevelWithScript(level, {
+        clones: [],
+        finalPlayer: [
+          { kind: 'face', dir: 1 },
+          { kind: 'fire', arrow },
+          { kind: 'wait', ticks: 70 },
+        ],
+      });
+      const sim = createInitialSimulation(level, []);
+      const evs: string[] = [];
+      for (const inp of sol.winningInputs) {
+        stepSimulation(sim, inp);
+        evs.push(...sim.events);
+      }
+      return evs;
+    };
+    // ~480 px of flight from x 380; ~300 from x 560 (out of its sight both).
+    assert.ok(shoot(380, 'heavy').includes('heavy-knock:sentinel:h'));
+    assert.ok(shoot(380, 'stun').includes('sentinel-stunned:h'));
+    for (const arrow of ['heavy', 'stun'] as const) {
+      const close = shoot(560, arrow);
+      assert.ok(close.includes('hound-glance:h'), arrow);
+      assert.ok(
+        close.some((e) => e.startsWith('arrow-snap:')),
+        arrow
+      );
+      assert.ok(!close.includes('heavy-knock:sentinel:h'), arrow);
+      assert.ok(!close.includes('sentinel-stunned:h'), arrow);
+    }
+  });
 });

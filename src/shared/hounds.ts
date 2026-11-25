@@ -1,5 +1,5 @@
 import { leashAllows, type SentinelChainState } from './enemyChain';
-import type { PlatformDef, SentinelDef } from './levels';
+import type { LevelDef, PlatformDef, SentinelDef } from './levels';
 import type {
   ActorState,
   CrateState,
@@ -64,6 +64,22 @@ const ACTOR_H = 38;
 export type HoundDef = {
   /** The way it faces at the start (default −1, west, like a sentinel). */
   dir?: 1 | -1;
+  /**
+   * Daily 55: a braced hound. A Stun or Heavy Arrow that meets it before
+   * flying this far (px) glances off its plating and snaps (`houndGlances`):
+   * only a long shot stuns or throws it. Unset: any arrow does.
+   */
+  minFlight?: number;
+};
+
+/** Daily 55: a braced hound shrugs off an arrow that flew only `travelled` px. */
+export const houndGlances = (
+  level: LevelDef,
+  id: string,
+  travelled: number
+): boolean => {
+  const min = level.sentinels.find((d) => d.id === id)?.hound?.minFlight;
+  return min !== undefined && travelled < min;
 };
 
 export type HoundMode = 'patrol' | 'growl' | 'charge' | 'recover';
