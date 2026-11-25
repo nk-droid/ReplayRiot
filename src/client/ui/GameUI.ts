@@ -2303,6 +2303,14 @@ export class GameUI {
           : SVG_ICONS.runner;
       this.clonePillsEl.appendChild(slot);
     }
+    // Daily 57: Week 9's sealed sockets, brass with a lock (no echo turns).
+    for (let i = 0; i < (lvl.sealedSlots ?? 0); i += 1) {
+      const sealed = document.createElement('div');
+      sealed.className = 'rr-runner-slot sealed';
+      sealed.title = 'Sealed: no echo turns in this slot today';
+      sealed.innerHTML = SVG_ICONS.lock;
+      this.clonePillsEl.appendChild(sealed);
+    }
 
     if (gameController.isWatchingReplay) {
       this.replayBannerEl.classList.remove('hidden');

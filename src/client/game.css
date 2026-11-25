@@ -332,6 +332,18 @@ button {
   border: 1px dashed rgba(255, 255, 255, 0.35);
 }
 
+/* Daily 57: a sealed clone socket (Week 9, Scarcity), riveted brass. */
+.rr-runner-slot.sealed {
+  background: radial-gradient(
+    circle at 35% 30%,
+    rgba(240, 200, 120, 0.6),
+    rgba(120, 80, 24, 0.6)
+  );
+  border: 1.5px solid #b8893a;
+  color: #2e1d05;
+  box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.5);
+}
+
 /* Right Top Actions */
 .rr-top-actions {
   display: flex;

@@ -356,7 +356,8 @@ void describe('Player-made chamber editor', () => {
 
 void describe('Daily Relay Chain', () => {
   void it('rotates deterministically through chambers with room for a relay clone', () => {
-    for (const lvl of getDailyEligibleLevels()) {
+    // Daily 57: only relay days need the room (Week 9 seals slots).
+    for (const lvl of getDailyEligibleLevels().filter(dailyUsesRelay)) {
       assert.ok(
         lvl.maxClones >= 2,
         `${lvl.id} needs 2+ clone slots for a relay`

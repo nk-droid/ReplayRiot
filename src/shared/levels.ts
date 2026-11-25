@@ -833,6 +833,11 @@ export type LevelDef = {
   bgKey: string;
   bgAssetUrl: string;
   maxClones: number;
+  /**
+   * Daily 57 (Week 9, Scarcity): this many clone slots shown sealed in brass
+   * after the open ones. Display only: `maxClones` still counts the open.
+   */
+  sealedSlots?: number;
   parAttempts: number;
   parTimeMs: number;
   parMoves: number;
