@@ -4811,6 +4811,7 @@ export const stepSimulation = (
   if (state.leech) {
     stepLeech(state, {
       endClone: (ghost, fate) => endClone(state, ghost, fate),
+      sandRunner: (reason) => failRun(state, 'timesand', reason),
     });
     const after: string = state.status;
     if (after === 'failed') return;

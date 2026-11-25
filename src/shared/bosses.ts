@@ -968,6 +968,12 @@ export type BossPlacement = {
   height: number;
   /** Mirror the art so the boss faces left (the sheets face right). */
   faceLeft?: boolean;
+  /**
+   * Daily 49: a second warden's afterimage keeps its old beat behind the
+   * boss, freezing every clone on its own `clone-freeze` schedule (the boss
+   * runs its own power as well).
+   */
+  afterimage?: CloneFreezePower;
 };
 
 /**
@@ -1895,6 +1901,19 @@ export const clonesFrozenAt = (
   tick: number
 ): boolean => {
   if (!placement) return false;
+  if (placement.afterimage && afterimageFreezes(placement.afterimage, tick)) {
+    return true;
+  }
   const phase = bossPhaseAt(placement, tick).kind;
   return phase === 'opening' || phase === 'stop';
+};
+
+/** Daily 49: an afterimage's opening hold or one of its time-stops. */
+export const afterimageFreezes = (
+  p: CloneFreezePower,
+  tick: number
+): boolean => {
+  if (tick < p.openingHoldTicks) return true;
+  const cycle = (tick - p.openingHoldTicks) % p.pulseEveryTicks;
+  return cycle >= p.pulseEveryTicks - p.pulseHoldTicks;
 };
