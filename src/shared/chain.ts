@@ -1795,6 +1795,8 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
     }
     // Chime bats: within 18 px of the centre, in any mode (`bats.ts`).
     for (const b of state.bats) {
+      // Daily 59: a hook-proof bat is no chain target (`BatDef.hookProof`).
+      if (level.bats?.some((d) => d.id === b.id && d.hookProof)) continue;
       const q = batChainPoint(state.bats, b.id);
       if (!q) continue;
       const target: ChainTarget = { kind: 'bat', id: b.id, ox: 0, oy: 0 };

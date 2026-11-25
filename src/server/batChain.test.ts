@@ -151,6 +151,17 @@ void describe('chime bats on the chain: the hook', () => {
     assert.ok(events.includes('chain-short:-1'));
   });
 
+  // Daily 59: a hook-proof bat (`BatDef.hookProof`) is no chain target.
+  void it('flies through a hook-proof bat on its line', () => {
+    const level = lab({ bats: [{ ...BAT, hookProof: true }] });
+    const sim = createInitialSimulation(level, [], 'hooded-runner');
+    const events = hookBat(sim);
+    events.push(...hold(sim, INPUT_NONE, 30));
+    assert.ok(!events.some((e) => e.startsWith('chain-hooked')));
+    assert.ok(events.includes('chain-short:-1'));
+    assert.equal(bat(sim).mode, 'fly');
+  });
+
   void it('is null (no chain point) once the bat is gone', () => {
     const sim = createInitialSimulation(lab(), [], 'hooded-runner');
     assert.ok(batChainPoint(sim.bats, 'b'));

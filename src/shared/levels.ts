@@ -592,6 +592,11 @@ export type BatDef = {
    * after a 12-tick wing flare, then climbs back. Off unless set.
    */
   swoop?: true | { margin?: number; above?: number; below?: number };
+  /**
+   * Daily 59: a chain hook flies straight past it (it's no chain target),
+   * so nobody leashes or dazes it: only a Stun Arrow stops it.
+   */
+  hookProof?: boolean;
 };
 
 /**
