@@ -652,7 +652,8 @@ export type FailCause =
   | 'quickhand'
   | 'sovereign'
   | 'seer'
-  | 'reprise';
+  | 'reprise'
+  | 'sundial';
 
 /**
  * Corruption (`plans/mechanics/corrupted_clones.md`). Stall freezes a clone
@@ -3219,6 +3220,7 @@ const failRun = (
   if (
     cause !== 'fall' &&
     cause !== 'timesand' &&
+    cause !== 'sundial' &&
     aegisTakes(state, state.player, cause)
   ) {
     return;
@@ -5179,6 +5181,17 @@ export const stepSimulation = (
       state.events.push(`beacon-lit:${state.segment}`);
       state.events.push('level-escaped');
     }
+  }
+
+  // Timed beacons (daily 39): the segment's sand runs out at its budget.
+  const budget = level.segments?.[state.segment]?.budgetTicks;
+  if (
+    budget !== undefined &&
+    state.status === 'running' &&
+    state.tick + 1 >= budget
+  ) {
+    failRun(state, 'sundial', "The sundial's sand ran out!");
+    return;
   }
 
   // Clones that fall out of the world are gone.

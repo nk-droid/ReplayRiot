@@ -729,6 +729,12 @@ export type SegmentDef = {
    */
   beacon?: Point;
   /**
+   * Daily 39's timed beacons: the segment's sand runs out after this many
+   * ticks. Reach the beacon (or the exit) inside it; at the budget the run
+   * fails (`'sundial'`). Without it a segment has no clock.
+   */
+  budgetTicks?: number;
+  /**
    * The beacon lights only while these plates are held (and the key is
    * taken); its segment can't end at the exit door (`vault.ts`).
    */

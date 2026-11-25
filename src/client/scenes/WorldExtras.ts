@@ -899,6 +899,42 @@ export class WorldExtras {
       this.beaconFlash += 1 / 60;
       if (this.beaconFlash > 1.2) this.beaconFlash = -1;
     }
+    // Daily 39's timed beacons: this segment's sand dial over its beacon
+    // (or over the exit in the last segment) drains with the budget.
+    const now = segments[sim.segment];
+    if (now?.budgetTicks) {
+      const at = now.beacon
+        ? { x: now.beacon.x, y: now.beacon.y - 118 }
+        : { x: this.level.exit.x, y: this.level.exit.y - 128 };
+      this.drawSundial(g, at.x, at.y, 1 - sim.tick / now.budgetTicks);
+    }
+  }
+
+  /** A budget dial: a ring of sand, full at 1, empty (and red) near 0. */
+  private drawSundial(
+    g: Phaser.GameObjects.Graphics,
+    x: number,
+    y: number,
+    left: number
+  ): void {
+    const frac = Math.max(0, Math.min(1, left));
+    const low = frac < 0.25;
+    const color = low ? CRIMSON : AMBER;
+    g.fillStyle(0x1d1830, 0.75);
+    g.fillCircle(x, y, 17);
+    g.lineStyle(2, GREY, 0.5);
+    g.strokeCircle(x, y, 14);
+    if (frac > 0) {
+      const start = -Math.PI / 2;
+      g.lineStyle(5, color, low ? 0.7 + 0.3 * Math.sin(this.clock * 12) : 0.95);
+      g.beginPath();
+      g.arc(x, y, 14, start, start + frac * Math.PI * 2, false);
+      g.strokePath();
+    }
+    // The hourglass in its middle.
+    g.fillStyle(color, 0.9);
+    g.fillTriangle(x - 5, y - 7, x + 5, y - 7, x, y);
+    g.fillTriangle(x - 5, y + 7, x + 5, y + 7, x, y);
   }
 
   /**

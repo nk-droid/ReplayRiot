@@ -1514,6 +1514,8 @@ export class GameUI {
   private timerEl: HTMLElement;
   /** Stage 85: key parts held / needed (`keyParts.ts`). */
   private keyPartsEl: HTMLElement;
+  /** Daily 39: the sand left in this segment's budget (timed beacons). */
+  private sundialEl!: HTMLElement;
   /** Stage 145: each actor's one arrow under a quiver cap (`quiverCap.ts`). */
   private quiverSlateEl: HTMLElement;
   /** Stage 135: the eclipse dial (hidden without an eclipse). */
@@ -1653,6 +1655,12 @@ export class GameUI {
     this.keyPartsEl.title = 'Key parts';
     this.keyPartsEl.style.color = '#ffd166';
     rightGroup.appendChild(this.keyPartsEl);
+
+    this.sundialEl = document.createElement('div');
+    this.sundialEl.className = 'rr-timer-pill hidden';
+    this.sundialEl.title = "Sand left on this segment's sundial";
+    this.sundialEl.style.color = '#ffbe0b';
+    rightGroup.appendChild(this.sundialEl);
 
     this.eclipseDial = new EclipseDial();
     rightGroup.appendChild(this.eclipseDial.el);
@@ -2308,6 +2316,7 @@ export class GameUI {
         this.keyPartsEl.textContent = text;
       }
     }
+    this.updateSundial(sim);
     this.updateBossBar(sim);
     if (sim.leech) this.updateSandBars(sim);
     this.updateBowButtons(sim);
@@ -2336,6 +2345,17 @@ export class GameUI {
       'hidden',
       !canRecord || gameController.mode === 'tutorial'
     );
+  }
+
+  /** Timed beacons: the seconds of sand this segment has left. */
+  private updateSundial(sim: SimulationState): void {
+    const budget = sim.level.segments?.[sim.segment]?.budgetTicks;
+    this.sundialEl.classList.toggle('hidden', !budget);
+    if (!budget) return;
+    const left = Math.max(0, budget - sim.tick);
+    const text = `⏳ ${(ticksToMs(left) / 1000).toFixed(1)}s`;
+    if (this.sundialEl.textContent !== text) this.sundialEl.textContent = text;
+    this.sundialEl.style.color = left < budget / 4 ? '#ff3d5a' : '#ffbe0b';
   }
 
   /** Boss bar: what the boss is doing right now and which seals still stand. */
