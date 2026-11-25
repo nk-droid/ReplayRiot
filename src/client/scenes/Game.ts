@@ -5267,7 +5267,11 @@ export class Game extends Scene {
       const seg = this.sim.segment;
       const name = this.sim.level.segments?.[seg]?.title ?? '';
       sharedGameUiInstance?.showBossIntro(boss.boss, {
-        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${gaoler.length}`,
+        // Daily 47's one-phase rehearsal has no phase count.
+        kicker:
+          gaoler.length > 1
+            ? `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${gaoler.length}`
+            : 'Warden Rehearsal',
         title: seg === 0 ? boss.boss.name : name,
         epithet: seg === 0 ? name : boss.boss.name,
         power: gaoler[seg]?.rule ?? boss.boss.powerText,
