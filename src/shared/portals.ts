@@ -35,6 +35,12 @@ export type PortalDef = {
   /** Ring centres (a sliding ring's: where its track starts). */
   a: Point;
   b: Point;
+  /**
+   * Daily 70: a switch-gated pair. Its rings are lit only while every one
+   * of these circuits is on (plates, receivers, bullseyes); dark, they are
+   * inert brass hoops that bodies, arrows and chains pass straight by.
+   */
+  requiredSwitchIds?: string[];
   // Daily 66: sliding rings and arrow-gauge pairs.
   /** Ring a slides on this track (it starts at the track's first point). */
   aTrack?: PortalTrack;
@@ -106,6 +112,18 @@ type Ring = {
   was: Point;
   to: Point;
 };
+
+// Daily 70: switch-gated rings (`PortalDef.requiredSwitchIds`).
+/** Whether a pair's rings are lit: every circuit it needs is on. */
+export const portalLit = (
+  p: PortalDef,
+  activeSwitches: Readonly<Record<string, boolean>>
+): boolean =>
+  (p.requiredSwitchIds ?? []).every((id) => Boolean(activeSwitches[id]));
+
+/** The pairs whose rings carry things this tick (ungated ones always). */
+export const livePortals = (state: SimulationState): PortalDef[] =>
+  (state.level.portals ?? []).filter((p) => portalLit(p, state.activeSwitches));
 
 /** Every ring at world tick `now` (and, Daily 66, where each was at `then`). */
 const ringsOf = (portals: readonly PortalDef[], now = 0, then = now): Ring[] =>
@@ -242,8 +260,9 @@ export const stepPortals = (state: SimulationState): void => {
   const portals = state.level.portals ?? [];
   if (portals.length === 0) return;
   const st = (state.portals ??= { lastX: {}, cooldown: {} });
+  // Daily 70: dark rings carry nothing (every centre is still tracked).
   // Daily 66: this step moves the world from tick to tick + 1 (as movers do).
-  const rings = ringsOf(portals, state.tick + 1, state.tick);
+  const rings = ringsOf(livePortals(state), state.tick + 1, state.tick);
   // Daily 66: arrow-gauge rings carry no bodies.
   const bodyRings = rings.filter((r) => !r.portal.arrowsOnly);
   for (const key of Object.keys(st.cooldown)) {
@@ -293,7 +312,8 @@ export const portalShot = (
   x0: number,
   sub: { step: number; of: number } = { step: 0, of: 1 }
 ): boolean => {
-  const portals = state.level.portals ?? [];
+  // Daily 70: a dark ring lets the arrow fly straight by.
+  const portals = livePortals(state);
   if (portals.length === 0) return false;
   // Daily 66: sliding rings where they were and are this sub-step.
   const then = state.tick + sub.step / sub.of;

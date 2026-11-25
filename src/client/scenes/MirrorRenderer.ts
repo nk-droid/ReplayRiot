@@ -1,7 +1,12 @@
 import * as Phaser from 'phaser';
 import type { LevelDef, PlatformDef, Point } from '../../shared/levels';
 import { MIRROR_SIZE, type MirrorDef } from '../../shared/mirrors';
-import { PORTAL_RADIUS, ringAt, type PortalTrack } from '../../shared/portals';
+import {
+  PORTAL_RADIUS,
+  portalLit,
+  ringAt,
+  type PortalTrack,
+} from '../../shared/portals';
 import {
   LASER_SHORT_TICKS,
   type SimulationState,
@@ -120,13 +125,17 @@ export class MirrorRenderer {
     }
     (this.level.portals ?? []).forEach((pair, i) => {
       const color = PAIR_COLORS[i % PAIR_COLORS.length]!;
+      // Daily 70: a switch-gated pair is dark until its circuits hold.
+      const lit = portalLit(pair, sim.activeSwitches);
       // Daily 66: a sliding ring's gear track, then the ring where it is.
       for (const track of [pair.aTrack, pair.bTrack]) {
         if (track) this.drawTrack(track, color);
       }
       for (const side of ['a', 'b'] as const) {
         const at = ringAt(pair, side, sim.tick);
-        if (inView(at.x - 20, at.y - 40, 40, 80)) this.drawRing(at, color, i);
+        if (!inView(at.x - 20, at.y - 40, 40, 80)) continue;
+        if (lit) this.drawRing(at, color, i);
+        else this.drawDarkRing(at);
       }
     });
     for (const t of this.level.targets ?? []) {
@@ -301,6 +310,21 @@ export class MirrorRenderer {
     m.lineStyle(1.5, BRASS_LIGHT, 0.9);
     m.strokeEllipse(at.x, at.y, 14, r * 2 - 6);
     m.fillStyle(color, 0.9);
+    m.fillCircle(at.x, at.y - r - 1, 3);
+  }
+
+  /**
+   * Daily 70: a switch-gated ring while its circuits don't all hold: dull
+   * brass round clear air, no glow, no ripples (it carries nothing).
+   */
+  private drawDarkRing(at: Point): void {
+    const r = PORTAL_RADIUS;
+    const m = this.mid;
+    m.lineStyle(4, IRON, 0.9);
+    m.strokeEllipse(at.x, at.y, 20, r * 2);
+    m.lineStyle(1.5, BRASS, 0.45);
+    m.strokeEllipse(at.x, at.y, 14, r * 2 - 6);
+    m.fillStyle(0x5a5470, 0.9);
     m.fillCircle(at.x, at.y - r - 1, 3);
   }
 

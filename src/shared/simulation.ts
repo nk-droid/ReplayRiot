@@ -506,6 +506,8 @@ import {
   nearestPortalCrossing,
   stepPortals,
   portalShot,
+  // Daily 70: switch-gated rings.
+  livePortals,
   type PortalCrossing,
   type PortalState,
 } from './portals';
@@ -3672,9 +3674,10 @@ const stepArrows = (
       }
     }
     if (horiz && level.portals?.length) {
+      // Daily 70: only lit rings carry a trap's arrow.
       // Daily 66: sliding rings where they are this step.
       const cross = nearestPortalCrossing(
-        level.portals,
+        livePortals(state),
         x0,
         x1,
         y0,
