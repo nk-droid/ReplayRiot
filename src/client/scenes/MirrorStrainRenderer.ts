@@ -31,17 +31,24 @@ export class MirrorStrainRenderer {
     paths: Map<number, Array<Point & { t: number }>>;
   } | null = null;
 
+  /** Daily 31's reflection glyphs, on the floor behind everyone. */
+  private readonly glyphs: Phaser.GameObjects.Graphics | null;
+
   constructor(
     scene: Phaser.Scene,
     private readonly level: LevelDef
   ) {
     this.g = scene.add.graphics().setDepth(21.5);
+    this.glyphs = level.reflectionGlyphs?.length
+      ? scene.add.graphics().setDepth(9.7)
+      : null;
   }
 
   public update(sim: SimulationState, dtSec: number): void {
     this.clock += dtSec;
     const g = this.g;
     g.clear();
+    this.drawGlyphs(sim);
     if (this.level.lastEcho) return;
     const mirrored = sim.ghosts.filter((x) => x.alive && x.strain === 'mirror');
     if (mirrored.length === 0) {
@@ -64,6 +71,49 @@ export class MirrorStrainRenderer {
 
   public destroy(): void {
     this.g.destroy();
+    this.glyphs?.destroy();
+  }
+
+  /**
+   * Reflection glyphs: faint cyan marks where the mirrored hall has a pit
+   * (a dashed outline dropping into the floor), a beam (a dashed line, lit
+   * in time with its laser) or safe floor over real spikes (hatching).
+   */
+  private drawGlyphs(sim: SimulationState): void {
+    const g = this.glyphs;
+    if (!g) return;
+    g.clear();
+    const shimmer = 0.75 + 0.25 * Math.sin(this.clock * 2.2);
+    for (const def of this.level.reflectionGlyphs ?? []) {
+      const { x, y, width: w } = def;
+      if (def.kind === 'pit') {
+        g.lineStyle(2, CYAN, 0.55 * shimmer);
+        for (let dx = 0; dx < w; dx += 12) {
+          g.lineBetween(x + dx, y + 2, x + Math.min(w, dx + 7), y + 2);
+        }
+        for (let dy = 2; dy < 40; dy += 10) {
+          g.lineBetween(x, y + dy, x, y + dy + 6);
+          g.lineBetween(x + w, y + dy, x + w, y + dy + 6);
+        }
+        g.fillStyle(CYAN, 0.12 * shimmer);
+        g.fillRect(x, y + 2, w, 38);
+      } else if (def.kind === 'beam') {
+        const lit = def.laserId ? Boolean(sim.activeLasers[def.laserId]) : true;
+        const top = y - (def.height ?? 140);
+        g.lineStyle(lit ? 3 : 1.5, CYAN, lit ? 0.7 : 0.25);
+        for (let yy = top; yy < y; yy += 14) {
+          g.lineBetween(x, yy, x, Math.min(y, yy + 8));
+        }
+        g.fillStyle(CYAN, lit ? 0.8 : 0.3);
+        g.fillCircle(x, y - 3, lit ? 4 : 2.5);
+      } else {
+        g.lineStyle(1.5, CYAN, 0.6 * shimmer);
+        for (let dx = 0; dx + 8 <= w; dx += 8) {
+          g.lineBetween(x + dx, y - 2, x + dx + 8, y - 12);
+        }
+        g.lineBetween(x, y - 14, x + w, y - 14);
+      }
+    }
   }
 
   /** Looks 2 s ahead in a copy of the world, every few ticks. */

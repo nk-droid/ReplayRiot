@@ -31,7 +31,7 @@ import type { SluiceDef } from './sluices';
 import type { CisternDef, CisternLoadDef, ValveDef } from './cisterns';
 import type { RackDef } from './racks';
 import type { TimerSwitchDef } from './timers';
-import type { RiftZoneDef } from './corruption';
+import type { ReflectionGlyphDef, RiftZoneDef } from './corruption';
 import type { EclipseDef } from './eclipse';
 import type { LatticeDef } from './lattices';
 import type { MirrorDef } from './mirrors';
@@ -830,6 +830,8 @@ export type LevelDef = {
   rifts?: RiftFieldDef[];
   /** Rift fields of static, with nodes and exposure rings (`corruption.ts`). */
   riftFields?: RiftZoneDef[];
+  /** Reflection glyphs: display-only marks of a mirrored hall (daily 31). */
+  reflectionGlyphs?: ReflectionGlyphDef[];
   /** Stage 135: the eclipse cycle: dark doubles exposure, lamps go out. */
   eclipse?: EclipseDef;
   /** Mirror reflectors: turn arrows and lasers 90° (`mirrors.ts`). */
