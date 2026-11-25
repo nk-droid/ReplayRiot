@@ -289,6 +289,14 @@ export class WorldExtras {
         if (img) this.burst(img.x, img.y - 8, 12, fizz ? CYAN : AMBER, 120);
         break;
       }
+      case 'sentinel-fried': {
+        // Daily 52: a hound charged into live water sparks out for good
+        // (`sentinel-fried:<id>:<x>:<y>`, `electricWater.ts`).
+        const [, , fx, fy] = ev.split(':');
+        soundManager.playCloneShatter();
+        this.burst(Number(fx), Number(fy), 18, CYAN, 150);
+        break;
+      }
       case 'bat-destroyed': {
         soundManager.playCloneShatter();
         const bat = sim.bats.find((b) => b.id === a);

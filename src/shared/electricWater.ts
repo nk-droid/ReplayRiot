@@ -1,5 +1,6 @@
 import { BAT_STEP_HEIGHT, BAT_STEP_WIDTH } from './bats';
 import { SHOCK_STUN_TICKS, arcNodeLive } from './belfry';
+import { removeSentinel } from './enemyChain';
 import type { WaterDef } from './levels';
 import { MITE_HEIGHT, MITE_WIDTH } from './mites';
 import type {
@@ -120,6 +121,9 @@ export const stepElectricWater = (
     state.events.push(`bat-destroyed:${b.id}:water`);
   }
 
+  // Daily 52: water that fries Medium enemies takes them first.
+  fryMediumEnemies(state, live);
+
   // Medium enemies sleep while they touch it, and 2 s after.
   for (const sen of state.sentinels) {
     if (sen.leap) continue;
@@ -129,5 +133,37 @@ export const stepElectricWater = (
     sen.stunTicks = Math.max(sen.stunTicks, SHOCK_STUN_TICKS);
     sen.vx = 0;
     sen.alerted = false;
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Daily 52: a canal that fries Medium enemies
+// ---------------------------------------------------------------------------
+
+/**
+ * Daily 52 (`WaterDef.killsMedium`): while live, such a volume destroys a
+ * Medium enemy (a gear hound or sentinel) touching it, as it fizzes a Light
+ * one, instead of putting it to sleep. A hound charging off a quay into it
+ * sparks out for good (`sentinel-fried:<id>:<x>:<y>`, then
+ * `sentinel-destroyed:<id>:water`); one that lands in it dead lives on.
+ */
+const fryMediumEnemies = (
+  state: SimulationState,
+  live: readonly WaterDef[]
+): void => {
+  const fryers = live.filter((w) => w.killsMedium);
+  if (fryers.length === 0) return;
+  const worldH = Math.max(540, state.level.height ?? 540);
+  for (const sen of state.sentinels) {
+    if (sen.leap || sen.chained?.gone) continue;
+    const r = sen.radius;
+    const hit = fryers.some((w) =>
+      boxTouchesWater(state, w, sen.x - r, sen.y - r, 2 * r, 2 * r)
+    );
+    if (!hit) continue;
+    state.events.push(
+      `sentinel-fried:${sen.id}:${Math.round(sen.x)}:${Math.round(sen.y)}`
+    );
+    removeSentinel(state, sen, worldH, 'water');
   }
 };

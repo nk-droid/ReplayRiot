@@ -708,6 +708,12 @@ export type WaterDef = {
   lethal?: 'timesand' | 'electric';
   /** Electric water: the arc node that charges it (always live without). */
   chargedBy?: string;
+  /**
+   * Daily 52: electric water that, while live, destroys a Medium enemy (a
+   * gear hound or sentinel) touching it instead of putting it to sleep
+   * (`electricWater.ts`).
+   */
+  killsMedium?: boolean;
   /** The surface follows a tide (`water.ts`); y is its high water. */
   tide?: TideDef;
   /** The surface at the start (default y, full). Sluices: their first level. */

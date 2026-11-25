@@ -212,11 +212,12 @@ const floorUnder = (
   );
 };
 
-const removeSentinel = (
+/** Takes a sentinel out of play (daily 52: also fried in live water). */
+export const removeSentinel = (
   state: SimulationState,
   sen: SentinelState,
   worldH: number,
-  cause: 'fall' | 'spikes'
+  cause: 'fall' | 'spikes' | 'water'
 ): void => {
   const ch = chainedOf(sen);
   ch.gone = true;
@@ -231,9 +232,9 @@ const removeSentinel = (
   // Parked far below the world: no arrow, hook or body can meet it.
   sen.y = worldH + 1000;
   state.events.push(
-    cause === 'spikes'
-      ? `sentinel-destroyed:${sen.id}:spikes`
-      : `sentinel-lost:${sen.id}`
+    cause === 'fall'
+      ? `sentinel-lost:${sen.id}`
+      : `sentinel-destroyed:${sen.id}:${cause}`
   );
 };
 

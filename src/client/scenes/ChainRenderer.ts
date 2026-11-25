@@ -10,7 +10,7 @@ import {
   recallProgress,
   type ChainState,
 } from '../../shared/chain';
-import { nodeBodyRadius } from '../../shared/belfry';
+import { arcNodeLive, nodeBodyRadius } from '../../shared/belfry';
 import { liveAnchorRings } from '../../shared/anchorArrow';
 import { driveGearRings } from '../../shared/driveGears';
 import {
@@ -597,7 +597,8 @@ export class ChainRenderer {
         g.lineStyle(3, IRON_DARK, 1);
         g.lineBetween(n.x, n.y, n.lug.x, n.lug.y);
       }
-      const live = !n.switchId || Boolean(sim.activeSwitches[n.switchId]);
+      // Daily 52: a node cut by a socket or plate (`cutBySwitchIds`) is dark.
+      const live = arcNodeLive(sim, n.id);
       if (!live) continue;
       const r = nodeBodyRadius(n);
       g.fillStyle(CYAN, 0.18 + 0.08 * Math.sin(this.clock * 12));
