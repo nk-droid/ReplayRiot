@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import type { LevelDef, PlatformDef, Point } from '../../shared/levels';
 import { MIRROR_SIZE, type MirrorDef } from '../../shared/mirrors';
-import { PORTAL_RADIUS } from '../../shared/portals';
+import { PORTAL_RADIUS, ringAt, type PortalTrack } from '../../shared/portals';
 import {
   LASER_SHORT_TICKS,
   type SimulationState,
@@ -86,8 +86,9 @@ export class MirrorRenderer {
       const pair = this.level.portals?.[idx];
       if (!pair) return;
       const color = PAIR_COLORS[idx % PAIR_COLORS.length]!;
-      const from = b === 'a' ? pair.a : pair.b;
-      const to = b === 'a' ? pair.b : pair.a;
+      // Daily 66: a sliding ring flashes where it is now.
+      const from = ringAt(pair, b === 'a' ? 'a' : 'b', sim.tick);
+      const to = ringAt(pair, b === 'a' ? 'b' : 'a', sim.tick);
       this.flashes.push({ x: from.x, y: from.y, age: 0, color });
       this.flashes.push({ x: to.x, y: to.y, age: 0, color });
       this.burst(to.x, to.y, color, 8);
@@ -119,7 +120,12 @@ export class MirrorRenderer {
     }
     (this.level.portals ?? []).forEach((pair, i) => {
       const color = PAIR_COLORS[i % PAIR_COLORS.length]!;
-      for (const at of [pair.a, pair.b]) {
+      // Daily 66: a sliding ring's gear track, then the ring where it is.
+      for (const track of [pair.aTrack, pair.bTrack]) {
+        if (track) this.drawTrack(track, color);
+      }
+      for (const side of ['a', 'b'] as const) {
+        const at = ringAt(pair, side, sim.tick);
         if (inView(at.x - 20, at.y - 40, 40, 80)) this.drawRing(at, color, i);
       }
     });
@@ -296,6 +302,24 @@ export class MirrorRenderer {
     m.strokeEllipse(at.x, at.y, 14, r * 2 - 6);
     m.fillStyle(color, 0.9);
     m.fillCircle(at.x, at.y - r - 1, 3);
+  }
+
+  /**
+   * Daily 66: a sliding ring's gear track, a dashed rail in its pair's
+   * colour with a brass cap at each end.
+   */
+  private drawTrack(track: PortalTrack, color: number): void {
+    const g = this.back;
+    for (let k = 1; k < track.path.length; k += 1) {
+      this.dashed(g, track.path[k - 1]!, track.path[k]!, color, 0.55);
+    }
+    for (const end of [track.path[0], track.path[track.path.length - 1]]) {
+      if (!end) continue;
+      g.fillStyle(BRASS, 0.9);
+      g.fillCircle(end.x, end.y, 4);
+      g.lineStyle(1, BRASS_LIGHT, 0.9);
+      g.strokeCircle(end.x, end.y, 4);
+    }
   }
 
   /** A brass notch beside a bullseye's face: arrows only from that side. */

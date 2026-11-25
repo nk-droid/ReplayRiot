@@ -2727,7 +2727,10 @@ const stepShots = (
         done = true;
         break;
       }
-      if (bend === 'none') portalShot(state, shot, px);
+      // Daily 66: a sliding ring is where it is at this sub-step.
+      if (bend === 'none') {
+        portalShot(state, shot, px, { step, of: SHOT_SUBSTEPS });
+      }
       const { x, y } = shot;
       if (lastEchoShotHit(state, shot, x, y, ACTOR_BOX)) {
         done = true;
@@ -3664,7 +3667,14 @@ const stepArrows = (
       }
     }
     if (horiz && level.portals?.length) {
-      const cross = nearestPortalCrossing(level.portals, x0, x1, y0);
+      // Daily 66: sliding rings where they are this step.
+      const cross = nearestPortalCrossing(
+        level.portals,
+        x0,
+        x1,
+        y0,
+        state.tick + 1
+      );
       if (cross) hits.push({ d: cross.d, hit: { kind: 'portal', cross } });
     }
     for (const db of level.drawbridges ?? []) {

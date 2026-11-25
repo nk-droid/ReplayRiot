@@ -12,7 +12,11 @@ import {
 } from '../shared/api';
 import type { RiftZoneDef } from '../shared/corruption';
 import type { LevelDef } from '../shared/levels';
-import { PORTAL_COOLDOWN_TICKS, type PortalDef } from '../shared/portals';
+import {
+  PORTAL_COOLDOWN_TICKS,
+  ringAt,
+  type PortalDef,
+} from '../shared/portals';
 import {
   ACTOR_HEIGHT,
   ACTOR_WIDTH,
@@ -305,5 +309,91 @@ void describe('portal rings: arrows and chains', () => {
     const log = play(sim, [INPUT_CHAIN, ...hold(INPUT_NONE, 20)]);
     assert.ok(log.some((e) => /chain-break:\d+:\d+:\d+:cut$/.test(e)));
     assert.ok(!log.some((e) => e.includes('chain-attached')));
+  });
+});
+
+// Daily 66: sliding rings and arrow-gauge pairs.
+void describe('portal rings: sliding and arrow-gauge (daily 66)', () => {
+  /** You shoot from x 74 at hand height (y 401) on tick `at`. */
+  const shootAt = (level: LevelDef, at: number): SimulationState => {
+    const sim = createInitialSimulation(level, []);
+    play(sim, hold(INPUT_NONE, at));
+    return sim;
+  };
+
+  void it('sends a shot out of a sliding twin wherever it is on arrival', () => {
+    // B slides up and down a 240 px track at 60 px/s.
+    const pair: PortalDef = {
+      id: 'ab',
+      a: { x: 300, y: 401 },
+      b: { x: 700, y: 101 },
+      bTrack: {
+        path: [
+          { x: 700, y: 101 },
+          { x: 700, y: 341 },
+        ],
+        speed: 60,
+      },
+    };
+    const level = room({ quiver: { stun: 1, resonance: 0 }, portals: [pair] });
+    const outs: number[] = [];
+    for (const at of [0, 120]) {
+      const sim = shootAt(level, at);
+      const log: string[] = [];
+      for (let t = 0; t < 60; t += 1) {
+        play(sim, [t === 0 ? INPUT_FIRE : INPUT_NONE], log);
+        if (has(log, 'portal-pass:ab:a:shot')) break;
+      }
+      const passed = tickOf(log, 'portal-pass:ab:a:shot');
+      assert.ok(passed > 0, 'it went through');
+      const y = sim.shots[0]!.y;
+      // Out at B's height on the tick it arrived (the arrow flew level).
+      assert.ok(Math.abs(y - ringAt(pair, 'b', passed).y) < 1.5);
+      outs.push(y);
+    }
+    // Fired 2 s apart, the same shot comes out 120 px apart.
+    assert.ok(Math.abs(outs[1]! - outs[0]! - 120) < 3);
+  });
+
+  void it('never lets a body or a shot slip past a sliding ring', () => {
+    // A slides along the hall at hand height: everyone walking or shooting
+    // right meets it, whenever they set off.
+    const pair: PortalDef = {
+      id: 'ab',
+      a: { x: 300, y: 401 },
+      b: { x: 800, y: 101 },
+      aTrack: {
+        path: [
+          { x: 300, y: 401 },
+          { x: 500, y: 401 },
+        ],
+        speed: 80,
+      },
+    };
+    const level = room({ quiver: { stun: 1, resonance: 0 }, portals: [pair] });
+    for (let at = 0; at < 90; at += 1) {
+      const sim = shootAt(level, at);
+      const log = play(sim, [INPUT_FIRE, ...hold(INPUT_NONE, 70)]);
+      assert.ok(has(log, 'portal-pass:ab:a:shot'), `fired at ${at}`);
+      const walker = shootAt(level, at);
+      const walked = play(walker, hold(INPUT_RIGHT, 120));
+      assert.ok(has(walked, 'portal-pass:ab:a:p'), `set off at ${at}`);
+    }
+  });
+
+  void it('lets arrows through arrow-gauge rings, and nobody else', () => {
+    const level = room({
+      quiver: { stun: 1, resonance: 0 },
+      portals: [{ ...PAIR, a: { x: 300, y: 401 }, arrowsOnly: true }],
+      targets: [{ id: 't', x: 900, y: 150, ticks: 240, latch: true }],
+    });
+    const sim = createInitialSimulation(level, []);
+    const log = play(sim, [INPUT_FIRE, ...hold(INPUT_RIGHT, 100)]);
+    assert.ok(has(log, 'portal-pass:ab:a:shot'));
+    assert.ok(has(log, 'target-lit:t'));
+    // You walked through ring A's line and stayed on the hall floor.
+    assert.ok(!has(log, 'portal-pass:ab:a:p'));
+    assert.ok(centreX(sim.player) > 400);
+    assert.equal(sim.player.groundId, 'floor');
   });
 });
