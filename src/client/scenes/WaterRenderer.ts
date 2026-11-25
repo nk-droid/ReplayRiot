@@ -279,6 +279,12 @@ export class WaterRenderer {
     g.lineStyle(2, BRASS, 0.9);
     g.lineBetween(x - 7, tide.highY, x + 7, tide.highY);
     g.lineBetween(x - 7, tide.lowY, x + 7, tide.lowY);
+    // A stepped tide (daily 50): a shorter mark on each level it holds at.
+    for (const stop of tide.steps?.stops ?? []) {
+      if (stop.y !== tide.highY && stop.y !== tide.lowY) {
+        g.lineBetween(x - 5, stop.y, x + 5, stop.y);
+      }
+    }
     // Barnacle line at high water.
     g.fillStyle(0x6a7a6e, 0.5);
     g.fillRect(w.x, tide.highY - 2, w.width, 3);

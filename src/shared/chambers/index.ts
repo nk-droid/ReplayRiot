@@ -197,6 +197,7 @@ import { DAILY_046, DAILY_046_SOLUTION } from './daily046';
 import { DAILY_047, DAILY_047_SOLUTION } from './daily047';
 import { DAILY_048, DAILY_048_SOLUTION } from './daily048';
 import { DAILY_049, DAILY_049_SOLUTION } from './daily049';
+import { DAILY_050, DAILY_050_SOLUTION } from './daily050';
 
 /**
  * Chambers built from `plans/` one file each (`stageNNN.ts`, `dailyNNN.ts`):
@@ -406,6 +407,7 @@ export const DAILY_CHAMBERS: LevelDef[] = [
   DAILY_047,
   DAILY_048,
   DAILY_049,
+  DAILY_050,
 ];
 
 const ALL: Array<[LevelDef, LevelSolutionScript]> = [
@@ -606,6 +608,7 @@ const ALL: Array<[LevelDef, LevelSolutionScript]> = [
   [DAILY_047, DAILY_047_SOLUTION],
   [DAILY_048, DAILY_048_SOLUTION],
   [DAILY_049, DAILY_049_SOLUTION],
+  [DAILY_050, DAILY_050_SOLUTION],
 ];
 
 /** Scripted solutions for every chamber above, by chamber id. */

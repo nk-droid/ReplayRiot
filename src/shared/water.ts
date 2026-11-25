@@ -44,6 +44,22 @@ export type TideDef = {
   periodTicks: number;
   /** Ticks added to the clock. */
   phaseTicks?: number;
+  /**
+   * Daily 50: a stepped tide instead of the smooth swell. `periodTicks` is
+   * then ignored (the steps set the cycle); `lowY` / `highY` still mark
+   * the gauge.
+   */
+  steps?: TideStepsDef;
+};
+
+/**
+ * A stepped tide (daily 50): the surface holds at each stop for its
+ * `holdTicks`, then moves in a straight line to the next stop (the last
+ * back to the first) over `moveTicks`, and repeats.
+ */
+export type TideStepsDef = {
+  stops: Array<{ y: number; holdTicks: number }>;
+  moveTicks: number;
 };
 
 /**
@@ -143,8 +159,35 @@ export const waterSwims = (def: WaterDef): boolean =>
 const hasLevel = (def: WaterDef): boolean =>
   def.lethal !== 'timesand' || def.rise !== undefined;
 
+/** A stepped tide's surface at a (phased) tick (`TideStepsDef`). */
+export const steppedTideY = (steps: TideStepsDef, tick: number): number => {
+  const stops = steps.stops;
+  const first = stops[0];
+  if (!first) return 0;
+  const move = Math.max(0, steps.moveTicks);
+  let period = 0;
+  for (const s of stops) period += Math.max(0, s.holdTicks) + move;
+  if (period <= 0) return first.y;
+  let t = ((tick % period) + period) % period;
+  for (let i = 0; i < stops.length; i += 1) {
+    const s = stops[i]!;
+    const hold = Math.max(0, s.holdTicks);
+    if (t < hold) return s.y;
+    t -= hold;
+    if (t < move) {
+      const next = stops[(i + 1) % stops.length] ?? first;
+      return s.y + ((next.y - s.y) * t) / move;
+    }
+    t -= move;
+  }
+  return first.y;
+};
+
 /** The tide's surface at a tick: low at phase 0. */
 export const tideSurfaceY = (tide: TideDef, tick: number): number => {
+  if (tide.steps && tide.steps.stops.length > 0) {
+    return steppedTideY(tide.steps, tick + (tide.phaseTicks ?? 0));
+  }
   const mid = (tide.lowY + tide.highY) / 2;
   const amp = (tide.lowY - tide.highY) / 2;
   const turns = (tick + (tide.phaseTicks ?? 0)) / Math.max(1, tide.periodTicks);
