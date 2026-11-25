@@ -25,6 +25,7 @@ import {
 } from './lastEcho';
 import {
   copycatExitOpen,
+  copycatShotHit,
   copycatSolid,
   createCopycatState,
   stepCopycat,
@@ -1437,7 +1438,8 @@ export const createInitialSimulation = (
         ACTOR_WIDTH,
         ACTOR_HEIGHT,
         ghostRuns.length + 1,
-        crates
+        crates,
+        level.copycatDuel
       )
     : null;
 
@@ -2711,6 +2713,11 @@ const stepShots = (
         done = true;
         break;
       }
+      // Daily 43: the Copycat's open mirror face, then its body.
+      if (state.copycat?.duel && copycatShotHit(state, shot, x, y)) {
+        done = true;
+        break;
+      }
       // Stage 73: her back face, heartglass, gown, Reflections and pools.
       if (state.matron && matronShotHit(state, shot, x, y)) {
         done = true;
@@ -3845,6 +3852,8 @@ export const stepSimulation = (
   // so they replay the same run, only later.
   // Each clone keeps its own clock: corruption pauses one clone at a time.
   // Stage 146: the Lagwarden, remembered, cancels and rebounds his stops.
+  // Each clone's input this tick (daily 43's Copycat copies them).
+  const ghostInputs: InputBitmask[] = state.ghosts.map(() => INPUT_NONE);
   if (
     !clonesFrozenAt(level.boss, state.tick) &&
     !(state.reprise && repriseFreezesEchoes(state))
@@ -3871,6 +3880,7 @@ export const stepSimulation = (
         ghost,
         ghostInputFor(state, i, echoPlatforms)
       );
+      ghostInputs[i] = ghostInput;
       // The Gaol Chain moves a hanging or swinging echo itself.
       const hanging =
         state.chain !== null &&
@@ -4615,6 +4625,8 @@ export const stepSimulation = (
       solidPlatforms,
       endClone: (ghost, fate) => endClone(state, ghost, fate),
       failRun: (cause, reason) => failRun(state, cause, reason),
+      inputs: [playerInput, ...ghostInputs],
+      crumbleDelayTicks: CRUMBLE_DELAY_TICKS,
     });
     // It can kill you, or a takedown can clear the phase.
     const after: string = state.status;

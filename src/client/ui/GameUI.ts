@@ -31,9 +31,12 @@ import {
   type LastEchoState,
 } from '../../shared/lastEcho';
 import {
+  COPY_DUEL,
   COPYCAT_PHASE_NAMES,
   COPYCAT_TOTAL_SEALS,
   copycatSealsBefore,
+  duelFaceOpen,
+  duelTicksLeft,
   ticksToAfterimage,
   type CopycatState,
 } from '../../shared/copycat';
@@ -2203,7 +2206,9 @@ export class GameUI {
       const seals = lvl.lastEcho
         ? LAST_ECHO_PHASE_SEALS * (lvl.segments?.length ?? 3)
         : lvl.copycat
-          ? COPYCAT_TOTAL_SEALS
+          ? lvl.copycatDuel
+            ? COPY_DUEL.seals
+            : COPYCAT_TOTAL_SEALS
           : lvl.lagwarden
             ? lagwardenSealCount(lvl)
             : lvl.wraith
@@ -2951,6 +2956,10 @@ export class GameUI {
 
   /** Stage 8: 8 seals over three phases, and what the Automaton is doing. */
   private updateCopycatBar(sim: SimulationState, cc: CopycatState): void {
+    if (cc.duel) {
+      this.updateCopyDuelBar(sim, cc);
+      return;
+    }
     const secs = (ticks: number): string => (ticks / 60).toFixed(1);
     const phaseName = COPYCAT_PHASE_NAMES[cc.phase] ?? '';
     const ai = cc.afterimage;
@@ -2986,6 +2995,50 @@ export class GameUI {
     this.bossBarEl.className = `rr-boss-bar state-${state}`;
     const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
     if (statusEl) statusEl.textContent = `${phaseName} — ${status}`;
+    this.bossBarEl
+      .querySelectorAll('.rr-boss-bar-seals i')
+      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
+  }
+
+  /**
+   * Daily 43: who holds the copy thread and how long their recording has
+   * left (the face opens when it runs out), or the open face's countdown.
+   */
+  private updateCopyDuelBar(sim: SimulationState, cc: CopycatState): void {
+    const secs = (ticks: number): string => (ticks / 60).toFixed(1);
+    const who = (idx: number): string => (idx < 0 ? 'you' : `echo ${idx + 1}`);
+    let state = 'calm';
+    let status: string;
+    if (cc.mode === 'defeated') {
+      state = 'defeated';
+      status = 'Collapsed — walk out';
+    } else if (cc.mode === 'falling') {
+      state = 'vulnerable';
+      status = cc.duel?.lit ? 'Into the lit furnace!' : 'Into the furnace';
+    } else if (cc.mode === 'emerging') {
+      status = 'Reassembling — face shut';
+    } else if (duelFaceOpen(sim, cc)) {
+      state = 'vulnerable';
+      const left = (cc.duel?.rethreadUntil ?? sim.tick) - sim.tick;
+      status = `FACE OPEN ${secs(left)}s — thread to ${who(cc.leader)}`;
+    } else {
+      const left = duelTicksLeft(sim, cc.leader);
+      status =
+        cc.leader < 0
+          ? 'Copying you'
+          : `Copying ${who(cc.leader)} — ${secs(left)}s left`;
+    }
+    const broken = cc.sealsBroken;
+    const intact = Array.from(
+      { length: COPY_DUEL.seals },
+      (_, i) => i >= broken
+    );
+    const key = `${state}|${status}|${broken}`;
+    if (key === this.bossBarState) return;
+    this.bossBarState = key;
+    this.bossBarEl.className = `rr-boss-bar state-${state}`;
+    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
+    if (statusEl) statusEl.textContent = `Copy Thread — ${status}`;
     this.bossBarEl
       .querySelectorAll('.rr-boss-bar-seals i')
       .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));

@@ -140,6 +140,7 @@ import {
   LAST_ECHO_PHASE_RULES,
 } from '../../shared/lastEcho';
 import {
+  COPY_DUEL_RULE,
   COPYCAT_PHASE_NAMES,
   COPYCAT_PHASE_RULES,
   COPYCAT_PROP_IDS,
@@ -5173,6 +5174,17 @@ export class Game extends Scene {
         title: seg === 0 ? boss.boss.name : (LAST_ECHO_PHASE_NAMES[seg] ?? ''),
         epithet: seg === 0 ? (LAST_ECHO_PHASE_NAMES[0] ?? '') : boss.boss.name,
         power: LAST_ECHO_PHASE_RULES[seg] ?? boss.boss.powerText,
+      });
+      return;
+    }
+    if (this.sim.level.copycatDuel) {
+      // Daily 43: one fight on the copy thread.
+      this.copycatStage?.playEntrance();
+      sharedGameUiInstance?.showBossIntro(boss.boss, {
+        kicker: 'Warden Rehearsal',
+        title: boss.boss.name,
+        epithet: 'The Copy Thread',
+        power: COPY_DUEL_RULE,
       });
       return;
     }

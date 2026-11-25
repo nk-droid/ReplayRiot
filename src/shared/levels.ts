@@ -31,6 +31,7 @@ import type { SluiceDef } from './sluices';
 import type { CisternDef, CisternLoadDef, ValveDef } from './cisterns';
 import type { RackDef } from './racks';
 import type { TimerSwitchDef } from './timers';
+import type { CopycatDuelDef } from './copycat';
 import type { ReflectionGlyphDef, RiftZoneDef } from './corruption';
 import type { EclipseDef } from './eclipse';
 import type { LatticeDef } from './lattices';
@@ -942,6 +943,11 @@ export type LevelDef = {
   lastEcho?: boolean;
   /** Stage 8: the Copycat Automaton runs this chamber (`copycat.ts`). */
   copycat?: boolean;
+  /**
+   * Daily 43: with `copycat`, it copies inputs down a thread instead of
+   * chasing a mirror point (`copycat.ts`, `stepCopycatDuel`).
+   */
+  copycatDuel?: CopycatDuelDef;
   /** Stage 16: the Lagwarden's phases, one per segment (`lagwarden.ts`). */
   lagwarden?: LagwardenPhaseDef[];
   /** Stage 30: the Rewind Wraith's phases, one per segment (`wraith.ts`). */
