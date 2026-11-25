@@ -1,3 +1,4 @@
+import type { LevelDef } from './levels';
 import type { SimulationState } from './simulation';
 
 /**
@@ -25,3 +26,16 @@ export const stepKeyReturn = (state: SimulationState): void => {
   state.keyPosition = { x: def.x, y: def.y };
   state.events.push(`key-returned:${who}`);
 };
+
+// Daily 53: the key carried across a beacon (`KeyDef.carried`).
+/**
+ * Whether this segment starts with the key in your hand: the key is
+ * `carried` and an earlier segment's beacon required it. That beacon can't
+ * light without the key held (by you, if it needs a living hand), so this
+ * is exactly its snapshot.
+ */
+export const keyCarriedInto = (level: LevelDef, segment: number): boolean =>
+  Boolean(level.key?.carried) &&
+  (level.segments ?? [])
+    .slice(0, Math.max(0, segment))
+    .some((seg) => Boolean(seg.requires?.key));

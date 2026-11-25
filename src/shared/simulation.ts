@@ -513,7 +513,7 @@ import {
 } from './strains';
 import { moteShotHit, stepMotes } from './motes';
 import { actorTops, isGrate, stopUnderGrates } from './grates';
-import { stepKeyReturn } from './keyReturn';
+import { keyCarriedInto, stepKeyReturn } from './keyReturn';
 import { feralHuntInput, feralTarget, feralTearing } from './feral';
 import { feralRestrained } from './feralTether';
 import {
@@ -1534,7 +1534,9 @@ export const createInitialSimulation = (
     drawbridges,
     crates,
     sentinels,
-    keyCollected: false,
+    // Daily 53: a key a beacon required stays in your hand (`keyReturn.ts`).
+    keyCollected: keyCarriedInto(level, segment),
+    ...(keyCarriedInto(level, segment) ? { keyCarrier: -1 } : {}),
     // Stage 85: a chrono-key split into parts (`keyParts.ts`).
     keyParts: createKeyPartsState(level, segment),
     gateSeals: createGateSealsState(level, segment),
@@ -1552,7 +1554,7 @@ export const createInitialSimulation = (
       )
     ),
     keyPosition:
-      level.key && !level.key.forgedBy
+      level.key && !level.key.forgedBy && !keyCarriedInto(level, segment)
         ? { x: level.key.x, y: level.key.y }
         : null,
     goldFragmentPosition: level.goldFragment

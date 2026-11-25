@@ -331,6 +331,11 @@ export type KeyDef = {
    * dies loses it: it flies back to (x, y), uncollected (`keyReturn.ts`).
    */
   returnsIfCarrierDies?: boolean;
+  /**
+   * Daily 53: once a beacon that requires the key lights, the segments
+   * after it start with the key in your hand (`keyReturn.ts`).
+   */
+  carried?: boolean;
 };
 
 /**
@@ -732,6 +737,12 @@ export type WaterDef = {
   rise?: RiseDef;
   /** The segment(s) this volume is wet in; dry in every other one. */
   segment?: number | number[];
+  /**
+   * Daily 53: electric water that is live only once its surface has risen
+   * to this y (y ≤ it), where a storm cable's tip dips into it
+   * (`electricWater.ts`). Below it the water is plain water.
+   */
+  liveFromY?: number;
 };
 
 /** One phase of a multi-phase chamber: a fresh two-clone puzzle of its own. */

@@ -9,7 +9,7 @@ import type {
   FailCause,
   SimulationState,
 } from './simulation';
-import { boxTouchesWater } from './water';
+import { boxTouchesWater, waterSurfaceY } from './water';
 
 /**
  * Electrified water (stage 84, `plans/campaign/stages/stage_084.md`,
@@ -29,6 +29,10 @@ import { boxTouchesWater } from './water';
  * Dead water (the node cut) is plain water. Whoever is in it when it
  * relights dies on that tick, so releasing a cut plate is a deadline.
  *
+ * Daily 53: with `liveFromY` (a storm cable's tip over the water) the
+ * charge only reaches the water once its surface has risen to that y, so a
+ * tide or a rise turns it live at a known moment.
+ *
  * "Touching" is any part of the body below the volume's live surface
  * (`boxTouchesWater`). It runs once a tick after plates, levers and bats
  * have stepped, so the water goes live on the very tick a cut plate is
@@ -42,10 +46,25 @@ const ACTOR_H = 38;
 export const isElectricWater = (w: WaterDef): boolean =>
   w.lethal === 'electric';
 
+// Daily 53: a storm cable's tip (`WaterDef.liveFromY`).
+/**
+ * Whether the surface has risen to the cable tip (y ≤ `liveFromY`): the
+ * charge reaches the water only then. Always true without a tip.
+ */
+export const waterReachesTip = (
+  state: SimulationState,
+  w: WaterDef
+): boolean => {
+  if (w.liveFromY === undefined) return true;
+  const y = waterSurfaceY(state, w.id);
+  return y !== null && y <= w.liveFromY;
+};
+
 /** Whether an electric volume is live now (no `chargedBy`: always). */
 export const waterLive = (state: SimulationState, w: WaterDef): boolean =>
   isElectricWater(w) &&
-  (w.chargedBy === undefined || arcNodeLive(state, w.chargedBy));
+  (w.chargedBy === undefined || arcNodeLive(state, w.chargedBy)) &&
+  waterReachesTip(state, w);
 
 /** The first live volume a box touches (any part below its surface). */
 export const liveWaterTouching = (
