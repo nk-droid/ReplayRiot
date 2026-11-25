@@ -27,7 +27,9 @@ import type { ActorState, CrateState, SimulationState } from './simulation';
  *   drifts until a wall or another crate pins it, carrying its riders.
  * - **Currents** push swimmers (added to their own speed) and floating
  *   crates. Nothing else (enemies, sunk iron, people standing on crates).
- * - Time-sand (`lethal: 'timesand'`) is untouched: no state, no swimming.
+ * - Time-sand (`lethal: 'timesand'`) never swims. Still sand has no state;
+ *   rising sand (`rise`, daily 37) keeps a surface like rising water, and
+ *   kills whatever it reaches (`simulation.ts`).
  *
  * Everything is + − × ÷ on the state and the tick (`turnCos` for the tide),
  * so a replay on the server is exact.
@@ -137,8 +139,9 @@ export const waterBedY = (def: WaterDef): number => def.y + def.height;
 export const waterSwims = (def: WaterDef): boolean =>
   def.lethal !== 'timesand' && !def.shallow;
 
-/** Whether a volume has a runtime surface at all (everything but time-sand). */
-const hasLevel = (def: WaterDef): boolean => def.lethal !== 'timesand';
+/** Whether a volume has a runtime surface (everything but still time-sand). */
+const hasLevel = (def: WaterDef): boolean =>
+  def.lethal !== 'timesand' || def.rise !== undefined;
 
 /** The tide's surface at a tick: low at phase 0. */
 export const tideSurfaceY = (tide: TideDef, tick: number): number => {
@@ -282,7 +285,7 @@ export const stepWaterLevels = (state: SimulationState): void => {
   }
 };
 
-/** A volume's live surface (null: no such volume, or time-sand). */
+/** A volume's live surface (null: no such volume, or still time-sand). */
 export const waterSurfaceY = (
   state: SimulationState,
   id: string

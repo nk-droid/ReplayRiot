@@ -2029,13 +2029,14 @@ export class Game extends Scene {
       const count = Math.max(1, Math.round(panel.height / (drawW / aspect)));
       const tileH = panel.height / count;
       for (let i = 0; i < count; i += 1) {
-        this.panelSprites.push(
-          this.add
-            .image(panel.x + panel.width / 2, panel.y + i * tileH, 'art-panel')
-            .setOrigin(0.5, 0)
-            .setDisplaySize(drawW, tileH + 1)
-            .setDepth(11)
-        );
+        const img = this.add
+          .image(panel.x + panel.width / 2, panel.y + i * tileH, 'art-panel')
+          .setOrigin(0.5, 0)
+          .setDisplaySize(drawW, tileH + 1)
+          .setDepth(11);
+        // Ironwood (daily 37): dark, iron-grey; only long shots hold.
+        if (panel.minFlight !== undefined) img.setTint(0x8a8f9c);
+        this.panelSprites.push(img);
       }
     }
 

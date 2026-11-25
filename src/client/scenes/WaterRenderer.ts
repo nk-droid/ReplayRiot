@@ -37,6 +37,18 @@ const BRASS = 0xb8893a;
 const BRASS_LIGHT = 0xe0b45c;
 const GAUGE = 0x2a2238;
 
+// Rising time-sand (daily 37): a gold body with a pale crest.
+const SAND_BODY = 0xb8893a;
+const SAND_DEEP = 0x6b4a1c;
+const SAND_SURFACE = 0xffe08a;
+const SAND_GLINT = 0xfff4cf;
+
+/** Time-sand drawn here: only rising sand (still sand is `LastEchoStage`'s). */
+const isSand = (w: WaterDef): boolean => w.lethal === 'timesand';
+
+/** Volumes this renderer draws: water, and time-sand that rises. */
+const drawnHere = (w: WaterDef): boolean => !isSand(w) || w.rise !== undefined;
+
 // Rising water (stage 92): the painted wall scale and the warning.
 const SCALE_PLATE = 0x0b0719;
 const SCALE_MARK = 0xffd166;
@@ -61,7 +73,8 @@ const BUBBLES_PER_100PX = 1.4;
  * follows the live level (tide, sluice); bubbles rising off the bed; flow
  * streaks in currents; a brass tide gauge on tidal volumes; a wall scale
  * and a start warning on rising ones (stage 92); and splashes where bodies
- * go in. Time-sand is drawn by `LastEchoStage`, not here.
+ * go in. Rising time-sand (daily 37) is drawn here too, in gold, with the
+ * same scale; still time-sand is drawn by `LastEchoStage`.
  * Presentation only: the engine owns every rule.
  */
 export class WaterRenderer {
@@ -78,7 +91,7 @@ export class WaterRenderer {
   private scales: RiseScale[] = [];
 
   constructor(scene: Phaser.Scene, level: LevelDef) {
-    this.defs = (level.water ?? []).filter((w) => w.lethal !== 'timesand');
+    this.defs = (level.water ?? []).filter(drawnHere);
     this.currents = level.currents ?? [];
     // The gauge behind the stone; the water in front of bodies in it.
     this.back = scene.add.graphics().setDepth(9);
@@ -97,7 +110,7 @@ export class WaterRenderer {
   }
 
   public static wanted(level: LevelDef): boolean {
-    return (level.water ?? []).some((w) => w.lethal !== 'timesand');
+    return (level.water ?? []).some(drawnHere);
   }
 
   private newBubble(w: WaterDef, y: number): Bubble {
@@ -128,8 +141,10 @@ export class WaterRenderer {
       if (w.tide) this.drawGauge(back, w, surface);
       if (bed - surface < 0.5) continue;
       this.drawBody(g, w, surface, bed);
-      this.drawCurrents(sim, g, w, surface, bed);
-      this.drawBubbles(g, w, surface, bed, dtSec);
+      if (!isSand(w)) {
+        this.drawCurrents(sim, g, w, surface, bed);
+        this.drawBubbles(g, w, surface, bed, dtSec);
+      }
       this.drawSurface(g, w, surface);
       if (isElectricWater(w)) drawCharge(g, sim, w, surface, bed, this.clock);
     }
@@ -144,16 +159,17 @@ export class WaterRenderer {
     bed: number
   ): void {
     const h = bed - surface;
-    g.fillStyle(BODY, 0.34);
+    const sand = isSand(w);
+    g.fillStyle(sand ? SAND_BODY : BODY, sand ? 0.78 : 0.34);
     g.fillRect(w.x, surface, w.width, h);
     // Darker toward the bed.
     const deep = Math.min(h, Math.max(0, h - 24));
     if (deep > 0) {
-      g.fillStyle(DEEP, 0.22);
+      g.fillStyle(sand ? SAND_DEEP : DEEP, sand ? 0.45 : 0.22);
       g.fillRect(w.x, bed - deep, w.width, deep);
     }
     // A light band just under the surface.
-    g.fillStyle(SURFACE, 0.12);
+    g.fillStyle(sand ? SAND_SURFACE : SURFACE, sand ? 0.25 : 0.12);
     g.fillRect(w.x, surface, w.width, Math.min(8, h));
   }
 
@@ -163,7 +179,8 @@ export class WaterRenderer {
     surface: number
   ): void {
     const t = this.clock;
-    g.lineStyle(2, SURFACE, 0.85);
+    const sand = isSand(w);
+    g.lineStyle(2, sand ? SAND_SURFACE : SURFACE, 0.85);
     g.beginPath();
     for (let x = 0; x <= w.width; x += 12) {
       const y =
@@ -176,7 +193,7 @@ export class WaterRenderer {
     g.lineTo(w.x + w.width, surface);
     g.strokePath();
     // Glints riding the surface.
-    g.fillStyle(FOAM, 0.55);
+    g.fillStyle(sand ? SAND_GLINT : FOAM, 0.55);
     for (let x = 18; x < w.width; x += 46) {
       const k = Math.sin(x * 1.7 + t * 1.9);
       if (k > 0.55) g.fillRect(w.x + x, surface - 1, 6 + k * 6, 1.5);
@@ -325,7 +342,7 @@ export class WaterRenderer {
       g.fillRect(w.x, base - 14, w.width, 14);
       const secs = (rise.startTick - tick) / 60;
       const cy = Math.max(stop, base - rise.pxPerSec);
-      const nextText = `FLOOD ${secs.toFixed(1)}`;
+      const nextText = `${isSand(w) ? 'SAND' : 'FLOOD'} ${secs.toFixed(1)}`;
       if (scale.countdown.text !== nextText) scale.countdown.setText(nextText);
       scale.countdown
         .setPosition(w.x + 56, cy)

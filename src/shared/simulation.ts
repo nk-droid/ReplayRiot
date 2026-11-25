@@ -353,6 +353,7 @@ import {
 } from './blooms';
 import { actorDraft, crateDraft, draftVy, liftPickup } from './vents';
 import {
+  boxTouchesWater,
   createWaterLevels,
   stepWaterCrates,
   stepWaterLevels,
@@ -2956,6 +2957,12 @@ const stepShots = (
       const panel = (level.panels ?? []).find(
         (pn) => x > pn.x && x < pn.x + pn.width && y > pn.y && y < pn.y + pn.height
       );
+      // Ironwood (daily 37) holds only a long shot; a close one snaps.
+      if (panel?.minFlight !== undefined && shot.travelled < panel.minFlight) {
+        state.events.push(`arrow-snap:${Math.round(x)}:${Math.round(y)}`);
+        done = true;
+        break;
+      }
       if (panel) {
         const dir: 1 | -1 = shot.vx >= 0 ? 1 : -1;
         const id = state.nextArrowId;
@@ -3124,6 +3131,19 @@ const inWater = (a: ActorState, w: WaterDef): boolean =>
   a.x < w.x + w.width &&
   a.y + ACTOR_HEIGHT > w.y + 4 &&
   a.y < w.y + w.height;
+
+/**
+ * Time-sand contact: still sand by its rect, rising sand (daily 37) by its
+ * live surface, both 4 px deep, and only in its segment (`water.ts`).
+ */
+const inTimesand = (
+  state: SimulationState,
+  a: ActorState,
+  w: WaterDef
+): boolean =>
+  w.rise
+    ? boxTouchesWater(state, w, a.x, a.y, ACTOR_WIDTH, ACTOR_HEIGHT - 4)
+    : inWater(a, w);
 
 const ferals = (state: SimulationState): ActorState[] =>
   state.ghosts.filter((g) => g.alive && g.strain === 'feral');
@@ -4484,17 +4504,17 @@ export const stepSimulation = (
   for (const w of level.water ?? []) {
     if (w.lethal !== 'timesand') continue;
     for (const g of state.ghosts) {
-      if (g.alive && inWater(g, w)) {
+      if (g.alive && inTimesand(state, g, w)) {
         endClone(state, g, 'lost');
         state.events.push(`clone-drowned:${g.ghostIndex}`);
       }
     }
     const shade = state.lastEcho?.shade;
-    if (shade?.alive && inWater(shade, w)) {
+    if (shade?.alive && inTimesand(state, shade, w)) {
       shade.alive = false;
       state.events.push('shade-drowned');
     }
-    if (state.player.alive && inWater(state.player, w)) {
+    if (state.player.alive && inTimesand(state, state.player, w)) {
       failRun(state, 'timesand', 'Swallowed by the undertime sea!');
       if (state.status !== 'running') return;
     }

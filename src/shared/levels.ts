@@ -366,6 +366,11 @@ export type PanelDef = {
   height: number;
   /** How long a stuck arrow stays before it drops out (default 300). */
   stuckTicks?: number;
+  /**
+   * Daily 37's ironwood: only an arrow that has flown at least this far
+   * (px) bites deep enough to hold; a closer one snaps on it.
+   */
+  minFlight?: number;
 };
 
 /**
