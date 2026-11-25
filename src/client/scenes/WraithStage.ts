@@ -6,6 +6,8 @@ import {
   SPEAR_LENGTH,
   WRAITH_HEIGHT,
   WRAITH_HEM_BELOW,
+  WRAITH_SHACKLE,
+  exposureAt,
   rewindPhaseAt,
   spearTelegraph,
   upcomingRewindFrame,
@@ -313,6 +315,37 @@ export class WraithStage {
       case 'wraith-spear-stuck':
         soundManager.playArrowStick();
         break;
+      // Daily 45: the lash marks its target at the snap and strikes it.
+      case 'wraith-lash-mark':
+        soundManager.playClockTick();
+        break;
+      case 'wraith-lash': {
+        const who = Number(a);
+        const actor =
+          who === -1
+            ? sim.player
+            : sim.ghosts.find((g) => g.ghostIndex === who);
+        if (!actor) break;
+        const x = actor.x + 14;
+        const y = actor.y + 19;
+        this.throwT = 0.3;
+        soundManager.playBossHit();
+        this.scene.cameras.main.shake(260, 0.007);
+        this.rings.push({ x, y, age: 0, color: CRIMSON, radius: 90 });
+        this.burst(x, y, 22, CRIMSON, 200);
+        this.floatLabel('LASHED', x, y - 40, '#ff6b81');
+        break;
+      }
+      case 'wraith-anchored':
+        soundManager.playBossHit();
+        this.burst(hg.x, hg.y, 30, BRASS_LIGHT, 220);
+        this.floatLabel(
+          'ANCHORED — ITS HOURGLASS CRACKS',
+          hg.x,
+          hg.y - 130,
+          '#ffd166'
+        );
+        break;
       case 'wraith-defeated':
         this.defeatT = 0;
         soundManager.playBossDefeat();
@@ -363,6 +396,8 @@ export class WraithStage {
     if (live && !w.broken) {
       this.drawClasp(sim, w, power, def, hg);
       this.drawSpearTelegraph(sim, w, power, hg);
+      this.drawLashReticle(sim, w, power, hg);
+      this.drawShackle(sim, hg);
       if (rewind.kind === 'windup') {
         this.drawMaskClock(hg, rewind.progress);
         const next = upcomingRewindFrame(sim);
@@ -866,6 +901,69 @@ export class WraithStage {
   }
 
   // ── Effects ────────────────────────────────────────────────────────────
+
+  /**
+   * Daily 45: through a lash exposure a red clock-hand reticle sits on the
+   * actor it marked at the snap, its hands closing as the strike nears.
+   */
+  private drawLashReticle(
+    sim: SimulationState,
+    w: WraithState,
+    power: WorldRewindPower,
+    hg: Point
+  ): void {
+    const open = exposureAt(power, sim.tick);
+    if (!open?.rewind.lash || w.lashTarget < -1) return;
+    const actor =
+      w.lashTarget === -1
+        ? sim.player
+        : sim.ghosts.find((g) => g.ghostIndex === w.lashTarget);
+    if (!actor?.alive) return;
+    const x = actor.x + 14;
+    const y = actor.y + 19;
+    const t = open.since / open.rewind.exposeTicks;
+    const from = power.lashFrom ?? hg;
+    const g = this.fx;
+    g.lineStyle(1.5, CRIMSON, 0.35 + 0.4 * t);
+    g.lineBetween(from.x, from.y, x, y);
+    g.lineStyle(2, CRIMSON, 0.9);
+    g.strokeCircle(x, y, 22 - 8 * t);
+    // Two clock hands closing on twelve.
+    const a = Math.PI * (1 - t);
+    for (const s of [-1, 1]) {
+      g.lineBetween(
+        x,
+        y,
+        x + Math.sin(s * a) * (18 - 6 * t),
+        y - Math.cos(s * a) * (18 - 6 * t)
+      );
+    }
+  }
+
+  /** Daily 45: the brass shackle ring on its trailing chain, while it hangs. */
+  private drawShackle(sim: SimulationState, hg: Point): void {
+    const ring = (sim.shackles ?? []).find((s) => s.id === WRAITH_SHACKLE);
+    if (!ring) return;
+    const g = this.fx;
+    const hem = { x: hg.x + 10, y: hg.y + 30 };
+    // The trailing chain: a sagging run of links from its hem.
+    const links = 9;
+    for (let k = 0; k <= links; k += 1) {
+      const u = k / links;
+      const x = hem.x + (ring.x - hem.x) * u;
+      const y = hem.y + (ring.y - hem.y) * u + Math.sin(u * Math.PI) * 18;
+      g.lineStyle(2, BRASS, 0.9);
+      g.strokeEllipse(x, y, 7, 4);
+    }
+    if (ring.hookable) {
+      this.light.fillStyle(SAND, 0.25 + 0.15 * Math.sin(this.clock * 8));
+      this.light.fillCircle(ring.x, ring.y, 16);
+    }
+    g.lineStyle(3, OUTLINE, 0.9);
+    g.strokeCircle(ring.x, ring.y, 10);
+    g.lineStyle(2, ring.hookable ? BRASS_LIGHT : BRASS, 1);
+    g.strokeCircle(ring.x, ring.y, 9);
+  }
 
   private drawRings(dtSec: number): void {
     const g = this.front;

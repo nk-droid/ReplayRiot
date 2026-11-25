@@ -88,6 +88,11 @@ export type PlatformDef = {
   /** Gives way shortly after anyone stands on it, then grows back. */
   crumble?: boolean;
   /**
+   * Daily 45's stepping stone: a crumble that bears one body. A second body
+   * standing on it while it shakes snaps it at once (`simulation.ts`).
+   */
+  crumbleBearsOne?: boolean;
+  /**
    * Glass that holds only some bodies: echo glass holds only your clones
    * (a failed run that falls onto it becomes a step); now glass holds only
    * you. Arrows and crates pass through either.

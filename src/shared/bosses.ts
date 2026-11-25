@@ -882,6 +882,21 @@ export type WorldRewindPower = {
     woodStepPx: number;
     woodTicks: number;
   };
+  /**
+   * Daily 45: several rewinds per cycle, each `atOffset` ticks after the
+   * cycle's start with its own look-back and exposure (else one rewind at
+   * the start: `rewindTicks` back, `exposeTicks` open). A `lash` rewind
+   * marks the actor nearest `lashFrom` at the snap; as its exposure ends
+   * the Wraith's hands strike it (`wraith.ts`).
+   */
+  rewinds?: Array<{
+    atOffset: number;
+    lookBack: number;
+    exposeTicks: number;
+    lash?: boolean;
+  }>;
+  /** Where the lash measures "nearest" from (its scream-mask). */
+  lashFrom?: { x: number; y: number };
 };
 
 export type CloneFreezePower = {

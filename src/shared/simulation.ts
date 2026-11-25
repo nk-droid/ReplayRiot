@@ -838,6 +838,8 @@ export type CrumbleState = {
   phase: 'solid' | 'shaking' | 'gone';
   /** Ticks until it falls (shaking) or may grow back (gone). */
   ticks: number;
+  /** `crumbleBearsOne`: who set it shaking (-1 you, else the echo's index). */
+  bearer?: number;
 };
 
 /** An arrow in flight; (x, y) is its tip. */
@@ -3263,6 +3265,34 @@ const anyoneStandsOn = (state: SimulationState, platId: string): boolean => {
   );
 };
 
+/**
+ * Daily 45: while a one-body stone (`crumbleBearsOne`) shakes it bears only
+ * the body that set it shaking; anyone else falls through it.
+ */
+const bearsOneFor = (
+  state: SimulationState,
+  platforms: PlatformDef[],
+  who: number
+): PlatformDef[] =>
+  platforms.some((p) => p.crumbleBearsOne)
+    ? platforms.filter((p) => {
+        const c = p.crumbleBearsOne ? state.crumbles[p.id] : undefined;
+        return !c || c.phase !== 'shaking' || c.bearer === who;
+      })
+    : platforms;
+
+/** Who stands on a platform (-1 you, else the echo's index). */
+const standersOn = (state: SimulationState, platId: string): number[] => {
+  const out: number[] = [];
+  if (state.player.alive && state.player.groundId === platId) out.push(-1);
+  for (const g of state.ghosts) {
+    if ((g.alive || g.fate === 'petrified') && g.groundId === platId) {
+      out.push(g.ghostIndex);
+    }
+  }
+  return out;
+};
+
 const anythingInside = (state: SimulationState, plat: PlatformDef): boolean => {
   const overlaps = (x: number, y: number, w: number, h: number): boolean =>
     x + w > plat.x &&
@@ -3298,6 +3328,9 @@ const stepCrumbles = (state: SimulationState): void => {
         c.phase = 'shaking';
         c.ticks = CRUMBLE_DELAY_TICKS;
         state.events.push(`crumble-shake:${plat.id}`);
+        if (plat.crumbleBearsOne) {
+          c.bearer = standersOn(state, plat.id)[0] ?? -2;
+        }
       }
     } else if (c.phase === 'shaking') {
       c.ticks -= 1;
@@ -3312,6 +3345,17 @@ const stepCrumbles = (state: SimulationState): void => {
         c.phase = 'solid';
         c.ticks = 0;
         state.events.push(`crumble-restore:${plat.id}`);
+      }
+    }
+    // Daily 45: a shaking one-body stone drops anyone but its bearer.
+    if (plat.crumbleBearsOne && c.phase === 'shaking') {
+      for (const a of [state.player, ...state.ghosts]) {
+        const who = a.isGhost ? a.ghostIndex : -1;
+        if (a.groundId !== plat.id || who === c.bearer) continue;
+        a.onGround = false;
+        a.groundId = '';
+        a.coyoteTicks = 0;
+        state.events.push(`crumble-slip:${plat.id}:${who}`);
       }
     }
   }
@@ -3895,7 +3939,7 @@ export const stepSimulation = (
         stepActorPhysics(
           ghost,
           ghostInput,
-          echoPlatforms,
+          bearsOneFor(state, echoPlatforms, ghost.ghostIndex),
           state.crates,
           bodiesUnder(state, ghost),
           worldWidth,
@@ -3950,7 +3994,7 @@ export const stepSimulation = (
     stepActorPhysics(
       state.player,
       playerInput,
-      runnerPlatforms,
+      bearsOneFor(state, runnerPlatforms, -1),
       state.crates,
       bodiesUnder(state, state.player),
       worldWidth,
