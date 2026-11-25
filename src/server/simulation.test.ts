@@ -304,6 +304,8 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
         ...(level.driveGears ?? []).map((gear) => gear.id),
         // Daily 56: a flywheel publishes its id while it turns forward.
         ...(level.flywheels ?? []).map((wheel) => wheel.id),
+        // Daily 65: a lit beam receiver holds its id and its targets.
+        ...(level.receivers ?? []).flatMap((r) => [r.id, ...(r.targets ?? [])]),
         // A boss can turn a circuit on when it falls (Shacklejaw's kennel gate).
         ...(level.shacklejaw ?? []).flatMap((ph) =>
           ph.defeatSwitch ? [ph.defeatSwitch] : []
