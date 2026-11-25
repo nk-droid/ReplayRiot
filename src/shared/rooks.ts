@@ -750,6 +750,8 @@ export const rookLoad = (state: SimulationState, sw: SwitchDef): number => {
   if (!state.rooks || sw.enemyWeight === 'none' || sw.enemyWeight === 'fed') {
     return 0;
   }
+  // Daily 63: a 'tethered' plate takes only tied enemies; a lying rook isn't.
+  if (sw.enemyWeight === 'tethered') return 0;
   let load = 0;
   for (const r of state.rooks) {
     const b = rookBlock(r);

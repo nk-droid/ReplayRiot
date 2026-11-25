@@ -172,8 +172,10 @@ export type SwitchDef = {
    * and a sentinel asleep or tethered on it. 'restrained': only a stunned or
    * tethered enemy (a patrolling mite just walks over it). 'none': no enemy.
    * 'fed': only a sentinel dozing after it ate an echo (`vault.ts`).
+   * 'tethered' (daily 63): only an enemy a tied chain holds (a stunned
+   * mite doesn't count, so an arrow can't stand in for the tether).
    */
-  enemyWeight?: 'restrained' | 'none' | 'fed';
+  enemyWeight?: 'restrained' | 'none' | 'fed' | 'tethered';
   /**
    * A bellows pedal (`fire.ts` braziers): only a body standing on it works
    * it (you, echoes, statues, enemies), not one jumping past. Crates,
