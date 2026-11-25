@@ -68,8 +68,16 @@ export type MatronPhaseDef = {
   rule: string;
   /** Seals this phase breaks: the stagger, then the Phase Break (2). */
   seals: number;
-  /** A Looking Pool shattered while clouded, or the heartglass cracked. */
-  phaseBreak: { kind: 'pool'; pool: string } | { kind: 'heart' };
+  /**
+   * A Looking Pool shattered while clouded, or the heartglass cracked.
+   * Daily 69's Ball (`ball`): both hand-mirrors in one curtsy
+   * (`pair-strike`), or a Resonance Arrow into her transfixed heart.
+   */
+  phaseBreak:
+    | { kind: 'pool'; pool: string }
+    | { kind: 'heart' }
+    | { kind: 'pair-strike' }
+    | { kind: 'transfix' };
   /** The ballroom floor (top y). */
   floorY: number;
   /** She rises out of the dais inlay; no volley. */
@@ -93,6 +101,72 @@ export type MatronPhaseDef = {
   backArrows?: ArrowKind[];
   /** Stage 146: the arrow that cracks her heartglass (Resonance). */
   heartArrow?: ArrowKind;
+  /**
+   * Daily 69: the Ball, her rehearsal remix (`MatronBallDef`). It replaces
+   * the gaze, volley, Waltz, pools and Reflections above, whose fields it
+   * leaves unused.
+   */
+  ball?: MatronBallDef;
+};
+
+/**
+ * Daily 69 · Matron's Ball: her rules as a rehearsal remix
+ * (`MatronPhaseDef.ball`, `stepBall`).
+ */
+export type MatronBallDef = {
+  /** One bar; bar 1 starts at the phase's `openingTicks`. */
+  barTicks: number;
+  /** The dance card: her mark (x) in bar k is `danceCard[(k − 1) % length]`. */
+  danceCard: number[];
+  /** The dance ends after this many bars: past them the phase fails. */
+  bars?: number;
+  /** On each downbeat she glides to the bar's mark over this many ticks. */
+  glideTicks: number;
+  /** Her curtsy: `from` ticks into each bar, for `ticks`. */
+  curtsy: { from: number; ticks: number };
+  /**
+   * The lobbed shard: `windupTicks` before each downbeat a ring is painted
+   * at the feet of the echo nearest her; on the downbeat it lands there.
+   */
+  shard: { windupTicks: number; ringRadius: number };
+  /**
+   * Her body: touching it (± `halfW`, `h` tall) kills you and shatters an
+   * echo; arrows snap on its core (± `coreW`).
+   */
+  body: { halfW: number; h: number; coreW: number };
+  /** Hand-mirrors raised in each curtsy at (x ± `ahead`, feet − `up`). */
+  hands?: { ahead: number; up: number; radius: number };
+  /**
+   * The ceiling spotlight over her: on while every plate in `plates` is
+   * held, down from `railY` to her heart-mirror (feet − `heart.up`).
+   */
+  spotlight?: {
+    railY: number;
+    plates: string[];
+    heart: { up: number; radius: number };
+    /** After a hit the heart is armoured for this many bars. */
+    armourBars: number;
+    /** With one seal left a hit transfixes the heart this long instead. */
+    transfixTicks: number;
+  };
+};
+
+/** Daily 69: the Ball's state (`MatronState.ball`). */
+export type MatronBallState = {
+  /** Her x this tick: the mirror axis. */
+  x: number;
+  /** This bar (from 1; 0 in the opening). */
+  bar: number;
+  /** The shard's landing ring until its downbeat (`target`: an echo). */
+  ring: { x: number; y: number; target: number } | null;
+  /** Hand-mirrors shattered since the last downbeat (west, east). */
+  hands: [boolean, boolean];
+  /** The spotlight is on (its plates are held). */
+  lit: boolean;
+  /** The bar of the last spotlight hit. */
+  hitBar: number;
+  /** Her heart is transfixed until this clock. */
+  transfixUntil: number;
 };
 
 export type MatronMode =
@@ -144,6 +218,8 @@ export type MatronState = {
   broken: boolean;
   defeated: boolean;
   defeatedAt: number;
+  /** Daily 69: the Ball (absent in the campaign fight). */
+  ball?: MatronBallState;
 };
 
 export type MatronContext = {
@@ -209,6 +285,9 @@ export const matronPhaseLevel = (
     platforms: level.platforms.filter(keep),
     ...(level.rings ? { rings: level.rings.filter(keep) } : {}),
     ...(level.posts ? { posts: level.posts.filter(keep) } : {}),
+    // Daily 69: each phase of the Ball has its own plates and beams.
+    switches: level.switches.filter(keep),
+    lasers: level.lasers.filter(keep),
     ...(quiver ? { quiver } : {}),
   };
   cache.set(segment, out);
@@ -279,6 +358,20 @@ export const freshMatronState = (
     broken: false,
     defeated: false,
     defeatedAt: -1,
+    // Daily 69: she opens the Ball on the dance card's first mark.
+    ...(def.ball
+      ? {
+          ball: {
+            x: def.ball.danceCard[0] ?? power.axisX,
+            bar: 0,
+            ring: null,
+            hands: [false, false],
+            lit: false,
+            hitBar: -1000,
+            transfixUntil: -1,
+          },
+        }
+      : {}),
   };
 };
 
@@ -871,6 +964,8 @@ export const matronShotHitOn = (
   y: number
 ): boolean => {
   if (g.broken || g.defeated) return false;
+  // Daily 69: the Ball has its own targets.
+  if (def.ball) return ballShotHit(state, g, def, def.ball, power, shot, x, y);
   const pts = matronPoints(state.level, g, power);
   const d2 = (p: Point): number =>
     (x - p.x) * (x - p.x) + (y - p.y) * (y - p.y);
@@ -1009,6 +1104,14 @@ export const stepMatronOn = (
     g.clock += 1;
     return;
   }
+  // Daily 69: the Ball replaces her campaign rules.
+  if (def.ball) {
+    stepBall(state, g, def, def.ball, power, ctx);
+    if (state.status !== 'running') return;
+    if (g.breakPending) phaseBreak(state, g, def, ctx);
+    g.clock += 1;
+    return;
+  }
   stepGaze(state, g, def, power);
   if (g.clock >= def.openingTicks) stepCycle(state, g, def, power);
   stepShards(state, g, ctx);
@@ -1047,6 +1150,398 @@ export const matronHoldsMount = (
 
 /** The mirror door on the dais opens once she shatters (last phase). */
 export const matronExitOpen = (g: MatronState): boolean => g.defeated;
+
+// ── Daily 69: the Ball ────────────────────────────────────────────────────
+//
+// Matron's Ball is her rehearsal remix (`MatronPhaseDef.ball`). Her gaze,
+// volley, Waltz, pools and the Reflections' touch are off; instead:
+// - **The dance card.** Bar k starts `openingTicks + (k − 1)·barTicks` into
+//   the phase. On its downbeat she glides along her rail to the card's mark
+//   for bar k; her x is the mirror axis.
+// - **Partners.** Every clean echo has a glass partner at its mirror point
+//   across her (2·x − its x, at its height). Partners weigh the plates that
+//   take reflections (`SwitchDef.acceptsReflections`, `simulation.ts`) and
+//   kill you on touch; they block nothing and arrows pass through them. A
+//   Mirror-struck echo has taken its partner back (purified, it re-forms).
+//   You have no partner: only echoes do.
+// - **The lobbed shard.** `windupTicks` before each downbeat a ring is
+//   painted at the feet of the echo nearest her (ties: the older); on the
+//   downbeat the shard falls onto it and turns every echo above the ring
+//   Mirror. You are never its target.
+// - **The curtsy.** Her hand-mirrors are raised: a live beam reaching one
+//   shatters it until the next downbeat, and both in one curtsy is the
+//   `pair-strike` Phase Break. Her heart takes the spotlight: while every
+//   spotlight plate is held, her first curtsy tick in an unarmoured bar
+//   breaks a seal and armours the heart; with one seal left it transfixes
+//   the heart instead, and a Resonance Arrow into it then is the
+//   `transfix` Phase Break.
+// - **The last bar.** With `bars` set, the phase fails once they have all
+//   played and she still stands.
+// Touching her, or her spotlight's beam, kills you and shatters an echo.
+
+/** How far above its ring a falling shard still strikes an echo. */
+const BALL_SHARD_FALL = 240;
+/** The spotlight's beam: this far either side of her x. */
+const BALL_SPOT_HALF = 6;
+
+/** Her feet on the Ball's floor (her x is the dance's). */
+export const ballFeet = (
+  level: LevelDef,
+  ball: MatronBallState,
+  power: MirrorPower
+): Point => ({ x: ball.x, y: matronFeet(level, power).y });
+
+/** Her mark (x) in bar `bar` (from 1). */
+export const ballMark = (def: MatronBallDef, bar: number): number => {
+  const card = def.danceCard;
+  return card[(Math.max(1, bar) - 1) % Math.max(1, card.length)] ?? 0;
+};
+
+/** The bar (from 1; 0 in the opening) and the tick in it (`c`). */
+export const ballBeat = (
+  g: MatronState,
+  def: MatronPhaseDef,
+  ball: MatronBallDef
+): { bar: number; c: number } => {
+  const t = g.clock - def.openingTicks;
+  if (t < 0) return { bar: 0, c: t };
+  return { bar: Math.floor(t / ball.barTicks) + 1, c: t % ball.barTicks };
+};
+
+/** She is curtsying (hand-mirrors raised, heart open to the spotlight). */
+export const ballCurtsying = (
+  g: MatronState,
+  def: MatronPhaseDef,
+  ball: MatronBallDef
+): boolean => {
+  const { bar, c } = ballBeat(g, def, ball);
+  return (
+    bar > 0 && c >= ball.curtsy.from && c < ball.curtsy.from + ball.curtsy.ticks
+  );
+};
+
+/** Her heart is armoured (white) this bar: the bar after a spotlight hit. */
+export const ballHeartArmoured = (
+  g: MatronState,
+  def: MatronPhaseDef,
+  ball: MatronBallDef
+): boolean => {
+  const b = g.ball;
+  const spot = ball.spotlight;
+  if (!b || !spot) return false;
+  const { bar } = ballBeat(g, def, ball);
+  return bar > b.hitBar && bar <= b.hitBar + spot.armourBars;
+};
+
+/** Her heart is transfixed (it takes the final Resonance Arrow). */
+export const ballTransfixed = (g: MatronState): boolean =>
+  !g.broken && !g.defeated && g.clock < (g.ball?.transfixUntil ?? -1);
+
+/** Her hand-mirrors (west, east) and heart-mirror this tick (world px). */
+export const ballPoints = (
+  level: LevelDef,
+  b: MatronBallState,
+  ball: MatronBallDef,
+  power: MirrorPower
+): { hands: [Point, Point] | null; heart: Point | null } => {
+  const feet = ballFeet(level, b, power);
+  const h = ball.hands;
+  const s = ball.spotlight;
+  return {
+    hands: h
+      ? [
+          { x: feet.x - h.ahead, y: feet.y - h.up },
+          { x: feet.x + h.ahead, y: feet.y - h.up },
+        ]
+      : null,
+    heart: s ? { x: feet.x, y: feet.y - s.heart.up } : null,
+  };
+};
+
+/**
+ * Every clean echo's glass partner (top-left), mirrored across her x. None
+ * outside the Ball, and none once the phase is won.
+ */
+export const ballPartners = (
+  state: SimulationState
+): Array<{ idx: number; x: number; y: number }> => {
+  const g = state.matron;
+  const b = g?.ball;
+  if (!g || !b || g.broken || g.defeated) return [];
+  return state.ghosts.flatMap((gh, i) =>
+    gh.alive && gh.strain === 'none' && !gh.hijack
+      ? [{ idx: i, x: 2 * b.x - gh.x - ACTOR_W, y: gh.y }]
+      : []
+  );
+};
+
+/** The echo nearest her (ties: the older), or -1. */
+const nearestEcho = (state: SimulationState, x: number): number => {
+  let best = -1;
+  let bestD = Infinity;
+  state.ghosts.forEach((gh, i) => {
+    if (!gh.alive) return;
+    const d = Math.abs(gh.x + ACTOR_W / 2 - x);
+    if (d < bestD) {
+      best = i;
+      bestD = d;
+    }
+  });
+  return best;
+};
+
+/** Distance² from point c to segment p–q. */
+const segmentDist2 = (p: Point, q: Point, c: Point): number => {
+  const dx = q.x - p.x;
+  const dy = q.y - p.y;
+  const len2 = dx * dx + dy * dy;
+  const u =
+    len2 > 0
+      ? Math.max(0, Math.min(1, ((c.x - p.x) * dx + (c.y - p.y) * dy) / len2))
+      : 0;
+  const ex = p.x + u * dx - c.x;
+  const ey = p.y + u * dy - c.y;
+  return ex * ex + ey * ey;
+};
+
+/** A body overlaps a box (inset `inset` px on the body). */
+const bodyIn = (
+  a: { x: number; y: number },
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  inset: number
+): boolean =>
+  a.x + inset < x1 &&
+  a.x + ACTOR_W - inset > x0 &&
+  a.y + inset < y1 &&
+  a.y + ACTOR_H - inset > y0;
+
+/** Kills you or shatters an echo (her body, her spotlight's beam). */
+const ballKill = (
+  state: SimulationState,
+  ctx: MatronContext,
+  inBox: (a: ActorState) => boolean,
+  what: string,
+  reason: string
+): void => {
+  for (const gh of state.ghosts) {
+    if (!gh.alive || !inBox(gh)) continue;
+    ctx.endClone(gh, 'shattered');
+    if (!gh.alive) {
+      state.events.push(`clone-shattered:${gh.ghostIndex}:${what}`);
+    }
+  }
+  if (state.player.alive && inBox(state.player)) {
+    state.events.push(`matron-${what}:-1`);
+    ctx.failRun('matron', reason);
+  }
+};
+
+/** The shard lands on its ring: every echo above it turns Mirror. */
+const landShard = (
+  state: SimulationState,
+  ring: { x: number; y: number },
+  ball: MatronBallDef,
+  ctx: MatronContext
+): void => {
+  const r = ball.shard.ringRadius;
+  state.events.push(
+    `matron-shard-land:${Math.round(ring.x)}:${Math.round(ring.y)}`
+  );
+  for (const gh of state.ghosts) {
+    if (!gh.alive) continue;
+    const cx = gh.x + ACTOR_W / 2;
+    const bottom = gh.y + ACTOR_H;
+    if (Math.abs(cx - ring.x) >= r + ACTOR_W / 2) continue;
+    if (bottom > ring.y + 2 || bottom < ring.y - BALL_SHARD_FALL) continue;
+    state.events.push(`matron-shard-hit:${gh.ghostIndex}`);
+    if (gh.strain === 'none') {
+      state.events.push(`matron-hex:${gh.ghostIndex}`);
+      ctx.fracture(gh.ghostIndex, 'mirror');
+    }
+  }
+};
+
+/** The Ball's turn: glide, shard, curtsy, spotlight, and what touches her. */
+const stepBall = (
+  state: SimulationState,
+  g: MatronState,
+  def: MatronPhaseDef,
+  ball: MatronBallDef,
+  power: MirrorPower,
+  ctx: MatronContext
+): void => {
+  const b = g.ball;
+  if (!b) return;
+  const { bar, c } = ballBeat(g, def, ball);
+  b.bar = bar;
+  // The last bar has played and she still stands.
+  if (ball.bars !== undefined && bar > ball.bars) {
+    state.events.push('matron-ball-over');
+    ctx.failRun('matron', 'The music stopped: the Ball is over.');
+    return;
+  }
+  if (bar > 0) {
+    // She glides to this bar's mark from the last one.
+    const to = ballMark(ball, bar);
+    const from = bar > 1 ? ballMark(ball, bar - 1) : to;
+    b.x =
+      c >= ball.glideTicks ? to : from + ((to - from) * c) / ball.glideTicks;
+    if (c === 0) {
+      // The downbeat: the shard lands, the hand-mirrors grow back.
+      if (b.ring) landShard(state, b.ring, ball, ctx);
+      b.ring = null;
+      b.hands = [false, false];
+      state.events.push(`matron-downbeat:${bar}`);
+    }
+  }
+  // The wind-up: a ring at the nearest echo's feet for the next downbeat.
+  const ahead = g.clock + ball.shard.windupTicks - def.openingTicks;
+  const next = ahead / ball.barTicks + 1;
+  if (
+    ahead >= 0 &&
+    ahead % ball.barTicks === 0 &&
+    (ball.bars === undefined || next <= ball.bars)
+  ) {
+    const target = nearestEcho(state, b.x);
+    const gh = target >= 0 ? state.ghosts[target] : undefined;
+    b.ring = gh ? { x: gh.x + ACTOR_W / 2, y: gh.y + ACTOR_H, target } : null;
+    if (b.ring) state.events.push(`matron-ring:${target}`);
+  }
+  const feet = ballFeet(state.level, b, power);
+  const pts = ballPoints(state.level, b, ball, power);
+  const curtsy = ballCurtsying(g, def, ball);
+  // The hand-mirrors: a live beam reaching a raised one shatters it.
+  if (curtsy && pts.hands && ball.hands) {
+    const r2 = ball.hands.radius * ball.hands.radius;
+    const beams = liveBeams(state);
+    pts.hands.forEach((hand, side) => {
+      if (b.hands[side]) return;
+      const hit = beams.find((path) =>
+        path.some((p, k) => k > 0 && segmentDist2(path[k - 1]!, p, hand) <= r2)
+      );
+      if (!hit) return;
+      b.hands[side] = true;
+      state.events.push(`matron-hand:${side === 0 ? 'l' : 'r'}`);
+    });
+    if (b.hands[0] && b.hands[1] && def.phaseBreak.kind === 'pair-strike') {
+      g.breakPending = true;
+      state.events.push('matron-pair-strike');
+    }
+  }
+  // The spotlight: on while its plates are held; a hit in a curtsy.
+  const spot = ball.spotlight;
+  if (spot && pts.heart) {
+    b.lit = spot.plates.every((id) => Boolean(state.activeSwitches[id]));
+    if (b.lit && curtsy && bar > b.hitBar + spot.armourBars) {
+      b.hitBar = bar;
+      if (g.sealsBroken < def.seals - 1) {
+        g.sealsBroken += 1;
+        state.events.push(`matron-spotlight:${bar}`);
+      } else {
+        b.transfixUntil = g.clock + spot.transfixTicks;
+        state.events.push(`matron-transfix:${bar}`);
+      }
+    }
+    if (b.lit) {
+      const heartY = pts.heart.y;
+      ballKill(
+        state,
+        ctx,
+        (a) =>
+          bodyIn(
+            a,
+            feet.x - BALL_SPOT_HALF,
+            spot.railY,
+            feet.x + BALL_SPOT_HALF,
+            heartY,
+            2
+          ),
+        'burned',
+        'Burned by her spotlight!'
+      );
+      if (state.status !== 'running') return;
+    }
+  }
+  // Her gown: touching it kills you and shatters an echo.
+  const body = ball.body;
+  ballKill(
+    state,
+    ctx,
+    (a) =>
+      bodyIn(
+        a,
+        feet.x - body.halfW,
+        feet.y - body.h,
+        feet.x + body.halfW,
+        feet.y,
+        2
+      ),
+    'touched',
+    'Touched the Mirror Matron!'
+  );
+  if (state.status !== 'running') return;
+  // A glass partner kills you on touch.
+  const inset = power.reflectionInset;
+  const partner = ballPartners(state).find((p) =>
+    bodyIn(state.player, p.x, p.y, p.x + ACTOR_W, p.y + ACTOR_H, inset)
+  );
+  if (state.player.alive && partner) {
+    state.events.push(`matron-reflected:-1:${partner.idx}`);
+    ctx.failRun('matron', 'Touched a glass partner!');
+  }
+};
+
+/**
+ * One sub-step of a bow arrow in the Ball: her heart-mirror (a Resonance
+ * Arrow while transfixed), her raised hand-mirrors and her gown (it snaps).
+ * Partners let arrows through.
+ */
+const ballShotHit = (
+  state: SimulationState,
+  g: MatronState,
+  def: MatronPhaseDef,
+  ball: MatronBallDef,
+  power: MirrorPower,
+  shot: ShotState,
+  x: number,
+  y: number
+): boolean => {
+  const b = g.ball;
+  if (!b) return false;
+  const pts = ballPoints(state.level, b, ball, power);
+  const d2 = (p: Point): number =>
+    (x - p.x) * (x - p.x) + (y - p.y) * (y - p.y);
+  const spot = ball.spotlight;
+  if (spot && pts.heart && d2(pts.heart) <= spot.heart.radius ** 2) {
+    if (shot.kind !== (def.heartArrow ?? 'resonance')) {
+      return snap(state, shot, x, y, 'heart-kind');
+    }
+    if (!ballTransfixed(g) || def.phaseBreak.kind !== 'transfix') {
+      return snap(state, shot, x, y, 'heart-shut');
+    }
+    g.breakPending = true;
+    state.events.push(`matron-heart:${shot.owner}`);
+    return true;
+  }
+  if (pts.hands && ball.hands && ballCurtsying(g, def, ball)) {
+    const r2 = ball.hands.radius * ball.hands.radius;
+    if (pts.hands.some((h) => d2(h) <= r2)) {
+      return snap(state, shot, x, y, 'hand');
+    }
+  }
+  const feet = ballFeet(state.level, b, power);
+  if (
+    Math.abs(x - feet.x) <= ball.body.coreW &&
+    y >= feet.y - ball.body.h &&
+    y <= feet.y
+  ) {
+    return snap(state, shot, x, y, 'gown');
+  }
+  return false;
+};
 
 // ── Scripted solutions (`presets.ts`) ─────────────────────────────────────
 
@@ -1123,11 +1618,45 @@ export const matronBar = (
   });
   if (!g || !def || !power) return say('calm', '');
   if (g.defeated) {
-    return state.status === 'escaped'
-      ? say('defeated', 'Shattered')
+    if (state.status === 'escaped') return say('defeated', 'Shattered');
+    // Daily 69: the Ball's portal is under the east balcony.
+    return def.ball
+      ? say('vulnerable', 'The portal opens · under the east balcony!')
       : say('vulnerable', 'The mirror door opens · onto the dais!');
   }
   if (state.status === 'escaped') return say('defeated', 'Phase broken');
+  // Daily 69: the Ball's beat.
+  if (def.ball && g.ball) {
+    const ball = def.ball;
+    const { bar, c } = ballBeat(g, def, ball);
+    if (bar === 0) return say('calm', 'She takes the floor');
+    if (ballTransfixed(g)) {
+      const left = secs((g.ball.transfixUntil ?? 0) - g.clock);
+      return say(
+        'vulnerable',
+        `Transfixed · ${left}s · Resonance into her heart`
+      );
+    }
+    const of = ball.bars ? ` of ${ball.bars}` : '';
+    if (ballCurtsying(g, def, ball)) {
+      if (ball.hands)
+        return say('vulnerable', `Bar ${bar}${of} · she curtsies`);
+      return ballHeartArmoured(g, def, ball)
+        ? say('windup', `Bar ${bar}${of} · curtsy · heart armoured`)
+        : say('vulnerable', `Bar ${bar}${of} · curtsy · light her heart`);
+    }
+    const ring = g.ball.ring;
+    if (ring) {
+      return say(
+        'windup',
+        `Bar ${bar}${of} · a shard for echo ${ring.target + 1}`
+      );
+    }
+    const next = ball.curtsy.from - c;
+    return next > 0
+      ? say('calm', `Bar ${bar}${of} · curtsy in ${secs(next)}s`)
+      : say('calm', `Bar ${bar}${of} · next mark x ${ballMark(ball, bar + 1)}`);
+  }
   const mode = matronMode(g, def, power);
   if (mode === 'staggered') {
     const left = secs(g.windowUntil - g.clock);

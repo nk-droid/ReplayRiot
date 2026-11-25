@@ -1,8 +1,17 @@
 import * as Phaser from 'phaser';
 import type { MirrorPower } from '../../shared/bosses';
-import type { LevelDef } from '../../shared/levels';
+import type { LevelDef, Point } from '../../shared/levels';
 import {
   backFaceExposed,
+  ballBeat,
+  ballCurtsying,
+  ballFeet,
+  ballHeartArmoured,
+  ballMark,
+  ballPartners,
+  ballPoints,
+  ballTransfixed,
+  type MatronBallDef,
   matronBody,
   matronFeet,
   matronMode,
@@ -136,6 +145,9 @@ export class MirrorMatronStage {
   private sparks: Spark[] = [];
   private rings: Ring[] = [];
   private labels: Phaser.GameObjects.Text[] = [];
+  /** Daily 69: the dance card's bar numbers on the floor (by phase). */
+  private cardLabels: Phaser.GameObjects.Text[] = [];
+  private cardPhase = -1;
   private destroyed = false;
 
   constructor(
@@ -196,6 +208,11 @@ export class MirrorMatronStage {
     const power = this.power;
     const def = g ? matronPhase(this.level, g.phase) : null;
     if (!g || !power || !def) return;
+    // Daily 69: the Ball's own events.
+    if (def.ball && g.ball) {
+      this.onBallEvent(kind ?? '', a, b, sim, g, def.ball, power);
+      return;
+    }
     const pts = matronPoints(this.level, g, power);
     const feet = matronFeet(this.level, power);
     switch (kind) {
@@ -365,6 +382,12 @@ export class MirrorMatronStage {
     const def = g ? matronPhase(this.level, g.phase) : null;
     if (!g || !power || !def) {
       this.hideReflections(0);
+      return;
+    }
+    // Daily 69: the Ball draws its own floor, figure, partners and shard.
+    if (def.ball && g.ball) {
+      this.drawBall(sim, g, def, def.ball, power, ghostSprites);
+      this.drawEffects(view, dtSec);
       return;
     }
     const live = sim.status === 'running' && !g.defeated && !g.broken;
@@ -560,8 +583,12 @@ export class MirrorMatronStage {
   }
 
   /** Before the sheet loads: a code-drawn bell gown and two faces. */
-  private drawPlaceholder(g: MatronState, power: MirrorPower): void {
-    const feet = matronFeet(this.level, power);
+  private drawPlaceholder(
+    g: MatronState,
+    power: MirrorPower,
+    // Daily 69: the Ball moves her feet along the rail.
+    feet: Point = matronFeet(this.level, power)
+  ): void {
     const gfx = this.fx;
     gfx.fillStyle(0x1b1626, 1);
     gfx.fillTriangle(
@@ -806,6 +833,534 @@ export class MirrorMatronStage {
     }
   }
 
+  // ── Daily 69: the Ball ─────────────────────────────────────────────────
+
+  /** Ticks until the next downbeat (0 on it). */
+  private toDownbeat(
+    g: MatronState,
+    def: MatronPhaseDef,
+    ball: MatronBallDef
+  ): number {
+    const t = g.clock - def.openingTicks;
+    if (t < 0) return -t;
+    return (ball.barTicks - (t % ball.barTicks)) % ball.barTicks;
+  }
+
+  /**
+   * The Ball: the dance card on the floor, her mirror wall, the spotlight
+   * and its rail, her figure on her mark, every glass partner (a mirrored
+   * copy of its echo across her), the shard's ring and its lobbed arc, the
+   * raised hand-mirrors and the heart-mirror.
+   */
+  private drawBall(
+    sim: SimulationState,
+    g: MatronState,
+    def: MatronPhaseDef,
+    ball: MatronBallDef,
+    power: MirrorPower,
+    ghostSprites: readonly Phaser.GameObjects.Image[]
+  ): void {
+    const b = g.ball;
+    if (!b) return;
+    const live = sim.status === 'running' && !g.defeated && !g.broken;
+    this.drawDanceCard(g, def, ball, power);
+    this.drawMirrorWall();
+    this.drawBallFigure(g, def, ball, power);
+    this.drawPartners(sim, g, ghostSprites);
+    const pts = ballPoints(this.level, b, ball, power);
+    if (ball.spotlight && pts.heart) {
+      this.drawSpotlight(g, def, ball, pts.heart, live);
+    }
+    if (!live) return;
+    this.drawBallRing(g, def, ball, power);
+    if (pts.hands && ballCurtsying(g, def, ball)) {
+      this.drawHands(b.hands, pts.hands, ballFeet(this.level, b, power));
+    }
+  }
+
+  /** The gold rail along the floor, each mark and the bars it holds. */
+  private drawDanceCard(
+    g: MatronState,
+    def: MatronPhaseDef,
+    ball: MatronBallDef,
+    power: MirrorPower
+  ): void {
+    const b = g.ball;
+    if (!b) return;
+    const floor = matronFeet(this.level, power).y;
+    const marks = [...new Set(ball.danceCard)].sort((p, q) => p - q);
+    const lo = (marks[0] ?? b.x) - 30;
+    const hi = (marks[marks.length - 1] ?? b.x) + 30;
+    this.back.lineStyle(3, GOLD, 0.55);
+    this.back.lineBetween(lo, floor - 2, hi, floor - 2);
+    const { bar } = ballBeat(g, def, ball);
+    const now = ballMark(ball, Math.max(1, bar));
+    const next = ballMark(ball, bar + 1);
+    const soon = this.toDownbeat(g, def, ball) < 120;
+    const pulse = 0.5 + 0.5 * Math.sin(this.clock * 6);
+    for (const m of marks) {
+      const here = m === now;
+      const coming = soon && m === next && next !== now;
+      this.back.fillStyle(GOLD, here ? 0.55 : 0.2);
+      this.back.fillEllipse(m, floor - 2, 34, 7);
+      this.back.lineStyle(
+        2,
+        coming ? WHITE : GOLD,
+        coming ? 0.5 + 0.5 * pulse : 0.7
+      );
+      this.back.strokeEllipse(m, floor - 2, 38, 9);
+    }
+    // The bar numbers, printed once per phase.
+    if (this.cardPhase !== g.phase) {
+      for (const label of this.cardLabels) label.destroy();
+      this.cardPhase = g.phase;
+      this.cardLabels = marks.map((m) => {
+        const bars = ball.danceCard
+          .map((x, i) => (x === m ? String(i + 1) : ''))
+          .filter(Boolean)
+          .join('·');
+        return this.scene.add
+          .text(m, floor + 6, ball.danceCard.length > 1 ? bars : '♪', {
+            fontFamily: 'Inter, system-ui, sans-serif',
+            fontSize: '12px',
+            fontStyle: '800',
+            color: '#ffd166',
+          })
+          .setOrigin(0.5, 0)
+          .setDepth(10.5)
+          .setResolution(2);
+      });
+    }
+  }
+
+  /** Her mirror wall: a silver sheen over glass-faced platforms. */
+  private drawMirrorWall(): void {
+    for (const p of this.level.platforms) {
+      if (p.material !== 'glass') continue;
+      this.fx.fillStyle(SILVER, 0.12);
+      this.fx.fillRect(p.x, p.y, p.width, p.height);
+      this.fx.lineStyle(2, LILAC, 0.35);
+      for (let x = p.x + 30; x < p.x + p.width - 20; x += 70) {
+        const k = Math.sin(this.clock * 0.8 + x * 0.01) * 6;
+        this.fx.lineBetween(x + k, p.y + 8, x + k + 22, p.y + p.height - 8);
+      }
+      this.fx.lineStyle(1.5, SILVER, 0.6);
+      this.fx.strokeRect(p.x, p.y, p.width, p.height);
+    }
+  }
+
+  private drawBallFigure(
+    g: MatronState,
+    def: MatronPhaseDef,
+    ball: MatronBallDef,
+    power: MirrorPower
+  ): void {
+    const b = g.ball;
+    if (!b) return;
+    const feet = ballFeet(this.level, b, power);
+    const meta = this.meta;
+    if (!meta) {
+      this.sprite.setAlpha(0);
+      if (!this.awaitingEntrance) this.drawPlaceholder(g, power, feet);
+      return;
+    }
+    const frame = this.pickBallFrame(g, def, ball);
+    const tex = `boss-${MAIN}-f${frame}`;
+    if (tex !== this.frameKey && this.scene.textures.exists(tex)) {
+      this.frameKey = tex;
+      this.sprite.setTexture(tex);
+    }
+    const shake = this.hitT > 0 ? Math.sin(this.clock * 70) * 4 * this.hitT : 0;
+    const height = this.level.boss?.height ?? FIGURE_H;
+    const scale = height / Math.max(1, meta.figureHeight);
+    this.sprite
+      .setOrigin(0.5, meta.baseline / meta.height)
+      .setScale(scale)
+      .setFlipX(g.facing < 0)
+      .setPosition(feet.x + shake, feet.y);
+    let alpha = 1;
+    if (this.awaitingEntrance) alpha = 0;
+    else if (this.entranceT >= 0) alpha = Math.min(1, this.entranceT / 0.4);
+    else if (this.defeatT >= 1.6)
+      alpha = Math.max(0, 1 - (this.defeatT - 1.6) / 1.4);
+    else if (g.broken && this.brokenT >= 0)
+      alpha = Math.max(0.35, 1 - this.brokenT);
+    this.sprite.setAlpha(alpha);
+    this.sprite.setTint(
+      this.hitT > 0 ? 0xfff2c0 : ballTransfixed(g) ? 0xf2ecff : WHITE
+    );
+  }
+
+  /** Main-sheet frames: taunt for the curtsy, wind-up and cast for the shard. */
+  private pickBallFrame(
+    g: MatronState,
+    def: MatronPhaseDef,
+    ball: MatronBallDef
+  ): number {
+    if (this.defeatT >= 0) {
+      if (this.defeatT < 0.5) return M.hit;
+      return this.defeatT < 1.5 ? M.collapse : M.disintegrate;
+    }
+    if (this.entranceT >= 0) {
+      if (this.entranceT < 0.7) return M.emerge;
+      if (this.entranceT < 1.3) return M.roar;
+      this.entranceT = -1;
+    }
+    if (g.broken) return M.roar;
+    if (this.hitT > 0) return M.hit;
+    if (ballTransfixed(g)) return M.recover;
+    const { bar, c } = ballBeat(g, def, ball);
+    if (bar === 0 && g.clock < 45) return M.emerge;
+    const w = ball.shard.windupTicks;
+    const left = this.toDownbeat(g, def, ball);
+    if (g.ball?.ring && left > 0 && left <= w) {
+      return left > w / 2 ? M.windup : M.cast;
+    }
+    if (ballCurtsying(g, def, ball)) return M.taunt;
+    const gliding =
+      bar > 1 &&
+      c < ball.glideTicks &&
+      ballMark(ball, bar) !== ballMark(ball, bar - 1);
+    if (gliding) return M.rise;
+    if (this.tauntT > 0) return M.taunt;
+    return M.idle[Math.floor(this.clock * 4) % M.idle.length] ?? 0;
+  }
+
+  /** Each clean echo's glass partner: a mirrored copy across her x. */
+  private drawPartners(
+    sim: SimulationState,
+    g: MatronState,
+    ghostSprites: readonly Phaser.GameObjects.Image[]
+  ): void {
+    const b = g.ball;
+    const partners = b ? ballPartners(sim) : [];
+    const fadeIn = Math.min(1, g.clock / 60);
+    partners.forEach((p, slot) => {
+      const { glass, rim } = this.copyAt(slot);
+      const src = ghostSprites[p.idx];
+      if (!b || !src?.visible) {
+        glass.setVisible(false);
+        rim.setVisible(false);
+        return;
+      }
+      const x = 2 * b.x - src.x;
+      for (const img of [rim, glass]) {
+        img
+          .setTexture(src.texture.key, src.frame.name)
+          .setOrigin(src.originX, src.originY)
+          .setFlipX(!src.flipX)
+          .setVisible(true);
+        img.setDisplaySize(src.displayWidth, src.displayHeight);
+      }
+      rim
+        .setPosition(x, src.y + 1)
+        .setScale(rim.scaleX * 1.08, rim.scaleY * 1.04)
+        .setAlpha(0.45 * fadeIn);
+      glass.setPosition(x, src.y).setAlpha(0.62 * fadeIn);
+      this.fx.lineStyle(1, WHITE, 0.55 * fadeIn);
+      this.fx.lineBetween(p.x + 8, p.y + 6, p.x + 16, p.y + 18);
+      this.fx.lineBetween(p.x + 16, p.y + 18, p.x + 12, p.y + 30);
+      this.fx.lineBetween(p.x + 16, p.y + 18, p.x + 24, p.y + 22);
+    });
+    this.hideReflections(partners.length);
+  }
+
+  /** The rail and lamp over her; the beam down to her heart while lit. */
+  private drawSpotlight(
+    g: MatronState,
+    def: MatronPhaseDef,
+    ball: MatronBallDef,
+    heart: Point,
+    live: boolean
+  ): void {
+    const b = g.ball;
+    const spot = ball.spotlight;
+    if (!b || !spot) return;
+    const marks = ball.danceCard;
+    const lo = Math.min(...marks) - 40;
+    const hi = Math.max(...marks) + 40;
+    this.back.lineStyle(4, STONE, 0.9);
+    this.back.lineBetween(lo, spot.railY - 6, hi, spot.railY - 6);
+    this.back.fillStyle(0x2a2440, 1);
+    this.back.fillRect(b.x - 10, spot.railY - 12, 20, 14);
+    this.back.lineStyle(1.5, GOLD, 0.8);
+    this.back.strokeRect(b.x - 10, spot.railY - 12, 20, 14);
+    const pulse = 0.5 + 0.5 * Math.sin(this.clock * 10);
+    if (live && b.lit) {
+      const curtsy = ballCurtsying(g, def, ball);
+      this.light.fillStyle(GOLD, curtsy ? 0.35 : 0.18);
+      this.light.fillRect(b.x - 8, spot.railY, 16, heart.y - spot.railY);
+      this.front.lineStyle(2, WHITE, 0.7 + 0.3 * pulse);
+      this.front.lineBetween(b.x, spot.railY, b.x, heart.y);
+    }
+    // The heart-mirror: gold rim in a curtsy, white while armoured, bright
+    // and ringed while transfixed.
+    const transfixed = ballTransfixed(g);
+    const armoured = ballHeartArmoured(g, def, ball);
+    const open = live && ballCurtsying(g, def, ball) && !armoured;
+    const s = spot.heart.radius * 0.6;
+    this.front.fillStyle(
+      transfixed ? WHITE : open ? SILVER : LILAC,
+      transfixed ? 0.95 : 0.7
+    );
+    this.front.fillPoints(
+      [
+        new Phaser.Math.Vector2(heart.x, heart.y - s),
+        new Phaser.Math.Vector2(heart.x + s * 0.7, heart.y),
+        new Phaser.Math.Vector2(heart.x, heart.y + s),
+        new Phaser.Math.Vector2(heart.x - s * 0.7, heart.y),
+      ],
+      true
+    );
+    const rimColor = transfixed
+      ? WHITE
+      : armoured
+        ? SILVER
+        : open
+          ? GOLD
+          : MAGENTA;
+    this.front.lineStyle(
+      2.5,
+      rimColor,
+      open || transfixed ? 0.7 + 0.3 * pulse : 0.55
+    );
+    this.front.strokeCircle(heart.x, heart.y, spot.heart.radius - 4);
+    if (transfixed) {
+      const left = Math.max(
+        0,
+        (b.transfixUntil - g.clock) / spot.transfixTicks
+      );
+      this.front.lineStyle(3, WHITE, 0.9);
+      this.front.beginPath();
+      this.front.arc(
+        heart.x,
+        heart.y,
+        spot.heart.radius + 4,
+        -Math.PI / 2,
+        -Math.PI / 2 + Math.PI * 2 * left
+      );
+      this.front.strokePath();
+      this.light.fillStyle(WHITE, 0.2 + 0.15 * pulse);
+      this.light.fillCircle(heart.x, heart.y, spot.heart.radius + 8);
+    }
+  }
+
+  /** The cyan landing ring, and the shard lobbed onto it. */
+  private drawBallRing(
+    g: MatronState,
+    def: MatronPhaseDef,
+    ball: MatronBallDef,
+    power: MirrorPower
+  ): void {
+    const b = g.ball;
+    const ring = b?.ring;
+    if (!b || !ring) return;
+    const w = ball.shard.windupTicks;
+    const left = this.toDownbeat(g, def, ball);
+    const k = Math.max(0, Math.min(1, 1 - left / w));
+    const r = ball.shard.ringRadius;
+    this.fx.fillStyle(CYAN, 0.12 + 0.2 * k);
+    this.fx.fillEllipse(ring.x, ring.y - 1, r * 2, r * 0.6);
+    this.fx.lineStyle(2.5, CYAN, 0.6 + 0.4 * k);
+    this.fx.strokeEllipse(ring.x, ring.y - 1, r * 2, r * 0.6);
+    this.fx.lineStyle(1.5, CYAN_CORE, 0.8);
+    this.fx.strokeEllipse(
+      ring.x,
+      ring.y - 1,
+      r * 2 * (1 - k),
+      r * 0.6 * (1 - k)
+    );
+    // The fall line above it (a shard falls through anything in it).
+    this.light.fillStyle(CYAN, 0.06 + 0.08 * k);
+    this.light.fillRect(ring.x - r, ring.y - 120, r * 2, 120);
+    if (left > w / 2) return;
+    // The throw: from her raised hand, an arc onto the ring.
+    const feet = ballFeet(this.level, b, power);
+    const hand = { x: feet.x + g.facing * 40, y: feet.y - 220 };
+    const u = 1 - left / (w / 2);
+    const x = hand.x + (ring.x - hand.x) * u;
+    const y = hand.y + (ring.y - 10 - hand.y) * u - Math.sin(u * Math.PI) * 140;
+    this.light.fillStyle(CYAN, 0.35);
+    this.light.fillCircle(x, y, 9);
+    this.front.fillStyle(CYAN, 0.95);
+    this.front.fillTriangle(x - 5, y, x + 5, y, x, y - 12);
+    this.front.fillTriangle(x - 5, y, x + 5, y, x, y + 8);
+    this.front.lineStyle(1, CYAN_CORE, 0.9);
+    this.front.lineBetween(x, y - 12, x, y + 8);
+  }
+
+  /** Her raised hand-mirrors (gold rims), or the shards of a broken one. */
+  private drawHands(
+    broken: readonly boolean[],
+    hands: readonly Point[],
+    feet: Point
+  ): void {
+    const pulse = 0.5 + 0.5 * Math.sin(this.clock * 9);
+    hands.forEach((h, side) => {
+      this.fx.lineStyle(3, 0x1b1626, 0.9);
+      this.fx.lineBetween(
+        feet.x + (side === 0 ? -14 : 14),
+        feet.y - 230,
+        h.x,
+        h.y + 14
+      );
+      if (broken[side]) {
+        this.front.lineStyle(1.5, SILVER, 0.6);
+        for (let k = -2; k <= 2; k += 1) {
+          this.front.lineBetween(h.x + k * 4, h.y - 8, h.x + k * 6, h.y + 10);
+        }
+        return;
+      }
+      this.front.fillStyle(SILVER, 0.85);
+      this.front.fillEllipse(h.x, h.y, 20, 28);
+      this.front.lineStyle(3, GOLD, 0.7 + 0.3 * pulse);
+      this.front.strokeEllipse(h.x, h.y, 22, 30);
+      this.light.fillStyle(GOLD, 0.12 + 0.1 * pulse);
+      this.light.fillCircle(h.x, h.y, 20);
+    });
+  }
+
+  private onBallEvent(
+    kind: string,
+    a: string | undefined,
+    b: string | undefined,
+    sim: SimulationState,
+    g: MatronState,
+    ball: MatronBallDef,
+    power: MirrorPower
+  ): void {
+    const st = g.ball;
+    if (!st) return;
+    const feet = ballFeet(this.level, st, power);
+    const pts = ballPoints(this.level, st, ball, power);
+    const top = feet.y - (this.level.boss?.height ?? FIGURE_H);
+    switch (kind) {
+      case 'matron-ring': {
+        const ring = st.ring;
+        soundManager.playClockTick();
+        if (ring) this.floatLabel('SHARD', ring.x, ring.y - 46, '#38e0ff');
+        break;
+      }
+      case 'matron-shard-land': {
+        const x = Number(a);
+        const y = Number(b);
+        soundManager.playArrowSnap();
+        this.burst(x, y - 4, 10, CYAN, 170, true);
+        this.rings.push({ x, y: y - 2, age: 0, color: CYAN, radius: 40 });
+        break;
+      }
+      case 'matron-hex': {
+        const echo = sim.ghosts[Number(a)];
+        if (echo) {
+          soundManager.playCloneShatter();
+          this.floatLabel(
+            'MIRRORED · PARTNER LOST',
+            echo.x + ACTOR_WIDTH / 2,
+            echo.y - 14,
+            '#7fe7ff'
+          );
+          this.burst(echo.x + 14, echo.y + 19, 10, CYAN, 140, true);
+          const px = 2 * st.x - echo.x - ACTOR_WIDTH;
+          this.burst(px + 14, echo.y + 19, 14, GLASS, 160, true);
+          this.burst(px + 14, echo.y + 19, 6, MAGENTA, 120, true);
+        }
+        break;
+      }
+      case 'matron-hand': {
+        const h = pts.hands?.[a === 'l' ? 0 : 1];
+        if (h) {
+          soundManager.playCloneShatter();
+          this.burst(h.x, h.y, 14, SILVER, 200, true);
+          this.burst(h.x, h.y, 6, GOLD, 160);
+        }
+        break;
+      }
+      case 'matron-pair-strike':
+        this.hitT = 0.6;
+        soundManager.playBossHit();
+        this.scene.cameras.main.shake(300, 0.008);
+        this.floatLabel('PAIR STRIKE', feet.x, top - 20, '#ffd166');
+        break;
+      case 'matron-spotlight':
+        this.hitT = 0.6;
+        soundManager.playBossHit();
+        this.scene.cameras.main.shake(240, 0.006);
+        if (pts.heart) {
+          this.rings.push({ ...pts.heart, age: 0, color: GOLD, radius: 110 });
+          this.burst(pts.heart.x, pts.heart.y, 18, GOLD, 220, true);
+        }
+        this.floatLabel('SEAL BROKEN', feet.x, top - 20, '#ffd166');
+        break;
+      case 'matron-transfix':
+        soundManager.playStunHit();
+        if (pts.heart) {
+          this.rings.push({ ...pts.heart, age: 0, color: WHITE, radius: 90 });
+        }
+        this.floatLabel('TRANSFIXED · RESONANCE!', feet.x, top - 20, '#ffffff');
+        break;
+      case 'matron-heart':
+        this.hitT = 0.6;
+        soundManager.playBossHit();
+        if (pts.heart) {
+          this.rings.push({ ...pts.heart, age: 0, color: WHITE, radius: 160 });
+          this.burst(pts.heart.x, pts.heart.y, 24, LILAC, 260, true);
+        }
+        break;
+      case 'matron-snap': {
+        soundManager.playArrowSnap();
+        const say: Record<string, string> = {
+          hand: 'ONLY HER BEAMS BREAK THEM',
+          'heart-shut': 'NOT TRANSFIXED',
+          'heart-kind': 'ONLY RESONANCE',
+        };
+        const text = a ? say[a] : undefined;
+        if (text) this.floatLabel(text, feet.x, top - 16, '#ffffff');
+        const at = a?.startsWith('heart') && pts.heart ? pts.heart : feet;
+        this.rings.push({ ...at, age: 0, color: WHITE, radius: 28 });
+        break;
+      }
+      case 'matron-ball-over':
+        soundManager.playOrganChord();
+        this.floatLabel('THE MUSIC STOPS', feet.x, top - 20, '#ff3fb4');
+        break;
+      case 'matron-reflected':
+      case 'matron-touched':
+      case 'matron-burned':
+        soundManager.playCloneShatter();
+        break;
+      case 'matron-defeated':
+        this.defeatT = 0;
+        soundManager.playBossDefeat();
+        soundManager.playPortalUnlock();
+        this.scene.cameras.main.shake(520, 0.01);
+        this.scene.cameras.main.flash(260, 255, 255, 255);
+        this.floatLabel(
+          'The Mirror Matron — the Ball is over.',
+          feet.x,
+          top - 30,
+          '#ffd166'
+        );
+        break;
+      case 'phase-cleared':
+        this.brokenT = 0;
+        soundManager.playBossRoar();
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** The phase-break flash, rings and sparks. */
+  private drawEffects(view: ViewRect, dtSec: number): void {
+    if (this.brokenT >= 0) {
+      const alpha = Math.max(0, 0.35 - this.brokenT * 0.45);
+      this.front.fillStyle(0xf2e6ff, alpha);
+      this.front.fillRect(view.x, view.y, view.width, view.height);
+    }
+    this.drawRings(dtSec);
+    this.drawSparks(dtSec);
+  }
+
   // ── Effects ────────────────────────────────────────────────────────────
 
   private drawRings(dtSec: number): void {
@@ -913,6 +1468,8 @@ export class MirrorMatronStage {
       label.destroy();
     }
     this.labels = [];
+    for (const label of this.cardLabels) label.destroy();
+    this.cardLabels = [];
     for (const img of [...this.glassCopies, ...this.rimCopies]) img.destroy();
     this.glassCopies = [];
     this.rimCopies = [];

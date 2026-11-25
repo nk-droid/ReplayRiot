@@ -223,6 +223,11 @@ export type SwitchDef = {
    * under any strain (Mirror, Loop, Feral, Stall) doesn't (crates as usual).
    */
   cleanOnly?: boolean;
+  /**
+   * Daily 69: the Mirror Matron's glass partners weigh it too, one body
+   * each (`ballPartners`, `mirrorMatron.ts`). Bodies still weigh it.
+   */
+  acceptsReflections?: boolean;
 };
 
 export type LaserDef = {

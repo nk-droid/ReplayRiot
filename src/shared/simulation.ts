@@ -108,6 +108,7 @@ import {
   type HollowTwinState,
 } from './hollowTwin';
 import {
+  ballPartners,
   createMatronState,
   matronExitOpen,
   matronHoldsMount,
@@ -1633,7 +1634,11 @@ const recordingPath = (
 const planarDistance = (dx: number, dy: number): number =>
   Math.sqrt(dx * dx + dy * dy);
 
-const onSwitchGeometry = (actor: ActorState, sw: SwitchDef): boolean => {
+const onSwitchGeometry = (
+  // Daily 69: a glass partner (a box, not an actor) stands on plates too.
+  actor: Pick<ActorState, 'x' | 'y'>,
+  sw: SwitchDef
+): boolean => {
   const centerX = actor.x + ACTOR_WIDTH / 2;
   const bottom = actor.y + ACTOR_HEIGHT;
   return (
@@ -4229,6 +4234,12 @@ export const stepSimulation = (
     }
     // Stage 148: a frozen echo is one body (`frozenEchoes.ts`).
     if (state.frozenEchoes) load += frozenEchoLoad(state, sw, stoneOnly);
+    // Daily 69: the Matron's glass partners weigh plates that take them.
+    if (sw.acceptsReflections && state.matron) {
+      for (const p of ballPartners(state)) {
+        if (onSwitchGeometry(p, sw)) load += 1;
+      }
+    }
     // A sleeping or tethered sentinel, a tick mite (`enemyChain.ts`).
     if (!stoneOnly) {
       load +=
