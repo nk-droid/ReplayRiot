@@ -2301,6 +2301,16 @@ export class GameUI {
           : ghost
           ? SVG_ICONS.ghost
           : SVG_ICONS.runner;
+      // Daily 60: a runner-only chain. Each echo slot wears a greyed-out,
+      // crossed chain chip: echoes carry none (`ChainKitDef.runnerOnly`).
+      if (lvl.chain?.runnerOnly) {
+        slot.classList.add('nochain');
+        slot.insertAdjacentHTML(
+          'beforeend',
+          `<span class="rr-slot-nochain" aria-hidden="true">${SVG_ICONS.chain}</span>`
+        );
+        slot.title += ' (no chain: only you carry one)';
+      }
       this.clonePillsEl.appendChild(slot);
     }
     // Daily 57: Week 9's sealed sockets, brass with a lock (no echo turns).

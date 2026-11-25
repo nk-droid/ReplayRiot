@@ -216,6 +216,12 @@ export type ChainKitDef = {
   bind?: boolean;
   /** Quick-Release (stage 126's grant): hold CHAIN 0.5 s to recall a tie. */
   quickRelease?: boolean;
+  /**
+   * Daily 60: only the runner carries the chain. Echoes have none, so a
+   * CHAIN press an echo replays throws nothing (`chain-dry`); beside a
+   * tied knot it still unties it, as anyone's press would.
+   */
+  runnerOnly?: boolean;
 };
 
 /** A brass chain ring: Fixed hook point and tie point. */
@@ -1429,6 +1435,8 @@ export const chainStepActor = (
   const falling = !press && o.prevPress;
   o.prevPress = press;
   let held = heldChain(state, actor);
+  // Daily 60: a runner-only kit. An echo has no chain to throw.
+  const chainless = actor.isGhost && state.level.chain?.runnerOnly === true;
 
   if (rising) {
     o.pressTicks = 1;
@@ -1456,7 +1464,7 @@ export const chainStepActor = (
         state.events.push(`chain-untied:${knot.owner}:${ownerOf(actor)}`);
       } else if (unhookChainBridge(state, h, ownerOf(actor))) {
         // A press at a chain bridge's anchor ring unhooks it.
-      } else if (o.status === 'ready') {
+      } else if (o.status === 'ready' && !chainless) {
         const up = (input & INPUT_JUMP) !== 0;
         // Jump pressed on the same tick as the throw only aims it: you
         // don't jump, so a grounded 45° throw is possible.
