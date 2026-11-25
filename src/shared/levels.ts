@@ -48,6 +48,8 @@ import type { PlatformMaterial } from './anchorArrow';
 import type { GateDef, PulleyDef } from './pulleys';
 import type { CageLiftDef, WinchDef } from './lifts';
 import type { DriveGearDef } from './driveGears';
+// Daily 56: the drowned engine's flywheel.
+import type { FlywheelDef } from './flywheels';
 import type { RookDef } from './rooks';
 import type { TurretDef } from './turrets';
 import type { GateSealDef } from './gateSeals';
@@ -714,6 +716,11 @@ export type WaterDef = {
   /** Electric water: the arc node that charges it (always live without). */
   chargedBy?: string;
   /**
+   * Daily 56: electric water is live only while its surface is at or
+   * above its `chargedBy` node (y ≤ the node's y): it must cover the node.
+   */
+  nodeLine?: boolean;
+  /**
    * Daily 52: electric water that, while live, destroys a Medium enemy (a
    * gear hound or sentinel) touching it instead of putting it to sleep
    * (`electricWater.ts`).
@@ -868,6 +875,8 @@ export type LevelDef = {
   currents?: CurrentDef[];
   /** Sluices: chain, lever or switch driven water levels (`sluices.ts`). */
   sluices?: SluiceDef[];
+  /** Daily 56: engine flywheels turned by a sluice's flow (`flywheels.ts`). */
+  flywheels?: FlywheelDef[];
   /**
    * Daily 51: pressure locks, circuits on while two volumes' surfaces match
    * (`water.ts`); a `retract` door wired to one opens only then.

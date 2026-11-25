@@ -1,7 +1,7 @@
 import type { ChainState } from './chain';
 import type { LevelDef, Point, WaterDef } from './levels';
 import type { SimulationState } from './simulation';
-import { setWaterTarget } from './water';
+import { clearWaterTarget, setWaterTarget, waterSurfaceY } from './water';
 
 /**
  * Sluices (`plans/campaign/stages/stage_089.md` "Sluice gate rules",
@@ -86,6 +86,18 @@ export type SluiceDef = {
    * (the key is used up). `segments`: the phases it's locked in (all).
    */
   requiresKey?: { x: number; y: number; segments?: number[] };
+  /**
+   * Daily 56: a coupling sluice between two volumes. Open, it drives its
+   * water toward this volume's live surface (at its rate), so its water
+   * follows that one's tide; shut, its water keeps whatever level it has.
+   * `levels` then only sets the gauge's range.
+   */
+  couples?: string;
+  /**
+   * Daily 56: only a chain held in a hand keeps the ring pulled. A tie or
+   * a bind on it doesn't: the ring slides home and the sluice shuts.
+   */
+  heldOnly?: boolean;
 };
 
 export type SluiceState = {
@@ -218,6 +230,12 @@ export const sluiceRings = (
 export const sluiceTargetY = (state: SimulationState, id: string): number => {
   const def = sluiceDef(state, id);
   if (!def) return 0;
+  // Daily 56: an open coupling sluice heads for the other volume's surface;
+  // a shut one holds its own.
+  if (def.couples !== undefined) {
+    const id2 = sluiceOpen(state, id) ? def.couples : def.waterId;
+    return waterSurfaceY(state, id2) ?? 0;
+  }
   return sluiceLevels(state.level, def)[sluiceOpen(state, id) ? 1 : 0];
 };
 
@@ -369,7 +387,10 @@ export const stepSluices = (state: SimulationState): void => {
       // Padlocked: shut whatever drives it.
       open = false;
     } else if (def.handle) {
-      const chains = chainsOn(state, def.id);
+      // Daily 56: a hand-held sluice ignores ties and binds on its ring.
+      const chains = chainsOn(state, def.id).filter(
+        (c) => !def.heldOnly || c.phase === 'attached'
+      );
       // A tie is a promise: a tied chain holds the ring where it is, even
       // when its knot is a little nearer the ring than the hand was.
       const tied = chains.some((c) => c.phase === 'tied');
@@ -391,6 +412,21 @@ export const stepSluices = (state: SimulationState): void => {
       state.events.push(`sluice-${open ? 'open' : 'shut'}:${def.id}`);
     }
     state.activeSwitches[def.id] = open;
+    // Daily 56: a coupling sluice: open, follow the other volume; shut, hold.
+    if (def.couples !== undefined) {
+      const source = waterSurfaceY(state, def.couples);
+      if (open && source !== null) {
+        setWaterTarget(
+          state,
+          def.waterId,
+          source,
+          sluiceRate(level, def, state.segment)
+        );
+      } else {
+        clearWaterTarget(state, def.waterId);
+      }
+      continue;
+    }
     const levels = sluiceLevels(level, def);
     setWaterTarget(
       state,

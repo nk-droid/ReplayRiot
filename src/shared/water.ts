@@ -96,6 +96,11 @@ export type CurrentDef = {
    * (a guide channel while a cistern fills, stage 94: `currentFlows`).
    */
   activeWhileFilling?: string;
+  /**
+   * Daily 56: while this circuit is on (an engine's flywheel turning
+   * forward), the current pushes at `vx` here instead (`currentVx`).
+   */
+  vxWhile?: { switchId: string; vx: number };
 };
 
 /** One volume's surface this tick. */
@@ -499,6 +504,11 @@ export const currentFlows = (
   return lv !== undefined && lv.surfaceY < lv.prevY - 1e-9;
 };
 
+// Daily 56: a current that turns with a circuit (`CurrentDef.vxWhile`).
+/** A current's push now (px/s): its `vxWhile` speed while that circuit is on. */
+export const currentVx = (state: SimulationState, c: CurrentDef): number =>
+  c.vxWhile && state.activeSwitches[c.vxWhile.switchId] ? c.vxWhile.vx : c.vx;
+
 /** The currents' push at a point in swim water (px/s), else 0. */
 export const currentAt = (
   state: SimulationState,
@@ -509,7 +519,9 @@ export const currentAt = (
   if (!currents?.length || !pointInWater(state, x, y)) return 0;
   let vx = 0;
   for (const c of currents) {
-    if (insideCurrent(c, x, y) && currentFlows(state, c)) vx += c.vx;
+    if (insideCurrent(c, x, y) && currentFlows(state, c)) {
+      vx += currentVx(state, c);
+    }
   }
   return vx;
 };
@@ -768,7 +780,9 @@ const crateCurrent = (state: SimulationState, crate: CrateState): number => {
   const cy = crate.y + crate.size / 2;
   let vx = 0;
   for (const c of state.level.currents ?? []) {
-    if (insideCurrent(c, cx, cy) && currentFlows(state, c)) vx += c.vx;
+    if (insideCurrent(c, cx, cy) && currentFlows(state, c)) {
+      vx += currentVx(state, c);
+    }
   }
   return vx;
 };

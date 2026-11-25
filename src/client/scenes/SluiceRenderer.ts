@@ -5,6 +5,7 @@ import {
   SLUICE_SLOT_PX,
   sluiceLevels,
   sluiceRingPoint,
+  sluiceTargetY,
   type SluiceDef,
 } from '../../shared/sluices';
 import { waterSurfaceY, type PressureLockDef } from '../../shared/water';
@@ -248,6 +249,8 @@ export class SluiceRenderer {
     const y = waterSurfaceY(sim, def.waterId) ?? shut;
     const lo = Math.max(shut, open);
     const hi = Math.min(shut, open);
+    // Daily 56: a gate-only sluice (both levels the same) has no gauge.
+    if (lo === hi) return;
     const frac = lo === hi ? 0 : (lo - y) / (lo - hi);
     const x = at.x - GAUGE_W / 2;
     const top = at.y - GAUGE_H;
@@ -260,7 +263,13 @@ export class SluiceRenderer {
     g.fillRect(x, top + GAUGE_H - fill, GAUGE_W, fill);
     // Where it's heading: a small arrow beside the tube.
     const isOpen = Boolean(sim.sluices?.[def.id]?.open);
-    const target = isOpen ? open : shut;
+    // Daily 56: a coupling sluice heads for the other volume, or holds.
+    const target =
+      def.couples !== undefined
+        ? sluiceTargetY(sim, def.id)
+        : isOpen
+          ? open
+          : shut;
     const up = target < y - 0.5;
     const down = target > y + 0.5;
     if (up || down) {

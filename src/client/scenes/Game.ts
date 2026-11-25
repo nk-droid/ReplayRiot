@@ -113,6 +113,8 @@ import { PendulumRenderer } from './PendulumRenderer';
 import { WaterRenderer } from './WaterRenderer';
 import { BridgeRenderer } from './BridgeRenderer';
 import { SluiceRenderer } from './SluiceRenderer';
+// Daily 56: the drowned engine's flywheel.
+import { FlywheelRenderer } from './FlywheelRenderer';
 import { CisternRenderer } from './CisternRenderer';
 import { CorruptionRenderer, levelShowsCorruption } from './CorruptionRenderer';
 import { MirrorRenderer, levelShowsMirrors } from './MirrorRenderer';
@@ -552,6 +554,8 @@ export class Game extends Scene {
   private bridgeRenderer: BridgeRenderer | null = null;
   /** Sluice handles, gauges and interlock lamps (`SluiceRenderer`). */
   private sluiceRenderer: SluiceRenderer | null = null;
+  /** Daily 56: flywheels, their brake and spin-down dial (`FlywheelRenderer`). */
+  private flywheelRenderer: FlywheelRenderer | null = null;
   /** Cistern valve plates, gauges and live water (`CisternRenderer`). */
   private cisternRenderer: CisternRenderer | null = null;
   /** Rift fields, exposure rings, stalls and lamps (`CorruptionRenderer`). */
@@ -1104,6 +1108,8 @@ export class Game extends Scene {
     this.bridgeRenderer = null;
     this.sluiceRenderer?.destroy();
     this.sluiceRenderer = null;
+    this.flywheelRenderer?.destroy();
+    this.flywheelRenderer = null;
     this.cisternRenderer?.destroy();
     this.cisternRenderer = null;
     this.corruptionRenderer?.destroy();
@@ -1643,6 +1649,9 @@ export class Game extends Scene {
     }
     if (SluiceRenderer.wanted(level)) {
       this.sluiceRenderer = new SluiceRenderer(this, level);
+    }
+    if (FlywheelRenderer.wanted(level)) {
+      this.flywheelRenderer = new FlywheelRenderer(this, level);
     }
     if (CisternRenderer.wanted(level)) {
       this.cisternRenderer = new CisternRenderer(this, level);
@@ -2350,6 +2359,7 @@ export class Game extends Scene {
           this.pendulumRenderer?.onEvent(ev, this.sim);
           this.bridgeRenderer?.onEvent(ev);
           this.sluiceRenderer?.onEvent(ev);
+          this.flywheelRenderer?.onEvent(ev);
           this.cisternRenderer?.onEvent(ev);
           this.corruptionRenderer?.onEvent(ev, this.sim);
           this.mirrorRenderer?.onEvent(ev, this.sim);
@@ -3342,6 +3352,7 @@ export class Game extends Scene {
     this.waterRenderer?.update(this.sim, dtSec, this.viewRect);
     this.bridgeRenderer?.update(this.sim, dtSec, this.viewRect);
     this.sluiceRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.flywheelRenderer?.update(this.sim, dtSec, this.viewRect);
     this.cisternRenderer?.update(this.sim, dtSec, this.viewRect);
     this.corruptionRenderer?.update(
       this.sim,

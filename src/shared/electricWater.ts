@@ -46,6 +46,20 @@ const ACTOR_H = 38;
 export const isElectricWater = (w: WaterDef): boolean =>
   w.lethal === 'electric';
 
+/**
+ * Daily 56 (`WaterDef.nodeLine`): whether the surface is at or above its
+ * node (true for any other volume).
+ */
+export const waterCoversNode = (
+  state: SimulationState,
+  w: WaterDef
+): boolean => {
+  if (!w.nodeLine || w.chargedBy === undefined) return true;
+  const node = (state.level.arcNodes ?? []).find((n) => n.id === w.chargedBy);
+  const surface = waterSurfaceY(state, w.id);
+  return node !== undefined && surface !== null && surface <= node.y;
+};
+
 // Daily 53: a storm cable's tip (`WaterDef.liveFromY`).
 /**
  * Whether the surface has risen to the cable tip (y ≤ `liveFromY`): the
@@ -64,6 +78,7 @@ export const waterReachesTip = (
 export const waterLive = (state: SimulationState, w: WaterDef): boolean =>
   isElectricWater(w) &&
   (w.chargedBy === undefined || arcNodeLive(state, w.chargedBy)) &&
+  waterCoversNode(state, w) &&
   waterReachesTip(state, w);
 
 /** The first live volume a box touches (any part below its surface). */

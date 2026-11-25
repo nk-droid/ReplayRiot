@@ -5,6 +5,7 @@ import {
   RISE_WARN_TICKS,
   actorInWater,
   currentFlows,
+  currentVx,
   riseBaseY,
   riseStopY,
   waterActive,
@@ -236,9 +237,11 @@ export class WaterRenderer {
       const x1 = Math.min(c.x + c.width, w.x + w.width);
       const y0 = Math.max(c.y, surface + 4);
       const y1 = Math.min(c.y + c.height, bed - 4);
-      if (x1 - x0 < 8 || y1 - y0 < 4 || c.vx === 0) continue;
-      const dir = Math.sign(c.vx);
-      const speed = Math.abs(c.vx);
+      // Daily 56: a current can turn with a circuit (`currentVx`).
+      const vx = currentVx(sim, c);
+      if (x1 - x0 < 8 || y1 - y0 < 4 || vx === 0) continue;
+      const dir = Math.sign(vx);
+      const speed = Math.abs(vx);
       // One more chevron for each 70 px/s.
       const chevrons = Math.min(3, 1 + Math.floor(speed / 70));
       const span = x1 - x0;

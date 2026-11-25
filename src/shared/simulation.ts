@@ -372,6 +372,12 @@ import {
 // Daily 51: pressure locks (`water.ts`).
 import { publishPressureLocks, stepPressureLocks } from './water';
 import { hasElectricWater, stepElectricWater } from './electricWater';
+// Daily 56: flywheels turned by a sluice's flow.
+import {
+  createFlywheelState,
+  stepFlywheels,
+  type FlywheelWorldState,
+} from './flywheels';
 import { counterweightsOnSwitch } from './pulleys';
 import {
   chainBridgePlatforms,
@@ -982,6 +988,8 @@ export type SimulationState = {
   slowField?: SlowFieldState | null;
   /** Sluices: each ring's pull and open/shut (`sluices.ts`). */
   sluices?: SluiceWorldState | null;
+  /** Daily 56: each flywheel's spin (`flywheels.ts`). */
+  flywheels?: FlywheelWorldState | null;
   /** Linked cisterns: which load each holds, valve levers (`cisterns.ts`). */
   cisterns?: CisternWorldState | null;
   /** Each lift's deck height, by id. */
@@ -1507,6 +1515,8 @@ export const createInitialSimulation = (
     pendulums: createPendulumStates(level),
     waterLevels: createWaterLevels(level, crates, segment),
     sluices: createSluiceState(level, activeSwitches, levers),
+    // Daily 56: flywheels (after the levers: a brake reads its circuit).
+    flywheels: createFlywheelState(level, activeSwitches),
     cisterns: createCisternState(level, levers),
     fire: createFireState(level),
     recordedInputs: [],
@@ -4246,6 +4256,8 @@ export const stepSimulation = (
   }
   // Sluices open or shut, publish their circuits, drive water (`sluices.ts`).
   if (state.sluices) stepSluices(state);
+  // Daily 56: flywheels turn with the flow the sluices let through.
+  if (state.flywheels) stepFlywheels(state);
   // Valve levers move loads between cisterns, which drain and fill.
   if (state.cisterns) stepCisterns(state);
   // Daily 51: pressure locks open while the water on both sides matches.
