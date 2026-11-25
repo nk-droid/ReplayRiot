@@ -410,6 +410,11 @@ export class GameController {
     );
   }
 
+  /** Daily 58: a chamber (or phase) with no echo slots at all: every run is live. */
+  public echoesSealed(): boolean {
+    return segmentMaxClones(this.currentLevel, this.currentSegment) === 0;
+  }
+
   /** The locked, gold slot (relay ghost or stage 100's Memory Echo), or -1. */
   public lockedSlotIndex(): number {
     return this.isRelayRun() || lockedSlotCount(this.currentLevel) > 0 ? 0 : -1;
@@ -765,6 +770,8 @@ export class GameController {
   }
 
   public equipCommunityGhost(cg: CommunityGhost): void {
+    // Daily 58: a chamber with no echo slots takes no ghost.
+    if (segmentMaxClones(this.resolveLevel(cg.levelId), 0) === 0) return;
     soundManager.playRecordClone();
     this.leaveTutorialIfActive();
     if (this.daily && cg.levelId === this.daily.levelId) {

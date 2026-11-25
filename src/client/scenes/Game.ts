@@ -2199,7 +2199,10 @@ export class Game extends Scene {
     }
     if (gameController.ownCloneSlots() <= 0) {
       sharedGameUiInstance?.flashHint(
-        'Your relay ghost fills the only clone slot here.'
+        // Daily 58: both slots sealed, so there's nothing to record into.
+        gameController.echoesSealed()
+          ? 'No echoes turn here: this run is the only one.'
+          : 'Your relay ghost fills the only clone slot here.'
       );
       return;
     }

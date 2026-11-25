@@ -2311,6 +2311,11 @@ export class GameUI {
       sealed.innerHTML = SVG_ICONS.lock;
       this.clonePillsEl.appendChild(sealed);
     }
+    // Daily 58: no echo slots at all, so Record has nothing to record into.
+    this.recordCloneBtnEl.classList.toggle(
+      'sealed',
+      gameController.echoesSealed()
+    );
 
     if (gameController.isWatchingReplay) {
       this.replayBannerEl.classList.remove('hidden');
@@ -3495,6 +3500,12 @@ export class GameUI {
     gameController.pausedForModal = true;
     this.beginModal();
 
+    // Daily 58: no echo slots, so a failed run saves nothing: just retry.
+    if (gameController.echoesSealed()) {
+      this.fillSealedRunFailedCard(summary);
+      return;
+    }
+
     const nextAttemptNum = Math.min(
       summary.level.maxClones + 1,
       gameController.ghostRuns.length + 2
@@ -3582,6 +3593,37 @@ export class GameUI {
     }
 
     actions.appendChild(secondaryRow);
+    card.appendChild(actions);
+    this.modalContainer.appendChild(card);
+  }
+
+  /** Daily 58: the failed-run card of a chamber with no echoes (no clone to keep). */
+  private fillSealedRunFailedCard(summary: AttemptSummary): void {
+    const card = document.createElement('div');
+    card.className = 'rr-modal-card fail-card';
+    card.innerHTML = `
+      <div class="rr-skull-badge pink">${SVG_ICONS.skull}</div>
+      <h2 class="rr-fail-title">Run Failed</h2>
+      <p class="rr-fail-reason">${escapeHtml(summary.reason)}</p>
+      <div class="rr-stats-row">
+        <span>${SVG_ICONS.steps}${summary.moves} moves</span>
+        <span class="rr-sep">|</span>
+        <span>${SVG_ICONS.clock}${(summary.timeMs / 1000).toFixed(1)}s</span>
+      </div>
+    `;
+    const retry = (): void => {
+      this.closeModal();
+      gameController.restartCurrentAttemptOnly();
+    };
+    this.attachModalCloseButton(card, retry);
+    const actions = document.createElement('div');
+    actions.className = 'rr-modal-actions vertical';
+    const retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.className = 'rr-btn-gold large';
+    retryBtn.innerHTML = `${SVG_ICONS.reset}<span>No echoes here: Try Again</span>`;
+    retryBtn.addEventListener('click', retry);
+    actions.appendChild(retryBtn);
     card.appendChild(actions);
     this.modalContainer.appendChild(card);
   }

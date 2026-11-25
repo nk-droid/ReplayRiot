@@ -1,4 +1,14 @@
-import type { GhostKeyframe, GhostRun, SegmentRun } from './api';
+import {
+  INPUT_CHAIN,
+  INPUT_FIRE,
+  INPUT_JUMP,
+  INPUT_LEFT,
+  INPUT_RIGHT,
+  INPUT_SWAP,
+  type GhostKeyframe,
+  type GhostRun,
+  type SegmentRun,
+} from './api';
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -21,7 +31,16 @@ export const sanitizeText = (raw: unknown, maxLength: number): string => {
   return out.replace(/\s+/g, ' ').trim().slice(0, maxLength);
 };
 
-/** Input bitmasks are 3-bit (left | right | jump). */
+/**
+ * Every bit an input bitmask can hold: left | right | jump, and the tools
+ * (fire, swap, chain). Daily 58 (no echoes: the bow and chain do every job)
+ * found the old 3-bit rule refused any run that loosed an arrow or threw
+ * the chain.
+ */
+const INPUT_BITS =
+  INPUT_LEFT | INPUT_RIGHT | INPUT_JUMP | INPUT_FIRE | INPUT_SWAP | INPUT_CHAIN;
+
+/** Input bitmasks: movement and tool bits only (`INPUT_BITS`). */
 export const parseInputs = (
   raw: unknown,
   maxLength: number
@@ -33,7 +52,7 @@ export const parseInputs = (
       !isFiniteNumber(value) ||
       !Number.isInteger(value) ||
       value < 0 ||
-      value > 7
+      (value & ~INPUT_BITS) !== 0
     ) {
       return null;
     }

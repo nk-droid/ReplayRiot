@@ -538,7 +538,9 @@ void describe('First 30 seconds tutorial', () => {
 
 void describe('Untrusted input guards', () => {
   void it('rejects bad ghost runs and strips markup from text', () => {
-    assert.equal(parseGhostRun({ inputs: [1, 2, 8] }, 100), null);
+    // Daily 58: fire, swap and chain are real input bits; past them is junk.
+    assert.equal(parseGhostRun({ inputs: [1, 2, 64] }, 100), null);
+    assert.ok(parseGhostRun({ inputs: [8, 16, 32, 63] }, 100));
     assert.equal(parseGhostRun({ inputs: 'nope' }, 100), null);
     assert.equal(parseGhostRun({ inputs: new Array(101).fill(0) }, 100), null);
     const ok = parseGhostRun(
