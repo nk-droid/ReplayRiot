@@ -222,6 +222,12 @@ export type LaserDef = {
   /** The beam cycles on and off by itself (world ticks). */
   pulse?: { onTicks: number; offTicks: number; offsetTicks?: number };
   /**
+   * Daily 44's metronome beam: dark only while a boss holds the echoes
+   * still (his opening hold and every time-stop, `clonesFrozenAt`), so no
+   * echo can ever walk through it.
+   */
+  offWhileClonesFrozen?: boolean;
+  /**
    * Folds through mirrors (`mirrors.ts`): traced from (x1, y1) toward
    * (x2, y2), turning at each mirror until stone absorbs it.
    */

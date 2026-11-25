@@ -34,6 +34,32 @@ export type LagwardenPhaseDef = {
   sealWiring?: Record<string, string>;
   /** Lever Reset: at each time-stop, flipped levers snap back to rest. */
   leverReset?: boolean;
+  /**
+   * Daily 44 (the metronome): the seals are caged lanterns on his chains,
+   * broken by arrows, not plates (`seals` lists the cages' ids and the
+   * face's, for the boss bar). Every rule is in `lagwardenShotHit`.
+   */
+  cages?: LagwardenCageDef[];
+  /** Time-stops before a cage opens again (default: one per cage). */
+  cageCycle?: number;
+  /**
+   * Daily 44: his watch-face, armoured until a time-stop begins with every
+   * cage broken. An arrow into it then is the Phase Break.
+   */
+  face?: { id: string; x: number; y: number };
+};
+
+/**
+ * Daily 44: a caged lantern seal. Its cage is open only through its own
+ * time-stops: stop `beat` (1 = the first after the opening hold), then
+ * every `cageCycle` stops. An arrow that reaches it open breaks it (the
+ * arrow is spent); shut, the arrow snaps on the cage.
+ */
+export type LagwardenCageDef = {
+  id: string;
+  x: number;
+  y: number;
+  beat: number;
 };
 
 export type LagwardenState = {
@@ -44,6 +70,10 @@ export type LagwardenState = {
   defeated: boolean;
   /** The tick he was defeated (-1 before). */
   defeatedAt: number;
+  /** Daily 44: the tick each broken cage broke, by id. */
+  cagesBroken?: Record<string, number>;
+  /** Daily 44: the tick an arrow struck the open watch-face (-1 before). */
+  faceStruckAt?: number;
 };
 
 const phaseLevels = new WeakMap<LevelDef, Map<number, LevelDef>>();
@@ -84,7 +114,16 @@ export const createLagwardenState = (
   segment: number
 ): LagwardenState | null =>
   level.lagwarden?.length
-    ? { phase: segment, broken: false, defeated: false, defeatedAt: -1 }
+    ? {
+        phase: segment,
+        broken: false,
+        defeated: false,
+        defeatedAt: -1,
+        // Daily 44: a phase of caged lanterns keeps its own tally.
+        ...(level.lagwarden[segment]?.cages
+          ? { cagesBroken: {}, faceStruckAt: -1 }
+          : {}),
+      }
     : null;
 
 /** The phase being played (its seals, wiring and rules). */
@@ -171,7 +210,11 @@ export const stepLagwarden = (state: SimulationState): void => {
   if (!def) return;
   if (def.leverReset && timeStopStarts(boss, state.tick)) resetLevers(state);
   if (lw.broken || lw.defeated) return;
-  if (!def.seals.every((id) => sealHeld(state, def, id))) return;
+  if (def.cages) {
+    // Daily 44: arrows break the cages one by one (`lagwardenShotHit`);
+    // the struck watch-face is the break.
+    if ((lw.faceStruckAt ?? -1) < 0) return;
+  } else if (!def.seals.every((id) => sealHeld(state, def, id))) return;
 
   // Every seal of the phase snaps on the same tick.
   for (const id of def.seals) state.events.push(`lagwarden-snap:${id}`);
@@ -209,6 +252,8 @@ export const lagwardenSealsIntact = (state: SimulationState): boolean[] => {
       if (i < lw.phase) return false;
       if (i > lw.phase) return true;
       if (lw.broken || lw.defeated) return false;
+      // Daily 44: a cage stands until it breaks, the face until struck.
+      if (p.cages) return !cageSealDown(lw, id);
       return !sealHeld(state, p, id);
     })
   );
@@ -241,4 +286,110 @@ export const echoWorldTick = (
     p.openingHoldTicks +
     p.pulseHoldTicks * Math.floor(recordingTick / Math.max(1, block))
   );
+};
+
+// ── Daily 44 · Lagwarden's Metronome: caged lanterns and the watch-face ──
+
+/** A cage's hit radius, and the watch-face's. */
+export const CAGE_RADIUS = 16;
+export const FACE_RADIUS = 20;
+
+/** The time-stop a tick is in (1 = the first after the opening hold), or 0. */
+export const timeStopIndex = (boss: BossPlacement, tick: number): number =>
+  bossPhaseAt(boss, tick).kind === 'stop' ? timeStopCycle(boss, tick) + 1 : 0;
+
+/** The first tick of the time-stop in the cycle `tick` belongs to. */
+const stopStartTick = (boss: BossPlacement, tick: number): number => {
+  const p = boss.boss.power;
+  if (p.kind !== 'clone-freeze') return tick;
+  return (
+    p.openingHoldTicks +
+    timeStopCycle(boss, tick) * p.pulseEveryTicks +
+    p.pulseEveryTicks -
+    p.pulseHoldTicks
+  );
+};
+
+/** Whether time-stop `stop` (1-based) is one of this cage's own. */
+export const cageBeatOf = (
+  phase: LagwardenPhaseDef,
+  cage: LagwardenCageDef,
+  stop: number
+): boolean => {
+  const cycle = Math.max(1, phase.cageCycle ?? phase.cages?.length ?? 1);
+  return stop >= cage.beat && (stop - cage.beat) % cycle === 0;
+};
+
+/** A cage is open: this tick is in one of its own time-stops. */
+export const cageOpen = (
+  state: SimulationState,
+  phase: LagwardenPhaseDef,
+  cage: LagwardenCageDef
+): boolean => {
+  const boss = state.level.boss;
+  if (!boss) return false;
+  const stop = timeStopIndex(boss, state.tick);
+  return stop > 0 && cageBeatOf(phase, cage, stop);
+};
+
+/** The tick a cage broke, or -1 while it stands. */
+export const cageBrokenAt = (lw: LagwardenState, id: string): number =>
+  lw.cagesBroken?.[id] ?? -1;
+
+/** A cage-phase seal is down: its cage broken, or (the face) struck. */
+const cageSealDown = (lw: LagwardenState, id: string): boolean =>
+  cageBrokenAt(lw, id) >= 0 || (lw.faceStruckAt ?? -1) >= 0;
+
+/**
+ * The watch-face is open: this tick is in a time-stop that began with
+ * every cage already broken (a cage broken mid-stop opens it next stop).
+ */
+export const faceOpen = (
+  state: SimulationState,
+  phase: LagwardenPhaseDef
+): boolean => {
+  const lw = state.lagwarden;
+  const boss = state.level.boss;
+  if (!lw || !boss || !phase.cages || !phase.face) return false;
+  if (timeStopIndex(boss, state.tick) === 0) return false;
+  const start = stopStartTick(boss, state.tick);
+  return phase.cages.every((c) => {
+    const at = cageBrokenAt(lw, c.id);
+    return at >= 0 && at < start;
+  });
+};
+
+/**
+ * An arrow at (x, y) meets a standing cage or the watch-face: open, it
+ * breaks the cage (or strikes the face, the break `stepLagwarden` then
+ * takes); shut, the arrow snaps. Either way the arrow is spent.
+ */
+export const lagwardenShotHit = (
+  state: SimulationState,
+  x: number,
+  y: number
+): boolean => {
+  const lw = state.lagwarden;
+  if (!lw?.cagesBroken || lw.broken || lw.defeated) return false;
+  const def = lagwardenPhase(state.level, lw.phase);
+  if (!def?.cages) return false;
+  const snap = (): true => {
+    state.events.push(`arrow-snap:${Math.round(x)}:${Math.round(y)}`);
+    return true;
+  };
+  for (const cage of def.cages) {
+    if (cageBrokenAt(lw, cage.id) >= 0) continue;
+    if (Math.hypot(x - cage.x, y - cage.y) > CAGE_RADIUS) continue;
+    if (!cageOpen(state, def, cage)) return snap();
+    lw.cagesBroken[cage.id] = state.tick;
+    state.events.push(`lagwarden-cage:${cage.id}`);
+    return true;
+  }
+  const face = def.face;
+  if (!face || (lw.faceStruckAt ?? -1) >= 0) return false;
+  if (Math.hypot(x - face.x, y - face.y) > FACE_RADIUS) return false;
+  if (!faceOpen(state, def)) return snap();
+  lw.faceStruckAt = state.tick;
+  state.events.push(`lagwarden-face:${face.id}`);
+  return true;
 };

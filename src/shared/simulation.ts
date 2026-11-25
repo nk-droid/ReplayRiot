@@ -35,6 +35,7 @@ import {
   createLagwardenState,
   lagwardenExitOpen,
   lagwardenPhaseLevel,
+  lagwardenShotHit,
   stepLagwarden,
   type LagwardenState,
 } from './lagwarden';
@@ -2713,6 +2714,11 @@ const stepShots = (
         done = true;
         break;
       }
+      // Daily 44: the Lagwarden's caged lanterns and his watch-face.
+      if (state.lagwarden && lagwardenShotHit(state, x, y)) {
+        done = true;
+        break;
+      }
       // Daily 43: the Copycat's open mirror face, then its body.
       if (state.copycat?.duel && copycatShotHit(state, shot, x, y)) {
         done = true;
@@ -4211,6 +4217,8 @@ export const stepSimulation = (
     state.activeLasers[ls.id] =
       !cut &&
       laserPulseOn(ls, state.tick) &&
+      // Daily 44: a metronome beam is dark only while time is stopped.
+      !(ls.offWhileClonesFrozen && clonesFrozenAt(level.boss, state.tick)) &&
       (state.laserShorts[ls.id] ?? 0) <= 0;
   }
 

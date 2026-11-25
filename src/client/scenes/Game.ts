@@ -29,6 +29,7 @@ import {
   type CloneFate,
   type SimulationState,
 } from '../../shared/simulation';
+import { bossPhaseAt } from '../../shared/bosses';
 import {
   describePlacementProblem,
   EDITOR_CELL,
@@ -3150,6 +3151,23 @@ export class Game extends Scene {
             fx.fillRect(ls.x1 - 1, y, 2, 7);
           }
         }
+      } else if (ls.offWhileClonesFrozen && !isOn) {
+        // Daily 44: a metronome beam, dark while time is stopped.
+        for (let y = beamTop; y < ls.y2; y += 14) {
+          fx.fillStyle(0xff1e56, 0.22);
+          fx.fillRect(ls.x1 - 1, y, 2, 7);
+        }
+      }
+      // ...and it flickers amber through his wind-up before it drops.
+      if (
+        ls.offWhileClonesFrozen &&
+        isOn &&
+        level.boss &&
+        bossPhaseAt(level.boss, this.sim.tick).kind === 'windup' &&
+        Math.floor(this.sim.tick / 3) % 2 === 0
+      ) {
+        fx.lineStyle(4, 0xffbe0b, 0.7);
+        fx.lineBetween(ls.x1, beamTop, ls.x2, ls.y2);
       }
 
       if (isOn) {
@@ -5515,9 +5533,13 @@ export class Game extends Scene {
       const seg = this.sim.segment;
       const name = this.sim.level.segments?.[seg]?.title ?? '';
       sharedGameUiInstance?.showBossIntro(boss.boss, {
-        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${lagwarden.length}`,
+        // Daily 44: a one-phase rehearsal has no phase count.
+        kicker:
+          lagwarden.length > 1
+            ? `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${lagwarden.length}`
+            : 'Warden Rehearsal',
         title: seg === 0 ? boss.boss.name : name,
-        epithet: seg === 0 ? name : boss.boss.name,
+        epithet: seg === 0 ? name || boss.boss.epithet : boss.boss.name,
         power: lagwarden[seg]?.rule ?? boss.boss.powerText,
       });
       return;
