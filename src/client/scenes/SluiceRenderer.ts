@@ -7,7 +7,7 @@ import {
   sluiceRingPoint,
   type SluiceDef,
 } from '../../shared/sluices';
-import { waterSurfaceY } from '../../shared/water';
+import { waterSurfaceY, type PressureLockDef } from '../../shared/water';
 import { soundManager } from '../audio/SoundManager';
 
 type ViewRect = { x: number; y: number; width: number; height: number };
@@ -51,13 +51,16 @@ export class SluiceRenderer {
   private readonly fx: Phaser.GameObjects.Graphics;
   private readonly defs: SluiceDef[];
   private readonly gates: Array<{ p: PlatformDef; sluice: string }>;
+  /** Daily 51: pressure-lock doors and the lock each is wired to. */
+  private readonly locks: Array<{ def: PressureLockDef; door: PlatformDef }>;
   private bubbles: Bubble[] = [];
   private labels: Phaser.GameObjects.Text[] = [];
   private clock = 0;
   private seed = 1;
 
   public static wanted(level: LevelDef): boolean {
-    return Boolean(level.sluices?.length);
+    // Daily 51: pressure locks are drawn here too.
+    return Boolean(level.sluices?.length || level.pressureLocks?.length);
   }
 
   constructor(
@@ -69,12 +72,31 @@ export class SluiceRenderer {
     this.gates = level.platforms
       .filter((p) => p.controlledBySwitchId && ids.has(p.controlledBySwitchId))
       .map((p) => ({ p, sluice: p.controlledBySwitchId! }));
+    this.locks = (level.pressureLocks ?? []).flatMap((def) =>
+      level.platforms
+        .filter((p) => p.controlledBySwitchId === def.id)
+        .map((door) => ({ def, door }))
+    );
     this.g = scene.add.graphics().setDepth(11);
     this.fx = scene.add.graphics().setDepth(12);
   }
 
   public onEvent(ev: string): void {
     const [kind, id] = ev.split(':');
+    // Daily 51: a pressure lock unseals or slams.
+    if (kind === 'lock-open' || kind === 'lock-shut') {
+      const lock = this.locks.find((l) => l.def.id === id);
+      if (!lock) return;
+      const x = lock.door.x + lock.door.width / 2;
+      if (kind === 'lock-open') {
+        soundManager.playSwitchOn();
+        this.label('Pressure equal', x, lock.door.y - 40, CYAN);
+      } else {
+        soundManager.playDrawbridgeSlam();
+        this.label('Sealed', x, lock.door.y - 40, RED);
+      }
+      return;
+    }
     if (kind !== 'sluice-open' && kind !== 'sluice-shut') return;
     const def = this.defs.find((d) => d.id === id);
     if (!def) return;
@@ -119,6 +141,12 @@ export class SluiceRenderer {
       const on = Boolean(sim.activeSwitches[sluice]);
       const solid = p.behavior === 'retract' ? !on : on;
       this.drawLamp(p, solid);
+    }
+    for (const { def, door } of this.locks) {
+      if (!this.visible({ x: door.x, y: door.y }, view, 120)) continue;
+      this.drawLockDials(sim, def, door);
+      const on = Boolean(sim.activeSwitches[def.id]);
+      this.drawLamp(door, door.behavior === 'retract' ? !on : on);
     }
     this.drawBubbles(dt);
   }
@@ -242,6 +270,49 @@ export class SluiceRenderer {
       g.fillStyle(CYAN, 0.6 + 0.4 * Math.abs(Math.sin(this.clock * 6)));
       g.fillTriangle(ax - 4, ay - 3 * s, ax + 4, ay - 3 * s, ax, ay + 4 * s);
     }
+  }
+
+  /**
+   * Daily 51: a brass plate over a pressure lock's door with one dial per
+   * side. Each needle reads its water's surface on a scale shared by both
+   * volumes, so the two needles line up exactly when the door may open.
+   */
+  private drawLockDials(
+    sim: SimulationState,
+    def: PressureLockDef,
+    door: PlatformDef
+  ): void {
+    const g = this.g;
+    const vols = def.waters.map((id) =>
+      (this.level.water ?? []).find((w) => w.id === id)
+    );
+    const tops = vols.map((w) => w?.y ?? 0);
+    const beds = vols.map((w) => (w ? w.y + w.height : 0));
+    const top = Math.min(...tops);
+    const bed = Math.max(...beds);
+    // West volume on the left dial.
+    const order = (vols[0]?.x ?? 0) <= (vols[1]?.x ?? 0) ? [0, 1] : [1, 0];
+    const cx = door.x + door.width / 2;
+    const cy = door.y - 22;
+    g.fillStyle(BRASS_DARK, 1);
+    g.fillRoundedRect(cx - 26, cy - 12, 52, 20, 5);
+    g.lineStyle(1, BRASS, 0.8);
+    g.strokeRoundedRect(cx - 26, cy - 12, 52, 20, 5);
+    order.forEach((k, side) => {
+      const id = def.waters[k] ?? '';
+      const y = waterSurfaceY(sim, id) ?? beds[k] ?? bed;
+      const frac = bed === top ? 0 : (bed - y) / (bed - top);
+      const dx = cx + (side === 0 ? -12 : 12);
+      const dy = cy + 4;
+      g.fillStyle(SLOT, 0.9);
+      g.fillCircle(dx, dy, 9);
+      // Empty points left, full points right (half a turn over the dial).
+      const a = Math.PI + Math.max(0, Math.min(1, frac)) * Math.PI;
+      g.lineStyle(2, BRASS, 1);
+      g.lineBetween(dx, dy, dx + Math.cos(a) * 8, dy + Math.sin(a) * 8);
+      g.fillStyle(BRASS, 1);
+      g.fillCircle(dx, dy, 1.5);
+    });
   }
 
   private drawLamp(p: PlatformDef, solid: boolean): void {

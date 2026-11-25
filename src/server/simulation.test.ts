@@ -298,6 +298,8 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
         ...(level.timerSwitches ?? []).map((ts) => ts.id),
         // An open sluice counts as a held switch (`sluices.ts`).
         ...(level.sluices ?? []).map((sl) => sl.id),
+        // Daily 51: a pressure lock is on while its two waters match.
+        ...(level.pressureLocks ?? []).map((pl) => pl.id),
         // A drive gear publishes its id while it is halted (`driveGears.ts`).
         ...(level.driveGears ?? []).map((gear) => gear.id),
         // A boss can turn a circuit on when it falls (Shacklejaw's kennel gate).

@@ -28,6 +28,8 @@ import type { ConveyorDef, CrusherDef } from './machines';
 import type { PendulumDef } from './pendulums';
 import type { CurrentDef, RiseDef, TideDef } from './water';
 import type { SluiceDef } from './sluices';
+// Daily 51: pressure-lock doors (`water.ts`).
+import type { PressureLockDef } from './water';
 import type { CisternDef, CisternLoadDef, ValveDef } from './cisterns';
 import type { RackDef } from './racks';
 import type { TimerSwitchDef } from './timers';
@@ -849,6 +851,11 @@ export type LevelDef = {
   currents?: CurrentDef[];
   /** Sluices: chain, lever or switch driven water levels (`sluices.ts`). */
   sluices?: SluiceDef[];
+  /**
+   * Daily 51: pressure locks, circuits on while two volumes' surfaces match
+   * (`water.ts`); a `retract` door wired to one opens only then.
+   */
+  pressureLocks?: PressureLockDef[];
   /** Linked cisterns: water volumes that hold a load or don't (`cisterns.ts`). */
   cisterns?: CisternDef[];
   /** Cistern loads, clean or live, and where each starts (`cisterns.ts`). */

@@ -373,6 +373,65 @@ export const clearWaterTarget = (state: SimulationState, id: string): void => {
 };
 
 // ---------------------------------------------------------------------------
+// Daily 51: pressure locks
+// ---------------------------------------------------------------------------
+
+/**
+ * Daily 51: a pressure lock (`LevelDef.pressureLocks`) between two volumes.
+ * Its circuit (`activeSwitches[id]`) is on while their live surfaces are
+ * within `tolerance` px of each other (both dry counts), so a door wired to
+ * it (`controlledBySwitchId`, `behavior: 'retract'`) unseals only while the
+ * water on both sides matches. It moves no water: each side stays its own
+ * volume.
+ */
+export type PressureLockDef = {
+  /** Also its circuit. */
+  id: string;
+  /** The two volumes it reads (`LevelDef.water`). */
+  waters: [string, string];
+  /** Open while the surfaces differ by at most this (px), default 4. */
+  tolerance?: number;
+};
+
+/** Default `PressureLockDef.tolerance` (px). */
+export const PRESSURE_LOCK_TOLERANCE = 4;
+
+const lockMatches = (
+  lock: PressureLockDef,
+  surface: (id: string) => number | null
+): boolean => {
+  const a = surface(lock.waters[0]);
+  const b = surface(lock.waters[1]);
+  if (a === null || b === null) return false;
+  return Math.abs(a - b) <= (lock.tolerance ?? PRESSURE_LOCK_TOLERANCE) + 1e-9;
+};
+
+/** Each lock's circuit from the first tick (the resting surfaces). */
+export const publishPressureLocks = (
+  level: LevelDef,
+  activeSwitches: Record<string, boolean>,
+  segment = 0
+): void => {
+  for (const lock of level.pressureLocks ?? []) {
+    activeSwitches[lock.id] = lockMatches(lock, (id) => {
+      const def = (level.water ?? []).find((w) => w.id === id);
+      return def && hasLevel(def) ? restingSurface(def, 0, segment) : null;
+    });
+  }
+};
+
+/** Once a tick, after the sluices: each lock opens or shuts with its water. */
+export const stepPressureLocks = (state: SimulationState): void => {
+  for (const lock of state.level.pressureLocks ?? []) {
+    const open = lockMatches(lock, (id) => waterSurfaceY(state, id));
+    if (open !== Boolean(state.activeSwitches[lock.id])) {
+      state.events.push(`lock-${open ? 'open' : 'shut'}:${lock.id}`);
+    }
+    state.activeSwitches[lock.id] = open;
+  }
+};
+
+// ---------------------------------------------------------------------------
 // Who is in which water
 // ---------------------------------------------------------------------------
 

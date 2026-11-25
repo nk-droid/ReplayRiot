@@ -368,6 +368,8 @@ import {
   type SwimInfo,
   type WaterLevel,
 } from './water';
+// Daily 51: pressure locks (`water.ts`).
+import { publishPressureLocks, stepPressureLocks } from './water';
 import { hasElectricWater, stepElectricWater } from './electricWater';
 import { counterweightsOnSwitch } from './pulleys';
 import {
@@ -1411,6 +1413,8 @@ export const createInitialSimulation = (
   for (const lv of level.levers ?? []) {
     activeSwitches[lv.id] = lv.state === 'right';
   }
+  // Daily 51: a pressure lock's circuit is live from the first tick.
+  publishPressureLocks(level, activeSwitches, segment);
 
   const activeLasers: Record<string, boolean> = {};
   const laserShorts: Record<string, number> = {};
@@ -4232,6 +4236,8 @@ export const stepSimulation = (
   if (state.sluices) stepSluices(state);
   // Valve levers move loads between cisterns, which drain and fill.
   if (state.cisterns) stepCisterns(state);
+  // Daily 51: pressure locks open while the water on both sides matches.
+  if (level.pressureLocks) stepPressureLocks(state);
 
   // Braziers heat chains (hot chains burn ropes) and light clock-bombs;
   // fuses run out and blasts break walls (`fire.ts`).
