@@ -3044,6 +3044,11 @@ export class Game extends Scene {
         fx.lineStyle(2, 0x7fe7ff, 0.9);
         fx.strokeEllipse(sw.x + sw.width / 2, sw.y - 4, sw.width + 12, 16);
       }
+      // Daily 67: a clean plate (only the uncorrupted) wears a white rim.
+      if (sw.cleanOnly) {
+        fx.lineStyle(2, 0xf4f1ff, 0.9);
+        fx.strokeEllipse(sw.x + sw.width / 2, sw.y - 4, sw.width + 12, 16);
+      }
 
       // Heavy plates: one pip per body they need, lit as bodies arrive.
       const weight = switchWeight(sw);

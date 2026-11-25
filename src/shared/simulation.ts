@@ -4209,6 +4209,8 @@ export const stepSimulation = (
       if (sw.loopOnly && actor.strain !== 'loop') continue;
       // A mirror plate feels only Mirror echoes (daily 35).
       if (sw.mirrorOnly && actor.strain !== 'mirror') continue;
+      // Daily 67: a clean plate feels you and uncorrupted echoes only.
+      if (sw.cleanOnly && actor.strain !== 'none') continue;
       // A block plate feels only crates and blocks (stage 112).
       if (sw.blocksOnly) continue;
       // A bellows pedal is worked standing on it, not by jumping past.

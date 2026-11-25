@@ -218,6 +218,11 @@ export type SwitchDef = {
    * roam.
    */
   mirrorOnly?: boolean;
+  /**
+   * Daily 67: a clean plate. You and uncorrupted echoes weigh it; an echo
+   * under any strain (Mirror, Loop, Feral, Stall) doesn't (crates as usual).
+   */
+  cleanOnly?: boolean;
 };
 
 export type LaserDef = {
