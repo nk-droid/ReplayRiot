@@ -267,7 +267,13 @@ export const frozenEchoLoad = (
   sw: SwitchDef,
   stoneOnly: boolean
 ): number => {
-  if (sw.blocksOnly || sw.feralOnly || sw.loopOnly || sw.tetherPlate) {
+  if (
+    sw.blocksOnly ||
+    sw.feralOnly ||
+    sw.loopOnly ||
+    sw.mirrorOnly ||
+    sw.tetherPlate
+  ) {
     return 0;
   }
   let load = 0;

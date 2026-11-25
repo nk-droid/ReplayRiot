@@ -200,6 +200,12 @@ export type SwitchDef = {
    * enemies roam.
    */
   loopOnly?: boolean;
+  /**
+   * A mirror plate (daily 35): only echoes under the Mirror strain weigh it
+   * (crates as usual). Pair it with `enemyWeight: 'none'` where enemies
+   * roam.
+   */
+  mirrorOnly?: boolean;
 };
 
 export type LaserDef = {

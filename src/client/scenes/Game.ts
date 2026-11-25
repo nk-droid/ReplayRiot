@@ -3023,6 +3023,11 @@ export class Game extends Scene {
         fx.lineStyle(2, 0xffbe0b, 0.9);
         fx.strokeEllipse(sw.x + sw.width / 2, sw.y - 4, sw.width + 12, 16);
       }
+      // A mirror plate (daily 35) wears the Mirror strain's cyan rim.
+      if (sw.mirrorOnly) {
+        fx.lineStyle(2, 0x7fe7ff, 0.9);
+        fx.strokeEllipse(sw.x + sw.width / 2, sw.y - 4, sw.width + 12, 16);
+      }
 
       // Heavy plates: one pip per body they need, lit as bodies arrive.
       const weight = switchWeight(sw);
