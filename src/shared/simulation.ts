@@ -289,6 +289,9 @@ import {
   stepMachines,
   type CrusherStroke,
 } from './machines';
+// Daily 85: slamming crushers snap arrows; the relay guard reads gates.
+import { crusherSnapsShot } from './machines';
+import { gateLiftById } from './pulleys';
 import {
   createPendulumStates,
   stepPendulums,
@@ -2827,6 +2830,12 @@ const stepShots = (
           dropPickup(state, k, px, py)
         )
       ) {
+        done = true;
+        break;
+      }
+      // Daily 85: a slamming crusher's block snaps it (`machines.ts`).
+      if (level.crushers && crusherSnapsShot(state, x, y)) {
+        state.events.push(`arrow-snap:${Math.round(x)}:${Math.round(y)}`);
         done = true;
         break;
       }
@@ -5642,6 +5651,13 @@ export const ghostDoesUsefulWork = (
     }
   }
   if (sim.status !== 'running') return false;
+  // Daily 85: the job also leaves these plates held and these gates shut.
+  if (
+    level.relayJob?.heldAtEnd?.some((id) => !sim.activeSwitches[id]) ||
+    level.relayJob?.shutAtEnd?.some((id) => gateLiftById(sim, id) > 0)
+  ) {
+    return false;
+  }
   if (level.relayJob) return relayJobDone;
   const holdsSwitch = Object.values(sim.activeSwitches).some(Boolean);
   const baitsSentinel = sim.sentinels.some((s) => s.distractedByGhost);

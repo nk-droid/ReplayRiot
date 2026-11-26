@@ -1091,7 +1091,14 @@ export type LevelDef = {
   /** Permanent tool/story upgrade granted on first clear. */
   rewardUpgradeId?: UpgradeId;
   /** Relay ghost requirement (`ghostDoesUsefulWork` / `pickRelayGhost`). */
-  relayJob?: { event: string; beforeTick: number };
+  relayJob?: {
+    event: string;
+    beforeTick: number;
+    /** Daily 85: these plates are held once its recording ends (+90 settle). */
+    heldAtEnd?: string[];
+    /** Daily 85: and these portcullises (`gates`) are shut then. */
+    shutAtEnd?: string[];
+  };
   /**
    * Echo Vault (jumping off an echo at the top of its own jump). Campaign
    * stages 1–58 and the dailies set it false: a rider can jump off a mount

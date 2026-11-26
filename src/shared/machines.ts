@@ -72,6 +72,11 @@ export type CrusherDef = {
    * lever or plate changes state; a change during a stroke queues one more.
    */
   triggerSwitchId?: string;
+  /**
+   * Daily 85: while it slams (a jammed slam doesn't happen), its block
+   * fills the column and snaps any arrow flying through it (`arrow-snap`).
+   */
+  snapsArrows?: boolean;
 };
 
 /** A triggered crusher's stroke: when its next slam starts (-1: none). */
@@ -152,6 +157,21 @@ export const crusherBox = (def: CrusherDef): Box => ({
   w: def.width ?? CRUSHER_WIDTH,
   h: def.bottomY - def.topY,
 });
+
+/** Daily 85: whether a slamming `snapsArrows` crusher takes an arrow at (x, y). */
+export const crusherSnapsShot = (
+  state: SimulationState,
+  x: number,
+  y: number
+): boolean =>
+  (state.level.crushers ?? []).some((def) => {
+    if (!def.snapsArrows || state.jammedCrushers?.[def.id]) return false;
+    if (!crusherSlamming(def, state.tick, state.crusherStrokes?.[def.id])) {
+      return false;
+    }
+    const b = crusherBox(def);
+    return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+  });
 
 /** Whether a crate rests on a conveyor that's running. */
 export const crateOnConveyor = (

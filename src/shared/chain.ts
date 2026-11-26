@@ -334,6 +334,13 @@ export type CounterweightDef = {
    * a platform. Default `returnSpeed`: the kit's reel speed.
    */
   return?: 'springDrum';
+  /**
+   * Daily 85 (a track weight only): a held chain on it slips out of its
+   * holder's hand (`chain-slipped`) once the holder is farther off sideways
+   * than the chain is long, where no point of the track is in reach (the
+   * weight would otherwise stay put). Ties and binds hold as ever.
+   */
+  slipsHeld?: boolean;
 };
 
 /** An arc node: live (hookable, lethal to touch) unless its switch is off. */
@@ -2880,6 +2887,18 @@ export const stepChains = (state: SimulationState, ctx: ChainContext): void => {
     if (post && postLocked(state, post)) {
       startRetract(w, c, false);
       state.events.push(`chain-slipped:${c.owner}:${post.id}`);
+    }
+  }
+  // Daily 85: a held chain on a slipping weight lets go out of reach.
+  for (const c of w.chains) {
+    if (c.phase !== 'attached' || c.target?.kind !== 'weight') continue;
+    const id = c.target.id;
+    const def = state.level.counterweights?.find((x) => x.id === id);
+    const a = ownerActor(state, c.owner);
+    if (!def?.slipsHeld || isSpringDrum(def) || !a) continue;
+    if (Math.abs(def.x - chainHand(a).x) > c.length) {
+      startRetract(w, c, false);
+      state.events.push(`chain-slipped:${c.owner}:${id}`);
     }
   }
   for (const c of w.chains) {
