@@ -6,7 +6,13 @@ import {
   type ChainState,
   type ShacklePoint,
 } from './chain';
-import type { LevelDef, PlatformDef, Point, QuiverDef } from './levels';
+import {
+  crateRope,
+  type LevelDef,
+  type PlatformDef,
+  type Point,
+  type QuiverDef,
+} from './levels';
 import type {
   ActorState,
   FailCause,
@@ -71,14 +77,20 @@ const ACTOR_H = 38;
 const GRAVITY = 1150;
 const MAX_FALL = 640;
 const DT = 1 / 60;
+/** Daily 82: the gilt sheath's reach (the rope's own cut reach is 5). */
+const GILT_REACH = 6;
 
 export const JESTER_IDS = ['tick', 'tock'] as const;
 export type JesterId = (typeof JESTER_IDS)[number];
 /** Shackle point ids of their ankle rings (Tick, Tock). */
 export const JESTER_ANKLES = ['jester-tick-ankle', 'jester-tock-ankle'];
 
-/** The act each phase plays. */
-export type JesterAct = 'twin' | 'switcheroo' | 'rope';
+/**
+ * The act each phase plays. Daily 82: 'shuffle' (the rehearsal's three-way
+ * shuffle: a toss, then Tock → Tick's spot, Tick → the nearest echo's, and
+ * that echo → Tock's).
+ */
+export type JesterAct = 'twin' | 'switcheroo' | 'rope' | 'shuffle';
 /** What exposes their masks, or (chandelier) takes them down. */
 export type JesterStrikeKind =
   'toss' | 'fumble' | 'tangle' | 'trip' | 'chandelier';
@@ -94,13 +106,38 @@ export type JestersPhaseDef = {
   cycleTicks?: number;
   /** Where in its cycle the act opens (P2 opens on its echo swap: 150). */
   offset?: number;
-  /** The Phase Break. */
-  breakBy: 'tether' | 'chandelier' | 'bind';
+  /** The Phase Break. Daily 82: 'strike', a paired strike after a toss. */
+  breakBy: 'tether' | 'chandelier' | 'bind' | 'strike';
   /** P2: the hanging crate that is the chandelier. */
   chandelier?: string;
   /** Platforms, crates, posts and rings only in this phase. */
   layer?: string[];
   quiver?: QuiverDef;
+  /** Daily 82 (rehearsal): the phase holds only its two Break seals. */
+  breakOnly?: boolean;
+  /**
+   * Daily 82 (rehearsal): a strike takes two archers: a mask hit by the
+   * body that hit its partner doesn't pair. The heap then takes the
+   * ordinary `windowTicks` (its tighter window kept one bow from it).
+   */
+  twoArchers?: boolean;
+  /** Daily 82 (rehearsal): the tangle wraps nobody (its binder can shoot). */
+  noWrap?: boolean;
+  /**
+   * Daily 82 (rehearsal): the chandelier's rope is sheathed in gilt except
+   * at this knot: an arrow there cuts it, one anywhere else glances off.
+   */
+  knot?: Box;
+  /** Daily 82 (rehearsal): platforms drawn as iron railings (presentation). */
+  railing?: string[];
+};
+
+/** Daily 82: a three-way shuffle in its telegraph (target null: a twin swap). */
+export type JesterShuffle = {
+  /** The echo Tick will land on (its slot), or null (no echo: twin swap). */
+  target: number | null;
+  at: number;
+  swapAt: number;
 };
 
 export type JesterBody = {
@@ -164,8 +201,10 @@ export type JestersState = {
   /** Bodies wrapped in the tangle (held fast until it ends): owners. */
   wrapped: number[];
   /** A lone hit waiting for its partner: jester index and clock. */
-  pending: { j: number; at: number } | null;
+  pending: { j: number; at: number; owner?: number } | null;
   trade: JesterTrade | null;
+  /** Daily 82: the three-way shuffle in its telegraph. */
+  shuffle?: JesterShuffle | null;
   /** Bodies traded away: slot (0 you, i + 1 echo i) → clock of the trade. */
   traded: Record<number, number>;
   balls: JingleBall[];
@@ -287,6 +326,8 @@ export const createJestersState = (
     wrapped: [],
     pending: null,
     trade: null,
+    // Daily 82: the rehearsal's shuffle.
+    ...(def.act === 'shuffle' ? { shuffle: null } : {}),
     traded: {},
     balls: [],
     shake: {},
@@ -347,6 +388,30 @@ const nearestBody = (state: SimulationState, at: Point): number | null => {
     if (d < bestD) {
       bestD = d;
       best = owner;
+    }
+  }
+  return best;
+};
+
+/**
+ * Daily 82: the echo nearest Tick (feet to feet; ties: the older), the one
+ * a shuffle would take now. You are never shuffled; stalled echoes are
+ * stone.
+ */
+export const jestersShuffleTarget = (state: SimulationState): number | null => {
+  const g = state.jesters;
+  if (!g) return null;
+  const at = { x: g.jesters[0].x, y: g.jesters[0].y };
+  let best: number | null = null;
+  let bestD = Infinity;
+  for (let i = 0; i < state.ghosts.length; i += 1) {
+    const a = state.ghosts[i]!;
+    if (!loose(a)) continue;
+    const f = feet(a);
+    const d = Math.sqrt((f.x - at.x) ** 2 + (f.y - at.y) ** 2);
+    if (d < bestD) {
+      bestD = d;
+      best = i;
     }
   }
   return best;
@@ -420,6 +485,8 @@ type Schedule = {
   trade: number | null;
   /** P3: the rope's turns and its bottom passes. */
   rope: { from: number; to: number; passes: number[] } | null;
+  /** Daily 82: the three-way shuffle's telegraph start. */
+  shuffle?: number;
 };
 
 const SCHEDULES: Record<JesterAct, Schedule> = {
@@ -440,6 +507,15 @@ const SCHEDULES: Record<JesterAct, Schedule> = {
     twinSwap: 420,
     trade: null,
     rope: { from: 36, to: 252, passes: [72, 144, 216] },
+  },
+  // Daily 82: toss at 0, the shuffle telegraphed 150–194 (ankles offered).
+  shuffle: {
+    toss: 0,
+    hookable: [[150, 195]],
+    twinSwap: null,
+    trade: null,
+    rope: null,
+    shuffle: 150,
   },
 };
 
@@ -537,12 +613,20 @@ const breakKinds = (def: JestersPhaseDef): JesterStrikeKind[] =>
     ? ['fumble']
     : def.breakBy === 'chandelier'
       ? ['chandelier']
-      : ['tangle', 'trip'];
+      : // Daily 82: a paired strike after a toss.
+        def.breakBy === 'strike'
+        ? ['toss']
+        : ['tangle', 'trip'];
+
+/** Ordinary seals a phase holds (Daily 82: none in a `breakOnly` phase). */
+const ordinarySeals = (def: JestersPhaseDef): number =>
+  def.breakOnly ? 0 : JESTERS_ORDINARY_SEALS;
 
 const phaseBreak = (state: SimulationState, g: JestersState): void => {
   state.shackles = [];
   g.balls = [];
   g.trade = null;
+  if (g.shuffle) g.shuffle = null;
   g.wrapped = [];
   if (!isFinalJestersPhase(state.level, g.phase)) {
     g.broken = true;
@@ -571,7 +655,7 @@ const strike = (
   const isBreak = breakKinds(def).includes(kind);
   let seal: 'break' | 'ordinary' | null = null;
   if (isBreak && g.breaks < JESTERS_BREAK_SEALS) seal = 'break';
-  else if (kind !== 'chandelier' && g.ordinary < JESTERS_ORDINARY_SEALS) {
+  else if (kind !== 'chandelier' && g.ordinary < ordinarySeals(def)) {
     seal = 'ordinary';
   }
   g.pending = null;
@@ -590,7 +674,7 @@ const strike = (
     );
   }
   state.events.push(`jesters-strike:${kind}:${seal}:${who}`);
-  if (g.ordinary >= JESTERS_ORDINARY_SEALS && g.breaks >= JESTERS_BREAK_SEALS) {
+  if (g.ordinary >= ordinarySeals(def) && g.breaks >= JESTERS_BREAK_SEALS) {
     phaseBreak(state, g);
   }
 };
@@ -704,6 +788,56 @@ const trade = (
   jb.bowUntil = g.clock + power.bowTicks;
   g.traded[t.target + 1] = g.clock;
   state.events.push(`jesters-swap:trade:${t.jester}:${t.target}`);
+};
+
+/**
+ * Daily 82: the three-way shuffle. Tock takes Tick's spot, Tick the echo's
+ * and the echo Tock's, where it plays on from its recording; 60 ticks later
+ * it stalls (`traded`). With no echo (or a tied ankle) it is a twin swap.
+ */
+const shuffle = (
+  state: SimulationState,
+  g: JestersState,
+  s: JesterShuffle,
+  power: TwinSwapPower
+): void => {
+  const a = s.target === null ? null : (state.ghosts[s.target] ?? null);
+  const held = [0, 1].some((j) => tethers(state, j).length > 0);
+  if (!a || !loose(a) || s.target === null || held) {
+    tryTwinSwap(state, g, power);
+    return;
+  }
+  releaseAnkle(state, 0);
+  releaseAnkle(state, 1);
+  // The echo lets go of whatever it held: it is somewhere else now.
+  const grip = (state.chain?.chains ?? []).find(
+    (c) =>
+      c.owner === s.target &&
+      (c.phase === 'attached' || c.phase === 'flying') &&
+      !c.bind
+  );
+  if (grip) dropHeldChain(state, grip);
+  const [tick, tock] = g.jesters;
+  const was = feet(a);
+  a.x = tock.x - ACTOR_W / 2;
+  a.y = tock.y - ACTOR_H;
+  a.prevX = a.x;
+  a.vx = 0;
+  a.vy = 0;
+  a.rideIdx = -1;
+  a.knockTicks = 0;
+  a.onGround = false;
+  tock.x = tick.x;
+  tock.y = tick.y;
+  tock.vy = 0;
+  tick.x = was.x;
+  tick.y = was.y;
+  tick.vy = 0;
+  tick.facing = tick.x <= tock.x ? 1 : -1;
+  tock.facing = tock.x >= tick.x ? -1 : 1;
+  g.swappedAt = g.clock;
+  g.traded[s.target + 1] = g.clock;
+  state.events.push(`jesters-swap:shuffle:${s.target}`);
 };
 
 /** Jesters swapped into mid-air drop to whatever is below. */
@@ -916,9 +1050,12 @@ const stepTangle = (
     ];
     g.pending = null;
     g.trade = null;
+    if (g.shuffle) g.shuffle = null;
     g.armourUntil = -1;
     state.events.push(`jesters-tangle:${Math.round(g.heap.x)}`);
-    wrap(state, g, power, binds);
+    // Daily 82: a `noWrap` tangle holds nobody.
+    if (!jestersPhase(state.level, g.phase)?.noWrap)
+      wrap(state, g, power, binds);
     hold(state, g);
     return;
   }
@@ -1054,6 +1191,16 @@ const stepAct = (
   if (sched.twinSwap !== null && c === sched.twinSwap) {
     tryTwinSwap(state, g, power);
   }
+  // Daily 82: the shuffle picks its echo on the telegraph's first tick.
+  if (sched.shuffle !== undefined && c === sched.shuffle && !g.shuffle) {
+    const target = jestersShuffleTarget(state);
+    g.shuffle = {
+      target,
+      at: g.clock,
+      swapAt: g.clock + power.tradeTelegraph,
+    };
+    state.events.push(`jesters-shuffle:${target ?? 'twin'}`);
+  }
   if (sched.trade !== null && c === sched.trade && !g.trade) {
     const j = k % 2;
     const jb = g.jesters[j]!;
@@ -1184,6 +1331,12 @@ export const stepJesters = (
     g.trade = null;
     if (g.mode === 'act') trade(state, g, t, power);
   }
+  // Daily 82: the three-way shuffle lands.
+  if (g.shuffle && g.clock >= g.shuffle.swapAt) {
+    const sh = g.shuffle;
+    g.shuffle = null;
+    if (g.mode === 'act') shuffle(state, g, sh, power);
+  }
   if (g.mode === 'act') {
     stepAct(state, g, def, power, ctx);
     if (state.status !== 'running') return;
@@ -1235,6 +1388,11 @@ export const jestersShotHit = (
     state.events.push(`arrow-snap:${Math.round(x)}:${Math.round(y)}`);
     return true;
   };
+  // Daily 82: the chandelier's gilt rope: only its knot cuts.
+  if (def.knot && knotShotHit(state, def, def.knot, x, y)) {
+    state.events.push(`arrow-snap:${Math.round(x)}:${Math.round(y)}`);
+    return true;
+  }
   const r = g.mode === 'tangle' ? power.heap.maskRadius : power.mask.radius;
   for (let j = 0; j < 2; j += 1) {
     const m = jesterMask(g, power, j);
@@ -1261,6 +1419,54 @@ export const jestersShotHit = (
   return snap('body');
 };
 
+/** Distance from (x, y) to the segment a–b. */
+const segmentMiss = (x: number, y: number, a: Point, b: Point): number => {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const l2 = dx * dx + dy * dy;
+  const t =
+    l2 > 0
+      ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / l2))
+      : 0;
+  return Math.sqrt((a.x + dx * t - x) ** 2 + (a.y + dy * t - y) ** 2);
+};
+
+/**
+ * Daily 82: an arrow at the chandelier's hanging rope. In the knot it cuts
+ * the rope; anywhere else on the rope (a hair wider than the rope's own cut
+ * reach, so it is seen first) the gilt sheath turns it. True when it stops.
+ */
+const knotShotHit = (
+  state: SimulationState,
+  def: JestersPhaseDef,
+  knot: Box,
+  x: number,
+  y: number
+): boolean => {
+  const crate = state.crates.find((c) => c.id === def.chandelier);
+  const cdef = state.level.crates.find((c) => c.id === def.chandelier);
+  if (!crate?.hung || !cdef) return false;
+  if (
+    x >= knot.x &&
+    x <= knot.x + knot.w &&
+    y >= knot.y &&
+    y <= knot.y + knot.h
+  ) {
+    crate.hung = false;
+    state.events.push(`jesters-knot:${crate.id}`, `crate-cut:${crate.id}`);
+    return true;
+  }
+  const rope = crateRope(cdef, crate);
+  if (!rope) return false;
+  for (let k = 1; k < rope.length; k += 1) {
+    if (segmentMiss(x, y, rope[k - 1]!, rope[k]!) <= GILT_REACH) {
+      state.events.push(`jesters-gilt:${Math.round(x)}`);
+      return true;
+    }
+  }
+  return false;
+};
+
 /** A mask hit: a strike if its partner was hit inside the window. */
 const maskHit = (
   state: SimulationState,
@@ -1275,13 +1481,20 @@ const maskHit = (
   g.jesters[j]!.hitAt = g.clock;
   state.events.push(`jesters-mask:${j}:${owner}`);
   const p = g.pending;
-  const window = kind === 'tangle' ? power.heap.windowTicks : power.windowTicks;
-  if (p && p.j !== j && g.clock - p.at <= window) {
+  const window =
+    kind === 'tangle' && !def.twoArchers
+      ? power.heap.windowTicks
+      : power.windowTicks;
+  // Daily 82: with `twoArchers` the partner's arrow is another body's.
+  const solo =
+    def.twoArchers === true && p !== null && p.j !== j && p.owner === owner;
+  if (p && p.j !== j && g.clock - p.at <= window && !solo) {
     strike(state, g, def, power, kind, `${p.j}+${j}:${owner}`);
     return;
   }
-  if (p && p.j === j) return;
-  g.pending = { j, at: g.clock };
+  if (solo) state.events.push(`jesters-solo:${owner}`);
+  if (p && (p.j === j || solo)) return;
+  g.pending = def.twoArchers ? { j, at: g.clock, owner } : { j, at: g.clock };
   if (kind === 'toss') g.jesters[j]!.laughUntil = g.clock + power.dodgeTicks;
 };
 
@@ -1299,7 +1512,9 @@ export type JestersWait = {
     | 'heap'
     | 'trade'
     | 'swapped'
-    | 'down';
+    | 'down'
+    /** Daily 82: a three-way shuffle is in its telegraph. */
+    | 'shuffle';
 };
 
 /** Whether a `waitForJesters` waypoint is done. */
@@ -1328,22 +1543,27 @@ export const jestersWaitDone = (
       return g.clock - g.swappedAt <= 1;
     case 'down':
       return g.chandelierDone;
+    case 'shuffle':
+      return Boolean(g.shuffle);
   }
 };
 
 // ── The boss bar ──────────────────────────────────────────────────────────
 
+/** Seals a phase holds (4; Daily 82: 2 in a `breakOnly` phase). */
+const phaseSeals = (def: JestersPhaseDef): number =>
+  ordinarySeals(def) + JESTERS_BREAK_SEALS;
+
 /** Seals across the whole fight (4 a phase). */
 export const jestersSealCount = (level: LevelDef): number =>
-  (level.jesters?.length ?? 0) * (JESTERS_ORDINARY_SEALS + JESTERS_BREAK_SEALS);
+  (level.jesters ?? []).reduce((n, def) => n + phaseSeals(def), 0);
 
 /** The boss bar's pips (true = still standing). */
 export const jestersSealsIntact = (state: SimulationState): boolean[] => {
   const g = state.jesters;
   if (!g) return [];
-  const per = JESTERS_ORDINARY_SEALS + JESTERS_BREAK_SEALS;
-  return (state.level.jesters ?? []).flatMap((_, i) =>
-    Array.from({ length: per }, (__, k) => {
+  return (state.level.jesters ?? []).flatMap((def, i) =>
+    Array.from({ length: phaseSeals(def) }, (__, k) => {
       if (i < g.phase) return false;
       if (i > g.phase) return true;
       if (g.broken || g.defeated) return false;
@@ -1374,14 +1594,17 @@ export const jestersBar = (
   if (state.status === 'escaped') return say('defeated', 'Phase broken');
   const need = (): string => {
     const parts: string[] = [];
-    if (g.ordinary < JESTERS_ORDINARY_SEALS) parts.push('a paired strike');
+    if (g.ordinary < ordinarySeals(def)) parts.push('a paired strike');
     if (g.breaks < JESTERS_BREAK_SEALS) {
       parts.push(
         def.breakBy === 'tether'
           ? 'a tether'
           : def.breakBy === 'chandelier'
             ? 'the chandelier'
-            : 'a Bind'
+            : // Daily 82: two archers, both masks.
+              def.breakBy === 'strike'
+              ? 'a paired strike'
+              : 'a Bind'
       );
     }
     return parts.join(' + ');
@@ -1405,6 +1628,16 @@ export const jestersBar = (
     return say(
       'windup',
       `${g.trade.jester === 0 ? 'Tick' : 'Tock'} points · trade in ${secs(g.trade.swapAt - g.clock)}s`
+    );
+  }
+  // Daily 82: the shuffle's telegraph.
+  if (g.shuffle) {
+    const left = secs(g.shuffle.swapAt - g.clock);
+    return say(
+      'windup',
+      g.shuffle.target === null
+        ? `No echo to shuffle · twin swap in ${left}s`
+        : `Shuffle in ${left}s · Tick takes echo ${g.shuffle.target + 1}'s spot`
     );
   }
   if (g.pending) return say('windup', 'One mask hit · the other, quick!');
