@@ -116,6 +116,13 @@ export type RookDef = {
    * move (a wall, a crate, a body beyond it) still turns it.
    */
   pushesCrates?: boolean;
+  /**
+   * Daily 77: it always stands when its time is up, pulled or not (no
+   * re-topple at once), and no pull tips it for this many ticks after, so
+   * chains held through its fall can't keep it down. Unset: the stage 105
+   * rule (still pulled as it would stand, it's down again at once).
+   */
+  riseGuardTicks?: number;
 };
 
 export type RookMode = 'walk' | 'windup' | 'rest' | 'down';
@@ -151,6 +158,8 @@ export type RookState = {
   falls: number;
   /** The tick of its last blow (the client's flash). */
   struckTick: number;
+  /** Daily 77: the tick it last stood up (only with `riseGuardTicks`). */
+  roseAt?: number;
   /** Daily 76: toppled on ice, its skate speed (px/s; `skating.ts`). */
   slideVx?: number;
 };
@@ -686,7 +695,13 @@ export const stepRooks = (state: SimulationState, ctx: RookContext): void => {
   for (const r of state.rooks ?? []) {
     const def = findDef(state.level, r.id);
     if (!def) continue;
-    const over = pulledOver(r);
+    // Daily 77: a guarded rook stands when its time is up and shrugs off
+    // pulls for `riseGuardTicks` after.
+    const guard = def.riseGuardTicks;
+    const guarded =
+      guard !== undefined &&
+      (r.mode === 'down' || state.tick - (r.roseAt ?? -guard) < guard);
+    const over = pulledOver(r) && !guarded;
     r.pull = 0;
     r.pullFront = 0;
     if (r.mode === 'down') {
@@ -707,6 +722,7 @@ export const stepRooks = (state: SimulationState, ctx: RookContext): void => {
         continue;
       }
       rise(state, r, ctx.platforms);
+      if (guard !== undefined) r.roseAt = state.tick;
       continue;
     }
     if (over) {
