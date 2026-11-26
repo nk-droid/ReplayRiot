@@ -5500,7 +5500,8 @@ export class Game extends Scene {
       const seg = this.sim.segment;
       const name = this.sim.level.segments?.[seg]?.title ?? '';
       sharedGameUiInstance?.showBossIntro(boss.boss, {
-        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${quickhand.length}`,
+        // Daily 83: the Regent's Hands are a rehearsal.
+        kicker: `${quickhand[seg]?.hands ? 'Warden Rehearsal · ' : ''}Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${quickhand.length}`,
         title: seg === 0 ? boss.boss.name : name,
         epithet: seg === 0 ? name : boss.boss.name,
         power: quickhand[seg]?.rule ?? boss.boss.powerText,
