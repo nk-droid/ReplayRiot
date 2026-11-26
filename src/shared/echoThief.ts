@@ -1,5 +1,6 @@
 import {
   INPUT_CHAIN,
+  INPUT_JUMP,
   INPUT_LEFT,
   INPUT_NONE,
   INPUT_RIGHT,
@@ -71,11 +72,79 @@ const ACTOR_H = 38;
 
 type Box = { x: number; y: number; w: number; h: number };
 
-/** A puppet's script (`ActorState.hijack`). */
-export type HijackScript = 'carry' | 'shield' | 'untie';
+/**
+ * A puppet's script (`ActorState.hijack`). Daily 78: `haul` walks the
+ * hijack road (right along the floor) to her sack.
+ */
+export type HijackScript = 'carry' | 'shield' | 'untie' | 'haul';
 
-/** What a phase's seals are, in order (the last is its Phase Break). */
-export type ThiefSeal = 'stagger' | 'touch' | 'mouth';
+/**
+ * What a phase's seals are, in order (the last is its Phase Break). Daily
+ * 78: `knot` (a knot arrow in a damage window) and `snatch` (the Sack
+ * Snatch: her drawstring ring tied at a post).
+ */
+export type ThiefSeal = 'stagger' | 'touch' | 'mouth' | 'knot' | 'snatch';
+
+/**
+ * Daily 78 · Thief's Heist: a rehearsal phase (`ThiefPhaseDef.heist`). She
+ * hovers in her alcove (no walking, claws, Snatches or Bags) and steals by
+ * slot on a fixed clock: at each theft's tick the echo in that slot, if it
+ * is alive and free, is hijacked and hauls itself right along the floor to
+ * her sack (its recording paused; touching you kills you). Her knot is gold
+ * while a puppet hauls, in a gloat and in a damage window. A Stun Arrow in
+ * the gold knot staggers her: every thread snaps (each puppet stalls where
+ * it stands) and a damage window opens, in which one knot arrow breaks one
+ * seal. A puppet that reaches the sack is bagged (lost) and the knot is
+ * white for the rest of the attempt (Gorge). Once the phase's last theft is
+ * stalled she gloats on a clock; in a window opened while only the Snatch
+ * is left her drawstring ring is up: hook it and tie it at a post.
+ */
+export type ThiefHeistDef = {
+  /** The belt clock: echo `slot` (1-based) is taken at `tick`. */
+  thefts: Array<{ slot: number; tick: number }>;
+  /** The hook-hand cocks over the slot's echo this long before a theft. */
+  windupTicks: number;
+  /** A haul hops a step (a stall, a low wall) up to this high. */
+  hopPx: number;
+  /** A haul inside the sack's mouth is bagged. */
+  bag: Box;
+  /** The knot (the weak point), and the sack under it (arrows clank). */
+  knot: Box;
+  sack: Box;
+  /** Her hovering body: a body that walks into it dies. */
+  body: Box;
+  /** A stagger opens a damage window this long… */
+  windowTicks: number;
+  /** …and the knot's white rim lasts this long from the stagger. */
+  cooldownTicks: number;
+  /**
+   * After the last theft is stalled she hoists the sack (`hoistTicks`),
+   * then the knot is gold `exposeTicks`: first `afterTicks` on, then every
+   * `everyTicks`. Never while Gorged.
+   */
+  gloat?: {
+    afterTicks: number;
+    everyTicks: number;
+    hoistTicks: number;
+    exposeTicks: number;
+  };
+  /** The drawstring ring, up in a window once only the Snatch is left. */
+  ring?: Point;
+};
+
+/** Daily 78: the heist's clock (`ThiefState.heist`). */
+export type ThiefHeistState = {
+  /** The next theft (index into `ThiefHeistDef.thefts`). */
+  next: number;
+  /** The echo the latest theft took (-1: it came away empty-handed). */
+  lastStolen: number;
+  /** When the phase's last theft was stalled (-1: not yet). */
+  settledAt: number;
+  /** A puppet was bagged: the knot is white until the rewind. */
+  gorged: boolean;
+  /** The damage window opened at this clock (-1: none open). */
+  windowAt: number;
+};
 
 /** One phase of the fight (one segment of the chamber). */
 export type ThiefPhaseDef = {
@@ -120,6 +189,8 @@ export type ThiefPhaseDef = {
   layer?: string[];
   /** This phase's quiver (else the chamber's). */
   quiver?: QuiverDef;
+  /** Daily 78: a rehearsal Heist (its own rules; the fields above idle). */
+  heist?: ThiefHeistDef;
 };
 
 export type ThiefMode =
@@ -179,6 +250,8 @@ export type ThiefState = {
   broken: boolean;
   defeated: boolean;
   defeatedAt: number;
+  /** Daily 78: a Heist phase's clock. */
+  heist?: ThiefHeistState;
 };
 
 export type ThiefContext = {
@@ -231,6 +304,8 @@ export const thiefPhaseLevel = (level: LevelDef, segment: number): LevelDef => {
     platforms: level.platforms.filter(keep),
     ...(level.rings ? { rings: level.rings.filter(keep) } : {}),
     ...(level.posts ? { posts: level.posts.filter(keep) } : {}),
+    // Daily 78: the gallery lever is only live in the Heist's phase 2.
+    ...(level.levers ? { levers: level.levers.filter(keep) } : {}),
     ...(quiver ? { quiver } : {}),
   };
   cache.set(segment, out);
@@ -277,6 +352,17 @@ export const createThiefState = (
     defeatedAt: -1,
   };
   g.ring = ringPoint(g, def, power);
+  // Daily 78: a Heist keeps its own clock; the ring hangs where it hangs.
+  if (def.heist) {
+    g.heist = {
+      next: 0,
+      lastStolen: -1,
+      settledAt: -1,
+      gorged: false,
+      windowAt: -1,
+    };
+    if (def.heist.ring) g.ring = { ...def.heist.ring };
+  }
   return g;
 };
 
@@ -463,6 +549,9 @@ export const thiefRingOffered = (g: ThiefState): boolean =>
 /** His face is gold now: gloating with loot (P1) or Sack-bound. */
 export const thiefExposed = (state: SimulationState): boolean => {
   const g = state.thief;
+  // Daily 78: a Heist's knot.
+  const heist = g ? thiefPhase(state.level, g.phase)?.heist : undefined;
+  if (g && heist) return heistExposed(state, g, heist);
   if (!g || g.broken || g.defeated || g.sackDown) return false;
   if (g.clock < g.rimUntil) return false;
   if (g.mode === 'bound') return true;
@@ -892,6 +981,11 @@ const phaseBreak = (state: SimulationState, g: ThiefState): void => {
   g.defeated = true;
   g.defeatedAt = state.tick;
   state.events.push('thief-defeated');
+  // Daily 78: the Sack Snatch ends the rehearsal there (no portal walk).
+  if (thiefPhase(state.level, g.phase)?.heist) {
+    state.status = 'escaped';
+    state.events.push('level-escaped');
+  }
 };
 
 /** A seal breaks; the last one is the Phase Break. */
@@ -1061,6 +1155,12 @@ export const stepThief = (state: SimulationState, ctx: ThiefContext): void => {
     return;
   }
   g.walking = false;
+  // Daily 78: a Heist phase runs its own rules.
+  if (def.heist) {
+    stepHeist(state, g, def, def.heist, ctx);
+    g.clock += 1;
+    return;
+  }
   stepThefts(state, g, def, power);
   stepPin(state, g, def, power);
   stepDrop(state, g, power);
@@ -1111,6 +1211,338 @@ export const stepThief = (state: SimulationState, ctx: ThiefContext): void => {
 /** The exit portal opens once he is defeated (last phase). */
 export const thiefExitOpen = (g: ThiefState): boolean => g.defeated;
 
+// ── Daily 78: the Heist (a rehearsal phase) ───────────────────────────────
+
+const actorBox = (a: ActorState): Box => ({
+  x: a.x,
+  y: a.y,
+  w: ACTOR_W,
+  h: ACTOR_H,
+});
+
+const inside = (b: Box, x: number, y: number): boolean =>
+  x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+
+/** Ticks left in the damage window (0: none open). */
+export const heistWindowLeft = (
+  g: ThiefState,
+  heist: ThiefHeistDef
+): number => {
+  const at = g.heist?.windowAt ?? -1;
+  return at < 0 ? 0 : Math.max(0, at + heist.windowTicks - g.clock);
+};
+
+/** A damage window is open (one knot arrow breaks one seal). */
+export const heistWindowOpen = (g: ThiefState, heist: ThiefHeistDef): boolean =>
+  heistWindowLeft(g, heist) > 0;
+
+/** A puppet is hauling itself to her sack. */
+export const heistHauling = (state: SimulationState): boolean =>
+  state.ghosts.some((gh) => gh.alive && gh.hijack === 'haul');
+
+/**
+ * Her gloat now: '' (none), 'hoist' (the sack going up) or 'lit' (the knot
+ * gold). Only after the last theft was stalled, and never while Gorged.
+ */
+export const heistGloat = (
+  g: ThiefState,
+  heist: ThiefHeistDef
+): '' | 'hoist' | 'lit' => {
+  const gl = heist.gloat;
+  const h = g.heist;
+  if (!gl || !h || h.gorged || h.settledAt < 0) return '';
+  const t = g.clock - (h.settledAt + gl.afterTicks);
+  if (t < -gl.hoistTicks) return '';
+  if (t < 0) return 'hoist';
+  const c = t % gl.everyTicks;
+  if (c < gl.exposeTicks) return 'lit';
+  return c >= gl.everyTicks - gl.hoistTicks ? 'hoist' : '';
+};
+
+/** She starts hoisting the sack this tick (a gloat's telegraph). */
+const heistHoistStarts = (g: ThiefState, heist: ThiefHeistDef): boolean => {
+  const gl = heist.gloat;
+  const h = g.heist;
+  if (!gl || !h || h.gorged || h.settledAt < 0) return false;
+  const t = g.clock - (h.settledAt + gl.afterTicks);
+  if (t === -gl.hoistTicks) return true;
+  return t >= 0 && t % gl.everyTicks === gl.everyTicks - gl.hoistTicks;
+};
+
+/** The drawstring ring is up: a window opened with only the Snatch left. */
+export const heistRingUp = (
+  g: ThiefState,
+  def: ThiefPhaseDef,
+  heist: ThiefHeistDef
+): boolean =>
+  Boolean(heist.ring) &&
+  !g.broken &&
+  !g.defeated &&
+  heistWindowOpen(g, heist) &&
+  thiefNextSeal(g, def) === 'snatch';
+
+/** The knot is gold: in a window, or (off its rim) a haul or a gloat. */
+const heistExposed = (
+  state: SimulationState,
+  g: ThiefState,
+  heist: ThiefHeistDef
+): boolean => {
+  if (g.broken || g.defeated || !g.heist || g.heist.gorged) return false;
+  if (heistWindowOpen(g, heist)) return true;
+  if (g.clock < g.rimUntil) return false;
+  return heistHauling(state) || heistGloat(g, heist) === 'lit';
+};
+
+/** The next theft on the belt clock, or null once all have come. */
+export const heistTheftDue = (
+  g: ThiefState,
+  heist: ThiefHeistDef
+): { slot: number; tick: number } | null =>
+  heist.thefts[g.heist?.next ?? heist.thefts.length] ?? null;
+
+/** The stagger: every thread snaps (puppets stall), a window opens. */
+const heistStagger = (
+  state: SimulationState,
+  g: ThiefState,
+  heist: ThiefHeistDef,
+  h: ThiefHeistState,
+  ctx: ThiefContext,
+  owner: number
+): void => {
+  state.events.push(`thief-stagger:${owner}`);
+  state.ghosts.forEach((gh, i) => {
+    if (!gh.alive || gh.hijack !== 'haul') return;
+    delete gh.hijack;
+    state.events.push(`thief-thread-snap:${i}`);
+    ctx.fracture(i, 'stall');
+    // The phase's last theft is stalled: her gloats start counting.
+    if (i === h.lastStolen && h.next >= heist.thefts.length) {
+      h.settledAt = g.clock;
+    }
+  });
+  h.windowAt = g.clock;
+  g.rimUntil = g.clock + heist.cooldownTicks;
+  g.hitAt = g.clock;
+  setMode(g, 'stagger');
+};
+
+/** Arrows at the knot (stagger, or a seal in a window) and the sack. */
+const heistArrows = (
+  state: SimulationState,
+  g: ThiefState,
+  def: ThiefPhaseDef,
+  heist: ThiefHeistDef,
+  h: ThiefHeistState,
+  ctx: ThiefContext
+): void => {
+  const kept: ShotState[] = [];
+  for (const shot of state.shots) {
+    const inKnot = inside(heist.knot, shot.x, shot.y);
+    if (
+      g.broken ||
+      g.defeated ||
+      (!inKnot && !inside(heist.sack, shot.x, shot.y))
+    ) {
+      kept.push(shot);
+      continue;
+    }
+    const owner = shot.owner;
+    const open = heistWindowOpen(g, heist);
+    let snap = '';
+    // A rising shot catches the sack's lip under the knot: too low.
+    if (!inKnot || shot.vy < 0) snap = 'sack';
+    else if (shot.kind !== 'stun') snap = 'robes';
+    else if (open) snap = thiefNextSeal(g, def) === 'snatch' ? 'snatch' : '';
+    else if (g.clock < g.rimUntil) snap = 'rim';
+    else if (h.gorged) snap = 'gorged';
+    else if (!heistExposed(state, g, heist)) snap = 'shut';
+    if (snap) {
+      state.events.push(`thief-snap:${snap}:${owner}`);
+      state.events.push(
+        `arrow-snap:${Math.round(shot.x)}:${Math.round(shot.y)}`
+      );
+      continue;
+    }
+    if (open) {
+      // One knot arrow, one seal: the window shuts behind it.
+      h.windowAt = -1;
+      setMode(g, 'prowl');
+      state.events.push(`thief-knot:${owner}`);
+      breakSeal(state, g, def, 'knot', owner);
+      continue;
+    }
+    heistStagger(state, g, heist, h, ctx, owner);
+  }
+  state.shots = kept;
+};
+
+/**
+ * A Heist phase's turn: the belt clock's thefts, the hauls (bagged at the
+ * sack, deadly to you), her body, the window and gloats, arrows at the knot,
+ * and the drawstring ring (tied at a post: the Sack Snatch).
+ */
+const stepHeist = (
+  state: SimulationState,
+  g: ThiefState,
+  def: ThiefPhaseDef,
+  heist: ThiefHeistDef,
+  ctx: ThiefContext
+): void => {
+  const h = g.heist;
+  if (!h) return;
+  if (g.mode === 'opening') setMode(g, 'prowl');
+  // The belt clock: the hook-hand cocks over the slot's echo, then takes it.
+  const due = heist.thefts[h.next];
+  if (due) {
+    const idx = due.slot - 1;
+    const gh = state.ghosts[idx];
+    if (g.clock >= due.tick) {
+      h.next += 1;
+      g.marked = -1;
+      if (gh && freeEcho(gh)) {
+        hijack(state, g, idx, 'haul');
+        h.lastStolen = idx;
+      } else {
+        h.lastStolen = -1;
+        state.events.push(`thief-empty:${due.slot}`);
+      }
+    } else if (g.clock >= due.tick - heist.windupTicks) {
+      const mark = gh && freeEcho(gh) ? idx : -1;
+      if (mark >= 0 && mark !== g.marked) {
+        state.events.push(`thief-mark:${mark}`);
+      }
+      g.marked = mark;
+    }
+  }
+  // Hauls: one inside the sack's mouth is bagged (Gorge); one that touches
+  // you kills you.
+  state.ghosts.forEach((gh, i) => {
+    if (!gh.alive || gh.hijack !== 'haul') return;
+    if (!boxesOverlap(actorBox(gh), heist.bag)) return;
+    delete gh.hijack;
+    ctx.endClone(gh, 'lost');
+    h.gorged = true;
+    state.events.push(`thief-bagged:${i}`);
+    state.events.push('thief-gorged');
+  });
+  const p = state.player;
+  if (p.alive) {
+    const you = actorBox(p);
+    // Riding one counts: a puppet 1 px taller touches whoever stands on it.
+    const hauled = state.ghosts.some(
+      (gh) =>
+        gh.alive &&
+        gh.hijack === 'haul' &&
+        boxesOverlap(you, { ...actorBox(gh), y: gh.y - 1, h: ACTOR_H + 2 })
+    );
+    if (hauled) {
+      ctx.failRun('thief', 'Your stolen echo walked into you!');
+      return;
+    }
+    if (boxesOverlap(you, heist.body)) {
+      ctx.failRun('thief', 'Too close to the Echo Thief!');
+      return;
+    }
+  }
+  for (const gh of state.ghosts) {
+    if (cleanBody(gh) && boxesOverlap(actorBox(gh), heist.body)) {
+      ctx.endClone(gh, 'shot');
+      if (!gh.alive) state.events.push(`clone-shot:${gh.ghostIndex}:thief`);
+    }
+  }
+  // The window shuts; her gloat (off the window) shows the knot.
+  if (h.windowAt >= 0 && !heistWindowOpen(g, heist)) {
+    h.windowAt = -1;
+    setMode(g, 'prowl');
+    state.events.push('thief-window-shut');
+  }
+  if (h.windowAt < 0) {
+    const gloat = heistGloat(g, heist);
+    if (gloat === 'lit' && g.mode !== 'gloat') {
+      setMode(g, 'gloat');
+      state.events.push('thief-gloat');
+    } else if (gloat !== 'lit' && g.mode === 'gloat') {
+      setMode(g, 'prowl');
+      state.events.push('thief-gloat-end');
+    }
+    if (heistHoistStarts(g, heist)) state.events.push('thief-hoist');
+  }
+  heistArrows(state, g, def, heist, h, ctx);
+  if (g.broken || g.defeated) {
+    state.shackles = [];
+    return;
+  }
+  // The drawstring ring: up in a window with only the Snatch left. Tied at
+  // a post, the sack tears loose: the Phase Break.
+  const up = heistRingUp(g, def, heist);
+  const on = shackleChains(state, THIEF_RING);
+  const tied = up ? on.find((c) => c.phase === 'tied') : undefined;
+  if (tied) {
+    state.events.push(`thief-sack-snatch:${tied.owner}`);
+    breakSeal(state, g, def, 'snatch', tied.owner);
+    state.shackles = [];
+    return;
+  }
+  g.hookable = up && on.length === 0;
+  state.shackles =
+    up && heist.ring
+      ? [
+          {
+            id: THIEF_RING,
+            x: heist.ring.x,
+            y: heist.ring.y,
+            hookable: g.hookable,
+          },
+        ]
+      : [];
+};
+
+/** A Heist's boss bar: the belt clock, hauls, windows, gloats, Gorge. */
+const heistBar = (
+  state: SimulationState,
+  g: ThiefState,
+  def: ThiefPhaseDef,
+  heist: ThiefHeistDef
+): { state: string; status: string } => {
+  const name = state.level.segments?.[state.segment]?.title ?? '';
+  const secs = (ticks: number): string => (Math.max(0, ticks) / 60).toFixed(1);
+  const say = (kind: string, text: string) => ({
+    state: kind,
+    status: name ? `${name} · ${text}` : text,
+  });
+  if (g.defeated) return say('defeated', 'Sack snatched');
+  if (state.status === 'escaped' || g.broken)
+    return say('defeated', 'Phase broken');
+  if (g.heist?.gorged) return say('calm', 'Gorged · white knot · rewind');
+  if (heistWindowOpen(g, heist)) {
+    const left = secs(heistWindowLeft(g, heist));
+    return heistRingUp(g, def, heist)
+      ? say(
+          'vulnerable',
+          `Drawstring ring · ${left}s · hook it, tie it at the post`
+        )
+      : say('vulnerable', `Damage window · ${left}s · one knot arrow`);
+  }
+  if (heistHauling(state)) {
+    return g.clock < g.rimUntil
+      ? say('calm', `Hauling · white rim ${secs(g.rimUntil - g.clock)}s`)
+      : say('vulnerable', 'Hauling your echo · knot gold');
+  }
+  const gloat = heistGloat(g, heist);
+  if (gloat === 'lit') return say('vulnerable', 'Gloating · knot gold');
+  if (gloat === 'hoist') return say('windup', 'Hoisting the sack');
+  const due = heistTheftDue(g, heist);
+  if (due) {
+    return g.marked >= 0
+      ? say('windup', `Hook-hand cocked · taking echo ${due.slot}`)
+      : say('calm', `${secs(due.tick - g.clock)}s · slot ${due.slot}`);
+  }
+  if (g.clock < g.rimUntil) {
+    return say('calm', `White rim · ${secs(g.rimUntil - g.clock)}s`);
+  }
+  return say('calm', 'Counting her loot');
+};
+
 // ── Puppets (`simulation.ts` asks for a hijacked echo's input) ────────────
 
 /**
@@ -1126,6 +1558,9 @@ export const thiefPuppetInput = (
   const gh = state.ghosts[idx];
   const power = thiefPower(state.level);
   if (!g || !gh?.hijack || !power) return INPUT_NONE;
+  // Daily 78: a haul walks the hijack road, right along the floor.
+  const heist = thiefPhase(state.level, g.phase)?.heist;
+  if (gh.hijack === 'haul' && heist) return haulInput(state, gh, heist);
   const cx = centreX(gh);
   let tx = g.x - g.facing * power.carryBehind;
   if (gh.hijack === 'shield') tx = g.x + g.facing * power.shieldAhead;
@@ -1143,6 +1578,38 @@ export const thiefPuppetInput = (
   const dx = tx - cx;
   if (Math.abs(dx) < 3) return INPUT_NONE;
   return dx > 0 ? INPUT_RIGHT : INPUT_LEFT;
+};
+
+/**
+ * Daily 78: a haul walks right, and hops (Jump held while it rises) a
+ * stall or a stone step in front of it up to `hopPx` high.
+ */
+const haulInput = (
+  state: SimulationState,
+  gh: ActorState,
+  heist: ThiefHeistDef
+): InputBitmask => {
+  if (!gh.onGround) return gh.vy < 0 ? INPUT_RIGHT | INPUT_JUMP : INPUT_RIGHT;
+  const front = gh.x + ACTOR_W;
+  const feet = gh.y + ACTOR_H;
+  const ahead = (b: Box): boolean =>
+    b.x >= front - 1 &&
+    b.x <= front + 6 &&
+    b.y < feet - 4 &&
+    b.y + b.h > gh.y + 4 &&
+    feet - b.y <= heist.hopPx;
+  const walls: Box[] = state.level.platforms
+    .filter(
+      (p) =>
+        p.style !== 'ledge' &&
+        !p.controlledBySwitchId &&
+        !p.controlledBySwitchIds
+    )
+    .map((p) => ({ x: p.x, y: p.y, w: p.width, h: p.height }));
+  for (const o of state.ghosts) {
+    if (o.alive && o.strain === 'stall') walls.push(actorBox(o));
+  }
+  return walls.some(ahead) ? INPUT_RIGHT | INPUT_JUMP : INPUT_RIGHT;
 };
 
 /** The nearest post knot holding a tied chain (the Untie puppet's goal). */
@@ -1228,6 +1695,8 @@ export const thiefBar = (
 ): { state: string; status: string } => {
   const g = state.thief;
   const def = g ? thiefPhase(state.level, g.phase) : null;
+  // Daily 78: a Heist's bar.
+  if (g && def?.heist) return heistBar(state, g, def, def.heist);
   const power = thiefPower(state.level);
   const name = state.level.segments?.[state.segment]?.title ?? '';
   const secs = (ticks: number): string => (Math.max(0, ticks) / 60).toFixed(1);

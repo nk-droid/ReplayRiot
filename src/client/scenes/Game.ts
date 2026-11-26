@@ -5360,7 +5360,8 @@ export class Game extends Scene {
       const seg = this.sim.segment;
       const name = this.sim.level.segments?.[seg]?.title ?? '';
       sharedGameUiInstance?.showBossIntro(boss.boss, {
-        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${thief.length}`,
+        // Daily 78: the Heist is a rehearsal.
+        kicker: `${thief[seg]?.heist ? 'Warden Rehearsal · ' : ''}Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${thief.length}`,
         title: seg === 0 ? boss.boss.name : name,
         epithet: seg === 0 ? name : boss.boss.name,
         power: thief[seg]?.rule ?? boss.boss.powerText,
