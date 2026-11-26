@@ -82,6 +82,46 @@ export type SeerPhaseDef = {
   /** How the Phase Break is taken. */
   breakHit: SeerBreak;
   quiver?: QuiverDef;
+  /** Daily 84: the rehearsal's two eyes (`SeerEyesDef`). */
+  eyes?: SeerEyesDef;
+  /**
+   * Daily 84: ids of platforms, plates, levers, crates and haste fields
+   * that exist only in the phases listing them (any id no phase lists is
+   * in every phase).
+   */
+  layer?: string[];
+};
+
+/** Daily 84: one of the rehearsal's eyes. */
+export type SeerEyeDef = {
+  /** The clone slot it reads (1-based). */
+  slot: number;
+  /** Cycle tick it marks (its 36-tick wind-up glows before). */
+  markAt: number;
+  /** How far ahead it reads: the mark strikes this many ticks later. */
+  lookahead: number;
+  /** It reads its echo only once a Resonance Arrow has woken it this phase. */
+  woken?: boolean;
+};
+
+/**
+ * Daily 84 · Seer's Prophecy: a rehearsal phase on two eyes. Each eye reads
+ * one slot on its own clock (its marks all fall on one strike); her
+ * campaign targeting, liars and Phase Breaks don't run.
+ * - **Correction.** At the strike she needs both prophecies broken: one
+ *   break alone, or two whose drifts began within `apart` px of each other
+ *   (one change of the world, seen twice), she corrects: no recoil.
+ * - **Double paradox.** Two breaks, apart: she recoils (`staggerTicks`),
+ *   her crown dial (1 seal) and heart dial (1 seal, the Phase Break) open
+ *   together. Her next cycle waits for the recoil to end.
+ * - **Hindsight** marks you at `hindsightAt` each cycle.
+ */
+export type SeerEyesDef = {
+  eyes: SeerEyeDef[];
+  hindsightAt: number;
+  apart: number;
+  /** Ticks before her first cast (default: the power's opening). */
+  openingTicks?: number;
 };
 
 export type SeerMark = {
@@ -141,6 +181,10 @@ export type SeerState = {
   broken: boolean;
   defeated: boolean;
   defeatedAt: number;
+  /** Daily 84: echoes a Resonance Arrow has woken this phase. */
+  woken?: number[];
+  /** Daily 84: where each echo's latest drift began (its centre). */
+  driftFrom?: Record<number, Point>;
 };
 
 /** The run's hooks for her turn. */
@@ -176,10 +220,15 @@ export const isFinalSeerPhase = (level: LevelDef, phase: number): boolean =>
 
 const phaseLevels = new WeakMap<LevelDef, Map<number, LevelDef>>();
 
-/** The chamber as one phase sees it: the phase's quiver, if it has one. */
+/**
+ * The chamber as one phase sees it: the phase's quiver, if it has one
+ * (daily 84: and only its own layer's things).
+ */
 export const seerPhaseLevel = (level: LevelDef, segment: number): LevelDef => {
   const quiver = level.seer?.[segment]?.quiver;
-  if (!quiver) return level;
+  // Daily 84: things some phase layers exist only in the phases listing them.
+  const layered = new Set((level.seer ?? []).flatMap((p) => p.layer ?? []));
+  if (!quiver && layered.size === 0) return level;
   let cache = phaseLevels.get(level);
   if (!cache) {
     cache = new Map();
@@ -187,7 +236,20 @@ export const seerPhaseLevel = (level: LevelDef, segment: number): LevelDef => {
   }
   const hit = cache.get(segment);
   if (hit) return hit;
-  const out: LevelDef = { ...level, quiver };
+  let out: LevelDef = quiver ? { ...level, quiver } : { ...level };
+  if (layered.size > 0) {
+    const mine = new Set(level.seer?.[segment]?.layer ?? []);
+    const keep = (item: { id: string }): boolean =>
+      !layered.has(item.id) || mine.has(item.id);
+    out = {
+      ...out,
+      platforms: out.platforms.filter(keep),
+      switches: out.switches.filter(keep),
+      crates: out.crates.filter(keep),
+      ...(out.levers ? { levers: out.levers.filter(keep) } : {}),
+      ...(out.hasteFields ? { hasteFields: out.hasteFields.filter(keep) } : {}),
+    };
+  }
   cache.set(segment, out);
   return out;
 };
@@ -233,6 +295,8 @@ export const createSeerState = (
     broken: false,
     defeated: false,
     defeatedAt: -1,
+    // Daily 84: the rehearsal's eyes track wakings and drifts.
+    ...(def.eyes ? { woken: [], driftFrom: {} } : {}),
   };
 };
 
@@ -361,8 +425,174 @@ const pickTargets = (
 export const seerWouldRead = (state: SimulationState): number[] => {
   const g = state.seer;
   const def = g ? seerPhase(state.level, g.phase) : null;
+  // Daily 84: the eye winding up reads its own slot.
+  if (g && def?.eyes) {
+    const eye = seerEyeCasting(g, def);
+    return eye && eyeReads(state, g, eye) ? [eye.slot - 1] : [];
+  }
   return g && def ? pickTargets(state, g, def) : [];
 };
+
+// ── Daily 84: the rehearsal's two eyes ────────────────────────────────────
+
+/** Daily 84: an eye glows this many ticks before it marks. */
+export const SEER_EYE_WINDUP = 36;
+
+/** Daily 84: the eye winding up now (the client's eye glow), if any. */
+export const seerEyeCasting = (
+  g: SeerState,
+  def: SeerPhaseDef
+): SeerEyeDef | null => {
+  if (!def.eyes || !acting(g)) return null;
+  const { c } = seerCycle(g, def);
+  return (
+    def.eyes.eyes.find(
+      (e) => c >= e.markAt - SEER_EYE_WINDUP && c < e.markAt
+    ) ?? null
+  );
+};
+
+/** Daily 84: whether an eye can read its slot's echo now. */
+const eyeReads = (
+  state: SimulationState,
+  g: SeerState,
+  eye: SeerEyeDef
+): boolean => {
+  const i = eye.slot - 1;
+  if (!seerReadable(state, i)) return false;
+  return !eye.woken || Boolean(g.woken?.includes(i));
+};
+
+/** Daily 84: an eye marks its echo's recorded future (or can't read it). */
+const placeEyeMark = (
+  state: SimulationState,
+  g: SeerState,
+  eye: SeerEyeDef
+): void => {
+  if (seerTethered(g)) {
+    state.events.push('seer-unread');
+    return;
+  }
+  const i = eye.slot - 1;
+  const p = eyeReads(state, g, eye)
+    ? seerForesee(state, i, eye.lookahead)
+    : null;
+  if (!p) {
+    state.events.push(`seer-mark-none:${i}`);
+    return;
+  }
+  g.marks.push({
+    target: i,
+    x: p.x,
+    y: p.y,
+    at: g.clock,
+    strikeAt: g.clock + eye.lookahead,
+    self: false,
+  });
+  state.events.push(`seer-mark:${i}:${Math.round(p.x)}:${Math.round(p.y)}`);
+};
+
+/** Daily 84: wakings (Resonance) and where each drift began. */
+const trackEyes = (state: SimulationState, g: SeerState): void => {
+  for (const ev of state.events) {
+    const [kind, idx] = ev.split(':');
+    const i = Number(idx);
+    if (kind === 'clone-purified' && g.woken && !g.woken.includes(i)) {
+      g.woken.push(i);
+    } else if (kind === 'snag-drift' && g.driftFrom) {
+      const a = state.ghosts[i];
+      if (a) g.driftFrom[i] = centre(a);
+    }
+  }
+};
+
+/** Daily 84: a double paradox opens both dials still standing. */
+const eyeStagger = (
+  state: SimulationState,
+  g: SeerState,
+  power: ProphecyPower
+): void => {
+  g.recoilAt = g.clock;
+  if (g.clock < g.armourUntil) {
+    state.events.push('seer-recoil:armour');
+    return;
+  }
+  const crown = g.ordinary < 1;
+  const heart = g.breaks < 1;
+  if (!crown && !heart) {
+    state.events.push('seer-recoil:spent');
+    return;
+  }
+  g.window = {
+    kind: 'ordinary',
+    at: g.clock,
+    until: g.clock + power.staggerTicks,
+    crown,
+    heart,
+  };
+  g.armourUntil = g.clock + power.dialArmorTicks;
+  state.events.push('seer-stagger:double');
+};
+
+/**
+ * Daily 84: the strike. Both prophecies broken, their drifts begun `apart`
+ * or more from each other, is a double paradox; anything less she corrects.
+ */
+const stepEyeStrikes = (
+  state: SimulationState,
+  g: SeerState,
+  eyes: SeerEyesDef,
+  power: ProphecyPower,
+  ctx: SeerContext
+): void => {
+  const due = g.marks.filter((m) => m.strikeAt <= g.clock);
+  if (due.length === 0) return;
+  g.marks = g.marks.filter((m) => m.strikeAt > g.clock);
+  for (const m of due.filter((x) => x.target < 0)) {
+    lance(state, m, power, ctx, false);
+    if (state.status !== 'running') return;
+  }
+  const broken: number[] = [];
+  for (const m of due.filter((x) => x.target >= 0)) {
+    const out = outcomeOf(state, m, power);
+    if (out === 'drift' || out === 'snag') {
+      broken.push(m.target);
+      state.events.push(`seer-broken:${out}:${m.target}`);
+    } else if (out === 'void') {
+      state.events.push(`seer-void:${m.target}`);
+    } else {
+      state.events.push(`seer-fulfilled:${m.target}`);
+    }
+    lance(state, m, power, ctx, out === 'holds');
+    if (state.status !== 'running') return;
+  }
+  const [a, b] = broken;
+  if (a === undefined) return;
+  if (b === undefined) {
+    state.events.push(`seer-corrected:single:${a}`);
+    return;
+  }
+  const from = (i: number): Point | null => {
+    const at = g.driftFrom?.[i];
+    const gh = state.ghosts[i];
+    return at ?? (gh ? centre(gh) : null);
+  };
+  const pa = from(a);
+  const pb = from(b);
+  if (pa && pb && Math.hypot(pa.x - pb.x, pa.y - pb.y) < eyes.apart) {
+    state.events.push(`seer-corrected:same:${a}:${b}`);
+    return;
+  }
+  state.events.push('seer-double-paradox');
+  eyeStagger(state, g, power);
+};
+
+/** Daily 84: an eyes phase is done once both dials have fallen. */
+const eyesDone = (g: SeerState): boolean => g.ordinary >= 1 && g.breaks >= 1;
+
+/** Daily 84: seals in one phase (an eyes phase: crown and heart). */
+const phaseSeals = (def: SeerPhaseDef): number =>
+  def.eyes ? 2 : SEER_ORDINARY_SEALS + SEER_BREAK_SEALS;
 
 const placeMarks = (
   state: SimulationState,
@@ -646,6 +876,16 @@ const dialHit = (
   if (!w) return;
   w[dial] = false;
   state.events.push(`seer-dial:${dial}:${who}`);
+  // Daily 84: the crown is the ordinary seal, the heart the Phase Break.
+  if (seerPhase(state.level, g.phase)?.eyes) {
+    if (dial === 'crown') g.ordinary += 1;
+    else g.breaks += 1;
+    const kind = dial === 'crown' ? 'ordinary' : 'break';
+    state.events.push(`seer-seal:${kind}:${dial}:${who}:${sealCount(g)}`);
+    if (!w.crown && !w.heart) g.window = null;
+    if (eyesDone(g)) phaseBreak(state, g);
+    return;
+  }
   if (w.kind === 'break') {
     takeBreak(state, g, dial, who);
     g.window = null;
@@ -784,6 +1024,14 @@ const stepSchedule = (
   if (g.mode !== 'act') return;
   const { c } = seerCycle(g, def);
   if (c === 0) state.events.push('seer-cast');
+  // Daily 84: each eye marks its own slot on its own clock.
+  if (def.eyes) {
+    for (const eye of def.eyes.eyes) {
+      if (c === eye.markAt) placeEyeMark(state, g, eye);
+    }
+    if (c === def.eyes.hindsightAt) markHindsight(state, g);
+    return;
+  }
   if (c === def.markAt) placeMarks(state, g, def, power);
   if (c === power.hindsight.markAt) markHindsight(state, g);
 };
@@ -805,7 +1053,9 @@ export const stepSeer = (state: SimulationState, ctx: SeerContext): void => {
     g.clock += 1;
     return;
   }
-  if (g.mode === 'opening' && g.clock >= power.openingTicks) {
+  // Daily 84: an eyes phase may hold a longer opening.
+  const opening = def.eyes?.openingTicks ?? power.openingTicks;
+  if (g.mode === 'opening' && g.clock >= opening) {
     g.mode = 'act';
     g.foretold = null;
     state.events.push('seer-act');
@@ -817,18 +1067,25 @@ export const stepSeer = (state: SimulationState, ctx: SeerContext): void => {
     const i = Number(ev.split(':')[1]);
     g.liars = g.liars.filter((k) => k !== i);
   }
+  if (def.eyes) trackEyes(state, g);
   if (g.mode === 'opening') stepOpening(state, g);
   if (g.window && g.clock >= g.window.until) {
     g.window = null;
     state.events.push('seer-window-close');
   }
-  stepStrikes(state, g, def, power, ctx);
+  if (def.eyes) stepEyeStrikes(state, g, def.eyes, power, ctx);
+  else stepStrikes(state, g, def, power, ctx);
   if (state.status !== 'running' || g.broken || g.defeated) return;
   stepShake(state, g, power);
   stepTether(state, g, def, power);
   stepSchedule(state, g, def, power);
   publish(state, g, def, power);
-  if (g.mode === 'act') g.act += 1;
+  // Daily 84: her next cycle waits for a recoil to end.
+  const hold =
+    def.eyes !== undefined &&
+    g.window !== null &&
+    seerCycle(g, def).c === def.cycleTicks - 1;
+  if (g.mode === 'act' && !hold) g.act += 1;
   g.clock += 1;
 };
 
@@ -837,17 +1094,16 @@ export const seerExitOpen = (g: SeerState): boolean => g.defeated;
 
 // ── Scripted solutions (`presets.ts`) and the boss bar ────────────────────
 
-/** Seals across the whole fight (4 a phase). */
+/** Seals across the whole fight (4 a phase; daily 84's eyes phases 2). */
 export const seerSealCount = (level: LevelDef): number =>
-  (level.seer?.length ?? 0) * (SEER_ORDINARY_SEALS + SEER_BREAK_SEALS);
+  (level.seer ?? []).reduce((n, def) => n + phaseSeals(def), 0);
 
 /** The boss bar's pips (true = still standing). */
 export const seerSealsIntact = (state: SimulationState): boolean[] => {
   const g = state.seer;
   if (!g) return [];
-  const per = SEER_ORDINARY_SEALS + SEER_BREAK_SEALS;
-  return (state.level.seer ?? []).flatMap((_, i) =>
-    Array.from({ length: per }, (__, k) => {
+  return (state.level.seer ?? []).flatMap((def, i) =>
+    Array.from({ length: phaseSeals(def) }, (__, k) => {
       if (i < g.phase) return false;
       if (i > g.phase) return true;
       if (g.broken || g.defeated) return false;
@@ -876,6 +1132,8 @@ export const seerBar = (
   }
   if (state.status === 'escaped') return say('defeated', 'Phase broken');
   if (g.mode === 'opening') return say('calm', 'She reads the hour…');
+  // Daily 84: the rehearsal's two eyes.
+  if (def.eyes) return eyesBar(g, def, say, secs);
   const need: string[] = [];
   if (g.ordinary < SEER_ORDINARY_SEALS) need.push('break a prophecy');
   if (g.breaks < SEER_BREAK_SEALS) {
@@ -911,6 +1169,40 @@ export const seerBar = (
   }
   if (seerCasting(g, def)) return say('windup', `Casting · ${list}`);
   return say('calm', list);
+};
+
+/** Daily 84: the boss bar in an eyes phase. */
+const eyesBar = (
+  g: SeerState,
+  def: SeerPhaseDef,
+  say: (kind: string, text: string) => { state: string; status: string },
+  secs: (ticks: number) => string
+): { state: string; status: string } => {
+  if (g.window) {
+    const dials = [g.window.crown ? 'crown' : '', g.window.heart ? 'heart' : '']
+      .filter(Boolean)
+      .join(' + ');
+    return say(
+      'vulnerable',
+      `Double paradox! · ${dials} open ${secs(g.window.until - g.clock)}s`
+    );
+  }
+  if (seerTethered(g)) {
+    return say('windup', `Fate unread · ${secs(g.tetherUntil - g.clock)}s`);
+  }
+  const rule = 'break both prophecies, in two places';
+  const eye = seerEyeCasting(g, def);
+  if (eye) {
+    const side = def.eyes?.eyes[0] === eye ? 'Left' : 'Right';
+    return say('windup', `${side} eye reads echo ${eye.slot} · ${rule}`);
+  }
+  const next = g.marks
+    .filter((m) => m.target >= 0)
+    .reduce((t, m) => Math.min(t, m.strikeAt), Infinity);
+  if (Number.isFinite(next)) {
+    return say('windup', `Foretold · ${secs(next - g.clock)}s · ${rule}`);
+  }
+  return say('calm', 'Break both prophecies, in two places');
 };
 
 export type SeerWait = {
