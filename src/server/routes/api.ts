@@ -300,7 +300,8 @@ api.post('/submit-run', async (c) => {
         body.segments,
         (segment) => segmentMaxClones(level, segment),
         level.segments.length,
-        MAX_RUN_TICKS
+        MAX_RUN_TICKS,
+        level.recordedLineups === true
       );
       if (!segments) return c.json(fail('Malformed run'), 400);
       const run = verifySegmentedRun(level, segments, {
@@ -315,7 +316,8 @@ api.post('/submit-run', async (c) => {
       ghostRuns = parseGhostRuns(
         body.ghostRuns,
         level.maxClones,
-        MAX_RUN_TICKS
+        MAX_RUN_TICKS,
+        level.recordedLineups === true
       );
       winningInputs = parseInputs(body.winningInputs, MAX_RUN_TICKS);
       if (!ghostRuns || !winningInputs) {
@@ -615,7 +617,13 @@ api.post('/share-ghost', async (c) => {
     const body = await c.req.json<ShareGhostRequest>();
     const runner = await getRunner();
     const level = await resolveLevel(sanitizeText(body.levelId, 60));
-    const [run] = parseGhostRuns([body.ghostRun], 1, MAX_RUN_TICKS) ?? [];
+    const [run] =
+      parseGhostRuns(
+        [body.ghostRun],
+        1,
+        MAX_RUN_TICKS,
+        level?.recordedLineups === true
+      ) ?? [];
     if (!level || !run) return c.json(fail('Malformed ghost'), 400);
 
     const communityGhosts = await getCommunityGhosts();

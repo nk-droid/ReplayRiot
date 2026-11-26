@@ -139,15 +139,21 @@ export const parseGhostRun = (
   };
 };
 
+/**
+ * Validates untrusted ghost runs. Recorded line-ups (daily 86) are kept
+ * only when `lineups` is set (a chamber with `LevelDef.recordedLineups`);
+ * everywhere else they're dropped, so they're never stored or replayed.
+ */
 export const parseGhostRuns = (
   raw: unknown,
   maxRuns: number,
-  maxTicks: number
+  maxTicks: number,
+  lineups = false
 ): GhostRun[] | null => {
   if (!Array.isArray(raw) || raw.length > maxRuns) return null;
   const out: GhostRun[] = [];
   for (const item of raw) {
-    const run = parseGhostRun(item, maxTicks);
+    const run = parseGhostRun(item, maxTicks, lineups ? LINEUP_DEPTH : 0);
     if (!run) return null;
     out.push(run);
   }
@@ -159,7 +165,8 @@ export const parseSegmentRuns = (
   raw: unknown,
   maxClonesFor: (segment: number) => number,
   maxPhases: number,
-  maxTicks: number
+  maxTicks: number,
+  lineups = false
 ): SegmentRun[] | null => {
   if (!Array.isArray(raw) || raw.length === 0 || raw.length > maxPhases) {
     return null;
@@ -168,7 +175,12 @@ export const parseSegmentRuns = (
   for (let i = 0; i < raw.length; i += 1) {
     const item: unknown = raw[i];
     if (!isRecord(item)) return null;
-    const ghostRuns = parseGhostRuns(item.ghostRuns, maxClonesFor(i), maxTicks);
+    const ghostRuns = parseGhostRuns(
+      item.ghostRuns,
+      maxClonesFor(i),
+      maxTicks,
+      lineups
+    );
     const winningInputs = parseInputs(item.winningInputs, maxTicks);
     if (!ghostRuns || !winningInputs) return null;
     const part: SegmentRun = { ghostRuns, winningInputs };

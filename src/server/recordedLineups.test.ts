@@ -2,7 +2,11 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { GhostRun } from '../shared/api';
 import { STAGE_001 } from '../shared/chambers/stage001';
-import { parseGhostRun } from '../shared/guards';
+import {
+  parseGhostRun,
+  parseGhostRuns,
+  parseSegmentRuns,
+} from '../shared/guards';
 import type { LevelDef } from '../shared/levels';
 import { solveLevelWithScript, type WaypointAction } from '../shared/presets';
 import {
@@ -84,6 +88,31 @@ void describe('Recorded line-ups (daily 86)', () => {
     assert.equal(
       parseGhostRun({ ...a, recordedWith: undefined }, 600)?.recordedWith,
       undefined
+    );
+  });
+
+  void it('keeps submitted line-ups only for chambers that use them', () => {
+    const a = record(flagged, [], 10);
+    const b = record(flagged, [a], 20);
+    const wire: unknown = JSON.parse(JSON.stringify([a, b]));
+    // Other chambers' routes (and shared ghosts) drop them before storage.
+    const dropped = parseGhostRuns(wire, 2, 600);
+    assert.deepEqual(
+      dropped?.map((r) => r.recordedWith),
+      [undefined, undefined]
+    );
+    const segDropped = parseSegmentRuns(
+      [{ ghostRuns: wire, winningInputs: [2] }],
+      () => 2,
+      1,
+      600
+    );
+    assert.equal(segDropped?.[0]?.ghostRuns[1]?.recordedWith, undefined);
+    // `LevelDef.recordedLineups` chambers opt in and keep them.
+    const kept = parseGhostRuns(wire, 2, 600, true);
+    assert.deepEqual(
+      kept?.[1]?.recordedWith?.map((r) => r.inputs),
+      [a.inputs]
     );
   });
 
