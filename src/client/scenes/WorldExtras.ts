@@ -16,6 +16,8 @@ import { LATCHED_TICKS, type SimulationState } from '../../shared/simulation';
 import { RACK_PEGS, rackPegs } from '../../shared/racks';
 import { pathUpTo } from '../../shared/switchMovers';
 import { beaconReady, goldFragmentRope, keyRope } from '../../shared/vault';
+// Daily 90: a beacon that wants crown points kept.
+import { crownBeaconReady } from '../../shared/crownPoints';
 import { keyPartsBeaconReady } from '../../shared/keyParts';
 import { KeyPartRenderer } from './KeyPartRenderer';
 import { LiftRenderer } from './LiftRenderer';
@@ -877,7 +879,8 @@ export class WorldExtras {
       // Committed (behind you) cyan, this segment's goal amber, ahead grey.
       // A beacon whose plates or key aren't ready yet stays grey (`vault.ts`).
       const ready =
-        i !== sim.segment || (beaconReady(sim) && keyPartsBeaconReady(sim));
+        i !== sim.segment ||
+        (beaconReady(sim) && keyPartsBeaconReady(sim) && crownBeaconReady(sim));
       const img = this.beaconImgs.get(i);
       if (img) {
         img.setTexture(`beacon-f${this.beaconFrame(sim, i, ready)}`);

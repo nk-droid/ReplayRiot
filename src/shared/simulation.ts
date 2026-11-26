@@ -338,6 +338,13 @@ import {
   stepGateSeals,
   type GateSealsState,
 } from './gateSeals';
+// Daily 90: crown points that tell held from kept.
+import {
+  createCrownState,
+  crownBeaconReady,
+  stepCrownPoints,
+  type CrownState,
+} from './crownPoints';
 import {
   createFrozenEchoes,
   frozenEchoLamps,
@@ -1077,6 +1084,8 @@ export type SimulationState = {
   keyParts?: KeyPartsState | null;
   /** Stage 138: seal locks on a door (`gateSeals.ts`). */
   gateSeals?: GateSealsState | null;
+  /** Daily 90: crown points' lamps, held or kept (`crownPoints.ts`). */
+  crown?: CrownState | null;
   /** Stage 148: scripted frozen echoes, the Kneeling Keeper (`frozenEchoes.ts`). */
   frozenEchoes?: FrozenEchoState[] | null;
   /** A hanging key whose rope was cut: falling, then landed (`vault.ts`). */
@@ -1570,6 +1579,8 @@ export const createInitialSimulation = (
     // Stage 85: a chrono-key split into parts (`keyParts.ts`).
     keyParts: createKeyPartsState(level, segment),
     gateSeals: createGateSealsState(level, segment),
+    // Daily 90: crown points; earlier beacons' kept points stay kept.
+    crown: createCrownState(level, segment),
     frozenEchoes: createFrozenEchoes(level, (id, at) =>
       makeActor(
         {
@@ -5256,6 +5267,8 @@ export const stepSimulation = (
 
   // Gate seals snap on this tick's circuits; the door follows (`gateSeals.ts`).
   if (state.gateSeals) stepGateSeals(state);
+  // Daily 90: crown points read every circuit: dark, held or kept.
+  if (state.crown) stepCrownPoints(state);
 
   // Check if Exit Door is unlocked (the Last Echo's chamber has no door:
   // its phases end when their seals break).
@@ -5326,7 +5339,9 @@ export const stepSimulation = (
     state.status === 'running' &&
     state.player.alive &&
     beaconReady(state) &&
-    keyPartsBeaconReady(state)
+    keyPartsBeaconReady(state) &&
+    // Daily 90: a beacon that wants points kept (`crownPoints.ts`).
+    crownBeaconReady(state)
   ) {
     const pCenterX = state.player.x + ACTOR_WIDTH / 2;
     const pBottom = state.player.y + ACTOR_HEIGHT;

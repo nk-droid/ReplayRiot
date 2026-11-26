@@ -98,6 +98,8 @@ import { GrateRenderer } from './GrateRenderer';
 import { SwitchLinkRenderer } from './SwitchLinkRenderer';
 import { isGrate } from '../../shared/grates';
 import { SealRenderer } from './SealRenderer';
+// Daily 90: crown points' lamps, held or kept.
+import { CrownRenderer } from './CrownRenderer';
 import { KeyPromptRenderer } from './KeyPromptRenderer';
 import { DriveGearRenderer } from './DriveGearRenderer';
 import { EclipseRenderer } from './EclipseRenderer';
@@ -527,6 +529,8 @@ export class Game extends Scene {
   } | null = null;
   /** Gate seals: badges, padlocks, pips (`SealRenderer`). */
   private sealRenderer: SealRenderer | null = null;
+  /** Daily 90: crown points' lamps, dark, held or kept (`CrownRenderer`). */
+  private crownRenderer: CrownRenderer | null = null;
   /** Drive gears: wheel, rim rings, clutch lamp, strain dial (`DriveGearRenderer`). */
   private driveGearRenderer: DriveGearRenderer | null = null;
   /** The eclipse cycle: sky disc, indigo grade (`EclipseRenderer`). */
@@ -1081,6 +1085,8 @@ export class Game extends Scene {
     this.switchLinks = null;
     this.sealRenderer?.destroy();
     this.sealRenderer = null;
+    this.crownRenderer?.destroy();
+    this.crownRenderer = null;
     this.driveGearRenderer?.destroy();
     this.driveGearRenderer = null;
     this.eclipseRenderer?.destroy();
@@ -1569,6 +1575,9 @@ export class Game extends Scene {
     }
     if (SealRenderer.wanted(level)) {
       this.sealRenderer = new SealRenderer(this, level);
+    }
+    if (CrownRenderer.wanted(level)) {
+      this.crownRenderer = new CrownRenderer(this, level);
     }
     if (DriveGearRenderer.wanted(level)) {
       this.driveGearRenderer = new DriveGearRenderer(this, level);
@@ -3360,6 +3369,7 @@ export class Game extends Scene {
       !gameController.isWatchingReplay
     );
     this.sealRenderer?.update(this.sim, dtSec, this.viewRect);
+    this.crownRenderer?.update(this.sim, dtSec);
     this.driveGearRenderer?.update(this.sim, dtSec, this.viewRect);
     this.eclipseRenderer?.update(this.sim, dtSec, this.viewRect);
     this.boulderRenderer?.update(this.sim, dtSec, this.viewRect);

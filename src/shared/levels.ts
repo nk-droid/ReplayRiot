@@ -58,6 +58,8 @@ import type { BoulderDef } from './boulders';
 import type { BindMarkDef } from './bind';
 import type { BloomDef } from './blooms';
 import type { VentDef } from './vents';
+// Daily 90: crown points that tell held from kept.
+import type { CrownPointDef } from './crownPoints';
 import type { ChainBridgeDef } from './chainBridges';
 import type { BombDef, BrazierDef, BreakableDef } from './fire';
 import type { ArrowShrineDef, IceBlockDef, IceWallDef } from './ice';
@@ -812,6 +814,11 @@ export type SegmentDef = {
     keyParts?: string[];
     /** Gate seals it needs broken (`gateSeals.ts`); later segments keep them. */
     seals?: string[];
+    /**
+     * Daily 90: crown points (`LevelDef.crownPoints`) it needs *kept*, held
+     * by the world alone (`crownPoints.ts`); later segments keep them.
+     */
+    kept?: string[];
   };
 };
 
@@ -1025,6 +1032,11 @@ export type LevelDef = {
   blooms?: BloomDef[];
   /** Updraft vents: columns of rising air that lift Light things (`vents.ts`). */
   vents?: VentDef[];
+  /**
+   * Daily 90: crown points, named circuits whose lamps tell held from
+   * kept; a beacon can require them kept (`crownPoints.ts`).
+   */
+  crownPoints?: CrownPointDef[];
   /** Walkable sagging chain spans between rings (`chainBridges.ts`). */
   chainBridges?: ChainBridgeDef[];
   /** Braziers, clock-bomb barrels and breakable walls (`fire.ts`). */
