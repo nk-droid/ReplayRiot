@@ -5522,7 +5522,10 @@ export class Game extends Scene {
       const name = this.sim.level.segments?.[seg]?.title ?? '';
       const hours = sovereign.phases.length;
       sharedGameUiInstance?.showBossIntro(boss.boss, {
-        kicker: `Hour ${['I', 'II', 'III', 'IV'][seg] ?? seg + 1} of ${hours}`,
+        // Daily 89: the remix is a rehearsal, in phases.
+        kicker: sovereign.phases[seg]?.remix
+          ? `Warden Rehearsal · Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${hours}`
+          : `Hour ${['I', 'II', 'III', 'IV'][seg] ?? seg + 1} of ${hours}`,
         title: seg === 0 ? boss.boss.name : name,
         epithet: seg === 0 ? name : boss.boss.name,
         power: sovereign.phases[seg]?.rule ?? boss.boss.powerText,

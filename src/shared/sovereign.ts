@@ -140,6 +140,61 @@ export type SovereignPhaseDef = {
   /** Platforms, posts and crates only in this phase. */
   layer?: string[];
   quiver?: QuiverDef;
+  /**
+   * Daily 89 (rehearsal): this phase pairs hours under the remix's rules
+   * (`SovereignRemixDef`); the clocks above (`freeze`, `haste`, `hexAt`,
+   * `chimes`, `rewind`, `scythe`) all repeat every `remix.cycle`.
+   */
+  remix?: SovereignRemixDef;
+};
+
+/**
+ * Daily 89 (rehearsal): one seal of a remixed phase (HUD pip order). The
+ * keyhole hit that breaks it (windows in cycle ticks, `[from, to)`):
+ * - `overheat`: any, while he is overheated (he catches nothing then);
+ * - `volley`: by an arrow that got through his hasted catch (his reset);
+ * - `window`: any, inside the window;
+ * - `hits`: `count` hits by different actors inside the window, the last
+ *   breaking it; with `rewound`, only arrows the rewind threw back count.
+ * `volley` and `hits` are Phase Breaks (the HUD's red window).
+ */
+export type SovereignRemixSeal =
+  | { kind: 'overheat' }
+  | { kind: 'volley' }
+  | { kind: 'window'; from: number; to: number }
+  | {
+      kind: 'hits';
+      from: number;
+      to: number;
+      count: number;
+      rewound?: boolean;
+    };
+
+/**
+ * Daily 89 · Sovereign's Rehearsal: a phase that pairs his hours. The
+ * keyhole (the chest weak point) is shut unless a seal's moment holds.
+ * Unlike the campaign: he catches only while hasted (never overheated);
+ * a rewind erases every arrow loosed after its target tick (only the past
+ * comes back); seals and armour are the remix's own.
+ */
+export type SovereignRemixDef = {
+  /** The pairing's name (HUD). */
+  name: string;
+  /** Every clock and window repeats this often. */
+  cycle: number;
+  /** A drawn bow the freeze catches looses on the thaw tick. */
+  pausesNock?: boolean;
+  /**
+   * Hasted, he lets through only an arrow loosed on the same tick as the
+   * one he caught (inside his reset); otherwise any inside his reset.
+   */
+  twins?: boolean;
+  /**
+   * The Stopped Hour, cycle ticks `[from, to)`: he, his catch and his
+   * projectiles stand still while every actor moves.
+   */
+  stopped?: { from: number; to: number };
+  seals: SovereignRemixSeal[];
 };
 
 export type SovereignFightDef = {
@@ -156,6 +211,17 @@ export type SovereignFightDef = {
     floorY: number;
   };
   phases: SovereignPhaseDef[];
+  /** Daily 89 (rehearsal): painted floor marks (centre x) whose 45° lines meet the keyhole (drawn). */
+  marks?: number[];
+};
+
+/** Daily 89: a remixed phase's progress. */
+export type SovereignRemixState = {
+  sealed: boolean[];
+  /** Per seal: the actors whose hit has counted (`hits`). */
+  owners: number[][];
+  /** Arrows (shot ids) the last rewind threw back. */
+  rewound: number[];
 };
 
 export type SovereignWave = {
@@ -246,8 +312,11 @@ export type SovereignState = {
   ring: Array<SovereignFrame | undefined>;
   waves: SovereignWave[];
   nextWave: number;
-  /** Haste: his catch run (capacity 1), arrows held and thrown. */
-  run: { until: number } | null;
+  /**
+   * Haste: his catch run (capacity 1; daily 89: the caught arrow's loose
+   * tick, for `remix.twins`), arrows held and thrown.
+   */
+  run: { until: number; loosed?: number } | null;
   held: SovereignHeld[];
   thrown: SovereignThrown[];
   pending: Array<{ id: number; owner: number }>;
@@ -261,6 +330,8 @@ export type SovereignState = {
   /** Stutter: per echo, its last `snap` start-of-tick states. */
   snaps: Array<Array<SovereignEchoSnap | null>>;
   stutterAt: number;
+  /** Daily 89: a rehearsal phase's seals (`SovereignPhaseDef.remix`). */
+  remix?: SovereignRemixState;
 };
 
 /** The run's hooks for his turn. */
@@ -361,12 +432,22 @@ export const createSovereignState = (
     shake: {},
     hexes: [],
     snaps:
-      def.hour === 'stutter'
+      // Daily 89: a remixed phase's chimes snap echoes too.
+      def.hour === 'stutter' || def.remix
         ? Array.from({ length: echoes }, () =>
             Array.from({ length: snap + 1 }, () => null)
           )
         : [],
     stutterAt: -1000,
+    ...(def.remix
+      ? {
+          remix: {
+            sealed: def.remix.seals.map(() => false),
+            owners: def.remix.seals.map(() => []),
+            rewound: [],
+          },
+        }
+      : {}),
   };
 };
 
@@ -767,6 +848,18 @@ const restoreFrame = (
       `sovereign-rewound:${sh.owner}:${Math.round(sh.x)}:${Math.round(sh.y)}`
     );
   }
+  // Daily 89: the rehearsal's rewind erases arrows loosed since its target
+  // tick (and waves); what it threw back is remembered (`rewound` seals).
+  if (s.remix) {
+    for (const sh of shots.filter((x) => !back.has(x.id))) {
+      state.events.push(
+        `sovereign-erased:${sh.owner}:${Math.round(sh.x)}:${Math.round(sh.y)}`
+      );
+    }
+    s.remix.rewound = [...back];
+    s.waves = frame.waves.map((w) => ({ ...w }));
+    return;
+  }
   state.shots = [...state.shots, ...shots.filter((sh) => !back.has(sh.id))];
   state.shots.sort((a, b) => a.id - b.id);
   const old = frame.waves.map((w) => ({ ...w }));
@@ -909,6 +1002,8 @@ export const sovereignTickStart = (state: SimulationState): void => {
         owners: [],
         done: false,
       };
+      // Daily 89: no counting window (the remix's seals count).
+      if (s.remix) s.win = null;
     }
     s.ring[slot] = takeFrame(state, s);
   }
@@ -947,6 +1042,8 @@ export const sovereignTickStart = (state: SimulationState): void => {
   }
 
   const all = sovereignFreezing(s, def, t);
+  // Daily 89: the rehearsal's thaw looses drawn bows; the Stopped Hour.
+  if (def.remix) remixTickStart(state, s, def.remix, all);
   state.ghosts.forEach((gh, i) => {
     const pinned = s.jam !== null && s.jam.pinned === i && t < s.jam.until;
     s.frozen[i] = gh.alive && (all || pinned);
@@ -1105,6 +1202,9 @@ export const sovereignShotHit = (
   if (!s || !power || !live(s)) return false;
   const def = sovereignPhase(state.level, s.phase);
   if (!def) return false;
+  // Daily 89: the rehearsal's keyhole and seals.
+  if (def.remix)
+    return remixShotHit(state, s, def, def.remix, power, shot, x, y);
   const chest = sovereignChest(state.level, power);
   if (def.hour === 'haste' && !s.pending.some((p) => p.id === shot.id)) {
     const zr = power.catchZone;
@@ -1603,6 +1703,11 @@ export const stepSovereign = (
   if (!s || !power || state.status !== 'running') return;
   const def = sovereignPhase(state.level, s.phase);
   if (!def || !live(s)) return;
+  // Daily 89: the rehearsal's catch, throwbacks, hex and sweep.
+  if (def.remix) {
+    stepRemix(state, s, def, power, ctx);
+    return;
+  }
   if (def.gearRain) stepGears(state, s, ctx);
   if (state.status !== 'running') return;
   if (def.hour === 'freeze') stepJam(state, s, def);
@@ -1626,14 +1731,18 @@ export const sovereignExitOpen = (s: SovereignState): boolean => s.defeated;
 
 /** Seals across the whole fight. */
 export const sovereignSealCount = (level: LevelDef): number =>
+  // Daily 89: a rehearsal's phases carry their own seals.
+  remixSealTotal(level) ??
   (level.sovereign?.phases.length ?? 0) *
-  (SOVEREIGN_ORDINARY_SEALS + SOVEREIGN_BREAK_SEALS);
+    (SOVEREIGN_ORDINARY_SEALS + SOVEREIGN_BREAK_SEALS);
 
 /** The boss bar's pips (true = still standing). */
 export const sovereignSealsIntact = (state: SimulationState): boolean[] => {
   const s = state.sovereign;
   const n = state.level.sovereign?.phases.length ?? 0;
   if (!s) return [];
+  // Daily 89: a rehearsal's pips.
+  if (remixSealTotal(state.level) !== null) return remixSealsIntact(state, s);
   const per = SOVEREIGN_ORDINARY_SEALS + SOVEREIGN_BREAK_SEALS;
   return Array.from({ length: n * per }, (_, i) => {
     const p = Math.floor(i / per);
@@ -1651,6 +1760,8 @@ export const sovereignChestOpen = (
   const s = state.sovereign;
   const def = s ? sovereignPhase(state.level, s.phase) : null;
   if (!s || !def || !live(s)) return 'closed';
+  // Daily 89: open while an unbroken seal's moment holds.
+  if (def.remix) return remixChestOpen(s, def, def.remix);
   const t = s.clock;
   if (def.hour === 'freeze') {
     if (s.jam && t < s.jam.until) return 'break';
@@ -1683,6 +1794,8 @@ export const sovereignBar = (
   const def = s ? sovereignPhase(state.level, s.phase) : null;
   if (!s || !def) return { state: 'calm', status: '' };
   if (s.defeated) return { state: 'defeated', status: 'The clock moves again' };
+  // Daily 89: the rehearsal's pairing and what it is doing.
+  if (def.remix) return remixBar(state, s, def, def.remix);
   const t = s.clock;
   const sec = (n: number): string => `${(Math.max(0, n) / 60).toFixed(1)}s`;
   const name = HOUR_NAME[def.hour];
@@ -1798,4 +1911,409 @@ export const sovereignWaitDone = (
     case 'defeated':
       return s.defeated;
   }
+};
+
+// ── Daily 89: the rehearsal remix (`SovereignPhaseDef.remix`) ────────────
+
+/** The bow's shot, as `simulation.ts` steps it (`stepBow`). */
+const SHOT_SPEED = 600;
+const SHOT_HOLD_TICKS = 15;
+const SHOT_COOLDOWN_TICKS = 30;
+
+/** The remix's seals across the fight, or null for the campaign's hours. */
+const remixSealTotal = (level: LevelDef): number | null => {
+  const phases = level.sovereign?.phases ?? [];
+  if (!phases.some((p) => p.remix)) return null;
+  return phases.reduce((n, p) => n + (p.remix?.seals.length ?? 0), 0);
+};
+
+/** The Stopped Hour holds `t`: he and his projectiles stand still. */
+export const sovereignStopped = (
+  s: SovereignState,
+  def: SovereignPhaseDef,
+  t: number
+): boolean => {
+  const rx = def.remix;
+  const st = rx?.stopped;
+  if (!rx || !st || !live(s)) return false;
+  const c = t % rx.cycle;
+  return c >= st.from && c < st.to;
+};
+
+/** He catches now: hasted, and the hour isn't stopped. */
+const remixCatching = (
+  s: SovereignState,
+  def: SovereignPhaseDef,
+  t: number
+): boolean =>
+  def.haste !== undefined &&
+  !sovereignStopped(s, def, t) &&
+  sovereignHastePhase(s, def, t) === 'hasted';
+
+/** Seal `seal`'s moment holds at `t` (whoever's arrow it is). */
+const remixSealTime = (
+  s: SovereignState,
+  def: SovereignPhaseDef,
+  rx: SovereignRemixDef,
+  seal: SovereignRemixSeal,
+  t: number
+): boolean => {
+  const c = t % rx.cycle;
+  switch (seal.kind) {
+    case 'overheat':
+      return sovereignHastePhase(s, def, t) === 'overheat';
+    case 'volley':
+      return remixCatching(s, def, t);
+    case 'window':
+    case 'hits':
+      return c >= seal.from && c < seal.to;
+  }
+};
+
+const isBreakSeal = (seal: SovereignRemixSeal): boolean =>
+  seal.kind === 'volley' || seal.kind === 'hits';
+
+/**
+ * A drawn bow the freeze caught looses on the thaw tick (45° if FIRE was
+ * held 15 ticks), as if FIRE were let go; the recording's own release then
+ * finds the bow cooling and comes to nothing.
+ */
+const looseOnThaw = (state: SimulationState, gh: ActorState): void => {
+  const bow = gh.bow;
+  if (!bow || !gh.alive || !bow.prevFire || bow.heldTicks <= 0) return;
+  if (bow.cooldown > 0) return;
+  const kind: ArrowKind | null =
+    bow[bow.nocked] > 0 ? bow.nocked : bow.stun > 0 ? 'stun' : null;
+  if (!kind) return;
+  const up = bow.heldTicks >= SHOT_HOLD_TICKS;
+  const diag = SHOT_SPEED * Math.SQRT1_2;
+  bow[kind] -= 1;
+  if (bow[bow.nocked] <= 0) bow.nocked = 'stun';
+  bow.cooldown = SHOT_COOLDOWN_TICKS;
+  bow.heldTicks = 0;
+  bow.prevFire = false;
+  state.shots.push({
+    id: state.nextShotId,
+    owner: gh.ghostIndex,
+    kind,
+    x: gh.x + ACTOR_W / 2,
+    y: gh.y + ACTOR_H / 2,
+    vx: gh.facing * (up ? diag : SHOT_SPEED),
+    vy: up ? -diag : 0,
+    travelled: 0,
+  });
+  state.nextShotId += 1;
+  state.events.push(`shot-fired:${gh.ghostIndex}:${kind}:${up ? 45 : 0}`);
+  state.events.push(`sovereign-loose:${gh.ghostIndex}`);
+};
+
+/** Start of a remixed tick: the thaw's looses, the Stopped Hour's edges. */
+const remixTickStart = (
+  state: SimulationState,
+  s: SovereignState,
+  rx: SovereignRemixDef,
+  freezing: boolean
+): void => {
+  if (!live(s)) return;
+  // `s.frozen` still holds last tick's flags: who thaws now.
+  if (rx.pausesNock && !freezing) {
+    state.ghosts.forEach((gh, i) => {
+      if (s.frozen[i]) looseOnThaw(state, gh);
+    });
+  }
+  const st = rx.stopped;
+  const c = s.clock % rx.cycle;
+  if (st && c === st.from) state.events.push('sovereign-stopped');
+  if (st && c === st.to) state.events.push('sovereign-resumed');
+};
+
+/** A remixed seal breaks: armour, the stagger, and maybe the Phase Break. */
+const remixSeal = (
+  state: SimulationState,
+  s: SovereignState,
+  def: SovereignPhaseDef,
+  rx: SovereignRemixDef,
+  power: SovereignPower,
+  shot: ShotState,
+  k: number
+): void => {
+  const r = s.remix;
+  const seal = rx.seals[k];
+  if (!r || !seal) return;
+  r.sealed[k] = true;
+  const before = (state.level.sovereign?.phases ?? [])
+    .slice(0, s.phase)
+    .reduce((n, p) => n + (p.remix?.seals.length ?? 0), 0);
+  const n = before + r.sealed.filter(Boolean).length;
+  const what = isBreakSeal(seal) ? 'break' : 'ordinary';
+  const who = String(shot.owner);
+  s.armourUntil = s.clock + power.armourTicks;
+  state.events.push(`sovereign-seal:${what}:${def.hour}:${who}:${n}`);
+  state.events.push(`sovereign-chest:${what}:${shot.kind}:${who}`);
+  s.hitAt = s.clock;
+  s.reelUntil = s.clock + power.reelTicks;
+  if (r.sealed.every(Boolean)) phaseBreak(state, s);
+};
+
+/** An arrow in the keyhole: the first unbroken seal it counts for. */
+const remixKeyhole = (
+  state: SimulationState,
+  s: SovereignState,
+  def: SovereignPhaseDef,
+  rx: SovereignRemixDef,
+  power: SovereignPower,
+  shot: ShotState,
+  snap: (why: string) => boolean
+): boolean => {
+  const r = s.remix;
+  const t = s.clock;
+  if (!r) return snap('closed');
+  if (shot.kind === 'anchor' || shot.kind === 'resonance') return snap('kind');
+  if (t < s.armourUntil) return snap('armour');
+  let open = false;
+  let present = false;
+  for (let k = 0; k < rx.seals.length; k += 1) {
+    const seal = rx.seals[k]!;
+    if (!remixSealTime(s, def, rx, seal, t)) continue;
+    if (seal.kind === 'volley' && !s.through.includes(shot.id)) continue;
+    // After a rewind only the past can hit him.
+    if (seal.kind === 'hits' && seal.rewound && !r.rewound.includes(shot.id)) {
+      present = true;
+      continue;
+    }
+    open = true;
+    if (r.sealed[k]) continue;
+    if (seal.kind === 'hits') {
+      const who = r.owners[k]!;
+      if (who.includes(shot.owner)) continue;
+      who.push(shot.owner);
+      state.events.push(
+        `sovereign-mark:${who.length}:${seal.count}:${shot.owner}`
+      );
+      if (who.length < seal.count) {
+        s.hitAt = t;
+        return true;
+      }
+    }
+    remixSeal(state, s, def, rx, power, shot, k);
+    return true;
+  }
+  if (open) {
+    state.events.push(`sovereign-chest:stagger:${shot.kind}:${shot.owner}`);
+    s.hitAt = t;
+    return true;
+  }
+  return snap(present ? 'present' : 'closed');
+};
+
+/**
+ * An arrow in a remixed phase: hasted, he notes it entering his catch
+ * zone; in the keyhole it counts toward a seal or snaps; on the rest of him
+ * it snaps, unless its line runs on into the keyhole (the line test).
+ */
+const remixShotHit = (
+  state: SimulationState,
+  s: SovereignState,
+  def: SovereignPhaseDef,
+  rx: SovereignRemixDef,
+  power: SovereignPower,
+  shot: ShotState,
+  x: number,
+  y: number
+): boolean => {
+  const chest = sovereignChest(state.level, power);
+  const pending = s.pending.some((p) => p.id === shot.id);
+  if (!pending && remixCatching(s, def, s.clock)) {
+    const zr = power.catchZone;
+    const inZone = (x - chest.x) ** 2 + (y - chest.y) ** 2 <= zr * zr;
+    if (inZone && !s.seen.includes(shot.id)) {
+      s.seen.push(shot.id);
+      s.pending.push({ id: shot.id, owner: shot.owner });
+      return false;
+    }
+  }
+  if (pending) return false;
+  const snap = (why: string): boolean => {
+    state.events.push(`sovereign-snap:${why}:${shot.owner}`);
+    state.events.push(`arrow-snap:${Math.round(x)}:${Math.round(y)}`);
+    return true;
+  };
+  if ((x - chest.x) ** 2 + (y - chest.y) ** 2 <= chest.r * chest.r) {
+    return remixKeyhole(state, s, def, rx, power, shot, snap);
+  }
+  if (!boxHas(sovereignBody(state.level, power), x, y)) return false;
+  if (aheadMiss(x, y, shot.vx, shot.vy, chest.x, chest.y) <= chest.r) {
+    return false;
+  }
+  return snap('armour');
+};
+
+/** The tick an arrow was loosed (it flies 10 px a tick, from its loose tick on). */
+const loosedAt = (shot: ShotState, t: number): number =>
+  t - Math.round(shot.travelled / (SHOT_SPEED / 60)) + 1;
+
+/**
+ * Hasted, he takes this tick's arrivals: one caught; the rest of his
+ * reset through (with `twins`, only those loosed on the caught one's tick).
+ */
+const remixArrivals = (
+  state: SimulationState,
+  s: SovereignState,
+  def: SovereignPhaseDef
+): void => {
+  if (s.run && s.clock > s.run.until) s.run = null;
+  const arrivals = [...s.pending].sort(
+    (a, b) => (a.owner < 0 ? 1e6 : a.owner) - (b.owner < 0 ? 1e6 : b.owner)
+  );
+  s.pending = [];
+  const remove = new Set<number>();
+  for (const a of arrivals) {
+    const shot = state.shots.find((sh) => sh.id === a.id);
+    if (!shot) continue;
+    const twin = !def.remix?.twins || s.run?.loosed === loosedAt(shot, s.clock);
+    if (s.run && twin) {
+      s.through.push(a.id);
+      state.events.push(`sovereign-through:reset:${a.owner}`);
+      continue;
+    }
+    const side: -1 | 1 = shot.vx > 0 ? -1 : 1;
+    const by = ownerActor(state, a.owner);
+    s.held.push({
+      shot: a.id,
+      kind: shot.kind,
+      owner: a.owner,
+      side,
+      at: s.clock,
+      aim: by ? centre(by) : { x: shot.x, y: shot.y },
+    });
+    remove.add(a.id);
+    s.run = {
+      until: s.clock + (def.reset?.haste ?? 8),
+      loosed: loosedAt(shot, s.clock),
+    };
+    state.events.push(`sovereign-catch:${a.owner}:${side}`);
+  }
+  if (remove.size > 0) {
+    state.shots = state.shots.filter((sh) => !remove.has(sh.id));
+  }
+  const alive = new Set(state.shots.map((sh) => sh.id));
+  s.through = s.through.filter((id) => alive.has(id));
+  if (s.seen.length > MEMORY) s.seen = s.seen.slice(-MEMORY);
+};
+
+/**
+ * His remixed turn: catches; throwbacks and the sweep (both still in the
+ * Stopped Hour); the hex.
+ */
+const stepRemix = (
+  state: SimulationState,
+  s: SovereignState,
+  def: SovereignPhaseDef,
+  power: SovereignPower,
+  ctx: SovereignContext
+): void => {
+  remixArrivals(state, s, def);
+  if (!sovereignStopped(s, def, s.clock)) {
+    stepThrows(state, s, power);
+    stepThrown(state, s, power, ctx);
+    if (state.status !== 'running') return;
+    stepWaves(state, s, def, ctx);
+    if (state.status !== 'running') return;
+  }
+  if (def.hexAt !== undefined) stepHexes(state, s, def, power);
+};
+
+const remixSealsIntact = (
+  state: SimulationState,
+  s: SovereignState
+): boolean[] =>
+  (state.level.sovereign?.phases ?? []).flatMap((p, k) =>
+    (p.remix?.seals ?? []).map((_, j) => {
+      if (k < s.phase) return false;
+      if (k > s.phase) return true;
+      if (s.broken || s.defeated) return false;
+      return !(s.remix?.sealed[j] ?? false);
+    })
+  );
+
+/** The first unbroken seal whose moment holds now (-1: none). */
+const remixSealNow = (
+  s: SovereignState,
+  def: SovereignPhaseDef,
+  rx: SovereignRemixDef
+): number =>
+  rx.seals.findIndex(
+    (seal, i) => !s.remix?.sealed[i] && remixSealTime(s, def, rx, seal, s.clock)
+  );
+
+const remixChestOpen = (
+  s: SovereignState,
+  def: SovereignPhaseDef,
+  rx: SovereignRemixDef
+): 'closed' | 'open' | 'break' => {
+  if (s.clock < s.armourUntil) return 'closed';
+  const seal = rx.seals[remixSealNow(s, def, rx)];
+  if (!seal) return 'closed';
+  return isBreakSeal(seal) ? 'break' : 'open';
+};
+
+const remixBar = (
+  state: SimulationState,
+  s: SovereignState,
+  def: SovereignPhaseDef,
+  rx: SovereignRemixDef
+): { state: string; status: string } => {
+  const t = s.clock;
+  const c = t % rx.cycle;
+  const sec = (n: number): string => `${(Math.max(0, n) / 60).toFixed(1)}s`;
+  const say = (look: string, what: string) => ({
+    state: look,
+    status: `${rx.name} · ${what}`,
+  });
+  const counted = (k: number): string => {
+    const seal = rx.seals[k];
+    if (seal?.kind !== 'hits') return '';
+    return ` · ${s.remix?.owners[k]?.length ?? 0}/${seal.count}`;
+  };
+  const st = rx.stopped;
+  if (st && sovereignStopped(s, def, t)) {
+    const k = rx.seals.findIndex((x) => x.kind === 'hits');
+    return say('exposed', `the Stopped Hour ${sec(st.to - c)}${counted(k)}`);
+  }
+  if (sovereignFreezing(s, def, t)) return say('stop', 'echoes frozen');
+  if (sovereignChestOpen(state) !== 'closed') {
+    const k = remixSealNow(s, def, rx);
+    const seal = rx.seals[k];
+    if (seal?.kind === 'volley') {
+      const how = rx.twins ? 'arrows loosed together get' : 'a volley gets';
+      return say('charged', `hasted: only ${how} through`);
+    }
+    if (seal?.kind === 'overheat') {
+      return say('exposed', 'overheated: keyhole vented');
+    }
+    const via = seal?.kind === 'hits' && seal.rewound ? ' to the past' : '';
+    return say('exposed', `keyhole open${via}${counted(k)}`);
+  }
+  const w = sovereignFreezeWindup(def, t);
+  if (w !== null) return say('windup', `freeze in ${sec(w)}`);
+  if (def.rewind) {
+    const left = nextSovereignRewind(def.rewind, t + 1) - t;
+    if (left <= def.rewind.telegraph) {
+      return say('windup', `rewind in ${sec(left)}`);
+    }
+  }
+  const next = sovereignNextChime(def, t);
+  if (next && next.at - t <= (def.chimes?.windup ?? 36)) {
+    return say('windup', `chime in ${sec(next.at - t)}`);
+  }
+  if (st && c < st.from && st.from - c <= 45) {
+    return say('windup', `the Stopped Hour in ${sec(st.from - c)}`);
+  }
+  if (def.haste) {
+    const p = sovereignHastePhase(s, def, t);
+    if (p === 'windup') return say('windup', 'staff planted');
+    if (p === 'hasted') return say('charged', 'hasted');
+  }
+  if (s.hexes.some((h) => !h.live)) return say('windup', 'Lag Hex');
+  return say('calm', 'keyhole shut');
 };
