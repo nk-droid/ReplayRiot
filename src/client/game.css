@@ -383,6 +383,33 @@ button {
   transform: rotate(-45deg);
 }
 
+/* Daily 79: an echo's lag behind its recording, on its slot. */
+.rr-runner-slot.lagging {
+  position: relative;
+}
+
+.rr-runner-slot .rr-slot-lag {
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  transform: translateX(-50%);
+  padding: 0 3px;
+  border-radius: 5px;
+  background: #1c1530;
+  border: 1px solid rgba(201, 166, 255, 0.5);
+  color: #c9a6ff;
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.rr-runner-slot .rr-slot-lag.slowed {
+  border-color: #8a4dff;
+  color: #ffd166;
+}
+
 /* Daily 58: no echo slots at all: Record is greyed out. */
 .rr-record-btn.sealed {
   opacity: 0.4;

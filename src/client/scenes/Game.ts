@@ -5375,7 +5375,8 @@ export class Game extends Scene {
       const seg = this.sim.segment;
       const name = this.sim.level.segments?.[seg]?.title ?? '';
       sharedGameUiInstance?.showBossIntro(boss.boss, {
-        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${abbot.length}`,
+        // Daily 79: the staff plants are a rehearsal.
+        kicker: `${abbot[seg]?.plants ? 'Warden Rehearsal · ' : ''}Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${abbot.length}`,
         title: seg === 0 ? boss.boss.name : name,
         epithet: seg === 0 ? name : boss.boss.name,
         power: abbot[seg]?.rule ?? boss.boss.powerText,

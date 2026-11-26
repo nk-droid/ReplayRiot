@@ -100,6 +100,8 @@ import {
   abbotSealCount,
   abbotSealsIntact,
 } from '../../shared/slowtideAbbot';
+// Daily 79: the lag readout on slowed echoes' slots.
+import { echoSlowed, slowLag } from '../../shared/slowField';
 import {
   collectorBar,
   collectorSealCount,
@@ -2346,6 +2348,7 @@ export class GameUI {
     }
     this.updateSundial(sim);
     this.updateBossBar(sim);
+    this.updateSlotLag(sim);
     if (sim.leech) this.updateSandBars(sim);
     this.updateBowButtons(sim);
     this.updateQuiverSlate(sim);
@@ -2373,6 +2376,38 @@ export class GameUI {
       'hidden',
       !canRecord || gameController.mode === 'tutorial'
     );
+  }
+
+  /**
+   * Daily 79: the Abbot's rehearsal shows each echo's lag on its slot: how
+   * far it has fallen behind its recording (+4.6s), with an hourglass while
+   * the slowtide holds it.
+   */
+  private updateSlotLag(sim: SimulationState): void {
+    if (!sim.level.abbot?.some((p) => p.plants)) return;
+    sim.ghosts.forEach((_, i) => {
+      const slot = this.clonePillsEl.querySelector<HTMLElement>(
+        `.rr-runner-slot[data-slot="${i}"]`
+      );
+      if (!slot) return;
+      const lag = slowLag(sim, i);
+      const slowed = echoSlowed(sim, i);
+      let chip = slot.querySelector<HTMLElement>('.rr-slot-lag');
+      if (lag <= 0 && !slowed) {
+        chip?.remove();
+        slot.classList.remove('lagging');
+        return;
+      }
+      if (!chip) {
+        chip = document.createElement('span');
+        chip.className = 'rr-slot-lag';
+        slot.appendChild(chip);
+        slot.classList.add('lagging');
+      }
+      const text = `${slowed ? '⧗' : ''}+${(lag / 60).toFixed(1)}s`;
+      if (chip.textContent !== text) chip.textContent = text;
+      chip.classList.toggle('slowed', slowed);
+    });
   }
 
   /** Timed beacons: the seconds of sand this segment has left. */
