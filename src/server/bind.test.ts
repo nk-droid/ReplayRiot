@@ -484,6 +484,71 @@ void describe('Bind · untie, enemies, echoes', () => {
   });
 });
 
+void describe('Bind · enemy tow (daily 72)', () => {
+  const TOW = { ...KIT, enemyTow: true };
+
+  void it('a walking mite tows a bound Light crate, and never chews', () => {
+    // Hook the crate, then the mite past it: the mite (A) walks east.
+    const level = (chain: LevelDef['chain']): LevelDef =>
+      lab({
+        chain,
+        crates: [{ id: 'c', x: 150, y: 460, size: 40 }],
+        mites: [{ id: 'm', x: 250, y: 500, dir: 1 }],
+      });
+    const events: string[] = [];
+    const towed = play(
+      level(TOW),
+      [...THROW, ...BIND, [INPUT_NONE, 500]],
+      (s) => events.push(...s.events)
+    );
+    assert.ok(
+      events.some((e) => e.startsWith('chain-bound:-1:mite:m:crate:c'))
+    );
+    assert.ok(crate(towed).x > 400, `towed to ${crate(towed).x}`);
+    assert.ok(!events.some((e) => e.startsWith('mite-chewed-free')));
+    assert.ok(bindOf(towed), 'the link holds');
+    // Without the rule the mite strains at the link and chews free.
+    const held: string[] = [];
+    const leashed = play(
+      level(KIT),
+      [...THROW, ...BIND, [INPUT_NONE, 500]],
+      (s) => held.push(...s.events)
+    );
+    assert.ok(crate(leashed).x < 160);
+    assert.ok(held.some((e) => e.startsWith('mite-chewed-free:m')));
+  });
+
+  void it('a rook hooked first tows a bound crate instead of parking', () => {
+    // Hook the rook's back ring, turn, bind the crate behind you.
+    const level = (chain: LevelDef['chain']): LevelDef =>
+      lab({
+        chain,
+        crates: [{ id: 'c', x: 20, y: 460, size: 40 }],
+        rooks: [{ id: 'r', x: 400, y: 500, dir: 1 }],
+      });
+    const steps: Steps = [...THROW, ...TURN_LEFT, ...BIND, [INPUT_NONE, 300]];
+    // Events from the tick the link forms (the held chain may park it first).
+    const afterBind = (chain: LevelDef['chain']) => {
+      const events: string[] = [];
+      let bound = false;
+      const sim = play(level(chain), steps, (s) => {
+        if (s.events.some((e) => e.startsWith('chain-bound:-1:rook:r:crate:c')))
+          bound = true;
+        if (bound) events.push(...s.events);
+      });
+      assert.ok(bound, 'bound');
+      return { sim, events };
+    };
+    const towed = afterBind(TOW);
+    assert.ok(crate(towed.sim).x > 200, `towed to ${crate(towed.sim).x}`);
+    assert.ok(!towed.events.some((e) => e.startsWith('rook-strain')));
+    // Without the rule the bind parks it like any chain on its ring.
+    const parked = afterBind(KIT);
+    assert.ok(crate(parked.sim).x < 30);
+    assert.ok(parked.sim.rooks![0]!.x < towed.sim.rooks![0]!.x - 100);
+  });
+});
+
 void describe('Bind · scripted', () => {
   void it('the bind waypoint and waitForChain bound', () => {
     const level = lab({

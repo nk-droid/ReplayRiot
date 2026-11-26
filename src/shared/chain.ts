@@ -28,6 +28,7 @@ import {
   enemyEscapeTicks,
   enemyGnawing,
   enemyHookables,
+  LIGHT,
   sentinelChainPoint,
   sentinelChainWeight,
   stepSentinelChains,
@@ -89,6 +90,7 @@ import {
   bindEndNear,
   bindInput,
   bindSkips,
+  enemyTowsBind,
   fireBindHook,
   hookReach,
   solveBinds,
@@ -223,6 +225,12 @@ export type ChainKitDef = {
    * tied knot it still unties it, as anyone's press would.
    */
   runnerOnly?: boolean;
+  /**
+   * Daily 72: a walking enemy tows a bound thing of its own class or
+   * lighter (a mite, Light; a rook, Heavy) instead of straining at the
+   * bind: it walks on, and the link drags the other end (`bind.ts`).
+   */
+  enemyTow?: boolean;
 };
 
 /** A brass chain ring: Fixed hook point and tie point. */
@@ -2446,6 +2454,8 @@ const stepMiteChains = (state: SimulationState): void => {
     for (const c of w.chains) {
       if ((c.phase !== 'attached' && c.phase !== 'tied') || !c.target) continue;
       if (c.target.kind !== 'mite' || c.target.id !== m.id) continue;
+      // Daily 72: a mite towing a Light bind end isn't leashed by it.
+      if (enemyTowsBind(state, c, LIGHT)) continue;
       const H = chainHolderPoint(state, c);
       if (!H) continue;
       if (!(c.phase === 'attached' && c.reeling)) {
@@ -2474,6 +2484,8 @@ const stepMiteChains = (state: SimulationState): void => {
     if (c.phase !== 'tied' || !c.target) continue;
     const free = enemyEscapeTicks(state, c.target);
     if (free === Infinity) continue;
+    // Daily 72: a towing mite isn't held, so it never chews.
+    if (c.target.kind === 'mite' && enemyTowsBind(state, c, LIGHT)) continue;
     // A feral's 3 s starts when it first strains taut (`feralTether.ts`).
     if (!escapeClockRuns(state, c)) continue;
     // A gear hound gnaws only while it strains at the chain (`hounds.ts`).

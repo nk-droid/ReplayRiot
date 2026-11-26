@@ -104,6 +104,21 @@ export const crateBound = (state: SimulationState, id: string): boolean =>
         (c.bind?.b.kind === 'crate' && c.bind.b.id === id))
   );
 
+/**
+ * Daily 72 (`ChainKitDef.enemyTow`): whether a bind whose A end is a
+ * walking enemy of class `cls` tows its B end (no heavier than `cls`):
+ * the enemy walks on, unleashed, and `solveBinds` drags B behind it.
+ */
+export const enemyTowsBind = (
+  state: SimulationState,
+  c: ChainState,
+  cls: number
+): boolean =>
+  Boolean(state.level.chain?.enemyTow) &&
+  c.phase === 'tied' &&
+  c.bind !== undefined &&
+  targetWeight(state, c.bind.b) <= cls;
+
 /** Binds with either end on this target (e.g. a boss's shackle point). */
 export const bindsOn = (
   state: SimulationState,

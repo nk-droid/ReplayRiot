@@ -1,3 +1,4 @@
+import { enemyTowsBind } from './bind';
 import type { ChainState } from './chain';
 import type { LevelDef, PlatformDef, Point, SwitchDef } from './levels';
 import {
@@ -530,6 +531,8 @@ const chainsHolding = (
   const R1 = { x: R0.x + (nx - r.x), y: R0.y };
   const out: ChainState[] = [];
   for (const c of chainsOn(state, r.id)) {
+    // Daily 72: a bind to a thing no heavier than it is a tow, not a hold.
+    if (enemyTowsBind(state, c, ROOK_WEIGHT)) continue;
     const H = holderPoint(state, c);
     if (!H) continue;
     if (dist(H, R0) < c.length - 0.5) continue;
