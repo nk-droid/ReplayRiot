@@ -197,9 +197,10 @@ export type SwitchDef = {
    * A block plate (stage 112): only crates and ice blocks weigh it, never a
    * body. `'bound'`: a brake plate, weighed only by a block a tied chain or
    * a bind holds (`bind.ts`). Pair it with `enemyWeight: 'none'` where
-   * enemies roam.
+   * enemies roam. Daily 71's `'resting'`: a gauge plate, weighed only by a
+   * block at rest on it (one sliding across never lights it).
    */
-  blocksOnly?: boolean | 'bound';
+  blocksOnly?: boolean | 'bound' | 'resting';
   /**
    * A feral plate (stage 115's pen): you and clean echoes don't weigh it;
    * only feral echoes do (crates as usual). Pair it with

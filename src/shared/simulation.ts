@@ -4229,6 +4229,8 @@ export const stepSimulation = (
       if (stoneOnly && !crateIsStone(level, crate.id)) continue;
       // A brake plate feels only a block a chain holds (`bind.ts`).
       if (sw.blocksOnly === 'bound' && !crateBound(state, crate.id)) continue;
+      // Daily 71: a gauge plate feels only a block at rest, not one sliding.
+      if (sw.blocksOnly === 'resting' && (crate.slideVx ?? 0) !== 0) continue;
       // A bellows pedal needs treading: crates and barrels don't work it.
       // A stone block weighs two bodies (`heavyCrates.ts`).
       if (!sw.bellows && crateOnSwitch(crate, sw)) {

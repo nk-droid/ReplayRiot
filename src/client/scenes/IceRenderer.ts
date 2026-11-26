@@ -151,6 +151,8 @@ export class IceRenderer {
       // A bullseye frozen inside (stage 138, `encases`): a dim red eye.
       const enc = (this.level.iceBlocks ?? []).find((k) => k.id === c.id);
       if (enc?.encases) this.drawFrozenEye(c.x + c.size / 2, c.y + c.size / 2);
+      // Daily 71: rime glaze (hooks skid off it).
+      if (enc?.glazed) this.drawGlaze(c.x, c.y, c.size);
     }
     for (const shot of sim.shots) {
       if (shot.kind === 'heavy')
@@ -247,6 +249,18 @@ export class IceRenderer {
     g.fillCircle(cx, cy, 2.5);
     g.fillStyle(FROST, 0.25);
     g.fillRect(cx - 17, cy - 17, 34, 34);
+  }
+
+  /** Daily 71: a glazed block's rime, a milky skin and a white rim. */
+  private drawGlaze(x: number, y: number, s: number): void {
+    const g = this.g;
+    g.fillStyle(FROST, 0.22);
+    g.fillRect(x + 2, y + 2, s - 4, s - 4);
+    g.lineStyle(2, FROST, 0.9);
+    g.strokeRect(x + 1, y + 1, s - 2, s - 2);
+    g.lineStyle(1, FROST, 0.6);
+    g.lineBetween(x + 6, y + s - 8, x + 14, y + s - 14);
+    g.lineBetween(x + s - 12, y + 7, x + s - 6, y + 12);
   }
 
   /** A cracked ice wall: frosted slab, a web of cracks, cold rim. */

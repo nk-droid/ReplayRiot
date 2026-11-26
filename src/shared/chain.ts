@@ -62,6 +62,7 @@ import { reelSluice, sluiceRingPoint, sluiceRings } from './sluices';
 import { actorInWater, floatPull, waterSurfaceY } from './water';
 import { draftAnchors } from './vents';
 import { heavySlideDx, isHeavyCrate } from './heavyCrates';
+import { isGlazedIceBlock } from './ice';
 import { bellBox, bellChainYank, sanctumBells } from './bells';
 import {
   BAT_HOOK_RADIUS,
@@ -1770,6 +1771,11 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
       const b = at(t);
       const bx = Math.max(crate.x, Math.min(crate.x + crate.size, b.x));
       const by = Math.max(crate.y, Math.min(crate.y + crate.size, b.y));
+      // Daily 71: a glazed ice block skids the hook off like crystal.
+      if (isGlazedIceBlock(level, crate.id)) {
+        consider(t, null, { x: bx, y: by }, true);
+        continue;
+      }
       consider(
         t,
         { kind: 'crate', id: crate.id, ox: bx - crate.x, oy: by - crate.y },

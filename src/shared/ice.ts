@@ -63,7 +63,16 @@ export type IceBlockDef = {
    * while the block stands, and the block is frozen in place (Fixed).
    */
   encases?: string;
+  /**
+   * Daily 71: rime-glazed. A chain hook skids off it like crystal (a bind's
+   * second hook too), so it moves only when something pushes it.
+   */
+  glazed?: boolean;
 };
+
+/** Daily 71: whether this crate is a glazed ice block (hooks skid off). */
+export const isGlazedIceBlock = (level: LevelDef, id: string): boolean =>
+  (level.iceBlocks ?? []).some((b) => b.id === id && b.glazed === true);
 
 /** A cracked ice wall: solid until a Heavy Arrow breaks it. */
 export type IceWallDef = {
