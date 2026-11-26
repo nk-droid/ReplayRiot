@@ -1359,7 +1359,9 @@ const solveSegments = (
         ...(seg.discard ? { discard: seg.discard } : {}),
       },
       s,
-      carriedCrates
+      carriedCrates,
+      // Daily 88: a persistent sky starts where the last phase ended.
+      level.eclipse?.persistAcrossBeacons ? ticks : 0
     );
     carriedCrates = part.carriedCrates ?? [];
     runs.push({
@@ -1395,7 +1397,8 @@ export const solveLevelWithScript = (
   level: LevelDef,
   script: LevelSolutionScript,
   segment = 0,
-  carriedCrates: Array<{ id: string; x: number; y: number }> = []
+  carriedCrates: Array<{ id: string; x: number; y: number }> = [],
+  skyStartTick = 0
 ): ScriptedSolution => {
   if (script.segments && script.segments.length > 0) {
     return solveSegments(level, script.segments);
@@ -1406,6 +1409,7 @@ export const solveLevelWithScript = (
     const first = createInitialSimulation(level, [], 'hooded-runner', {
       segment,
       ...(carriedCrates.length > 0 ? { carriedCrates } : {}),
+      ...(skyStartTick > 0 ? { skyStartTick } : {}),
     });
     executeWaypointActions(first, script.discard, false);
     shadeInputs = [...first.recordedInputs];
@@ -1414,6 +1418,7 @@ export const solveLevelWithScript = (
     segment,
     ...(shadeInputs ? { shadeInputs } : {}),
     ...(carriedCrates.length > 0 ? { carriedCrates } : {}),
+    ...(skyStartTick > 0 ? { skyStartTick } : {}),
   };
   let ghostRuns: GhostRun[] = [];
   for (let i = 0; i < script.clones.length; i += 1) {

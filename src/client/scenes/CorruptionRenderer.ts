@@ -20,7 +20,7 @@ import {
   lampLit,
   type SimulationState,
 } from '../../shared/simulation';
-import { isEclipseDark, lampIsFixed } from '../../shared/eclipse';
+import { isEclipseDark, lampIsFixed, skyTick } from '../../shared/eclipse';
 import { soundManager } from '../audio/SoundManager';
 import { drawColdLens } from './EclipseRenderer';
 import { StrainRenderer } from './StrainRenderer';
@@ -251,7 +251,7 @@ export class CorruptionRenderer {
     const color = STRAIN_COLOR[def.strain];
     const live = riftFieldLive(sim, def);
     // Stage 135: static thickens in the eclipse's dark (exposure ×2).
-    const thick = live && isEclipseDark(sim.level, sim.tick) ? 2 : 1;
+    const thick = live && isEclipseDark(sim.level, skyTick(sim)) ? 2 : 1;
     const g = this.back;
     const bottom = y + h;
     const flick = 0.75 + 0.25 * Math.sin(this.clock * 9 + x * 0.01);
@@ -504,7 +504,7 @@ export class CorruptionRenderer {
     if (lit) {
       m.fillStyle(LAMP_LIGHT, 0.35 * flicker);
       m.fillCircle(lamp.x, lamp.y - 6, 14);
-    } else if (isEclipseDark(sim.level, sim.tick)) {
+    } else if (isEclipseDark(sim.level, skyTick(sim))) {
       drawColdLens(m, lamp.x, lamp.y - 6, 5.5);
     }
   }
@@ -577,7 +577,7 @@ export class CorruptionRenderer {
     if (lit) {
       m.fillStyle(LAMP_LIGHT, 0.3 * flicker);
       m.fillCircle(lx, ly, 15);
-    } else if (isEclipseDark(sim.level, sim.tick)) {
+    } else if (isEclipseDark(sim.level, skyTick(sim))) {
       drawColdLens(m, lx, ly, 6);
     }
     // A low chime as it turns back at either end.

@@ -797,6 +797,11 @@ export type SegmentDef = {
    */
   budgetTicks?: number;
   /**
+   * Daily 88: a Sundial Beacon that reads the sun: it can't commit on a dark
+   * eclipse tick (its gnomon casts no shadow). Without an eclipse, no effect.
+   */
+  requiresLight?: boolean;
+  /**
    * The beacon lights only while these plates are held (and the key is
    * taken); its segment can't end at the exit door (`vault.ts`).
    */

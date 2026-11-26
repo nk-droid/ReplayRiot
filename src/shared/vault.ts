@@ -9,6 +9,7 @@ import {
   stepGlass,
 } from './glass';
 import { moverPathLength } from './switchMovers';
+import { eclipseDark } from './eclipse';
 
 /**
  * The vault's locks (stage 53, `plans/campaign/stages/stage_053.md`): three
@@ -74,7 +75,10 @@ const liftRaised = (state: SimulationState, switchId: string): boolean =>
  * and the key is taken if it asks for the key.
  */
 export const beaconReady = (state: SimulationState): boolean => {
-  const req = state.level.segments?.[state.segment]?.requires;
+  const seg = state.level.segments?.[state.segment];
+  // Daily 88: a sundial can't be read in the dark (`eclipse.ts`).
+  if (seg?.requiresLight && eclipseDark(state)) return false;
+  const req = seg?.requires;
   if (!req) return true;
   for (const id of req.switchIds ?? []) {
     if (liftRaised(state, id)) continue;

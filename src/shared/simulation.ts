@@ -923,6 +923,11 @@ export type SimulationState = {
   targetsLit: Record<string, number>;
   /** Which phase of a multi-phase chamber this run plays (0 otherwise). */
   segment: number;
+  /**
+   * Daily 88: the chamber tick this segment's tick 0 falls on (the earlier
+   * segments' lengths summed), for a sky that persists across beacons.
+   */
+  skyStartTick?: number;
   loadout?: Loadout;
   lastEcho: LastEchoState | null;
   /** Stage 8: the Copycat Automaton (`copycat.ts`). */
@@ -1205,6 +1210,11 @@ export type SimulationOptions = {
   loadout?: Loadout;
   /** Stage 100: play without the Memory Echo (its own recording). */
   noMemoryEcho?: boolean;
+  /**
+   * Daily 88: the chamber tick this segment starts on (the committed
+   * segments' ticks summed), read by an eclipse with `persistAcrossBeacons`.
+   */
+  skyStartTick?: number;
 };
 
 export const createInitialSimulation = (
@@ -1481,6 +1491,8 @@ export const createInitialSimulation = (
     nextShotId: 1,
     targetsLit,
     segment,
+    // Daily 88: the sky runs on across beacons (`eclipse.ts`).
+    ...(options.skyStartTick ? { skyStartTick: options.skyStartTick } : {}),
     ...(options.loadout ? { loadout: options.loadout } : {}),
     lastEcho,
     copycat,
@@ -1608,6 +1620,8 @@ const recordingPath = (
       options.shadeInputs,
       options.carriedCrates,
       options.loadout,
+      // Daily 88: a persistent sky changes what an echo meets.
+      options.skyStartTick ?? 0,
     ],
     () => {
       // Stage 100: the Memory Echo was recorded alone (not behind itself).
@@ -5503,13 +5517,46 @@ const segmentRunOptions = (
   part: SegmentRun,
   segment: number,
   carriedCrates: readonly CarriedCrate[],
-  loadout: Loadout | undefined
+  loadout: Loadout | undefined,
+  skyStartTick = 0
 ): SimulationOptions => ({
   segment,
   ...(part.shadeInputs ? { shadeInputs: part.shadeInputs } : {}),
   ...(carriedCrates.length > 0 ? { carriedCrates: [...carriedCrates] } : {}),
   ...(loadout ? { loadout } : {}),
+  // Daily 88: the sky starts where the committed phases left it.
+  ...(skyStartTick > 0 ? { skyStartTick } : {}),
 });
+
+/**
+ * Daily 88: the chamber tick phase `upTo` of a segmented run starts on (the
+ * phases before it replayed in order, their lengths summed), for an eclipse
+ * that persists across beacons; 0 otherwise or if one of them doesn't clear.
+ */
+export const skyStartTickInto = (
+  level: LevelDef,
+  segments: readonly SegmentRun[],
+  upTo: number,
+  options: SimulationOptions = {}
+): number => {
+  if (!level.eclipse?.persistAcrossBeacons) return 0;
+  let carried: CarriedCrate[] = [];
+  let sky = 0;
+  for (let segment = 0; segment < upTo; segment += 1) {
+    const part = segments[segment];
+    if (!part) return 0;
+    const result = verifyRun(
+      level,
+      part.ghostRuns,
+      part.winningInputs,
+      segmentRunOptions(part, segment, carried, options.loadout, sky)
+    );
+    if (!result.escaped) return 0;
+    carried = result.carriedCrates ?? [];
+    sky += result.ticks;
+  }
+  return sky;
+};
 
 /**
  * The crates carried into phase `upTo` of a segmented run, rebuilt by
@@ -5527,6 +5574,11 @@ export const carriedCratesInto = (
   // phase without a beacon (nothing crosses out of it).
   let start = upTo;
   while (start > 0 && level.segments?.[start - 1]?.beacon) start -= 1;
+  // Daily 88: a persistent sky needs every phase's length, from the first.
+  const sky = Boolean(level.eclipse?.persistAcrossBeacons);
+  let skyStartTick = sky
+    ? skyStartTickInto(level, segments, start, options)
+    : 0;
   let carried: CarriedCrate[] = [];
   for (let segment = start; segment < upTo; segment += 1) {
     const part = segments[segment];
@@ -5535,10 +5587,11 @@ export const carriedCratesInto = (
       level,
       part.ghostRuns,
       part.winningInputs,
-      segmentRunOptions(part, segment, carried, options.loadout)
+      segmentRunOptions(part, segment, carried, options.loadout, skyStartTick)
     );
     if (!result.escaped) return [];
     carried = result.carriedCrates ?? [];
+    if (sky) skyStartTick += result.ticks;
   }
   return carried;
 };
@@ -5576,11 +5629,19 @@ export const verifySegmentedRun = (
         failReason: `Phase ${segment + 1} uses too many clones`,
       };
     }
+    // Daily 88: a persistent sky starts each phase where the last ended.
+    const skyStartTick = level.eclipse?.persistAcrossBeacons ? ticks : 0;
     const result = verifyRun(
       level,
       part.ghostRuns,
       part.winningInputs,
-      segmentRunOptions(part, segment, carriedCrates, options.loadout)
+      segmentRunOptions(
+        part,
+        segment,
+        carriedCrates,
+        options.loadout,
+        skyStartTick
+      )
     );
     ticks += result.ticks;
     attempts += part.ghostRuns.length + 1;

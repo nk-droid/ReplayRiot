@@ -22,8 +22,10 @@ import {
   buildGhostRunFromState,
   createInitialSimulation,
   lampLit,
+  skyStartTickInto,
   stepSimulation,
   verifyRun,
+  verifySegmentedRun,
   type SimulationState,
 } from '../shared/simulation';
 
@@ -407,5 +409,84 @@ void describe('eclipse cycle: dark-phase mid-air stalls and lamp release', () =>
     assert.equal(v.ticks, sol.ticks);
     // Without the echo there is no step over the pit.
     assert.equal(verifyRun(level, [], sol.winningInputs).escaped, false);
+  });
+});
+
+void describe('eclipse cycle: daily 88, a sky beacons don’t reset', () => {
+  /** Two segments: walk to the beacon at x 300, then on to the exit. */
+  const beacons = (eclipse: EclipseDef, requiresLight = false): LevelDef =>
+    room({
+      eclipse,
+      riftFields: [],
+      segments: [
+        {
+          id: 'a',
+          spawn: { x: 60, y: FLOOR - ACTOR_HEIGHT },
+          maxClones: 0,
+          beacon: { x: 300, y: FLOOR },
+          ...(requiresLight ? { requiresLight } : {}),
+        },
+        { id: 'b', spawn: { x: 286, y: FLOOR - ACTOR_HEIGHT }, maxClones: 0 },
+      ],
+    });
+
+  void it('starts each segment’s sky where the last one ended', () => {
+    const level = beacons({ ...sky(), persistAcrossBeacons: true });
+    const sol = solveLevelWithScript(level, {
+      clones: [],
+      finalPlayer: [],
+      segments: [
+        { clones: [], finalPlayer: [{ kind: 'runTo', x: 300 }] },
+        {
+          clones: [],
+          finalPlayer: [
+            { kind: 'waitUntil', tick: 400 },
+            { kind: 'runTo', x: 1134, maxTicks: 400 },
+          ],
+        },
+      ],
+    });
+    assert.equal(sol.escaped, true, sol.failReason);
+    const parts = sol.segments ?? [];
+    const first = verifyRun(level, [], parts[0]!.winningInputs, {
+      segment: 0,
+    });
+    assert.equal(skyStartTickInto(level, parts, 1), first.ticks);
+    const log = play(
+      createInitialSimulation(level, [], 'hooded-runner', {
+        segment: 1,
+        skyStartTick: first.ticks,
+      }),
+      parts[1]!.winningInputs
+    );
+    // Dark from chamber tick 300: segment tick 300 − its start.
+    assert.equal(tickOf(log, 'eclipse-dark'), 300 - first.ticks + 1);
+    assert.equal(verifySegmentedRun(level, parts).escaped, true);
+    // Without the flag each segment's sky starts over, as before.
+    const reset = beacons(sky());
+    assert.equal(skyStartTickInto(reset, parts, 1), 0);
+    const plain = play(
+      createInitialSimulation(reset, [], 'hooded-runner', {
+        segment: 1,
+        skyStartTick: first.ticks,
+      }),
+      parts[1]!.winningInputs
+    );
+    assert.equal(tickOf(plain, 'eclipse-dark'), 301);
+  });
+
+  void it('keeps a requiresLight beacon dormant until the light', () => {
+    // Dark for chamber ticks 0–179: you reach the beacon at night.
+    const lit = (level: LevelDef): number =>
+      tickOf(
+        play(createInitialSimulation(level, [], 'hooded-runner'), [
+          ...hold(INPUT_RIGHT, 60),
+          ...hold(INPUT_NONE, 300),
+        ]),
+        'beacon-lit:0'
+      );
+    assert.equal(lit(beacons(sky(300), true)), 181);
+    const early = lit(beacons(sky(300)));
+    assert.ok(early > 0 && early < 180, `${early}`);
   });
 });

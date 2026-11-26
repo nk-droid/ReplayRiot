@@ -71,6 +71,7 @@ import {
 import {
   beaconCarriedCrates,
   carriedCratesInto,
+  skyStartTickInto,
   lockedSlotCount,
   ticksToMs,
   type CarriedCrate,
@@ -303,6 +304,8 @@ export class GameController {
   public replayShadeInputs: number[] | undefined = undefined;
   /** ...and with the crates carried into it across the beacons. */
   public replayCarriedCrates: CarriedCrate[] = [];
+  /** Daily 88: ...and under the sky the earlier phases left it. */
+  public replaySkyStartTick = 0;
   /** Where "Back" from a replay returns to. */
   private replayReturn: {
     level: LevelDef;
@@ -433,6 +436,11 @@ export class GameController {
    * The server rebuilds the same list by replaying the committed phases.
    */
   public carriedCrates: CarriedCrate[] = [];
+  /**
+   * Daily 88: the chamber tick this phase starts on (the committed phases'
+   * ticks summed), for a sky that persists across beacons (`eclipse.ts`).
+   */
+  public skyStartTick = 0;
 
   public isSegmented(): boolean {
     return Boolean(this.currentLevel.segments);
@@ -471,6 +479,7 @@ export class GameController {
       ...(shade ? { shadeInputs: shade } : {}),
     });
     this.carriedCrates = beaconCarriedCrates(sim);
+    this.skyStartTick += sim.tick;
     this.currentSegment += 1;
     this.ghostRuns = [];
     this.lastDiscardedInputs = null;
@@ -485,6 +494,7 @@ export class GameController {
     this.committedSegments = [];
     this.lastDiscardedInputs = null;
     this.carriedCrates = [];
+    this.skyStartTick = 0;
   }
 
   private baseGhostsFor(levelId: string): GhostRun[] {
@@ -831,6 +841,10 @@ export class GameController {
       segments && this.currentLevel.segments
         ? carriedCratesInto(this.currentLevel, segments, segments.length - 1)
         : [];
+    this.replaySkyStartTick =
+      segments && this.currentLevel.segments
+        ? skyStartTickInto(this.currentLevel, segments, segments.length - 1)
+        : 0;
     this.pausedForModal = false;
     this.resetScene();
     this.notifyUi();

@@ -101,6 +101,7 @@ import { SealRenderer } from './SealRenderer';
 import { KeyPromptRenderer } from './KeyPromptRenderer';
 import { DriveGearRenderer } from './DriveGearRenderer';
 import { EclipseRenderer } from './EclipseRenderer';
+import { eclipseCycle, skyTick } from '../../shared/eclipse';
 import { BoulderRenderer } from './BoulderRenderer';
 import { BloomRenderer } from './BloomRenderer';
 import { IceRenderer } from './IceRenderer';
@@ -1185,6 +1186,10 @@ export class Game extends Scene {
     const carriedCrates = gameController.isWatchingReplay
       ? gameController.replayCarriedCrates
       : gameController.carriedCrates;
+    // Daily 88: a persistent sky starts where the committed phases left it.
+    const skyStartTick = gameController.isWatchingReplay
+      ? gameController.replaySkyStartTick
+      : gameController.skyStartTick;
     // A beacon just committed: the camera glides on to the next segment's
     // spawn instead of cutting there.
     const prev = this.sim;
@@ -1212,6 +1217,7 @@ export class Game extends Scene {
         segment,
         ...(shadeInputs ? { shadeInputs } : {}),
         ...(carriedCrates.length > 0 ? { carriedCrates } : {}),
+        ...(skyStartTick > 0 ? { skyStartTick } : {}),
       }
     );
 
@@ -5651,6 +5657,13 @@ export class Game extends Scene {
     this.bossIntroShownFor = this.introKey();
     const seg = this.sim.segment;
     this.bossIntroUntil = performance.now() + 1900;
+    // Daily 88: a sky that persists across beacons: when does it turn?
+    const sky = level.eclipse?.persistAcrossBeacons
+      ? eclipseCycle(level, skyTick(this.sim))
+      : null;
+    const skyLine = sky
+      ? ` ${sky.dark ? 'Dawn' : 'Night'} in ${(sky.ticksToChange / 60).toFixed(1)} s.`
+      : '';
     sharedGameUiInstance?.showTitleCard(
       {
         kicker:
@@ -5659,7 +5672,7 @@ export class Game extends Scene {
             : `Segment ${seg + 1} of ${segs.length}`,
         title: segs[seg]?.title ?? level.title,
         epithet: level.title,
-        power: level.hints[seg] ?? level.subtitle,
+        power: (level.hints[seg] ?? level.subtitle) + skyLine,
       },
       undefined,
       'segment'

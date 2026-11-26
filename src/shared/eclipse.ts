@@ -24,6 +24,13 @@ export type EclipseDef = {
   darkTicks: number;
   /** Shifts the cycle: dark is `(t + phaseOffset) % period >= period - darkTicks`. */
   phaseOffset?: number;
+  /**
+   * Daily 88: the sky ignores beacons. Each segment's sky runs on from the
+   * tick its beacon was committed (`SimulationState.skyStartTick`, the
+   * earlier segments' lengths summed), not from its own tick 0. Machines
+   * still count from the segment's tick 0.
+   */
+  persistAcrossBeacons?: boolean;
 };
 
 /** What one dark tick inside a live rift field adds to an echo's ring. */
@@ -51,9 +58,20 @@ export const isEclipseDark = (
   return cycleTickOf(def, tick) >= periodOf(def) - darkOf(def);
 };
 
+/**
+ * The sky's clock this tick: the segment's own tick, or with
+ * `persistAcrossBeacons` (daily 88) the chamber's absolute tick.
+ */
+export const skyTick = (
+  state: Pick<SimulationState, 'level' | 'tick' | 'skyStartTick'>
+): number =>
+  state.level.eclipse?.persistAcrossBeacons
+    ? state.tick + (state.skyStartTick ?? 0)
+    : state.tick;
+
 /** Whether the tick being stepped is dark. */
 export const eclipseDark = (state: SimulationState): boolean =>
-  isEclipseDark(state.level, state.tick);
+  isEclipseDark(state.level, skyTick(state));
 
 export type EclipseCycleInfo = {
   /** This tick is dark. */
@@ -126,12 +144,13 @@ export const eclipseLampsOut = (state: SimulationState): boolean =>
 export const stepEclipse = (state: SimulationState): void => {
   const level = state.level;
   if (!level.eclipse) return;
-  const dark = isEclipseDark(level, state.tick);
+  const sky = skyTick(state);
+  const dark = isEclipseDark(level, sky);
   if (state.tick === 0) {
     if (dark) state.events.push('eclipse-dark');
     return;
   }
-  if (dark === isEclipseDark(level, state.tick - 1)) return;
+  if (dark === isEclipseDark(level, sky - 1)) return;
   state.events.push(dark ? 'eclipse-dark' : 'eclipse-light');
 };
 

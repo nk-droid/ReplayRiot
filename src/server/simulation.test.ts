@@ -33,6 +33,7 @@ import {
   LASER_SHORT_TICKS,
   SENTINEL_STUN_TICKS,
   SHOT_COOLDOWN_TICKS,
+  skyStartTickInto,
   stepSimulation,
   verifyRun,
   verifySegmentedRun,
@@ -394,11 +395,13 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
           part.ghostRuns.length <= segmentMaxClones(level, segment),
           `${level.id} phase ${segment + 1} uses more clones than it allows`
         );
+        // Daily 88: a persistent sky starts where the phases before ended.
+        const skyStartTick = skyStartTickInto(level, parts, segment);
         const verifySim = createInitialSimulation(
           level,
           part.ghostRuns,
           'hooded-runner',
-          { segment }
+          { segment, skyStartTick }
         );
         for (const inp of part.winningInputs) {
           if (verifySim.status !== 'running') break;
@@ -1062,10 +1065,15 @@ void describe('Clone powers', () => {
         },
       ];
       parts.forEach((part, segment) => {
+        // Daily 88: a persistent sky starts where the phases before ended.
+        const skyStartTick = skyStartTickInto(level, parts, segment);
         for (let drop = 0; drop < part.ghostRuns.length; drop += 1) {
           const fewer = part.ghostRuns.filter((_, i) => i !== drop);
           assert.equal(
-            verifyRun(level, fewer, part.winningInputs, { segment }).escaped,
+            verifyRun(level, fewer, part.winningInputs, {
+              segment,
+              skyStartTick,
+            }).escaped,
             false,
             `${level.id} phase ${segment + 1}: still clears without clone ${drop + 1}`
           );

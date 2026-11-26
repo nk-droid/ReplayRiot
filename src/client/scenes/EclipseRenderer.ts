@@ -1,5 +1,9 @@
 import * as Phaser from 'phaser';
-import { eclipseCycle, type EclipseCycleInfo } from '../../shared/eclipse';
+import {
+  eclipseCycle,
+  skyTick,
+  type EclipseCycleInfo,
+} from '../../shared/eclipse';
 import type { LevelDef } from '../../shared/levels';
 import type { SimulationState } from '../../shared/simulation';
 import { soundManager } from '../audio/SoundManager';
@@ -100,7 +104,8 @@ export class EclipseRenderer {
 
   public update(sim: SimulationState, dtSec: number, view: ViewRect): void {
     this.clock += dtSec;
-    const info = eclipseCycle(this.level, sim.tick);
+    // Daily 88: a persistent sky reads the chamber's tick (`skyTick`).
+    const info = eclipseCycle(this.level, skyTick(sim));
     this.sky.clear();
     this.tint.clear();
     this.edge.clear();
@@ -338,7 +343,7 @@ export class EclipseDial {
   }
 
   public update(sim: SimulationState): void {
-    const info = eclipseCycle(sim.level, sim.tick);
+    const info = eclipseCycle(sim.level, skyTick(sim));
     this.el.classList.toggle('hidden', info === null);
     if (!info) return;
     const len = info.dark ? info.darkTicks : info.lightTicks;
