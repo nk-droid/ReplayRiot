@@ -156,6 +156,8 @@ export class BellringerStage {
   private rings: Ring[] = [];
   private faces: Face[] = [];
   private labels: Phaser.GameObjects.Text[] = [];
+  /** Daily 80: rings hushed this run (`phase:ring`), for the peal board. */
+  private hushedRings = new Set<string>();
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -279,6 +281,8 @@ export class BellringerStage {
         break;
       }
       case 'bellringer-hush': {
+        // Daily 80: the peal board marks the hushed ring.
+        this.hushedRings.add(`${g.phase}:${g.nextRing - 1}`);
         soundManager.playDrawbridgeSlam();
         soundManager.playBossHit();
         this.hitT = 0.6;
@@ -326,6 +330,9 @@ export class BellringerStage {
             c.y - 30,
             '#c9c4dc'
           );
+        } else if (a === 'rosette') {
+          // Daily 80: the crack takes only arrows through the rosette.
+          this.floatLabel('THROUGH THE ROSETTE ONLY', c.x, c.y - 30, '#c9c4dc');
         } else if (a === 'rim') {
           this.floatLabel('WHITE RIM', c.x, c.y - 30, '#ffffff');
         } else if (a === 'shut' || a === 'bronze') {
@@ -454,6 +461,7 @@ export class BellringerStage {
     const power = this.power;
     const def = g ? this.phaseDef(g) : null;
     this.drawRosette(power);
+    this.drawPealBoard(g ?? null);
     if (!g || !power || !def) return;
     const live =
       sim.status === 'running' && !g.defeated && !g.broken && !this.hidden();
@@ -483,6 +491,8 @@ export class BellringerStage {
   /** The rosette: where a 45° arrow meets the crack (a floor inlay). */
   private drawRosette(power: ReversalPower | null): void {
     if (!power) return;
+    // Daily 80: the rosette is a shutter in the niche, not a floor inlay.
+    if (this.level.bellringer?.some((p) => p.rosette)) return;
     const crack = bellCrackPoint(this.level, power);
     const floor = (this.level.boss?.y ?? 690) + 30;
     const x = crack.x - (floor - 19 - crack.y);
@@ -497,6 +507,55 @@ export class BellringerStage {
         floor - 2 + Math.sin(ang) * 3
       );
     }
+  }
+
+  /**
+   * Daily 80: the peal board on the tower wall. A slate in a wooden frame,
+   * one chalked row per phase (its numeral in strokes, then the peal and
+   * three rings as reversal glyphs). This phase's row is lit: rings struck
+   * are dimmed (a hushed one ringed in gold), the next one marked.
+   */
+  private drawPealBoard(g: BellringerState | null): void {
+    const phases = this.level.bellringer ?? [];
+    const board = phases.find((p) => p.pealBoard)?.pealBoard;
+    if (!board || phases.length === 0) return;
+    const b = this.back;
+    b.fillStyle(0x1e2622, 0.94);
+    b.fillRect(board.x, board.y, board.w, board.h);
+    b.lineStyle(5, 0x6b4a2a, 1);
+    b.strokeRect(board.x, board.y, board.w, board.h);
+    const rowH = board.h / phases.length;
+    const left = board.x + 34;
+    const step = (board.w - 52) / 3;
+    phases.forEach((p, i) => {
+      const y = board.y + rowH * (i + 0.5);
+      const live = g?.phase === i && !g.defeated;
+      const past = g !== null && i < g.phase;
+      // The row's numeral: one chalk stroke per phase number.
+      b.lineStyle(2, 0xe8e4d8, live ? 0.95 : 0.4);
+      for (let s = 0; s <= i; s += 1) {
+        b.lineBetween(board.x + 10 + s * 5, y - 8, board.x + 10 + s * 5, y + 8);
+      }
+      if (live) {
+        b.lineStyle(1.5, 0xe8e4d8, 0.35);
+        b.strokeRect(board.x + 6, y - rowH / 2 + 4, board.w - 12, rowH - 8);
+      }
+      for (let k = 0; k < 4; k += 1) {
+        const r = p.order[k % p.order.length] ?? 'turnabout';
+        const x = left + k * step;
+        const struck = past || (live && g !== null && k < g.nextRing);
+        const alpha = live ? (struck ? 0.35 : 1) : past ? 0.25 : 0.5;
+        this.drawReversalIcon(b, r, x, y, REVERSAL_COLOR[r], alpha);
+        if (this.hushedRings.has(`${i}:${k}`)) {
+          b.lineStyle(2, GOLD, 0.9);
+          b.strokeCircle(x, y, 13);
+        }
+        if (live && g !== null && k === g.nextRing) {
+          b.fillStyle(0xe8e4d8, 0.9);
+          b.fillTriangle(x - 6, y - 22, x + 6, y - 22, x, y - 15);
+        }
+      }
+    });
   }
 
   private pickFrame(

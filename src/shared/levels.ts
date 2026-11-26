@@ -229,6 +229,12 @@ export type SwitchDef = {
    * each (`ballPartners`, `mirrorMatron.ts`). Bodies still weigh it.
    */
   acceptsReflections?: boolean;
+  /**
+   * Daily 80: a ceiling plate, facing down under stone whose underside is
+   * at `y`. No body can stand on it: only a crate pressed up against it
+   * (fallen up under the Bellringer's Upfall) holds it.
+   */
+  ceiling?: boolean;
 };
 
 export type LaserDef = {

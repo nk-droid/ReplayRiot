@@ -339,8 +339,11 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
       for (const sw of level.switches) {
         // Fully supported, possibly across touching platforms at one height
         // (stage 90's plate sits on the grate's end and the walkway).
+        // Daily 80: a ceiling plate hangs under a platform's underside.
+        const face = (p: { y: number; height: number }): number =>
+          sw.ceiling ? p.y + p.height : p.y;
         const tops = level.platforms
-          .filter((p) => p.style !== 'bridge' && p.y === sw.y)
+          .filter((p) => p.style !== 'bridge' && face(p) === sw.y)
           .sort((a, b) => a.x - b.x);
         let reach = sw.x;
         for (const p of tops) {

@@ -247,12 +247,14 @@ export class SwitchLinkRenderer {
     this.g = scene.add.graphics().setDepth(13.5);
     this.fx = scene.add.graphics().setDepth(21);
     for (const sw of level.switches) {
+      // Daily 80: a ceiling plate's glyph hangs under it.
+      const face = sw.ceiling ? 16 : 0;
       this.sources.set(sw.id, {
         id: sw.id,
         kind: 'plate',
         color: SWITCH_COLOR[sw.color],
-        glyphAt: { x: sw.x + sw.width / 2, y: sw.y - 7 },
-        sparkFrom: { x: sw.x + sw.width / 2, y: sw.y - 8 },
+        glyphAt: { x: sw.x + sw.width / 2, y: sw.y - 7 + face },
+        sparkFrom: { x: sw.x + sw.width / 2, y: sw.y - 8 + face },
       });
     }
     for (const lv of level.levers ?? []) {

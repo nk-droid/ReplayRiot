@@ -264,6 +264,23 @@ export type ChainPostDef = {
   x: number;
   y: number;
   bracket?: boolean;
+  /**
+   * Daily 80: a post lock. A knot holds here only while this circuit (a
+   * lever's id: on while armed right) is on. While it's off a tie clanks
+   * and slips (the chain comes home), and a knot already here slips at once.
+   */
+  lockedBy?: string;
+};
+
+/** Daily 80: whether a post's lock is shut now (`ChainPostDef.lockedBy`). */
+export const postLocked = (
+  state: SimulationState,
+  post: ChainPostDef
+): boolean => {
+  if (!post.lockedBy) return false;
+  // A lever reads its own state (Counterlever flips it after the circuits).
+  const lever = state.levers[post.lockedBy];
+  return lever ? lever.state !== 'right' : !state.activeSwitches[post.lockedBy];
 };
 
 /** A riveted brace plate: anyone standing on it is never hauled or dragged. */
@@ -1289,6 +1306,16 @@ const tapHeldChain = (
   const h = chainHand(actor);
   const tie = tiePointNear(state, h, c.target);
   const tp = c.target ? chainTargetPoint(state, c.target) : null;
+  // Daily 80: a locked post won't take the knot; the chain comes home.
+  const post =
+    tie?.kind === 'post'
+      ? state.level.posts?.find((p) => p.id === tie.id)
+      : undefined;
+  if (tie && tp && post && postLocked(state, post)) {
+    startRetract(w, c, false);
+    state.events.push(`chain-slipped:${c.owner}:${post.id}`);
+    return;
+  }
   if (tie && tp) {
     c.tie = tie;
     c.phase = 'tied';
@@ -2844,6 +2871,15 @@ export const stepChains = (state: SimulationState, ctx: ChainContext): void => {
   for (const c of w.chains) {
     if (c.phase !== 'retract' && chainOnLostAnchor(state, c)) {
       startRetract(w, c, false);
+    }
+  }
+  // Daily 80: a knot at a post whose lock just shut slips at once.
+  for (const c of w.chains) {
+    const tie = c.phase === 'tied' && c.tie?.kind === 'post' ? c.tie : null;
+    const post = tie && state.level.posts?.find((p) => p.id === tie.id);
+    if (post && postLocked(state, post)) {
+      startRetract(w, c, false);
+      state.events.push(`chain-slipped:${c.owner}:${post.id}`);
     }
   }
   for (const c of w.chains) {

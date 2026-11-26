@@ -1327,6 +1327,13 @@ export class Game extends Scene {
         .setOrigin(0.5, 1)
         .setDisplaySize(sw.width + 14, 22)
         .setDepth(13);
+      // Daily 80: a ceiling plate hangs face down under the vault.
+      if (sw.ceiling) {
+        sprite
+          .setPosition(sw.x + sw.width / 2, sw.y - 3)
+          .setOrigin(0.5, 0)
+          .setFlipY(true);
+      }
       if (sw.color === 'cyan') {
         sprite.setTint(0x80ffea);
       } else if (sw.color === 'magenta') {
@@ -3028,7 +3035,9 @@ export class Game extends Scene {
             ? 0xff2a85
             : 0xffbe0b;
       fx.fillStyle(swGlowCol, isPressed ? 0.26 : 0.1);
-      fx.fillEllipse(sw.x + sw.width / 2, sw.y - 4, sw.width + 12, 16);
+      // Daily 80: a ceiling plate glows below it.
+      const glowY = sw.ceiling ? sw.y + 4 : sw.y - 4;
+      fx.fillEllipse(sw.x + sw.width / 2, glowY, sw.width + 12, 16);
       // A feral plate (stage 115's pen) wears a crimson rim.
       if (sw.feralOnly) {
         fx.lineStyle(2, 0xe0303a, 0.9);
@@ -5404,7 +5413,8 @@ export class Game extends Scene {
       const seg = this.sim.segment;
       const name = this.sim.level.segments?.[seg]?.title ?? '';
       sharedGameUiInstance?.showBossIntro(boss.boss, {
-        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${bellringer.length}`,
+        // Daily 80: the peal board marks the rehearsal.
+        kicker: `${bellringer[seg]?.pealBoard ? 'Warden Rehearsal · ' : ''}Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${bellringer.length}`,
         title: seg === 0 ? boss.boss.name : name,
         epithet: seg === 0 ? name : boss.boss.name,
         power: bellringer[seg]?.rule ?? boss.boss.powerText,

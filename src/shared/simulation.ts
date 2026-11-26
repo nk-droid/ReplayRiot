@@ -1661,6 +1661,14 @@ const pressesSwitch = (actor: ActorState, sw: SwitchDef): boolean =>
 const crateOnSwitch = (crate: CrateState, sw: SwitchDef): boolean => {
   const crateCenterX = crate.x + crate.size / 2;
   const crateBottom = crate.y + crate.size;
+  // Daily 80: a ceiling plate feels a crate's top pressed up against it.
+  if (sw.ceiling) {
+    return (
+      crateCenterX >= sw.x - 8 &&
+      crateCenterX <= sw.x + sw.width + 8 &&
+      Math.abs(crate.y - sw.y) <= 2
+    );
+  }
   return (
     crateCenterX >= sw.x - 8 &&
     crateCenterX <= sw.x + sw.width + 8 &&
@@ -4221,6 +4229,8 @@ export const stepSimulation = (
       if (sw.cleanOnly && actor.strain !== 'none') continue;
       // A block plate feels only crates and blocks (stage 112).
       if (sw.blocksOnly) continue;
+      // Daily 80: no body stands on a ceiling plate.
+      if (sw.ceiling) continue;
       // A bellows pedal is worked standing on it, not by jumping past.
       const treads = actor.onGround || actor.fate === 'petrified';
       if (pressesSwitch(actor, sw) && (!sw.bellows || treads)) load += 1;
