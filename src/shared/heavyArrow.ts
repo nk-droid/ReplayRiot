@@ -4,6 +4,7 @@ import { houndGlances } from './hounds';
 import { heavyKnock, isIceBlock } from './ice';
 import { miteHurtHit } from './mites';
 import { ROOK_STUN_TICKS, rookBox } from './rooks';
+import { skateHeavyHit } from './skating';
 import type { ArrowKind, ShotState, SimulationState } from './simulation';
 
 /**
@@ -127,6 +128,8 @@ export const heavyShotHit = (
       );
       return true;
     }
+    // Daily 76: on ice it is stunned too, and skates (`skating.ts`).
+    skateHeavyHit(state, sen);
     heavyKnock(state, 'sentinel', sen.id, dir);
     drop(shot.kind, sen.x, sen.y);
     return true;

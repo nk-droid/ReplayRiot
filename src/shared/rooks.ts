@@ -8,6 +8,7 @@ import {
   type WinchDef,
 } from './lifts';
 import type { ActorState, ArrowKind, SimulationState } from './simulation';
+import { rookRoomToStand, startRookSkate, stepRookSkate } from './skating';
 
 /**
  * Iron rooks (stage 105, `plans/mechanics/enemies.md` §5 and §10): squat
@@ -150,6 +151,8 @@ export type RookState = {
   falls: number;
   /** The tick of its last blow (the client's flash). */
   struckTick: number;
+  /** Daily 76: toppled on ice, its skate speed (px/s; `skating.ts`). */
+  slideVx?: number;
 };
 
 const findDef = (level: LevelDef, id: string): RookDef | undefined =>
@@ -608,7 +611,12 @@ const inside = (a: ActorState, box: Box): boolean =>
   a.y < box.y + box.h - 4;
 
 /** It falls where it stands: its tile and the tile behind it. */
-const topple = (state: SimulationState, r: RookState, def: RookDef): void => {
+const topple = (
+  state: SimulationState,
+  r: RookState,
+  def: RookDef,
+  platforms: readonly PlatformDef[]
+): void => {
   r.blockX = rookFallX(r.x, r.facing);
   r.mode = 'down';
   r.ticks = def.downTicks ?? ROOK_DOWN_TICKS;
@@ -623,6 +631,8 @@ const topple = (state: SimulationState, r: RookState, def: RookDef): void => {
     if (!a.alive && a.fate !== 'petrified') continue;
     if (inside(a, block)) pushOut(a, block);
   }
+  // Daily 76: on ice it skates off toward the pull (`skating.ts`).
+  startRookSkate(state, r, platforms);
 };
 
 /** Free of stone where a lifted rider would stand. */
@@ -680,6 +690,8 @@ export const stepRooks = (state: SimulationState, ctx: RookContext): void => {
     r.pull = 0;
     r.pullFront = 0;
     if (r.mode === 'down') {
+      // Daily 76: toppled on ice, it skates toward the pull (`skating.ts`).
+      if (r.slideVx) stepRookSkate(state, r, ctx.platforms);
       r.ticks -= 1;
       if (r.ticks > 0) continue;
       // Still pulled from behind as it would stand: down again at once.
@@ -687,6 +699,11 @@ export const stepRooks = (state: SimulationState, ctx: RookContext): void => {
         r.ticks = def.downTicks ?? ROOK_DOWN_TICKS;
         r.falls += 1;
         state.events.push(`rook-retopple:${r.id}`);
+        continue;
+      }
+      // Daily 76: pinned under stone it has no room to stand: it lies on.
+      if (!rookRoomToStand(state, r, ctx.platforms)) {
+        r.ticks = def.downTicks ?? ROOK_DOWN_TICKS;
         continue;
       }
       rise(state, r, ctx.platforms);
@@ -701,7 +718,7 @@ export const stepRooks = (state: SimulationState, ctx: RookContext): void => {
         r.attack = '';
         r.ticks = 0;
       }
-      if (r.tilt >= ROOK_TILT_TICKS) topple(state, r, def);
+      if (r.tilt >= ROOK_TILT_TICKS) topple(state, r, def, ctx.platforms);
       continue;
     }
     r.tilt = 0;

@@ -6,6 +6,7 @@ import type {
   SentinelState,
   SimulationState,
 } from './simulation';
+import { houndSkates } from './skating';
 
 /**
  * Gear hounds (stage 78, `plans/mechanics/enemies.md` §4 and §10): low
@@ -462,6 +463,8 @@ const charge = (
       state.events.push(`hound-off-edge:${sen.id}`);
     }
   }
+  // Daily 76: on ice the charge doesn't run down (`skating.ts`).
+  if (houndSkates(state, sen, platforms) && !h.leashed) return;
   h.ticks -= 1;
   if (h.ticks <= 0) {
     h.mode = 'recover';

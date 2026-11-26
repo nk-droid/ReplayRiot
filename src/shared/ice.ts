@@ -1,6 +1,7 @@
 import type { LevelDef, PlatformDef } from './levels';
 import { MITE_HEIGHT, MITE_WIDTH } from './mites';
 import type { ActorState, CrateState, SimulationState } from './simulation';
+import { levelSkates, skateKnock } from './skating';
 
 /**
  * Ice (stage 111, Frozen Spire; `plans/mechanics/engine_dependencies.md`
@@ -659,6 +660,8 @@ const stepKnocks = (
     if (k.kind === 'sentinel') {
       const s = state.sentinels.find((x) => x.id === k.id);
       if (!s) return false;
+      // Daily 76: in a skating chamber it isn't held to its band.
+      if (levelSkates(state.level)) return skateKnock(state, s, k, platforms);
       const onIce = platforms.some(
         (p) =>
           isIceSurface(p) &&

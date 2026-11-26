@@ -994,6 +994,13 @@ export type LevelDef = {
   iceWalls?: IceWallDef[];
   /** Altars that fill a toucher's quiver once (stage 111's Heavy Arrows). */
   arrowShrines?: ArrowShrineDef[];
+  /**
+   * Daily 76: enemies on ice skate until something stops them
+   * (`skating.ts`): a hound's charge doesn't run down on ice, a Heavy
+   * Arrow stuns a hound on ice and throws it past its band, and a toppled
+   * rook on ice slides toward the pull (and lies on where it can't stand).
+   */
+  skatingEnemies?: boolean;
   /** Bloom platforms: open petals, closed buds, snapped by arrows (`blooms.ts`). */
   blooms?: BloomDef[];
   /** Updraft vents: columns of rising air that lift Light things (`vents.ts`). */
