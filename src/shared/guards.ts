@@ -81,10 +81,37 @@ const parseKeyframes = (raw: unknown, maxLength: number): GhostKeyframe[] => {
   return out;
 };
 
+/** Daily 86: line-ups kept per recording, and how deep they nest. */
+const MAX_LINEUP = 6;
+const LINEUP_DEPTH = 2;
+
+/**
+ * Daily 86: an untrusted recorded line-up (`GhostRun.recordedWith`), or
+ * undefined when absent, too long, too deep or malformed (the snag then
+ * falls back to slot order).
+ */
+const parseLineup = (
+  raw: unknown,
+  maxTicks: number,
+  depth: number
+): GhostRun[] | undefined => {
+  if (depth <= 0 || !Array.isArray(raw) || raw.length > MAX_LINEUP) {
+    return undefined;
+  }
+  const out: GhostRun[] = [];
+  for (const item of raw) {
+    const run = parseGhostRun(item, maxTicks, depth - 1);
+    if (!run) return undefined;
+    out.push(run);
+  }
+  return out;
+};
+
 /** Validates an untrusted ghost run. Returns null when the shape is wrong. */
 export const parseGhostRun = (
   raw: unknown,
-  maxTicks: number
+  maxTicks: number,
+  lineupDepth = LINEUP_DEPTH
 ): GhostRun | null => {
   if (!isRecord(raw)) return null;
   const inputs = parseInputs(raw.inputs, maxTicks);
@@ -95,6 +122,7 @@ export const parseGhostRun = (
   const moves = isFiniteNumber(raw.moves)
     ? Math.max(1, Math.min(9999, Math.round(raw.moves)))
     : 1;
+  const recordedWith = parseLineup(raw.recordedWith, maxTicks, lineupDepth);
   return {
     id: sanitizeText(raw.id, 80) || `ghost-${Date.now()}`,
     author: sanitizeText(raw.author, 40),
@@ -107,6 +135,7 @@ export const parseGhostRun = (
     roleLabel:
       sanitizeText(raw.roleLabel, 48) || `Attempt ${attemptNumber} Clone`,
     skinId: sanitizeText(raw.skinId, 24) || 'hooded-runner',
+    ...(recordedWith ? { recordedWith } : {}),
   };
 };
 

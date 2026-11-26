@@ -1415,7 +1415,7 @@ export const solveLevelWithScript = (
     ...(shadeInputs ? { shadeInputs } : {}),
     ...(carriedCrates.length > 0 ? { carriedCrates } : {}),
   };
-  const ghostRuns: GhostRun[] = [];
+  let ghostRuns: GhostRun[] = [];
   for (let i = 0; i < script.clones.length; i += 1) {
     const cloneSpec = script.clones[i]!;
     const sim = createInitialSimulation(
@@ -1429,7 +1429,10 @@ export const solveLevelWithScript = (
     if (cloneSpec.roleLabel) {
       ghost.roleLabel = cloneSpec.roleLabel;
     }
-    ghostRuns.push(ghost);
+    // Daily 86: a full set of slots pushes its oldest echo out, as the
+    // game does (`GameController.addRecordedGhostAndContinue`).
+    const full = level.recordedLineups && ghostRuns.length >= level.maxClones;
+    ghostRuns = full ? [...ghostRuns.slice(1), ghost] : [...ghostRuns, ghost];
   }
 
   const finalSim = createInitialSimulation(

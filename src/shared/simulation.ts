@@ -520,6 +520,7 @@ import {
   createSnagState,
   memoPath,
   plateTakesOnlyStone,
+  recordedLineup,
   stepLoops,
   stepSnags,
   type SnagState,
@@ -5417,6 +5418,10 @@ export const buildGhostRunFromState = (
     moves: Math.max(1, state.player.moveCount),
     roleLabel,
     skinId: state.player.skinId,
+    // Daily 86: who replayed while it was recorded (`strains.ts`).
+    ...(state.level.recordedLineups
+      ? { recordedWith: recordedLineup(state.ghostRuns) }
+      : {}),
   };
 };
 

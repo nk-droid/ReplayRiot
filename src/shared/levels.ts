@@ -942,6 +942,15 @@ export type LevelDef = {
    * than 48 px off its recorded path for 60 ticks stalls (`strains.ts`).
    */
   corruption?: boolean;
+  /**
+   * Daily 86: paradox snags re-record each echo behind the echoes that
+   * replayed while it was recorded (`GhostRun.recordedWith`), not merely
+   * the slots before it. When a full set of slots pushes its oldest echo
+   * out, the echo it was recorded behind is gone, but its promises stand:
+   * the newer echoes must keep them, or the older one drifts and snags.
+   * The scripted solver pushes the oldest echo out the same way.
+   */
+  recordedLineups?: boolean;
   /** Rift motes: drifting knots of static that break an echo (`motes.ts`). */
   motes?: MoteDef[];
   lifts?: LiftDef[];
