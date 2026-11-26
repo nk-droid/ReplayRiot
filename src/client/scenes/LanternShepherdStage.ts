@@ -118,6 +118,8 @@ export class LanternShepherdStage {
   private sparks: Spark[] = [];
   private rings: Ring[] = [];
   private labels: Phaser.GameObjects.Text[] = [];
+  /** Daily 81: the geode is always dark (a permanent gloom zone). */
+  private readonly gloomy: boolean = false;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -132,6 +134,16 @@ export class LanternShepherdStage {
       .graphics()
       .setDepth(24)
       .setBlendMode(Phaser.BlendModes.ADD);
+    // Daily 81: in permanent gloom his beam, lantern, rings and herd lines
+    // read over the darkness (`GloomRenderer`, depth 26), as do his outline
+    // and the flock's eyes.
+    this.gloomy =
+      (level.gloom ?? []).some((z) => !z.activeWhen) &&
+      Boolean(level.shepherd?.some((p) => p.bindRings));
+    if (this.gloomy) {
+      this.front.setDepth(27);
+      this.light.setDepth(27.2);
+    }
     const meta = bossFrameMeta[SHEET] ?? null;
     if (!meta || !scene.textures.exists(`boss-${SHEET}-f0`)) return;
     this.meta = meta;
@@ -332,6 +344,7 @@ export class LanternShepherdStage {
       this.drawExposure(sim, g, power);
       this.drawWeakPoints(g, def, power);
       this.drawHerd(sim, g);
+      if (this.gloomy) this.drawDarkCues(sim, g);
     }
     if (this.brokenT >= 0) {
       const alpha = Math.max(0, 0.35 - this.brokenT * 0.45);
@@ -344,6 +357,30 @@ export class LanternShepherdStage {
 
   private hidden(): boolean {
     return this.awaitingEntrance;
+  }
+
+  /**
+   * Daily 81: what always reads in the permanent dark: his robe and antlers
+   * as a faint moonlit outline, and every feral's red eyes.
+   */
+  private drawDarkCues(sim: SimulationState, g: ShepherdState): void {
+    const x = g.x;
+    const y = this.level.shepherd?.[g.phase]?.floorY ?? 420;
+    this.front.lineStyle(1.5, 0xb8c8ff, 0.35);
+    this.front.strokeTriangle(x - 45, y, x + 45, y, x, y - 190);
+    this.front.lineBetween(x, y - 185, x - 40, y - 225);
+    this.front.lineBetween(x, y - 185, x + 40, y - 225);
+    const flick = 0.8 + 0.2 * Math.sin(this.clock * 9);
+    for (const f of sim.ghosts) {
+      if (!f.alive || f.strain !== 'feral') continue;
+      const c = this.centreOf(f);
+      for (const dx of [-4, 4]) {
+        this.front.fillStyle(CRIMSON, 0.3 * flick);
+        this.front.fillCircle(c.x + dx, c.y - 8, 4);
+        this.front.fillStyle(0xffd0d6, 0.95);
+        this.front.fillCircle(c.x + dx, c.y - 8, 1.6);
+      }
+    }
   }
 
   private centreOf(a: ActorState): Point {
@@ -580,6 +617,11 @@ export class LanternShepherdStage {
         if (g.mode === 'dark') {
           this.light.lineStyle(2, CYAN, 0.35 + 0.35 * pulse);
           this.light.strokeCircle(r.at.x, r.at.y, 11 + 3 * pulse);
+          // Daily 81: rings only an echo's hook takes wear a ghost halo.
+          if (def.antlerLayer === 'echo') {
+            this.light.lineStyle(1.5, 0x9fd8ff, 0.5);
+            this.light.strokeCircle(r.at.x, r.at.y, 18);
+          }
         }
       }
     }

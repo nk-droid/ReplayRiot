@@ -5428,7 +5428,8 @@ export class Game extends Scene {
       const seg = this.sim.segment;
       const name = this.sim.level.segments?.[seg]?.title ?? '';
       sharedGameUiInstance?.showBossIntro(boss.boss, {
-        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${shepherd.length}`,
+        // Daily 81: the bind rings mark the rehearsal.
+        kicker: `${shepherd[seg]?.bindRings ? 'Warden Rehearsal · ' : ''}Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${shepherd.length}`,
         title: seg === 0 ? boss.boss.name : name,
         epithet: seg === 0 ? name : boss.boss.name,
         power: shepherd[seg]?.rule ?? boss.boss.powerText,
