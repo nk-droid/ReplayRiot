@@ -53,6 +53,8 @@ import {
 import {
   dailyUsesRelay,
   getDailyLevelIdForDate,
+  getReleasedDailyLevels,
+  isDailyLevelAvailable,
   pickRelayGhost,
   utcDateString,
 } from '../../shared/daily';
@@ -238,6 +240,7 @@ export class GameController {
     : 'tutorial';
   public postKind: PostKind = 'none';
   public daily: DailyInfo | null = null;
+  public dailyDate = utcDateString();
   public customLevel: CustomLevelInfo | null = null;
   public customLevels: CustomLevelInfo[] = buildSeedCustomLevels();
   private postLevelIdFromInit: string | null = null;
@@ -272,7 +275,15 @@ export class GameController {
   }
 
   public todayDailyLevelId(): string | null {
-    return this.daily?.levelId ?? getDailyLevelIdForDate(utcDateString());
+    return getDailyLevelIdForDate(this.dailyDate);
+  }
+
+  public releasedDailyLevels(): LevelDef[] {
+    return getReleasedDailyLevels(this.dailyDate);
+  }
+
+  public isLevelAvailable(levelId: string): boolean {
+    return isDailyLevelAvailable(levelId, this.dailyDate);
   }
 
   public tutorialStep: TutorialStep = 'reach-switch';
@@ -355,12 +366,16 @@ export class GameController {
    * Anything else resolves to the idle backdrop.
    */
   public resolveLevel(levelId: string): LevelDef {
+    if (!this.isLevelAvailable(levelId)) return IDLE_STAGE;
     return this.knownLevels.get(levelId) ?? getLevelById(levelId) ?? IDLE_STAGE;
   }
 
   /** False for player-made chambers from other posts (their layout isn't loaded here). */
   public isKnownLevel(levelId: string): boolean {
-    return this.knownLevels.has(levelId) || getLevelById(levelId) !== null;
+    return (
+      this.isLevelAvailable(levelId) &&
+      (this.knownLevels.has(levelId) || getLevelById(levelId) !== null)
+    );
   }
 
   public levelTitle(levelId: string): string {
@@ -519,6 +534,7 @@ export class GameController {
       const response = await fetch('/api/init');
       if (!response.ok) return;
       const data: InitResponse = await response.json();
+      this.dailyDate = data.dailyDate ?? utcDateString();
       this.username = data.username;
       this.playersToday = data.playersToday;
       this.communityGoalProgress = data.communityGoalProgress;
@@ -583,11 +599,7 @@ export class GameController {
   /** Loads a chamber. Pausing is owned by pages: closing one unpauses. */
   private loadLevel(levelId: string): void {
     this.currentLevel = this.resolveLevel(levelId);
-    if (
-      this.daily &&
-      this.serverRelayGhost &&
-      this.daily.levelId === levelId
-    ) {
+    if (this.daily && this.serverRelayGhost && this.daily.levelId === levelId) {
       this.relayGhost = this.serverRelayGhost;
     } else if (
       DAILY_LEVELS.some((d) => d.id === levelId) &&
@@ -614,6 +626,7 @@ export class GameController {
   }
 
   public selectLevel(levelId: string): void {
+    if (!this.isLevelAvailable(levelId)) return;
     soundManager.playUiClick();
     this.leaveTutorialIfActive();
     this.hasSelectedLevelManually = true;
@@ -778,6 +791,7 @@ export class GameController {
   }
 
   public equipCommunityGhost(cg: CommunityGhost): void {
+    if (!this.isLevelAvailable(cg.levelId)) return;
     // daily-058: a chamber with no echo slots takes no ghost.
     if (segmentMaxClones(this.resolveLevel(cg.levelId), 0) === 0) return;
     soundManager.playRecordClone();
@@ -822,6 +836,7 @@ export class GameController {
     shadeInputs?: number[],
     segments?: readonly SegmentRun[]
   ): void {
+    if (!this.isLevelAvailable(levelId)) return;
     soundManager.playUiClick();
     if (!this.isWatchingReplay) {
       this.replayReturn = {

@@ -1175,7 +1175,9 @@ const FATE_SLOTS: Record<
   },
   drained: {
     title: 'Drained to sand by the Hourglass Leech',
-    icon: mechIcon('<path d="M4 2h8M4 14h8M5 2c0 4 6 4 6 6s-6 2-6 6M11 2c0 4-6 4-6 6s6 2 6 6"/>'),
+    icon: mechIcon(
+      '<path d="M4 2h8M4 14h8M5 2c0 4 6 4 6 6s-6 2-6 6M11 2c0 4-6 4-6 6s6 2 6 6"/>'
+    ),
   },
 };
 
@@ -2008,8 +2010,8 @@ export class GameUI {
         : isRelay
           ? SVG_ICONS.link
           : ghost
-          ? SVG_ICONS.ghost
-          : SVG_ICONS.runner;
+            ? SVG_ICONS.ghost
+            : SVG_ICONS.runner;
       // daily-060: a runner-only chain. Each echo slot wears a greyed-out,
       // crossed chain chip: echoes carry none (`ChainKitDef.runnerOnly`).
       if (lvl.chain?.runnerOnly) {
@@ -2365,9 +2367,8 @@ export class GameUI {
    * echo recorded now will hear it (its own clock), with a soft tick.
    */
   private drawHymnStaff(sim: SimulationState): void {
-    const canvas = this.bossBarEl.querySelector<HTMLCanvasElement>(
-      '.rr-choir-staff'
-    );
+    const canvas =
+      this.bossBarEl.querySelector<HTMLCanvasElement>('.rr-choir-staff');
     const ctx = canvas?.getContext('2d');
     const staff = choirStaff(sim);
     if (!canvas || !ctx || !staff) return;
@@ -2408,7 +2409,8 @@ export class GameUI {
     if (recording) {
       ctx.fillStyle = '#ff6fcf';
       for (const m of staff.echoMarks) {
-        if (m.at < staff.barAt || m.at >= staff.barAt + staff.barTicks) continue;
+        if (m.at < staff.barAt || m.at >= staff.barAt + staff.barTicks)
+          continue;
         const x = toX(m.at);
         ctx.beginPath();
         ctx.moveTo(x - 7, 36);
@@ -2695,7 +2697,8 @@ export class GameUI {
     let status: string;
     if (cc.mode === 'defeated') {
       state = 'defeated';
-      status = sim.status === 'escaped' ? 'Out of step' : 'Down for good — walk out';
+      status =
+        sim.status === 'escaped' ? 'Out of step' : 'Down for good — walk out';
     } else if (sim.status === 'escaped') {
       state = 'defeated';
       status = 'Phase broken';
@@ -3477,7 +3480,9 @@ export class GameUI {
 
     const campaignIdx = LEVELS.findIndex((l) => l.id === victory.level.id);
     if (victoryDailyIdx !== -1) {
-      const nextDaily = DAILY_LEVELS[victoryDailyIdx + 1];
+      const released = gameController.releasedDailyLevels();
+      const nextDaily =
+        released[released.findIndex((l) => l.id === victory.level.id) + 1];
       const nextBtn = document.createElement('button');
       nextBtn.type = 'button';
       nextBtn.className = 'rr-btn-gold';
@@ -3488,7 +3493,7 @@ export class GameUI {
           gameController.selectLevel(nextDaily.id);
         });
       } else {
-        nextBtn.innerHTML = `${SVG_ICONS.flame}<span>All Daily Challenges</span>`;
+        nextBtn.innerHTML = `${SVG_ICONS.flame}<span>Daily Challenges · More Tomorrow</span>`;
         nextBtn.addEventListener('click', () =>
           this.openChambersPage({ category: 'daily' })
         );
@@ -3551,7 +3556,7 @@ export class GameUI {
   private chamberItems(category: ChamberCategory): ChamberItem[] {
     if (category === 'daily') {
       const todayId = gameController.todayDailyLevelId();
-      return DAILY_LEVELS.map((level) => {
+      return gameController.releasedDailyLevels().map((level) => {
         const relay = dailyUsesRelay(level);
         if (level.id === todayId) {
           return {
@@ -3562,7 +3567,8 @@ export class GameUI {
             category,
           };
         }
-        const cleared = (gameController.profile.starsByLevel[level.id] ?? 0) > 0;
+        const cleared =
+          (gameController.profile.starsByLevel[level.id] ?? 0) > 0;
         if (isStarterDaily(level.id) && !cleared) {
           return {
             level,
@@ -3584,9 +3590,7 @@ export class GameUI {
       return gameController.customLevels.map((info) => ({
         level: gameController.resolveLevel(info.id),
         badge:
-          info.id === gameController.customLevel?.id
-            ? 'This Post'
-            : 'Verified',
+          info.id === gameController.customLevel?.id ? 'This Post' : 'Verified',
         tone: 'cyan',
         category,
       }));
@@ -3624,7 +3628,11 @@ export class GameUI {
     const customInfo = isCommunity
       ? gameController.customLevelFor(level.id)
       : null;
-    const region = level.dayLabel.split(/[\u2022\u00b7—]/).pop()?.trim() ?? '';
+    const region =
+      level.dayLabel
+        .split(/[\u2022\u00b7—]/)
+        .pop()
+        ?.trim() ?? '';
     const tier = difficultyTier(level);
 
     const boss = level.boss?.boss ?? null;
@@ -3691,7 +3699,10 @@ export class GameUI {
     const card = document.createElement('div');
     card.className = `rr-car-card${cleared ? ' cleared' : ''}${boss ? ' boss' : ''}${dailyNumber ? ' is-daily' : ''}${isCommunity ? ' is-community' : ''}`;
     card.setAttribute('role', 'button');
-    card.setAttribute('aria-label', `${cleanDayLabel(level.dayLabel)}: ${level.title}`);
+    card.setAttribute(
+      'aria-label',
+      `${cleanDayLabel(level.dayLabel)}: ${level.title}`
+    );
     card.innerHTML = `
       <div class="rr-car-thumb" style="background-image:url('${level.bgAssetUrl}')">
         <span class="rr-car-medal ${medalClass}"><span class="rr-car-level">${medalContent}</span></span>
@@ -3794,7 +3805,8 @@ export class GameUI {
       DAILY_LEVELS.find((lvl) => lvl.id === todayDailyId) ??
       DAILY_LEVELS[0] ??
       LEVELS[0]!;
-    const dailyCleared = DAILY_LEVELS.filter(
+    const releasedDailies = gameController.releasedDailyLevels();
+    const dailyCleared = releasedDailies.filter(
       (lvl) => (profile.starsByLevel[lvl.id] ?? 0) > 0
     ).length;
 
@@ -3862,7 +3874,7 @@ export class GameUI {
         badge: `Today: ${escapeHtml(todayDaily.dayLabel.split(/[\u2022\u00b7—]/)[0]?.trim() || 'Daily')}`,
         title: 'Daily Challenge',
         desc: `Today: ${escapeHtml(todayDaily.title)}`,
-        stat: `${dailyCleared} / ${DAILY_LEVELS.length} Cleared`,
+        stat: `${dailyCleared} / ${releasedDailies.length} Released Cleared`,
         ctaIcon: SVG_ICONS.flame,
         ctaLabel: 'Play',
       },
@@ -3988,7 +4000,7 @@ export class GameUI {
           <h2 class="rr-modal-title">${titleByCat[category]}</h2>
           <div class="rr-cat-tabs" role="tablist" aria-label="Chamber category">
             <button type="button" class="rr-cat-tab${category === 'campaign' ? ' active' : ''}" data-cat="campaign">Campaign</button>
-            <button type="button" class="rr-cat-tab${category === 'daily' ? ' active' : ''}" data-cat="daily">Daily (${DAILY_LEVELS.length})</button>
+            <button type="button" class="rr-cat-tab${category === 'daily' ? ' active' : ''}" data-cat="daily">Daily (${gameController.releasedDailyLevels().length})</button>
             <button type="button" class="rr-cat-tab${category === 'community' ? ' active' : ''}" data-cat="community">Reddit (${gameController.customLevels.length})</button>
           </div>
         </div>
@@ -4193,7 +4205,9 @@ export class GameUI {
     const sizeCards = (): void => {
       const layout = getStageLayout();
       const compact = document.documentElement.classList.contains('rr-compact');
-      const body = mountedCards.get(index)?.querySelector<HTMLElement>('.rr-car-body');
+      const body = mountedCards
+        .get(index)
+        ?.querySelector<HTMLElement>('.rr-car-body');
       const bodyHeight = body?.offsetHeight || (compact ? 112 : 168);
       const trackHeight = track.clientHeight || layout.stageHeight * 0.5;
       cardWidth = Math.round(
@@ -4416,13 +4430,15 @@ export class GameUI {
       }
 
       const currentId = gameController.currentLevel.id;
-      const sortedLb = [...gameController.leaderboard].sort((a, b) => {
-        const aMatch = a.levelId === currentId ? 0 : 1;
-        const bMatch = b.levelId === currentId ? 0 : 1;
-        if (aMatch !== bMatch) return aMatch - bMatch;
-        if (a.attempts !== b.attempts) return a.attempts - b.attempts;
-        return a.timeMs - b.timeMs;
-      });
+      const sortedLb = gameController.leaderboard
+        .filter((entry) => gameController.isLevelAvailable(entry.levelId))
+        .sort((a, b) => {
+          const aMatch = a.levelId === currentId ? 0 : 1;
+          const bMatch = b.levelId === currentId ? 0 : 1;
+          if (aMatch !== bMatch) return aMatch - bMatch;
+          if (a.attempts !== b.attempts) return a.attempts - b.attempts;
+          return a.timeMs - b.timeMs;
+        });
 
       for (const entry of sortedLb) {
         const row = document.createElement('div');

@@ -1,0 +1,61 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  DAILY_START_DATE,
+  dailyDayIndex,
+  getDailyLevelIdForDate,
+  getReleasedDailyLevels,
+  isDailyLevelAvailable,
+} from '../shared/daily';
+import { utcDateString } from '../shared/dates';
+import { DAILY_LEVELS } from '../shared/levels';
+
+void describe('Daily release calendar', () => {
+  void it('starts on December 3 and releases exactly one chamber per UTC day', () => {
+    assert.equal(DAILY_START_DATE, '2026-12-03');
+    assert.equal(getDailyLevelIdForDate('2026-12-02'), null);
+    assert.deepEqual(getReleasedDailyLevels('2026-12-02'), []);
+    for (let day = 0; day < DAILY_LEVELS.length; day += 1) {
+      const date = utcDateString(
+        Date.parse(`${DAILY_START_DATE}T00:00:00Z`) + day * 86400000
+      );
+      assert.equal(getDailyLevelIdForDate(date), DAILY_LEVELS[day]?.id);
+      assert.deepEqual(
+        getReleasedDailyLevels(date),
+        DAILY_LEVELS.slice(0, day + 1)
+      );
+    }
+    assert.equal(getReleasedDailyLevels('2026-12-06').length, 4);
+    assert.equal(getDailyLevelIdForDate('2026-12-06'), DAILY_LEVELS[3]?.id);
+  });
+
+  void it('keeps past days playable and blocks every future daily', () => {
+    for (const [index, level] of DAILY_LEVELS.entries()) {
+      assert.equal(isDailyLevelAvailable(level.id, '2026-12-06'), index < 4);
+    }
+    assert.equal(
+      isDailyLevelAvailable('clocktower-tutorial', '2026-12-02'),
+      true
+    );
+    assert.equal(
+      isDailyLevelAvailable('custom-player-chamber', '2026-12-02'),
+      true
+    );
+  });
+
+  void it('wraps the daily selection after 90 days without relocking past chambers', () => {
+    const nextCycle = utcDateString(
+      Date.parse(`${DAILY_START_DATE}T00:00:00Z`) + 90 * 86400000
+    );
+    assert.equal(getDailyLevelIdForDate(nextCycle), DAILY_LEVELS[0]?.id);
+    assert.equal(getReleasedDailyLevels(nextCycle).length, 90);
+  });
+
+  void it('does not release content for malformed or nonexistent dates', () => {
+    for (const date of ['invalid', '2026-13-01', '2027-02-30', '2026-12-3']) {
+      assert.equal(dailyDayIndex(date), null);
+      assert.equal(getDailyLevelIdForDate(date), null);
+      assert.deepEqual(getReleasedDailyLevels(date), []);
+    }
+  });
+});

@@ -8,6 +8,35 @@ import { TUTORIAL_LEVEL_ID } from './tutorial';
 export { formatDailyDate, previousUtcDate, utcDateString } from './dates';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+export const DAILY_START_DATE = '2026-12-03';
+
+/** Zero-based release day, anchored to launch rather than the Unix epoch. */
+export const dailyDayIndex = (date: string): number | null => {
+  const ms = Date.parse(`${date}T00:00:00Z`);
+  if (!Number.isFinite(ms) || new Date(ms).toISOString().slice(0, 10) !== date)
+    return null;
+  const day = Math.floor(
+    (ms - Date.parse(`${DAILY_START_DATE}T00:00:00Z`)) / DAY_MS
+  );
+  return day >= 0 ? day : null;
+};
+
+/** Past chambers stay available for practice; tomorrow's is never listed. */
+export const getReleasedDailyLevels = (date: string): LevelDef[] => {
+  const day = dailyDayIndex(date);
+  return day === null ? [] : DAILY_LEVELS.slice(0, day + 1);
+};
+
+/** Campaign and user chambers are independent of the daily release calendar. */
+export const isDailyLevelAvailable = (
+  levelId: string,
+  date: string
+): boolean => {
+  const index = DAILY_LEVELS.findIndex((level) => level.id === levelId);
+  if (index === -1) return true;
+  const day = dailyDayIndex(date);
+  return day !== null && index <= day;
+};
 
 export const RELAY_BOT_NAME = '[BOT] Relay Keeper';
 
@@ -41,9 +70,9 @@ export const pickDailyLevelId = (
   eligible: readonly LevelDef[]
 ): string | null => {
   if (eligible.length === 0) return null;
-  const dayNumber = Math.floor(Date.parse(`${date}T00:00:00Z`) / DAY_MS);
-  const idx =
-    ((dayNumber % eligible.length) + eligible.length) % eligible.length;
+  const dayNumber = dailyDayIndex(date);
+  if (dayNumber === null) return null;
+  const idx = dayNumber % eligible.length;
   return eligible[idx]?.id ?? null;
 };
 

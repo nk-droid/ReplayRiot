@@ -370,21 +370,21 @@ void describe('Daily Relay Chain', () => {
       id,
       maxClones: 2,
     }));
-    const today = pickDailyLevelId('2026-11-13', rotation);
+    const today = pickDailyLevelId('2026-12-06', rotation);
     assert.ok(today);
-    assert.equal(pickDailyLevelId('2026-11-13', rotation), today);
+    assert.equal(pickDailyLevelId('2026-12-06', rotation), today);
     assert.notEqual(
-      pickDailyLevelId(previousUtcDate('2026-11-13'), rotation),
+      pickDailyLevelId(previousUtcDate('2026-12-06'), rotation),
       today
     );
     assert.equal(
-      pickDailyLevelId('2026-11-13', []),
+      pickDailyLevelId('2026-12-06', []),
       null,
       'No relay day without a chamber'
     );
     assert.equal(
-      getDailyLevelIdForDate('2026-11-13'),
-      pickDailyLevelId('2026-11-13', getDailyEligibleLevels())
+      getDailyLevelIdForDate('2026-12-06'),
+      pickDailyLevelId('2026-12-06', getDailyEligibleLevels())
     );
     assert.equal(previousUtcDate('2026-03-01'), '2026-02-28');
   });
@@ -458,7 +458,7 @@ void describe('Daily Relay Chain', () => {
       'Fastest: u/swift_one in 2 clones (12.40s)'
     );
     const md = renderDailyScoreboard({
-      date: '2026-11-13',
+      date: '2026-12-06',
       level,
       relay: {
         id: 'r',
@@ -486,7 +486,7 @@ void describe('Daily Relay Chain', () => {
     );
 
     const final = renderDailyScoreboard({
-      date: '2026-11-13',
+      date: '2026-12-06',
       level,
       relay: null,
       entries: [],
@@ -502,13 +502,13 @@ void describe('Daily Relay Chain', () => {
     );
 
     const solo = renderDailyResultsComment({
-      date: '2026-11-13',
+      date: '2026-12-06',
       entries,
       runners: 3,
     });
     assert.ok(solo.endsWith('3 runners escaped.'));
     const relayDay = renderDailyResultsComment({
-      date: '2026-11-13',
+      date: '2026-12-06',
       entries,
       runners: 3,
       relay: true,

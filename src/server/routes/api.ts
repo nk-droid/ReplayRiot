@@ -34,6 +34,7 @@ import {
 } from '../../shared/satchel';
 import {
   getDailyLevelIdForDate,
+  isDailyLevelAvailable,
   previousUtcDate,
   utcDateString,
 } from '../../shared/daily';
@@ -137,7 +138,7 @@ api.get('/init', async (c) => {
       communityGhosts,
       rawPlayersToday,
       rawClears,
-      boundLevelId,
+      rawBoundLevelId,
       listedCustomLevels,
     ] = await Promise.all([
       getProfile(runner.name),
@@ -150,6 +151,10 @@ api.get('/init', async (c) => {
       listCustomLevels(20),
     ]);
 
+    const boundLevelId =
+      rawBoundLevelId && isDailyLevelAvailable(rawBoundLevelId, todayUtc)
+        ? rawBoundLevelId
+        : null;
     let postKind: PostKind = boundLevelId ? 'chamber' : 'none';
     let daily: DailyInfo | null = null;
     let customLevel: CustomLevelInfo | null = null;
@@ -162,7 +167,11 @@ api.get('/init', async (c) => {
       }
     } else if (context.postId) {
       const record = await getDailyRecordForPost(context.postId);
-      if (record) {
+      if (
+        record &&
+        isDailyLevelAvailable(record.levelId, todayUtc) &&
+        record.date <= todayUtc
+      ) {
         daily = await toDailyInfo(record);
         postKind = 'daily';
       }
@@ -196,6 +205,7 @@ api.get('/init', async (c) => {
 
     return c.json<InitResponse>({
       type: 'init',
+      dailyDate: todayUtc,
       postId,
       username: runner.name,
       dailyLevelId: customLevel?.id ?? boundLevelId ?? todayDailyId,
@@ -206,8 +216,12 @@ api.get('/init', async (c) => {
       playersToday,
       communityGoalProgress: Math.min(100, communityClears * 5),
       profile,
-      leaderboard,
-      communityGhosts,
+      leaderboard: leaderboard.filter((entry) =>
+        isDailyLevelAvailable(entry.levelId, todayUtc)
+      ),
+      communityGhosts: communityGhosts.filter((entry) =>
+        isDailyLevelAvailable(entry.levelId, todayUtc)
+      ),
       postKind,
       daily,
       customLevel,
@@ -228,9 +242,11 @@ api.get('/init', async (c) => {
       fallbackDailyLevel?.dayLabel ?? 'Daily Challenge'
     ).replace(/\s*[\u2022\u00b7]\s*/g, ' — ');
     const todayDailyBg =
-      fallbackDailyLevel?.bgAssetUrl ?? 'assets/backgrounds/gearwork-foundry.jpg';
+      fallbackDailyLevel?.bgAssetUrl ??
+      'assets/backgrounds/gearwork-foundry.jpg';
     return c.json<InitResponse>({
       type: 'init',
+      dailyDate: utcDateString(),
       postId,
       username: fallbackUsername,
       dailyLevelId: fallbackDailyId,
@@ -241,8 +257,12 @@ api.get('/init', async (c) => {
       playersToday: 0,
       communityGoalProgress: 0,
       profile: createDefaultProfile(fallbackUsername),
-      leaderboard: buildSeedLeaderboard(),
-      communityGhosts: buildSeedCommunityGhosts(),
+      leaderboard: buildSeedLeaderboard().filter((entry) =>
+        isDailyLevelAvailable(entry.levelId, utcDateString())
+      ),
+      communityGhosts: buildSeedCommunityGhosts().filter((entry) =>
+        isDailyLevelAvailable(entry.levelId, utcDateString())
+      ),
       postKind: 'none',
       daily: null,
       customLevel: null,
@@ -262,6 +282,11 @@ api.post('/submit-run', async (c) => {
 
     const level = await resolveLevel(sanitizeText(body.levelId, 60));
     if (!level) return c.json(fail('Unknown chamber'), 400);
+    if (!isDailyLevelAvailable(level.id, utcDateString()))
+      return c.json(
+        fail('This daily challenge has not been released yet'),
+        403
+      );
 
     const runner = await getRunner();
     const profile = await getProfile(runner.name);
@@ -625,6 +650,11 @@ api.post('/share-ghost', async (c) => {
         level?.recordedLineups === true
       ) ?? [];
     if (!level || !run) return c.json(fail('Malformed ghost'), 400);
+    if (!isDailyLevelAvailable(level.id, utcDateString()))
+      return c.json(
+        fail('This daily challenge has not been released yet'),
+        403
+      );
 
     const communityGhosts = await getCommunityGhosts();
     const newEntry: CommunityGhost = {
@@ -645,7 +675,10 @@ api.post('/share-ghost', async (c) => {
     if (context.postId) {
       const sec = (run.durationTicks / 60).toFixed(1);
       try {
-        const cleanLabel = level.dayLabel.replace(/\s*[\u2022\u00b7]\s*/g, ' — ');
+        const cleanLabel = level.dayLabel.replace(
+          /\s*[\u2022\u00b7]\s*/g,
+          ' — '
+        );
         await reddit.submitComment({
           id: context.postId,
           text: `👻 **${runner.name} shared a Time-Clone!**\n\n- **Chamber:** ${cleanLabel} — ${level.title}\n- **Clone Role:** ${newEntry.roleLabel}\n- **Timeline:** ${sec}s (${run.moves} moves)\n\n*Upvote it under **Ghosts & Ranks → Community Relay Ghosts**. The top useful ghost becomes the relay the next time this chamber is the daily.*`,
@@ -708,6 +741,11 @@ api.post('/post-victory-comment', async (c) => {
     const runner = await getRunner();
     const level = await resolveLevel(sanitizeText(body.levelId, 60));
     if (!level) return c.json(fail('Unknown chamber'), 400);
+    if (!isDailyLevelAvailable(level.id, utcDateString()))
+      return c.json(
+        fail('This daily challenge has not been released yet'),
+        403
+      );
     const stars = Math.max(0, Math.min(3, Math.round(Number(body.stars) || 0)));
     const starDisplay = '★'.repeat(stars) + '☆'.repeat(3 - stars);
     const timeSec = ((Number(body.timeMs) || 0) / 1000).toFixed(2);
@@ -715,7 +753,10 @@ api.post('/post-victory-comment', async (c) => {
     let posted = false;
     if (context.postId && isT3(context.postId)) {
       try {
-        const cleanLabel = level.dayLabel.replace(/\s*[\u2022\u00b7]\s*/g, ' — ');
+        const cleanLabel = level.dayLabel.replace(
+          /\s*[\u2022\u00b7]\s*/g,
+          ' — '
+        );
         await reddit.submitComment({
           id: context.postId,
           text: `⏱ **${runner.name} Escaped ${level.title}!** (${starDisplay})\n\n- **Chamber:** ${cleanLabel}\n- **Time:** ${timeSec}s\n- **Attempts:** ${Number(body.attempts) || 1} | **Moves:** ${Number(body.moves) || 1}\n\n*Think you can beat ${timeSec}s? Click Play above to challenge this timeline!*`,

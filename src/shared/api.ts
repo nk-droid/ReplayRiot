@@ -248,6 +248,8 @@ export type ReplayRiotPostData =
 
 export type InitResponse = {
   type: 'init';
+  /** Server UTC date controls daily releases, independent of the device clock. */
+  dailyDate: string;
   postId: string;
   username: string;
   /** The chamber this post is about, or today's relay chamber; null if neither. */
