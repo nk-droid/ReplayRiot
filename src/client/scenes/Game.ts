@@ -5175,38 +5175,50 @@ export class Game extends Scene {
       });
     }
 
-    const label = this.add
-      .text(x, y - 44, isRelay ? this.lockedSlotTag() : 'CLONE!', {
-        fontFamily: 'Inter, system-ui, sans-serif',
-        fontSize: '13px',
-        fontStyle: '900',
-        color: '#0b0719',
-        backgroundColor: `#${color.toString(16).padStart(6, '0')}`,
-        padding: { x: 7, y: 3 },
-      })
-      .setOrigin(0.5, 1)
-      .setDepth(42)
-      .setResolution(2);
-    const k = this.worldTextScale();
-    label.setScale(0.6 * k);
-    this.assistLabels.push(label);
-    this.tweens.add({
-      targets: label,
-      scale: k,
-      duration: 160,
-      ease: 'Back.Out',
-    });
-    this.tweens.add({
-      targets: label,
-      y: y - 74,
-      alpha: 0,
-      delay: 520,
-      duration: 480,
-      onComplete: () => {
-        this.assistLabels = this.assistLabels.filter((l) => l !== label);
-        label.destroy();
-      },
-    });
+    // One echo landing on two plates side by side (daily 33) gets one tag:
+    // a second over a live one would only stack on it.
+    const tag = isRelay ? this.lockedSlotTag() : 'CLONE!';
+    const shown = this.assistLabels.some(
+      (l) =>
+        l.text === tag &&
+        l.alpha > 0.3 &&
+        Math.abs(l.x - x) < l.displayWidth + 8 &&
+        Math.abs(l.y - (y - 44)) < 40
+    );
+    if (!shown) {
+      const label = this.add
+        .text(x, y - 44, tag, {
+          fontFamily: 'Inter, system-ui, sans-serif',
+          fontSize: '13px',
+          fontStyle: '900',
+          color: '#0b0719',
+          backgroundColor: `#${color.toString(16).padStart(6, '0')}`,
+          padding: { x: 7, y: 3 },
+        })
+        .setOrigin(0.5, 1)
+        .setDepth(42)
+        .setResolution(2);
+      const k = this.worldTextScale();
+      label.setScale(0.6 * k);
+      this.assistLabels.push(label);
+      this.tweens.add({
+        targets: label,
+        scale: k,
+        duration: 160,
+        ease: 'Back.Out',
+      });
+      this.tweens.add({
+        targets: label,
+        y: y - 74,
+        alpha: 0,
+        delay: 520,
+        duration: 480,
+        onComplete: () => {
+          this.assistLabels = this.assistLabels.filter((l) => l !== label);
+          label.destroy();
+        },
+      });
+    }
 
     const sprite = this.ghostSprites[ghostIdx];
     if (sprite) {

@@ -208,6 +208,18 @@ export class IronRenderer {
   }
 
   private label(text: string, x: number, y: number, color: number): void {
+    // One tag at a time per word nearby: a repeat while the last still
+    // shows would overlap it.
+    if (
+      this.labels.some(
+        (l) =>
+          l.text === text &&
+          Math.abs(l.x - x) < l.width + 8 &&
+          Math.abs(l.y - y) < 40
+      )
+    ) {
+      return;
+    }
     const t = this.scene.add
       .text(x, y, text, {
         fontFamily: 'Inter, system-ui, sans-serif',
