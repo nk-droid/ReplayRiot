@@ -396,6 +396,8 @@ type ChamberItem = {
   level: LevelDef;
   badge: string | null;
   tone: 'gold' | 'cyan';
+  /** A relay day's Relay Chain badge, under a Starter Drill or Today's one. */
+  relay?: boolean;
   category: ChamberCategory;
 };
 
@@ -3527,16 +3529,29 @@ export class GameUI {
     if (category === 'daily') {
       const todayId = gameController.todayDailyLevelId();
       return DAILY_LEVELS.map((level) => {
+        const relay = dailyUsesRelay(level);
         if (level.id === todayId) {
-          return { level, badge: 'Today’s Daily', tone: 'gold', category };
+          return {
+            level,
+            badge: 'Today’s Daily',
+            tone: 'gold',
+            relay,
+            category,
+          };
         }
         const cleared = (gameController.profile.starsByLevel[level.id] ?? 0) > 0;
         if (isStarterDaily(level.id) && !cleared) {
-          return { level, badge: 'Starter Drill', tone: 'gold', category };
+          return {
+            level,
+            badge: 'Starter Drill',
+            tone: 'gold',
+            relay,
+            category,
+          };
         }
         return {
           level,
-          badge: dailyUsesRelay(level) ? 'Relay Chain' : null,
+          badge: relay ? 'Relay Chain' : null,
           tone: 'cyan',
           category,
         };
@@ -3586,8 +3601,13 @@ export class GameUI {
       ? regionGoldCount(profile.goldFragments, vaultReq.region)
       : 0;
     const vaultLocked = !vaultOpenFor(level, profile);
-    const status = item.badge
+    const badge = item.badge
       ? `<span class="rr-car-badge ${item.tone}">${escapeHtml(item.badge)}</span>`
+      : '';
+    const status = badge
+      ? item.relay
+        ? `<span class="rr-car-badges">${badge}<span class="rr-car-badge cyan">Relay Chain</span></span>`
+        : badge
       : vaultLocked && vaultReq
         ? `<span class="rr-car-badge new" title="Collect ${vaultReq.goldFragments} Gold Fragments in Region ${vaultReq.region} to unseal">Vault (${goldCount}/${vaultReq.goldFragments} Gold)</span>`
         : boss

@@ -3695,6 +3695,22 @@ button {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
+/* Two badges (a Starter Drill on a relay day) stack in the corner. */
+.rr-car-badges {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.rr-car-badges .rr-car-badge {
+  position: static;
+}
+
 .rr-car-badge.gold {
   background: linear-gradient(180deg, #ffe58f, #ffbe0b);
   color: #2a1a00;
