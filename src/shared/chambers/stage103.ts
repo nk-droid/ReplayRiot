@@ -43,8 +43,8 @@ import { block, ledge } from './build';
  *   under it and let go onto the niche's east end (a jump from the nub
  *   tops out at y 274). `prisms.test.ts` proves it.
  * - The quiver is the region's (Stun 5, Resonance 2, Anchor 2).
- * - Measured 16.5 s against the doc's 16 s par (kept: two 45° reels from
- *   G2's east end skip the nub and clear in 15.0 s).
+ * - Measured 16.5 s against the doc's 16 s par, so par is 18 s (1.1×). Two
+ *   45° reels from G2's east end skip the nub and clear in 15.0 s.
  */
 export const STAGE_103: LevelDef = {
   id: 'prism-hollow',
@@ -57,7 +57,7 @@ export const STAGE_103: LevelDef = {
   height: 1080,
   maxClones: 2,
   parAttempts: 6,
-  parTimeMs: 16000,
+  parTimeMs: 18000,
   parMoves: 34,
   teaches: ['crystal-prism'],
   echoVault: true,

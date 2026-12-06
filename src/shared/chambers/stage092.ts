@@ -59,7 +59,8 @@ import { block, ledge, spawnOn } from './build';
  *   the flood rises at 60 px/s from 1.7 s (doc 40 px/s from 1 s; B1 still
  *   floods at 3 s), so the ride is 6.3 s, not 10 s, and the four slits and
  *   lock gates (not in the doc) give you a shot every 0.8–1.8 s of it.
- * - Par time 27 s (doc 24 s): the scripted run is 26 s.
+ * - Par time 27 s (doc 24 s): the scripted run is 26 s. Par attempts 7
+ *   (doc 5): the phases take 1 + 1 + 2 echoes, so 7 runs at the least.
  */
 const iron = (p: PlatformDef): PlatformDef => ({ ...p, material: 'metal' });
 
@@ -105,7 +106,7 @@ export const STAGE_092: LevelDef = {
   width: 960,
   height: 1620,
   maxClones: 2,
-  parAttempts: 5,
+  parAttempts: 7,
   parTimeMs: 27000,
   parMoves: 40,
   echoVault: true,

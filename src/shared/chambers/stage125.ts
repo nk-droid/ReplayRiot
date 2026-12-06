@@ -99,7 +99,7 @@ export const STAGE_125: LevelDef = {
   // 119, 120, 122–124).
   vaultUnlock: { region: 6, goldFragments: 14 },
   parAttempts: 10,
-  parTimeMs: 62000,
+  parTimeMs: 14000,
   parMoves: 22,
   echoVault: true,
   corruption: true,

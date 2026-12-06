@@ -47,7 +47,7 @@ export const STAGE_038: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/gearwork-foundry.jpg',
   maxClones: 1,
   parAttempts: 2,
-  parTimeMs: 22000,
+  parTimeMs: 11000,
   parMoves: 16,
   echoVault: false,
   teaches: ['chain-hook', 'chain-reel', 'chain-lever'],

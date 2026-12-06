@@ -40,7 +40,7 @@ import { block, ledge, spawnOn } from './build';
  *   at 840 was a vault away). It also fixes the doc's 120 px L2 → L2b step.
  *   WP2 x 620, pW2 x 500–580 (doc 660, 560–640).
  * - M ends at x 660 (doc 720): from Lb you jump up past its end.
- * - Measured 15.0 s against the doc's 13 s par (kept).
+ * - Measured 15.0 s against the doc's 13 s par, so par is 17 s (1.1×).
  */
 export const STAGE_098: LevelDef = {
   id: 'counterweight-cathedral',
@@ -53,7 +53,7 @@ export const STAGE_098: LevelDef = {
   height: 1620,
   maxClones: 2,
   parAttempts: 3,
-  parTimeMs: 13000,
+  parTimeMs: 17000,
   parMoves: 30,
   teaches: ['winch-post'],
   echoVault: true,

@@ -136,7 +136,7 @@ export const STAGE_117: LevelDef = {
   // 10 Region-6 fragments come before it (103–108, 111–113, 115).
   vaultUnlock: { region: 6, goldFragments: 9 },
   parAttempts: 9,
-  parTimeMs: 52000,
+  parTimeMs: 24000,
   parMoves: 24,
   echoVault: true,
   corruption: true,

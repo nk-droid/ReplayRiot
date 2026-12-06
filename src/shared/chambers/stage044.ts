@@ -58,7 +58,7 @@ export const STAGE_044: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/gearwork-foundry.jpg',
   width: 1920,
   maxClones: 2,
-  parAttempts: 8,
+  parAttempts: 9,
   parTimeMs: 30000,
   parMoves: 40,
   echoVault: false,

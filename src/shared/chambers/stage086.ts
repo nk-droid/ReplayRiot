@@ -80,7 +80,7 @@ export const STAGE_086: LevelDef = {
   height: 1620,
   maxClones: 2,
   parAttempts: 3,
-  parTimeMs: 18000,
+  parTimeMs: 20000,
   parMoves: 40,
   echoVault: true,
   corruption: true,

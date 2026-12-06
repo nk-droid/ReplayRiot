@@ -25,7 +25,7 @@ export const THE_LAST_ECHO_CHAMBER: LevelDef = {
   width: 1920,
   height: 1080,
   maxClones: 2,
-  parAttempts: 20,
+  parAttempts: 13,
   parTimeMs: 50000,
   parMoves: 95,
   rewardRelicId: 'sovereign-crown',

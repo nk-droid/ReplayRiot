@@ -73,7 +73,7 @@ export const STAGE_109: LevelDef = {
   maxClones: 2,
   vaultUnlock: { region: 6, goldFragments: 4 },
   parAttempts: 9,
-  parTimeMs: 32000,
+  parTimeMs: 10000,
   parMoves: 40,
   echoVault: true,
   corruption: true,
