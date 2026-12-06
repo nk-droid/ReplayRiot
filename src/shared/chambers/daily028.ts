@@ -303,7 +303,8 @@ export const DAILY_028: LevelDef = {
   },
   hints: [
     'A still decoy on the perch bowls the hound through the first pin. Tie the mite short on its plate, then stack: an echo on the stunned bat is your step.',
-    'Stun the turret inside its aim, hook the ring on its bracket and tie it where the line runs on through the bullseye. Two chains topple the rook; bait the last hound from the nub.',
+    'Stun the turret inside its aim, hook the ring on its bracket and tie it where the line runs on through the bullseye.',
+    'Two chains reeling from behind topple the rook. Bait the last hound from the nub.',
   ],
 };
 
