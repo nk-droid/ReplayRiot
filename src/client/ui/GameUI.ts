@@ -412,9 +412,8 @@ const kbd = (key: string): string => `<kbd class="rr-kbd">${key}</kbd>`;
 const touchKey = (svg: string): string =>
   `<span class="rr-ctl-btn">${svg}</span>`;
 
-/** A lesson picture's size in pixels (shown at half, for sharpness). */
-const LESSON_PIC_W = 300;
-const LESSON_PIC_H = 180;
+/** A lesson picture's pixels per CSS pixel at most (sharp on retina). */
+const LESSON_PIC_DENSITY = 2;
 
 /** The least height a modal's tab panels get (px); below it they scroll. */
 const TAB_STAGE_MIN = 140;
@@ -1265,8 +1264,10 @@ export class GameUI {
         height: number
       ) => Promise<string | null>)
     | null = null;
-  /** Lesson pictures drawn so far, by `levelId:lessonId`. */
-  private lessonPics = new Map<string, string>();
+  /** Lesson pictures drawn so far, by `levelId:lessonId`, and their shape. */
+  private lessonPics = new Map<string, { url: string; aspect: number }>();
+  /** Redraws the open briefing's lesson pictures when they change shape. */
+  private lessonPicWatch: ResizeObserver | null = null;
   private editorTopEl: HTMLElement;
   private editorBottomEl: HTMLElement;
   private editorStatusEl: HTMLElement;
@@ -5042,7 +5043,7 @@ export class GameUI {
         // A picture of the thing, drawn from this chamber (`fillLessonPics`);
         // a boss's power that has no one spot shows the boss.
         const framed = this.worldCapture !== null && lessonFrame(level, id);
-        const cached = this.lessonPics.get(`${level.id}:${id}`);
+        const cached = this.lessonPics.get(`${level.id}:${id}`)?.url;
         const boss = level.boss?.boss;
         const portrait =
           !framed && boss ? bossPreviewDataUrls[boss.artFrom ?? boss.id] : '';
@@ -5079,35 +5080,76 @@ export class GameUI {
 
   /**
    * Fills each new lesson's picture with its thing as this chamber shows
-   * it; a lesson whose picture can't be drawn loses its frame.
+   * it, drawn to the picture's own shape once it is laid out (a narrow
+   * card's is a wide strip) and again if that changes; a lesson whose
+   * picture can't be drawn loses its frame.
    */
   private fillLessonPics(card: HTMLElement, level: LevelDef): void {
+    this.lessonPicWatch?.disconnect();
+    this.lessonPicWatch = null;
     const capture = this.worldCapture;
-    const slots = card.querySelectorAll<HTMLElement>(
-      '.rr-teach-pic[data-lesson]'
-    );
-    for (const el of slots) {
-      const id = el.dataset['lesson'] as MechanicId;
+    const slots = [
+      ...card.querySelectorAll<HTMLElement>('.rr-teach-pic[data-lesson]'),
+    ];
+    const drop = (el: HTMLElement): void => {
+      el.closest('.rr-context-box')?.classList.remove('has-pic');
+      el.remove();
+    };
+    const lessonOf = (el: HTMLElement): MechanicId | null =>
+      level.teaches?.find((id) => id === el.dataset['lesson']) ?? null;
+    const drawn = new Map<HTMLElement, number>();
+    const draw = (el: HTMLElement): void => {
+      const id = lessonOf(el);
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (!capture || !id || !el.isConnected || w <= 0 || h <= 0) return;
+      const aspect = w / h;
+      const near = (a: number): boolean => Math.abs(a - aspect) < 0.04 * aspect;
+      const last = drawn.get(el);
+      if (last !== undefined && near(last)) return;
+      drawn.set(el, aspect);
       const key = `${level.id}:${id}`;
-      if (this.lessonPics.has(key)) continue;
-      const frame = lessonFrame(level, id);
-      const drop = (): void => {
-        el.closest('.rr-context-box')?.classList.remove('has-pic');
-        el.remove();
-      };
-      if (!capture || !frame) {
-        drop();
-        continue;
+      const cached = this.lessonPics.get(key);
+      if (cached && near(cached.aspect)) {
+        el.innerHTML = `<img src="${cached.url}" alt="" />`;
+        return;
       }
-      void capture(level.id, frame, LESSON_PIC_W, LESSON_PIC_H).then((url) => {
+      const frame = lessonFrame(level, id, aspect);
+      if (!frame) {
+        drop(el);
+        return;
+      }
+      const density = Math.min(
+        LESSON_PIC_DENSITY,
+        window.devicePixelRatio || 1
+      );
+      void capture(
+        level.id,
+        frame,
+        Math.round(w * density),
+        Math.round(h * density)
+      ).then((url) => {
+        // Reshaped while it was drawn: the newer picture wins.
+        if (drawn.get(el) !== aspect) return;
         if (!url) {
-          drop();
+          if (!el.querySelector('img')) drop(el);
           return;
         }
-        this.lessonPics.set(key, url);
+        this.lessonPics.set(key, { url, aspect });
         el.innerHTML = `<img src="${url}" alt="" />`;
       });
+    };
+    const watch = new ResizeObserver((entries) => {
+      for (const el of slots) {
+        if (entries.some((e) => e.target === el)) draw(el);
+      }
+    });
+    for (const el of slots) {
+      const id = lessonOf(el);
+      if (!capture || !id || !lessonFrame(level, id)) drop(el);
+      else watch.observe(el);
     }
+    this.lessonPicWatch = watch;
   }
 
   /** Boss chambers: who you face and how they bend your clones. */
