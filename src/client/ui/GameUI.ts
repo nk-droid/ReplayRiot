@@ -1199,6 +1199,9 @@ const difficultyTier = (level: LevelDef): number => {
 const isStarterDaily = (levelId: string): boolean =>
   DAILY_LEVELS.slice(0, 3).some((l) => l.id === levelId);
 
+/** Each campaign chamber's number (Lv N): its place in the campaign. */
+const CAMPAIGN_NUMBERS = new Map(LEVELS.map((l, i) => [l.id, i + 1]));
+
 const STAR_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z"/></svg>`;
 
 /** The Devvit context is only injected inside Reddit; stay safe in local previews. */
@@ -3585,8 +3588,17 @@ export class GameUI {
     const profile = gameController.profile;
     const stars = profile.starsByLevel[level.id] ?? 0;
     const cleared = stars > 0;
-    const levelNumber = /^Lv (\d+)/.exec(level.dayLabel)?.[1] ?? null;
-    const dailyNumber = /^Daily (\d+)/.exec(level.dayLabel)?.[1] ?? null;
+    // A campaign chamber's number is its place in the campaign, whatever its
+    // label says (vaults' read `Vault • Area`).
+    const campaignNumber = CAMPAIGN_NUMBERS.get(level.id);
+    const levelNumber =
+      campaignNumber !== undefined
+        ? String(campaignNumber)
+        : (/^Lv (\d+)/.exec(level.dayLabel)?.[1] ?? null);
+    const dailyNumber =
+      campaignNumber === undefined
+        ? (/^Daily (\d+)/.exec(level.dayLabel)?.[1] ?? null)
+        : null;
     const isCommunity =
       item.category === 'community' || level.id.startsWith(CUSTOM_LEVEL_PREFIX);
     const customInfo = isCommunity
