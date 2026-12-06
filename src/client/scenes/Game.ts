@@ -107,6 +107,7 @@ import {
   glyphOrder,
 } from './SwitchLinkRenderer';
 import { TiledStrip } from './TiledStrip';
+import { BackdropVeil } from './BackdropVeil';
 import { isGrate } from '../../shared/grates';
 import { SealRenderer } from './SealRenderer';
 // Daily 90: crown points' lamps, held or kept.
@@ -728,6 +729,13 @@ export class Game extends Scene {
         phase: Math.random() * Math.PI * 2,
       });
     }
+
+    // A veil over backdrops whose painted props pass for mechanics, and fog
+    // in deep pits (depth 0.5, over the backdrop and under everything else).
+    new BackdropVeil(this, () => ({
+      level: this.sim?.level ?? null,
+      backdrop: this.bgImage?.texture.key ?? null,
+    }));
 
     // Vignette around the level where the backdrop extends to the screen edge
     this.frameGraphics = this.add.graphics().setDepth(1);
