@@ -2,11 +2,9 @@ import * as Phaser from 'phaser';
 import type { ProphecyPower } from '../../shared/bosses';
 import type { LevelDef, Point } from '../../shared/levels';
 import {
-  SEER_EYE_WINDUP,
   seerCasting,
   seerCycle,
   seerDial,
-  seerEyeCasting,
   seerForesee,
   seerPathX,
   seerPhase,
@@ -327,24 +325,6 @@ export class ParadoxSeerStage {
       case 'seer-unread':
         this.floatLabel('NO MARKS', g.x, g.y - 214, '#e8ecf6');
         break;
-      // Daily 84: an eye found nothing to read, or she corrected a lie.
-      case 'seer-mark-none': {
-        const a = parts[1] !== undefined ? ghost(num(1)) : null;
-        if (a?.alive) {
-          const c = this.centreOf(a);
-          this.floatLabel('UNREADABLE', c.x, a.y - 14, '#e8ecf6');
-        }
-        break;
-      }
-      case 'seer-corrected':
-        this.tauntT = 1;
-        this.floatLabel(
-          parts[1] === 'same' ? 'ONE LIE, SEEN TWICE · CORRECTED' : 'CORRECTED',
-          g.x,
-          g.y - 214,
-          '#e8ecf6'
-        );
-        break;
       case 'seer-defeated':
         soundManager.playBossDefeat();
         this.defeatT = 0;
@@ -382,7 +362,6 @@ export class ParadoxSeerStage {
     this.drawFigure(g, def, power);
     if (live) {
       this.drawDials(g, def, power);
-      this.drawEyes(sim, g, def, power);
       this.drawTail(g, def, power);
       this.drawCastRing(sim, g, def);
       this.drawLiars(sim, g);
@@ -572,19 +551,6 @@ export class ParadoxSeerStage {
     g: SeerState,
     def: SeerPhaseDef
   ): void {
-    // Daily 84: the eye winding up rings its own echo.
-    if (def.eyes) {
-      const eye = seerEyeCasting(g, def);
-      if (!eye || seerTethered(g)) return;
-      const left = eye.markAt - seerCycle(g, def).c;
-      this.castRingOn(
-        sim,
-        eye.slot - 1,
-        1 - left / SEER_EYE_WINDUP,
-        left + eye.lookahead
-      );
-      return;
-    }
     if (!seerCasting(g, def) || seerTethered(g)) return;
     const t = seerCycle(g, def).c / Math.max(1, def.markAt);
     for (const i of seerWouldRead(sim)) {
@@ -603,73 +569,6 @@ export class ParadoxSeerStage {
       if (p) {
         this.light.lineStyle(1, col, 0.25 * t);
         this.light.strokeCircle(p.x, p.y, 10);
-      }
-    }
-  }
-
-  /** Daily 84: a cast ring on echo `i`, its future `ahead` ticks on. */
-  private castRingOn(
-    sim: SimulationState,
-    i: number,
-    t: number,
-    ahead: number
-  ): void {
-    if (!seerWouldRead(sim).includes(i)) return;
-    const a = sim.ghosts[i];
-    if (!a) return;
-    const c = this.centreOf(a);
-    const col = SLOT[i % 2] ?? CYAN;
-    this.light.lineStyle(2, col, 0.4 + 0.5 * t);
-    this.light.strokeCircle(c.x, c.y, 34 - 10 * t);
-    const p = seerForesee(sim, i, ahead);
-    if (p) {
-      this.light.lineStyle(1, col, 0.25 * t);
-      this.light.strokeCircle(p.x, p.y, 10);
-    }
-  }
-
-  /**
-   * Daily 84: her two eyes. The one winding up glows in its echo's slot
-   * colour (left: the first eye); where each echo's drift began is ringed,
-   * since two lies that began in one place are one lie to her.
-   */
-  private drawEyes(
-    sim: SimulationState,
-    g: SeerState,
-    def: SeerPhaseDef,
-    power: ProphecyPower
-  ): void {
-    const eyes = def.eyes;
-    if (!eyes) return;
-    const y = g.y + (power.crownDial.dy + power.heartDial.dy) / 2;
-    const casting = seerEyeCasting(g, def);
-    eyes.eyes.forEach((eye, k) => {
-      const x = g.x + (k === 0 ? -34 : 34);
-      const col = SLOT[(eye.slot - 1) % 2] ?? CYAN;
-      if (casting === eye) {
-        const t = 1 - (eye.markAt - seerCycle(g, def).c) / SEER_EYE_WINDUP;
-        const pulse = 0.5 + 0.5 * Math.sin(this.clock * 10);
-        this.light.fillStyle(col, 0.25 + 0.45 * t);
-        this.light.fillCircle(x, y, 12 + 4 * pulse);
-        this.light.lineStyle(2, col, 0.6 + 0.4 * pulse);
-        this.light.strokeCircle(x, y, 18 + 6 * t);
-      } else {
-        this.fx.lineStyle(1.5, col, 0.45);
-        this.fx.strokeCircle(x, y, 15);
-      }
-    });
-    for (const [key, at] of Object.entries(g.driftFrom ?? {})) {
-      const i = Number(key);
-      const a = sim.ghosts[i];
-      const drifting = (sim.snag?.ticks[i] ?? 0) > 0;
-      if (!a?.alive || (!drifting && a.strain !== 'stall')) continue;
-      const col = SLOT[i % 2] ?? CYAN;
-      this.back.lineStyle(1.5, col, 0.5);
-      for (let k = 0; k < 8; k += 1) {
-        const a0 = (k / 8) * Math.PI * 2;
-        this.back.beginPath();
-        this.back.arc(at.x, at.y, 12, a0, a0 + Math.PI / 8);
-        this.back.strokePath();
       }
     }
   }

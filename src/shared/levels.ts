@@ -33,7 +33,6 @@ import type { PressureLockDef } from './water';
 import type { CisternDef, CisternLoadDef, ValveDef } from './cisterns';
 import type { RackDef } from './racks';
 import type { TimerSwitchDef } from './timers';
-import type { CopycatDuelDef } from './copycat';
 import type { ReflectionGlyphDef, RiftZoneDef } from './corruption';
 import type { EclipseDef } from './eclipse';
 import type { LatticeDef } from './lattices';
@@ -93,11 +92,6 @@ export type PlatformDef = {
   behavior?: 'extend' | 'retract';
   /** Gives way shortly after anyone stands on it, then grows back. */
   crumble?: boolean;
-  /**
-   * Daily 45's stepping stone: a crumble that bears one body. A second body
-   * standing on it while it shakes snaps it at once (`simulation.ts`).
-   */
-  crumbleBearsOne?: boolean;
   /**
    * Glass that holds only some bodies: echo glass holds only your clones
    * (a failed run that falls onto it becomes a step); now glass holds only
@@ -226,17 +220,6 @@ export type SwitchDef = {
    * under any strain (Mirror, Loop, Feral, Stall) doesn't (crates as usual).
    */
   cleanOnly?: boolean;
-  /**
-   * Daily 69: the Mirror Matron's glass partners weigh it too, one body
-   * each (`ballPartners`, `mirrorMatron.ts`). Bodies still weigh it.
-   */
-  acceptsReflections?: boolean;
-  /**
-   * Daily 80: a ceiling plate, facing down under stone whose underside is
-   * at `y`. No body can stand on it: only a crate pressed up against it
-   * (fallen up under the Bellringer's Upfall) holds it.
-   */
-  ceiling?: boolean;
 };
 
 export type LaserDef = {
@@ -251,12 +234,6 @@ export type LaserDef = {
   onWhileHeld?: boolean;
   /** The beam cycles on and off by itself (world ticks). */
   pulse?: { onTicks: number; offTicks: number; offsetTicks?: number };
-  /**
-   * Daily 44's metronome beam: dark only while a boss holds the echoes
-   * still (his opening hold and every time-stop, `clonesFrozenAt`), so no
-   * echo can ever walk through it.
-   */
-  offWhileClonesFrozen?: boolean;
   /**
    * Folds through mirrors (`mirrors.ts`): traced from (x1, y1) toward
    * (x2, y2), turning at each mirror until stone absorbs it.
@@ -1055,11 +1032,6 @@ export type LevelDef = {
   lastEcho?: boolean;
   /** Stage 8: the Copycat Automaton runs this chamber (`copycat.ts`). */
   copycat?: boolean;
-  /**
-   * Daily 43: with `copycat`, it copies inputs down a thread instead of
-   * chasing a mirror point (`copycat.ts`, `stepCopycatDuel`).
-   */
-  copycatDuel?: CopycatDuelDef;
   /** Stage 16: the Lagwarden's phases, one per segment (`lagwarden.ts`). */
   lagwarden?: LagwardenPhaseDef[];
   /** Stage 30: the Rewind Wraith's phases, one per segment (`wraith.ts`). */

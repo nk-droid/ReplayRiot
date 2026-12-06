@@ -4,10 +4,6 @@ import type { GaolerPower } from '../../shared/bosses';
 import { chainEnds } from '../../shared/chain';
 import {
   GAOLER_GAUNTLET,
-  gaolerAnchorLeft,
-  gaolerLockPips,
-  gaolerRehearsalRingId,
-  rehearsalFloor,
   gaolerBallX,
   gaolerBinds,
   gaolerBox,
@@ -24,9 +20,6 @@ import {
   gaolerWindup,
   type GaolerFlailState,
   type GaolerPhaseDef,
-  type GaolerRehearsalDef,
-  type GaolerRehearsalFlailDef,
-  type GaolerRehearsalFlailState,
   type GaolerState,
 } from '../../shared/gaoler';
 import type { LevelDef } from '../../shared/levels';
@@ -115,15 +108,6 @@ const FORGE = 0xff6a1a;
 const RED = 0xff3048;
 const WHITE = 0xffffff;
 const DUST = 0xc9bfae;
-/** Daily 47: each rehearsal flail's pip colour (padlock lamp and chain tag). */
-const PIP_COLOR: Record<string, number> = {
-  A: 0xffbe0b,
-  B: 0x38e0ff,
-  C: 0xff4fd8,
-};
-const pipColor = (pip: string): number => PIP_COLOR[pip] ?? GOLD;
-const pipHex = (pip: string): string =>
-  `#${pipColor(pip).toString(16).padStart(6, '0')}`;
 
 /**
  * Stage 44's boss on stage: the Ironchain Gaoler swinging his flails (a red
@@ -159,8 +143,6 @@ export class GaolerStage {
   private sparks: Spark[] = [];
   private rings: Ring[] = [];
   private labels: Phaser.GameObjects.Text[] = [];
-  /** Daily 47: each rehearsal flail's pip letter on its pulley. */
-  private pipTags: Phaser.GameObjects.Text[] = [];
 
   /** The run's loadout (relics stretch stagger and tether timers). */
   private loadout: Loadout | undefined;
@@ -178,29 +160,6 @@ export class GaolerStage {
       .graphics()
       .setDepth(24)
       .setBlendMode(Phaser.BlendModes.ADD);
-
-    // Daily 47: a pip letter tags each flail's pulley (the padlock's colours).
-    const rehearsal = level.gaoler?.[0]?.rehearsal;
-    const start = level.gaoler?.[0]?.start;
-    if (rehearsal && start) {
-      for (const fd of rehearsal.flails) {
-        const p = this.pulley(fd, start.x, start.y);
-        this.pipTags.push(
-          scene.add
-            .text(fd.ring.x, p.y - 12, fd.pip, {
-              fontFamily: 'Inter, system-ui, sans-serif',
-              fontSize: '14px',
-              fontStyle: '900',
-              color: '#0b0719',
-              backgroundColor: pipHex(fd.pip),
-              padding: { x: 5, y: 1 },
-            })
-            .setOrigin(0.5, 1)
-            .setDepth(15.6)
-            .setResolution(2)
-        );
-      }
-    }
 
     const meta = bossFrameMeta[SHEET] ?? null;
     if (!meta || !scene.textures.exists(`boss-${SHEET}-f0`)) return;
@@ -272,59 +231,10 @@ export class GaolerStage {
     const power = this.power;
     if (!g || !power) return;
     const key = gaolerKeyhole(g, power);
-    const def = gaolerPhase(this.level, g.phase);
-    const rehearsal = def?.rehearsal;
-    const flailOf = (pip: string | undefined) =>
-      rehearsal?.flails.find((f) => f.pip === pip);
     switch (kind) {
       case 'gaoler-windup':
-      case 'gaoler-r-windup':
         soundManager.playClockTick();
         break;
-      // Daily 47: a rehearsal flail slams its zone, is held down or let go.
-      case 'gaoler-r-slam': {
-        const fd = flailOf(a);
-        if (!fd) break;
-        const floor = rehearsalFloor(fd, power);
-        soundManager.playDrawbridgeSlam();
-        this.scene.cameras.main.shake(160, 0.004);
-        this.dust(fd.ring.x, floor, 12);
-        this.burst(fd.ring.x, floor - 6, 8, FORGE, 160);
-        break;
-      }
-      case 'gaoler-r-anchored': {
-        const fd = flailOf(a);
-        if (!fd) break;
-        const hold = ev.endsWith(':hold');
-        soundManager.playSwitchOn();
-        this.rings.push({
-          ...fd.ring,
-          age: 0,
-          color: pipColor(fd.pip),
-          radius: 40,
-        });
-        this.floatLabel(
-          hold ? `${fd.pip} HELD — 1 S` : `${fd.pip} ANCHORED`,
-          fd.ring.x,
-          fd.ring.y - 26,
-          pipHex(fd.pip)
-        );
-        break;
-      }
-      case 'gaoler-r-freed': {
-        const fd = flailOf(a);
-        if (!fd) break;
-        if (b !== 'ripped') soundManager.playRopeSnap();
-        this.burst(fd.ring.x, fd.ring.y, 12, FORGE, 180);
-        const say: Record<string, string> = {
-          ripped: 'RIPPED FREE',
-          snapped: 'SNAPPED',
-          hauled: 'OFF THE BRACE',
-        };
-        const text = b ? say[b] : undefined;
-        if (text) this.floatLabel(text, fd.ring.x, fd.ring.y - 30, '#ff9a5a');
-        break;
-      }
       case 'gaoler-land': {
         const f = g.flails[Number(a)];
         const x = Number(b);
@@ -358,11 +268,9 @@ export class GaolerStage {
         const p =
           a === 'gauntlet'
             ? gaolerGauntlet(g, power)
-            : rehearsal
-              ? null
-              : g.flails[idx]
-                ? gaolerFlailRing(g, g.flails[idx]!, power)
-                : null;
+            : g.flails[idx]
+              ? gaolerFlailRing(g, g.flails[idx]!, power)
+              : null;
         if (p) {
           this.burst(p.x, p.y, 12, FORGE, 180);
           this.floatLabel('RIPPED FREE', p.x, p.y - 30, '#ff9a5a');
@@ -391,11 +299,8 @@ export class GaolerStage {
       }
       case 'gaoler-snap': {
         soundManager.playArrowSnap();
-        const pips = def ? gaolerLockPips(g, def) : null;
         const say: Record<string, string> = {
-          shut: pips
-            ? `LOCKED — HOLD ${pips.join(' + ')} DOWN`
-            : 'LOCKED — TIE BOTH HANDS',
+          shut: 'LOCKED — TIE BOTH HANDS',
           bound: 'YOUR CHAIN IS ON HIM — A FREE HAND MUST SHOOT',
           staggered: 'DOWN',
         };
@@ -411,9 +316,7 @@ export class GaolerStage {
         this.rings.push({ ...key, age: 0, color: GOLD, radius: 130 });
         this.burst(key.x, key.y, 26, GOLD, 220);
         this.floatLabel(
-          rehearsal
-            ? `LOCK ${b ?? '1'} OF ${rehearsal.locks.length} — UNLOCKED`
-            : `UNLOCKED — ${b ?? '2'} SEALS`,
+          `UNLOCKED — ${b ?? '2'} SEALS`,
           key.x,
           key.y - 60,
           '#ffd166'
@@ -475,10 +378,6 @@ export class GaolerStage {
       g.flails.forEach((f) => this.drawTelegraph(sim, g, f, power));
     }
     this.drawGaoler(sim, g, def, power);
-    if (def.rehearsal) {
-      this.drawRehearsal(sim, g, def.rehearsal, power, live);
-      if (live) this.drawPips(sim, g, def, power);
-    }
     if (this.defeatT < 0) {
       g.flails.forEach((f, i) => this.drawFlail(sim, g, f, i, power));
       if (def.shears) this.drawShears(sim, g, power);
@@ -534,11 +433,6 @@ export class GaolerStage {
       const w = gaolerWindup(winding, power, t);
       return one((w?.progress ?? 0) < 0.5 ? FRAME.windup : FRAME.charged);
     }
-    // Daily 47: he works the rehearsal flails over their pulleys.
-    const rf = g.rehearsal?.flails ?? [];
-    if (rf.some((f) => f.mode === 'slam')) return one(FRAME.cast);
-    if (rf.some((f) => f.mode === 'windup')) return one(FRAME.windup);
-    if (rf.some((f) => f.mode === 'anchored')) return one(FRAME.roar);
     if (t - this.lastLandAt < 12) return one(FRAME.cast, this.lastLandSide < 0);
     if (g.walking) {
       return one(Math.floor(t / 15) % 2 === 0 ? FRAME.recover : FRAME.idle[0]!);
@@ -773,202 +667,6 @@ export class GaolerStage {
         red ? 0.6 + 0.4 * Math.sin(this.clock * 20) : 0.85
       );
     }
-  }
-
-  // ── Daily 47: the rehearsal flails and the padlock's pips ──────────────
-
-  /** A rehearsal flail's pulley: under his gantry, or up in the roof. */
-  private pulley(
-    fd: GaolerRehearsalFlailDef,
-    gx: number,
-    feet: number
-  ): { x: number; y: number } {
-    const under = Math.abs(fd.ring.x - gx) < 140;
-    return { x: fd.ring.x, y: under ? feet + 34 : 46 };
-  }
-
-  /**
-   * Each rehearsal flail: its scorched zone (red while it winds up), the
-   * ball hanging, slamming, lying or reeling back on its pulley chain, its
-   * ring (cyan while it takes a hook, with its rest draining), and an
-   * anchored flail's clock (forge for a tie, red for a brace hold).
-   */
-  private drawRehearsal(
-    sim: SimulationState,
-    g: GaolerState,
-    r: GaolerRehearsalDef,
-    power: GaolerPower,
-    live: boolean
-  ): void {
-    const t = sim.tick;
-    r.flails.forEach((fd, i) => {
-      const st = g.rehearsal?.flails[i];
-      if (!st) return;
-      const floor = rehearsalFloor(fd, power);
-      const [x0, x1] = fd.zone;
-      const color = pipColor(fd.pip);
-      // The scorched slam zone, edged in its pip colour.
-      this.back.fillStyle(0x0b0719, 0.32);
-      this.back.fillRect(x0, floor - 3, x1 - x0, 3);
-      this.back.lineStyle(2, color, 0.35);
-      this.back.lineBetween(x0, floor - 1, x0, floor - 9);
-      this.back.lineBetween(x1, floor - 1, x1, floor - 9);
-      if (live && st.mode === 'windup') {
-        const k = Math.min(1, (t - st.modeAt) / Math.max(1, r.windupTicks));
-        const pulse = 0.6 + 0.4 * Math.sin(this.clock * 14);
-        this.fx.fillStyle(RED, 0.08 + 0.2 * k);
-        this.fx.fillRect(
-          x0,
-          floor - power.flail.slamH,
-          x1 - x0,
-          power.flail.slamH
-        );
-        this.fx.lineStyle(2, RED, pulse);
-        this.fx.strokeRect(
-          x0,
-          floor - power.flail.slamH,
-          x1 - x0,
-          power.flail.slamH
-        );
-      }
-      this.drawRehearsalBall(sim, g, r, fd, st, power, floor);
-    });
-  }
-
-  private drawRehearsalBall(
-    sim: SimulationState,
-    g: GaolerState,
-    r: GaolerRehearsalDef,
-    fd: GaolerRehearsalFlailDef,
-    st: GaolerRehearsalFlailState,
-    power: GaolerPower,
-    floor: number
-  ): void {
-    const t = sim.tick;
-    const rad = power.flail.ballR;
-    const p = this.pulley(fd, g.x, g.feet);
-    const hang = p.y + 70;
-    const down = floor - rad + 2;
-    const since = t - st.modeAt;
-    let y = hang + Math.sin(this.clock * 2 + fd.ring.x) * 3;
-    if (st.mode === 'windup') {
-      y = hang - 14 * Math.min(1, since / Math.max(1, r.windupTicks));
-    } else if (st.mode === 'slam') {
-      const k = Math.min(1, (since + 1) / Math.max(1, r.slamTicks));
-      y = hang - 14 + (down - hang + 14) * k * k;
-    } else if (st.mode === 'rest' || st.mode === 'anchored') {
-      y = down;
-    } else if (st.mode === 'retract') {
-      const k = Math.min(1, since / Math.max(1, r.retractTicks));
-      y = down + (hang - down) * k;
-    }
-    // His arm works it over the pulley: links from his hand (A, B) and down.
-    if (Math.abs(fd.ring.x - g.x) >= 140) {
-      const h = this.hand(g, fd.ring.x < g.x ? -1 : 1);
-      this.links(h.x, h.y, p.x, p.y, st.mode === 'anchored');
-    }
-    this.fx.fillStyle(IRON_DARK, 1);
-    this.fx.fillCircle(p.x, p.y, 7);
-    this.fx.lineStyle(2, pipColor(fd.pip), 0.9);
-    this.fx.strokeCircle(p.x, p.y, 7);
-    this.links(p.x, p.y, fd.ring.x, y - rad, true);
-    // The spiked ball.
-    const gfx = this.fx;
-    gfx.fillStyle(IRON_DARK, 1);
-    for (let k = 0; k < 8; k += 1) {
-      const a = (k / 8) * Math.PI * 2 + 0.2;
-      gfx.fillTriangle(
-        fd.ring.x + Math.cos(a - 0.25) * rad,
-        y + Math.sin(a - 0.25) * rad,
-        fd.ring.x + Math.cos(a + 0.25) * rad,
-        y + Math.sin(a + 0.25) * rad,
-        fd.ring.x + Math.cos(a) * (rad + 7),
-        y + Math.sin(a) * (rad + 7)
-      );
-    }
-    gfx.fillStyle(IRON, 1);
-    gfx.fillCircle(fd.ring.x, y, rad);
-    gfx.fillStyle(IRON_LIGHT, 1);
-    gfx.fillCircle(fd.ring.x - 4, y - 5, 4);
-    if (st.mode !== 'rest' && st.mode !== 'anchored') return;
-    // The brass ring on the chain just above the ball.
-    const ring = fd.ring;
-    gfx.lineStyle(3, BRASS, 1);
-    gfx.strokeCircle(ring.x, ring.y, 6);
-    const id = gaolerRehearsalRingId(fd.pip);
-    const hookable = (sim.shackles ?? []).some(
-      (s) => s.hookable && s.id === id
-    );
-    if (hookable) {
-      const pulse = 0.5 + 0.5 * Math.sin(this.clock * 8);
-      gfx.lineStyle(2, CYAN, 0.45 + 0.45 * pulse);
-      gfx.strokeCircle(ring.x, ring.y, 10 + 3 * pulse);
-      this.light.fillStyle(CYAN, 0.12 + 0.12 * pulse);
-      this.light.fillCircle(ring.x, ring.y, 14);
-      const left = 1 - (t - st.modeAt) / Math.max(1, r.restTicks);
-      this.arc(ring.x, ring.y, 17, Math.max(0, left), CYAN, 0.7);
-    }
-    if (st.mode === 'anchored') {
-      const left = gaolerAnchorLeft(sim, st, fd.pip, power);
-      if (st.anchor === 'hold') {
-        const over = sim.chain?.kit.overTicks ?? 60;
-        this.arc(
-          ring.x,
-          ring.y,
-          17,
-          Math.min(1, left / Math.max(1, over)),
-          RED,
-          0.6 + 0.4 * Math.sin(this.clock * 20)
-        );
-      } else {
-        const red = left <= power.strainShowTicks;
-        this.arc(
-          ring.x,
-          ring.y,
-          17,
-          Math.min(1, left / Math.max(1, power.tetherTicks)),
-          red ? RED : FORGE,
-          red ? 0.6 + 0.4 * Math.sin(this.clock * 20) : 0.85
-        );
-      }
-    }
-  }
-
-  /**
-   * The padlock's pips over his keyhole: the current lock's pips lit in
-   * their flails' colours (bright while that flail is held down), the rest
-   * dark.
-   */
-  private drawPips(
-    sim: SimulationState,
-    g: GaolerState,
-    def: GaolerPhaseDef,
-    power: GaolerPower
-  ): void {
-    const r = def.rehearsal;
-    if (!r) return;
-    const key = gaolerKeyhole(g, power);
-    const lock = gaolerLockPips(g, def) ?? [];
-    const staggered = gaolerStaggered(g, power, sim.tick, this.loadout);
-    const n = r.flails.length;
-    r.flails.forEach((fd, i) => {
-      const x = key.x + (i - (n - 1) / 2) * 16;
-      const y = key.y - power.keyhole.radius - 14;
-      const st = g.rehearsal?.flails[i];
-      const named = lock.includes(fd.pip) && !staggered;
-      const held = st?.mode === 'anchored';
-      this.front.fillStyle(IRON_DARK, 1);
-      this.front.fillCircle(x, y, 6.5);
-      this.front.fillStyle(
-        named ? pipColor(fd.pip) : 0x3a3a44,
-        named ? 1 : 0.9
-      );
-      this.front.fillCircle(x, y, 4.5);
-      if (named && held) {
-        this.light.fillStyle(pipColor(fd.pip), 0.35);
-        this.light.fillCircle(x, y, 10);
-      }
-    });
   }
 
   /** Iron links along a line (taut: straight; free: a little sag). */
@@ -1326,8 +1024,6 @@ export class GaolerStage {
       label.destroy();
     }
     this.labels = [];
-    for (const tag of this.pipTags) tag.destroy();
-    this.pipTags = [];
     this.back.destroy();
     this.fx.destroy();
     this.front.destroy();

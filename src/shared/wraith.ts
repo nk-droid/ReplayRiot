@@ -1,5 +1,4 @@
 import type { WorldRewindPower } from './bosses';
-import { shackleChains } from './chain';
 import type { LevelDef, PlatformDef, Point, QuiverDef } from './levels';
 import type {
   ActorState,
@@ -46,20 +45,7 @@ export type WraithPhaseDef = {
    * on it while staggered (`takedown`), or a coordinated strike. Staggers
    * break one seal each, but never the last one unless the break is `arrow`.
    */
-  phaseBreak: 'arrow' | 'takedown' | 'coordinated' | 'shackle';
-  /**
-   * Daily 45's `shackle` break: once `afterSeals` seals are broken, a brass
-   * ring on its trailing chain hangs at `ring` through every lash exposure.
-   * Hooked and tied to post `postId`, it anchors the Wraith to the present:
-   * at its next rewind it folds time against the chain and its hourglass
-   * cracks (the last seal).
-   */
-  shackle?: { ring: Point; postId: string; afterSeals: number };
-  /**
-   * Daily 45: 45° hits from the floor count. Without it, phase 1 judges a
-   * 45° shot by the archer's height and wants the gantry (stage 30).
-   */
-  floorShots?: boolean;
+  phaseBreak: 'arrow' | 'takedown' | 'coordinated';
   /** Where its hourglass hangs while it hovers (P2: its lane's height). */
   hourglass: Point;
   /**
@@ -125,11 +111,6 @@ export type WraithState = {
   /** Where the next spear will fly (locked), and at whom (-1 you, else echo). */
   aim: Point | null;
   aimTarget: number;
-  /**
-   * Daily 45: whom the lash will strike (-1 you, else the echo; -2 none),
-   * marked at a lash rewind's snap.
-   */
-  lashTarget: number;
   /**
    * The world at the start of each of the last ring-size ticks (slot
    * tick % size; the size is the longest look-back).
@@ -198,8 +179,6 @@ const NOT_WORLD: ReadonlySet<string> = new Set([
   'lagwarden',
   'wraith',
   'chain',
-  // A boss's shackle points are republished every tick (daily 45's ring).
-  'shackles',
   // The runner's loadout and what it has picked up are carried like the
   // key. (An Aegis lives on its actor, so a spent one is never handed back.)
   'loadout',
@@ -328,25 +307,27 @@ export const createWraithState = (
     nextSpearId: 1,
     aim: null,
     aimTarget: -2,
-    lashTarget: -2,
     ring: new Array<RewindFrame | undefined>(rewindRingSize(power)),
   };
 };
 
 // ── The clock ─────────────────────────────────────────────────────────────
 
-/** One rewind in each cycle (`WorldRewindPower.rewinds`). */
-export type RewindSlot = NonNullable<WorldRewindPower['rewinds']>[number];
+/** One rewind in each cycle. */
+export type RewindSlot = {
+  atOffset: number;
+  lookBack: number;
+  exposeTicks: number;
+};
 
 /** The rewinds of each cycle (stage 30: one, `rewindTicks` back). */
-export const rewindSchedule = (power: WorldRewindPower): RewindSlot[] =>
-  power.rewinds ?? [
-    {
-      atOffset: 0,
-      lookBack: power.rewindTicks,
-      exposeTicks: power.exposeTicks,
-    },
-  ];
+export const rewindSchedule = (power: WorldRewindPower): RewindSlot[] => [
+  {
+    atOffset: 0,
+    lookBack: power.rewindTicks,
+    exposeTicks: power.exposeTicks,
+  },
+];
 
 /** Frames kept: the longest look-back. */
 const rewindRingSize = (power: WorldRewindPower): number =>
@@ -577,15 +558,6 @@ export const wraithTickStart = (state: SimulationState): void => {
   const slot = t % size;
   const rewind = rewindAt(power, t);
   if (rewind) {
-    // Daily 45: anchored by its shackle, it folds time against the chain.
-    const def = wraithPhase(state.level, w.phase);
-    if (def && shackleAnchored(state, def)) {
-      w.sealsBroken = def.seals;
-      state.shackles = [];
-      state.events.push(`wraith-anchored:${t}`);
-      phaseBreak(state, w);
-      return;
-    }
     const back = t - rewind.lookBack;
     const frame = w.ring[((back % size) + size) % size];
     if (frame && frame.tick === back) {
@@ -611,15 +583,6 @@ export const wraithTickStart = (state: SimulationState): void => {
       restoreFrame(state, w, frame);
     }
     state.events.push(`wraith-rewind:${t}`);
-    // Daily 45: a lash rewind marks whoever is nearest its mask now.
-    if (rewind.lash) {
-      const target = wraithNearestActor(
-        state,
-        power.lashFrom ?? wraithHourglass(state.level, w, t)
-      );
-      w.lashTarget = target ? target.idx : -2;
-      if (target) state.events.push(`wraith-lash-mark:${target.idx}`);
-    }
   }
   w.ring[slot] = takeFrame(state, w);
 };
@@ -639,23 +602,6 @@ export const upcomingRewindFrame = (
   const frame = w.ring[((back % size) + size) % size];
   return frame && frame.tick === back ? { at, frame } : null;
 };
-
-/** Daily 45: the shackle ring's id in `SimulationState.shackles`. */
-export const WRAITH_SHACKLE = 'wraith-shackle';
-
-/** Daily 45: its shackle is hooked and tied off at the phase's post. */
-export const shackleAnchored = (
-  state: SimulationState,
-  def: WraithPhaseDef
-): boolean =>
-  def.phaseBreak === 'shackle' &&
-  def.shackle !== undefined &&
-  shackleChains(state, WRAITH_SHACKLE).some(
-    (c) =>
-      c.phase === 'tied' &&
-      c.tie?.kind === 'post' &&
-      c.tie.id === def.shackle?.postId
-  );
 
 /** Spears stuck in wood are one-way steps. */
 export const wraithPlatforms = (state: SimulationState): PlatformDef[] => {
@@ -866,7 +812,7 @@ const arrowOnWraith = (
   // closing the blind floor-alley jump-up shot. A 45° hit always reaches the
   // body at about the same height wherever it was loosed, so judge it by
   // where the archer stood: the shot's start, back along its flight.
-  if (w.phase === 0 && shot.vy !== 0 && !def.floorShots) {
+  if (w.phase === 0 && shot.vy !== 0) {
     const speed = Math.sqrt(shot.vx * shot.vx + shot.vy * shot.vy);
     const fromY = shot.y - (shot.vy * shot.travelled) / speed;
     if (fromY > 210) {
@@ -961,88 +907,6 @@ export const stepWraith = (
       phaseBreak(state, w);
     }
   }
-
-  if (power.rewinds) {
-    stepLash(state, w, power, ctx);
-    if (state.status !== 'running') return;
-    publishShackle(state, w, def, power);
-  }
-};
-
-/**
- * Daily 45's lash: as a lash rewind's exposure ends, its clock hands strike
- * the actor marked at the snap (or, if that one is gone, whoever is nearest),
- * anywhere in the court. It kills you and shoots an echo.
- */
-const stepLash = (
-  state: SimulationState,
-  w: WraithState,
-  power: WorldRewindPower,
-  ctx: WraithContext
-): void => {
-  const t = state.tick;
-  const due = rewindSchedule(power).some(
-    (r) => r.lash && sinceSnap(power, r, t) === r.exposeTicks
-  );
-  if (!due) return;
-  const marked =
-    w.lashTarget === -1
-      ? state.player
-      : state.ghosts.find((g) => g.ghostIndex === w.lashTarget);
-  w.lashTarget = -2;
-  let idx = marked?.alive ? (marked.isGhost ? marked.ghostIndex : -1) : -2;
-  if (idx === -2) {
-    const nearest = wraithNearestActor(
-      state,
-      power.lashFrom ?? wraithHourglass(state.level, w, t),
-      ctx
-    );
-    if (!nearest) return;
-    idx = nearest.idx;
-  }
-  state.events.push(`wraith-lash:${idx}`);
-  if (idx === -1) {
-    ctx.failRun('arrow', "Struck by the Wraith's lash!");
-    return;
-  }
-  const ghost = state.ghosts.find((g) => g.ghostIndex === idx);
-  if (!ghost) return;
-  ctx.endClone(ghost, 'shot');
-  if (!ghost.alive) state.events.push(`clone-shot:${idx}:wraith-lash`);
-};
-
-/**
- * Daily 45: once enough seals are broken its shackle ring hangs on its
- * trailing chain through every lash exposure (hookable while no chain is
- * on it), and stays while a chain is tied to it.
- */
-const publishShackle = (
-  state: SimulationState,
-  w: WraithState,
-  def: WraithPhaseDef,
-  power: WorldRewindPower
-): void => {
-  const sh = def.phaseBreak === 'shackle' ? def.shackle : undefined;
-  if (!sh || w.sealsBroken < sh.afterSeals) {
-    state.shackles = [];
-    return;
-  }
-  const open = exposureAt(power, state.tick);
-  const lashOpen = Boolean(open?.rewind.lash);
-  const chains = shackleChains(state, WRAITH_SHACKLE);
-  const tied = chains.some((c) => c.phase === 'tied');
-  if (!lashOpen && !tied) {
-    state.shackles = [];
-    return;
-  }
-  state.shackles = [
-    {
-      id: WRAITH_SHACKLE,
-      x: sh.ring.x,
-      y: sh.ring.y,
-      hookable: lashOpen && chains.length === 0,
-    },
-  ];
 };
 
 /** The exit portal opens once it is defeated (last phase). */
@@ -1090,21 +954,6 @@ export const wraithBar = (
   }
   if (state.status === 'escaped') return say('defeated', 'Phase broken');
   if (wraithStaggered(w, power, t)) return say('vulnerable', 'Staggered');
-  // Daily 45: tied to the post, it waits for its next fold to crack.
-  const def = wraithPhase(state.level, w.phase);
-  if (def && shackleAnchored(state, def)) {
-    return say(
-      'vulnerable',
-      `Anchored · cracks in ${secs(nextRewindAt(power, t) - t)}s`
-    );
-  }
-  const open = exposureAt(power, t);
-  if (open?.rewind.lash && !wraithRim(w, power, t)) {
-    return say(
-      'vulnerable',
-      `Clasp open · lash in ${secs(open.rewind.exposeTicks - open.since)}s`
-    );
-  }
   const phase = rewindPhaseAt(power, t);
   if (phase.kind === 'windup') {
     return say('windup', `Rewind in ${secs(phase.ticksLeft)}s`);

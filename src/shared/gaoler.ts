@@ -75,43 +75,6 @@ export type GaolerThrowDef = {
   mode: 'sweep' | 'slam';
 };
 
-/**
- * Daily 47's rehearsal flail: it hangs over a fixed floor zone and keeps its
- * own clock (a wind-up, a slam, a rest with its ring hookable, a retract).
- */
-export type GaolerRehearsalFlailDef = {
-  /** Its padlock pip ('A', 'B', 'C'); its ring is `flail-<pip>-ring`. */
-  pip: string;
-  /** The floor its slam flattens: [left, right] x. */
-  zone: [number, number];
-  /** Its brass ring while the ball lies on the floor (a hook point). */
-  ring: Point;
-  /** One cycle every `period` ticks; its first rest starts at `restAt`. */
-  period: number;
-  restAt: number;
-};
-
-/**
- * Daily 47 (Gaoler's Flails): fixed flails on clocks and a padlock of locks.
- * A lock opens while every flail its pips name is anchored: tied to a post
- * (his tether rips it free) or held by an actor standing on a brace plate
- * (over-tensioned at once: it snaps after the kit's red ticks). An unbraced
- * hold anchors nothing; the ring tears it away when the rest ends. One
- * keyhole hit breaks one seal and the next lock lights after the stagger.
- * The archer may have a chain on him (three anchors, three actors).
- */
-export type GaolerRehearsalDef = {
-  flails: GaolerRehearsalFlailDef[];
-  windupTicks: number;
-  slamTicks: number;
-  restTicks: number;
-  retractTicks: number;
-  /** The locks in order, each the pips that must all be anchored at once. */
-  locks: string[][];
-  /** A hit staggers him this long; the next lock lights after it. */
-  staggerTicks: number;
-};
-
 /** One phase of the fight (one segment of the chamber). */
 export type GaolerPhaseDef = {
   /** What the phase asks of you (its title card). */
@@ -129,30 +92,9 @@ export type GaolerPhaseDef = {
   layer: string[];
   /** This phase's quiver (else the chamber's). */
   quiver?: QuiverDef;
-  /** Daily 47: fixed flails on clocks and a padlock of locks (`throws` unused). */
-  rehearsal?: GaolerRehearsalDef;
 };
 
 export type GaolerFlailMode = 'hand' | 'windup' | 'out' | 'anchored' | 'reel';
-
-export type GaolerRehearsalFlailMode =
-  'up' | 'windup' | 'slam' | 'rest' | 'anchored' | 'retract';
-
-export type GaolerRehearsalFlailState = {
-  mode: GaolerRehearsalFlailMode;
-  modeAt: number;
-  /** How it's held down: tied at a post, or held from a brace plate. */
-  anchor: 'tie' | 'hold' | null;
-  anchoredAt: number;
-  anchoredBy: number;
-  /** When it was last freed; it rejoins its clock at the next wind-up. */
-  freedAt: number;
-};
-
-export type GaolerRehearsalState = {
-  flails: GaolerRehearsalFlailState[];
-  staggerTicks: number;
-};
 
 export type GaolerFlailState = {
   mode: GaolerFlailMode;
@@ -189,8 +131,6 @@ export type GaolerState = {
   broken: boolean;
   defeated: boolean;
   defeatedAt: number;
-  /** Daily 47's rehearsal flails (absent in the campaign fight). */
-  rehearsal?: GaolerRehearsalState;
 };
 
 export type GaolerContext = {
@@ -288,21 +228,6 @@ export const createGaolerState = (
     broken: false,
     defeated: false,
     defeatedAt: -1,
-    ...(def.rehearsal
-      ? {
-          rehearsal: {
-            flails: def.rehearsal.flails.map(() => ({
-              mode: 'up' as const,
-              modeAt: 0,
-              anchor: null,
-              anchoredAt: -1,
-              anchoredBy: -2,
-              freedAt: -1_000_000,
-            })),
-            staggerTicks: def.rehearsal.staggerTicks,
-          },
-        }
-      : {}),
   };
 };
 
@@ -356,10 +281,7 @@ export const gaolerStaggered = (
 ): boolean =>
   g.staggerAt >= 0 &&
   tick - g.staggerAt <
-    Math.round(
-      (g.rehearsal?.staggerTicks ?? power.staggerTicks) *
-        damageWindowMultiplier(loadout)
-    );
+    Math.round(power.staggerTicks * damageWindowMultiplier(loadout));
 
 /** Both his weapons are tied down: the padlock's shackle jolts up. */
 export const gaolerKeyholeOpen = (
@@ -368,10 +290,6 @@ export const gaolerKeyholeOpen = (
   def: GaolerPhaseDef
 ): boolean => {
   if (g.broken || g.defeated) return false;
-  if (def.rehearsal) {
-    const pips = gaolerLockPips(g, def);
-    return pips !== null && pips.every((pip) => rehearsalAnchored(g, def, pip));
-  }
   if (g.flails[0].mode !== 'anchored') return false;
   if (def.shears) return g.gauntletTiedAt >= 0 && gauntletTied(state);
   return g.flails[1].mode === 'anchored';
@@ -733,284 +651,6 @@ const stepShears = (
   }
 };
 
-// ── Daily 47: the rehearsal flails and the padlock's locks ────────────────
-
-/** A rehearsal flail's ring (the chain's shackle id). */
-export const gaolerRehearsalRingId = (pip: string): string =>
-  `flail-${pip.toLowerCase()}-ring`;
-
-/** The pips the current lock names (null once every lock is shot). */
-export const gaolerLockPips = (
-  g: GaolerState,
-  def: GaolerPhaseDef
-): string[] | null => def.rehearsal?.locks[g.sealsBroken] ?? null;
-
-/** That pip's flail is anchored (tied at a post or held from a brace). */
-export const rehearsalAnchored = (
-  g: GaolerState,
-  def: GaolerPhaseDef,
-  pip: string
-): boolean => {
-  const i = def.rehearsal?.flails.findIndex((f) => f.pip === pip) ?? -1;
-  return i >= 0 && g.rehearsal?.flails[i]?.mode === 'anchored';
-};
-
-/** Where a rehearsal flail's ball lies: the floor under its ring. */
-export const rehearsalFloor = (
-  fd: GaolerRehearsalFlailDef,
-  power: GaolerPower
-): number => fd.ring.y + power.flail.ringUp;
-
-/**
- * A flail's clock alone (no anchors): its mode at tick t and the tick its
- * current cycle's wind-up began.
- */
-export const rehearsalClock = (
-  r: GaolerRehearsalDef,
-  fd: GaolerRehearsalFlailDef,
-  t: number
-): { mode: GaolerRehearsalFlailMode; start: number } => {
-  const lead = r.windupTicks + r.slamTicks;
-  const first = fd.restAt - lead;
-  if (t < first) return { mode: 'up', start: first - fd.period };
-  const k = Math.floor((t - first) / fd.period);
-  const start = first + k * fd.period;
-  const pos = t - start;
-  const mode: GaolerRehearsalFlailMode =
-    pos < r.windupTicks
-      ? 'windup'
-      : pos < lead
-        ? 'slam'
-        : pos < lead + r.restTicks
-          ? 'rest'
-          : pos < lead + r.restTicks + r.retractTicks
-            ? 'retract'
-            : 'up';
-  return { mode, start };
-};
-
-/** Its mode this tick unless anchored: freed, it rejoins at the next wind-up. */
-const rehearsalMode = (
-  r: GaolerRehearsalDef,
-  fd: GaolerRehearsalFlailDef,
-  st: GaolerRehearsalFlailState,
-  t: number
-): GaolerRehearsalFlailMode => {
-  const back = st.freedAt + r.retractTicks;
-  if (t < back) return 'retract';
-  const c = rehearsalClock(r, fd, t);
-  return c.start < back ? 'up' : c.mode;
-};
-
-/** The actor holding a chain's hand end. */
-const chainHolder = (
-  state: SimulationState,
-  owner: number
-): ActorState | null =>
-  owner === -1
-    ? state.player
-    : owner >= 0
-      ? (state.ghosts[owner] ?? null)
-      : null;
-
-/** Standing on a brace plate (`chain.ts`'s rule): never hauled. */
-const onBrace = (
-  state: SimulationState,
-  a: ActorState,
-  ctx: GaolerContext
-): boolean => {
-  if (!a.alive || !a.onGround) return false;
-  const feet = a.y + ctx.actorHeight;
-  const cx = a.x + ctx.actorWidth / 2;
-  return (state.level.braces ?? []).some(
-    (b) => Math.abs(feet - b.y) <= 2 && cx >= b.x - 2 && cx <= b.x + b.width + 2
-  );
-};
-
-const heldOn = (state: SimulationState, id: string): ChainState | undefined =>
-  shackleChains(state, id).find((c) => c.phase === 'attached');
-
-/** Ticks left on an anchor: a tie's tether, or a braced hold's red ticks. */
-export const gaolerAnchorLeft = (
-  state: SimulationState,
-  st: GaolerRehearsalFlailState,
-  pip: string,
-  power: GaolerPower
-): number => {
-  if (st.mode !== 'anchored') return 0;
-  if (st.anchor === 'tie') {
-    return gaolerTetherLeft(st.anchoredAt, power, state.tick, state.loadout);
-  }
-  const c = heldOn(state, gaolerRehearsalRingId(pip));
-  const over = state.chain?.kit.overTicks ?? 60;
-  return c ? Math.max(0, over - c.overTicks) : 0;
-};
-
-/** Its anchor goes: every chain on the ring snaps and it retracts. */
-const freeRehearsal = (
-  state: SimulationState,
-  st: GaolerRehearsalFlailState,
-  pip: string,
-  reason: string
-): void => {
-  const id = gaolerRehearsalRingId(pip);
-  for (const c of shackleChains(state, id)) snapChain(state, c, 'tension');
-  st.mode = 'retract';
-  st.modeAt = state.tick;
-  st.anchor = null;
-  st.anchoredAt = -1;
-  st.anchoredBy = -2;
-  st.freedAt = state.tick;
-  state.events.push(`gaoler-r-freed:${pip}:${reason}`);
-};
-
-/** Resting, its ring takes a tie at a post or a braced hold: it stays down. */
-const tryAnchor = (
-  state: SimulationState,
-  st: GaolerRehearsalFlailState,
-  pip: string,
-  ctx: GaolerContext
-): void => {
-  const id = gaolerRehearsalRingId(pip);
-  const tied = tiedOn(state, id);
-  const held = tied ? undefined : heldOn(state, id);
-  const holder = held ? chainHolder(state, held.owner) : null;
-  const c = tied ?? (holder && onBrace(state, holder, ctx) ? held : undefined);
-  if (!c) return;
-  st.mode = 'anchored';
-  st.modeAt = state.tick;
-  st.anchor = tied ? 'tie' : 'hold';
-  st.anchoredAt = state.tick;
-  st.anchoredBy = c.owner;
-  // A braced hold is over-tensioned at once.
-  if (!tied) strainChain(c);
-  state.events.push(`gaoler-r-anchored:${pip}:${c.owner}:${st.anchor}`);
-};
-
-/** An anchored flail: its tie strains then rips; its brace hold strains. */
-const stepAnchor = (
-  state: SimulationState,
-  st: GaolerRehearsalFlailState,
-  pip: string,
-  power: GaolerPower,
-  ctx: GaolerContext
-): void => {
-  const id = gaolerRehearsalRingId(pip);
-  if (st.anchor === 'tie') {
-    const c = tiedOn(state, id);
-    const left = gaolerTetherLeft(
-      st.anchoredAt,
-      power,
-      state.tick,
-      state.loadout
-    );
-    if (!c) {
-      freeRehearsal(state, st, pip, 'loose');
-    } else if (left <= 0) {
-      state.events.push(`gaoler-ripped:${pip}:${c.owner}`);
-      freeRehearsal(state, st, pip, 'ripped');
-    } else if (left <= power.strainShowTicks) {
-      strainChain(c);
-    }
-    return;
-  }
-  const c = heldOn(state, id);
-  const holder = c ? chainHolder(state, c.owner) : null;
-  if (!c || !holder) {
-    freeRehearsal(state, st, pip, 'snapped');
-  } else if (!onBrace(state, holder, ctx)) {
-    freeRehearsal(state, st, pip, 'hauled');
-  } else {
-    strainChain(c);
-  }
-};
-
-/**
- * The rehearsal flails' turn: anchors strain and rip, clocks wind up, slam
- * (killing in their zone) and rest (their rings take a hook; the spiked
- * balls kill to touch); a rest that ends unanchored tears its chains away.
- */
-const stepRehearsal = (
-  state: SimulationState,
-  g: GaolerState,
-  r: GaolerRehearsalDef,
-  power: GaolerPower,
-  ctx: GaolerContext
-): void => {
-  const t = state.tick;
-  const flails = g.rehearsal?.flails ?? [];
-  r.flails.forEach((fd, i) => {
-    const st = flails[i];
-    if (!st || state.status !== 'running') return;
-    if (st.mode === 'anchored') stepAnchor(state, st, fd.pip, power, ctx);
-    if (st.mode !== 'anchored') {
-      const mode = rehearsalMode(r, fd, st, t);
-      if (st.mode === 'rest' && mode !== 'rest') {
-        const id = gaolerRehearsalRingId(fd.pip);
-        for (const c of shackleChains(state, id)) {
-          state.events.push(`gaoler-tore:${c.owner}`);
-          snapChain(state, c, 'tension');
-        }
-      }
-      if (mode !== st.mode) {
-        st.mode = mode;
-        st.modeAt = t;
-        if (mode === 'windup' || mode === 'slam') {
-          state.events.push(`gaoler-r-${mode}:${fd.pip}`);
-        }
-      }
-      const floor = rehearsalFloor(fd, power);
-      if (mode === 'slam') {
-        killIn(
-          state,
-          g,
-          ctx,
-          {
-            x: fd.zone[0],
-            y: floor - power.flail.slamH,
-            w: fd.zone[1] - fd.zone[0],
-            h: power.flail.slamH,
-          },
-          'Flattened by the Gaoler’s flail!'
-        );
-        if (state.status !== 'running') return;
-      }
-      if (mode === 'rest') tryAnchor(state, st, fd.pip, ctx);
-    }
-    if (st.mode === 'rest' || st.mode === 'anchored') {
-      const br = power.flail.ballR;
-      const floor = rehearsalFloor(fd, power);
-      killIn(
-        state,
-        g,
-        ctx,
-        { x: fd.ring.x - br, y: floor - 2 * br, w: 2 * br, h: 2 * br },
-        'Spiked by the Gaoler’s flail!'
-      );
-    }
-  });
-};
-
-/** The rehearsal flails' rings while their balls lie on the floor. */
-const rehearsalPoints = (
-  state: SimulationState,
-  g: GaolerState,
-  r: GaolerRehearsalDef
-): ShacklePoint[] =>
-  r.flails.flatMap((fd, i) => {
-    const st = g.rehearsal?.flails[i];
-    if (!st || (st.mode !== 'rest' && st.mode !== 'anchored')) return [];
-    const id = gaolerRehearsalRingId(fd.pip);
-    return [
-      {
-        id,
-        x: fd.ring.x,
-        y: fd.ring.y,
-        hookable: st.mode === 'rest' && shackleChains(state, id).length === 0,
-      },
-    ];
-  });
-
 const phaseBreak = (state: SimulationState, g: GaolerState): void => {
   if (!isFinalGaolerPhase(state.level, g.phase)) {
     g.broken = true;
@@ -1095,16 +735,14 @@ const stepArrows = (
       snap('shut');
       continue;
     }
-    // Daily 47: three anchors take three actors, so any archer may shoot.
-    if (!def.rehearsal && gaolerBinds(state, owner)) {
+    if (gaolerBinds(state, owner)) {
       snap('bound');
       continue;
     }
     g.staggerAt = t;
     g.staggerOwner = owner;
     g.walking = false;
-    // A rehearsal lock breaks one seal; the last one breaks the phase.
-    g.sealsBroken = def.rehearsal ? g.sealsBroken + 1 : def.seals;
+    g.sealsBroken = def.seals;
     state.events.push(`gaoler-stagger:${owner}:${g.sealsBroken}`);
     if (g.sealsBroken >= def.seals) phaseBreak(state, g);
   }
@@ -1122,9 +760,7 @@ const publish = (
     state.shackles = [];
     return;
   }
-  const points: ShacklePoint[] = def.rehearsal
-    ? rehearsalPoints(state, g, def.rehearsal)
-    : [];
+  const points: ShacklePoint[] = [];
   g.flails.forEach((f, i) => {
     if (f.mode !== 'out' && f.mode !== 'anchored') return;
     const ring = gaolerFlailRing(g, f, power);
@@ -1175,16 +811,10 @@ export const stepGaoler = (
     return;
   }
   const staggered = gaolerStaggered(g, power, state.tick, state.loadout);
-  if (def.rehearsal) {
-    // Daily 47: his flails keep their clocks through a stagger.
-    stepRehearsal(state, g, def.rehearsal, power, ctx);
+  if (!staggered) stepSchedule(state, g, def, power, ctx);
+  for (let i = 0; i < g.flails.length; i += 1) {
+    stepFlail(state, g, power, ctx, i);
     if (state.status !== 'running') return;
-  } else {
-    if (!staggered) stepSchedule(state, g, def, power, ctx);
-    for (let i = 0; i < g.flails.length; i += 1) {
-      stepFlail(state, g, power, ctx, i);
-      if (state.status !== 'running') return;
-    }
   }
   if (def.shears && !staggered) stepShears(state, g, power);
   stepArrows(state, g, def, power);
@@ -1241,29 +871,6 @@ export const gaolerBar = (
       : say('vulnerable', 'Unlocked · to the cell-block door!');
   }
   if (state.status === 'escaped') return say('defeated', 'Phase broken');
-  if (def.rehearsal) {
-    const r = def.rehearsal;
-    const pips = gaolerLockPips(g, def) ?? [];
-    const lock = `Lock ${g.sealsBroken + 1} of ${r.locks.length} · ${pips.join(' + ')}`;
-    if (gaolerStaggered(g, power, t, state.loadout)) {
-      return say('vulnerable', `${lock} · lights after the stagger`);
-    }
-    if (gaolerKeyholeOpen(state, g, def)) {
-      const left = Math.min(
-        ...pips.map((pip) => {
-          const i = r.flails.findIndex((f) => f.pip === pip);
-          const st = g.rehearsal?.flails[i];
-          return st ? gaolerAnchorLeft(state, st, pip, power) : 0;
-        })
-      );
-      return say('vulnerable', `${lock} · keyhole open · ${secs(left)}s`);
-    }
-    const held = pips.filter((pip) => rehearsalAnchored(g, def, pip));
-    return say(
-      'calm',
-      held.length > 0 ? `${lock} · ${held.join(' + ')} held` : lock
-    );
-  }
   if (gaolerKeyholeOpen(state, g, def)) {
     const first = Math.min(
       ...[

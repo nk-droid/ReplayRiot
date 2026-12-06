@@ -104,22 +104,6 @@ export type BellringerPhaseDef = {
   /** Pieces (platforms, plates, crates, posts, rings) only in this phase. */
   layer?: string[];
   quiver?: QuiverDef;
-  /**
-   * Daily 80 (rehearsal): where this phase's levers start, by id (their
-   * authored `state` otherwise). The peal board's "LV at phase start".
-   */
-  levers?: Record<string, 'right' | 'left'>;
-  /**
-   * Daily 80 (rehearsal): the rosette shutter, a platform id. The crack
-   * takes only arrows that flew through that platform's box (so only while
-   * it is retracted); any other arrow clangs off it (`rosette`).
-   */
-  rosette?: string;
-  /**
-   * Daily 80 (rehearsal): the peal board on the tower wall (drawn): every
-   * phase's row of reversals, this phase's lit with the next ring marked.
-   */
-  pealBoard?: { x: number; y: number; w: number; h: number };
 };
 
 export type WeightPhase = 'hung' | 'falling' | 'resting' | 'spent';
@@ -162,8 +146,6 @@ export type BellringerState = {
   broken: boolean;
   defeated: boolean;
   defeatedAt: number;
-  /** Daily 80: arrows (shot ids) that flew through the rosette shutter. */
-  rosetteShots?: number[];
 };
 
 /** The run's hooks for his turn. */
@@ -228,8 +210,6 @@ export const bellringerPhaseLevel = (
   const keep = (item: { id: string }): boolean =>
     !layered.has(item.id) || mine.has(item.id);
   const quiver = phases[segment]?.quiver;
-  // Daily 80: the phase's own lever start states.
-  const starts = phases[segment]?.levers;
   const out: LevelDef = {
     ...level,
     platforms: level.platforms.filter(keep),
@@ -238,14 +218,6 @@ export const bellringerPhaseLevel = (
     ...(level.rings ? { rings: level.rings.filter(keep) } : {}),
     ...(level.posts ? { posts: level.posts.filter(keep) } : {}),
     ...(quiver ? { quiver } : {}),
-    ...(starts && level.levers
-      ? {
-          levers: level.levers.map((lv) => ({
-            ...lv,
-            state: starts[lv.id] ?? lv.state,
-          })),
-        }
-      : {}),
   };
   cache.set(segment, out);
   return out;
@@ -283,7 +255,6 @@ export const createBellringerState = (
     broken: false,
     defeated: false,
     defeatedAt: -1,
-    ...(def.rosette ? { rosetteShots: [] } : {}),
   };
 };
 
@@ -902,12 +873,6 @@ export const stepBellringer = (
   if (!g || !power || state.status !== 'running') return;
   const def = bellringerPhase(state.level, g.phase);
   if (!def) return;
-  // Daily 80: forget rosette arrows that have landed.
-  if (g.rosetteShots?.length) {
-    g.rosetteShots = g.rosetteShots.filter((id) =>
-      state.shots.some((s) => s.id === id)
-    );
-  }
   if (g.broken || g.defeated) {
     publish(state, g, def, power);
     g.clock += 1;
@@ -947,16 +912,6 @@ export const bellringerShotHit = (
   const def = bellringerPhase(state.level, g.phase);
   if (!def) return false;
   const owner = shot.owner;
-  // Daily 80: an arrow in the rosette shutter's box flew through it.
-  const rs = def.rosette
-    ? state.level.platforms.find((p) => p.id === def.rosette)
-    : undefined;
-  const through = g.rosetteShots;
-  if (rs && through && !through.includes(shot.id)) {
-    if (inBox(x, y, { x: rs.x, y: rs.y, w: rs.width, h: rs.height })) {
-      through.push(shot.id);
-    }
-  }
   const w = g.weight;
   if (w && def.weight && w.phase === 'hung') {
     const [a, b] = weightHemp(def.weight);
@@ -977,8 +932,6 @@ export const bellringerShotHit = (
   const open = bellringerCrackOpen(state);
   if ((x - crack.x) ** 2 + (y - crack.y) ** 2 <= r * r) {
     if (!open) return clang(bellringerRimmed(g) ? 'rim' : 'shut');
-    // Daily 80: only an arrow through the rosette reaches the crack.
-    if (rs && !through?.includes(shot.id)) return clang('rosette');
     const next = bellringerNextSeal(g, def);
     if (shot.kind !== next) return clang('kind');
     g.windowHits += 1;
@@ -1088,9 +1041,7 @@ export const bellringerBar = (
       return say('vulnerable', `Hushed · ${left}s · Resonance in the crack`);
     }
     if (bellringerCrackOpen(state)) {
-      // Daily 80: the crack takes only arrows through the rosette.
-      const via = def.rosette ? ' through the rosette' : '';
-      return say('vulnerable', `Hushed · ${left}s · Stun the crack${via}`);
+      return say('vulnerable', `Hushed · ${left}s · Stun the crack`);
     }
     return say('calm', `Hushed · ${left}s`);
   }

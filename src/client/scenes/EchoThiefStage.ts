@@ -1,12 +1,6 @@
 import * as Phaser from 'phaser';
 import type { HijackPower } from '../../shared/bosses';
 import {
-  heistGloat,
-  heistHauling,
-  heistRingUp,
-  heistTheftDue,
-  heistWindowLeft,
-  heistWindowOpen,
   sackBox,
   thiefDropLeft,
   thiefExposed,
@@ -20,7 +14,6 @@ import {
   thiefRingOffered,
   thiefTetherLeft,
   thiefTheftDue,
-  type ThiefHeistDef,
   type ThiefPhaseDef,
   type ThiefState,
 } from '../../shared/echoThief';
@@ -138,8 +131,6 @@ export class EchoThiefStage {
   private wisps: Wisp[] = [];
   private slashes: Slash[] = [];
   private labels: Phaser.GameObjects.Text[] = [];
-  /** Daily 78: the belt clock's readout. */
-  private beltClock: Phaser.GameObjects.Text | null = null;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -225,11 +216,6 @@ export class EchoThiefStage {
     const power = this.power;
     const def = g ? thiefPhase(this.level, g.phase) : null;
     if (!g || !power || !def) return;
-    // Daily 78: a Heist's own events.
-    if (def.heist) {
-      this.onHeistEvent(kind ?? '', a, sim, g, def.heist);
-      return;
-    }
     const floor = def.floorY;
     const head = floor - power.bodyH - 12;
     switch (kind) {
@@ -431,14 +417,6 @@ export class EchoThiefStage {
     const power = this.power;
     const def = g ? thiefPhase(this.level, g.phase) : null;
     if (!g || !power || !def) return;
-    // Daily 78: a Heist draws her alcove, knot, sack, road and belt clock.
-    if (def.heist) {
-      this.drawHeist(sim, g, def, def.heist, power, view);
-      this.drawRings(dtSec);
-      this.drawWisps(dtSec);
-      this.drawSparks(dtSec);
-      return;
-    }
 
     this.drawCarrel(def);
     const live =
@@ -635,15 +613,6 @@ export class EchoThiefStage {
       this.entranceT = -1;
     }
     if (this.brokenT >= 0 || g.broken) return FRAME.roar;
-    // Daily 78: the Heist's cues (the sack up, the hook-hand, a haul).
-    const heist = thiefPhase(this.level, g.phase)?.heist;
-    if (heist && g.mode !== 'stagger') {
-      if (g.mode === 'gloat') return FRAME.taunt;
-      if (heistGloat(g, heist) === 'hoist') return FRAME.windup;
-      if (g.marked >= 0) return FRAME.charged;
-      if (heistHauling(sim)) return FRAME.cast;
-      if (g.heist?.gorged) return FRAME.recover;
-    }
     switch (g.mode) {
       case 'opening':
         if (g.clock < 40) return FRAME.emerge;
@@ -910,380 +879,6 @@ export class EchoThiefStage {
     }
   }
 
-  // ── Daily 78: the Heist ────────────────────────────────────────────────
-
-  private onHeistEvent(
-    kind: string,
-    a: string | undefined,
-    sim: SimulationState,
-    g: ThiefState,
-    heist: ThiefHeistDef
-  ): void {
-    const knot = {
-      x: heist.knot.x + heist.knot.w / 2,
-      y: heist.knot.y + heist.knot.h / 2,
-    };
-    const mouth = {
-      x: heist.bag.x + heist.bag.w / 2,
-      y: heist.bag.y + heist.bag.h / 2,
-    };
-    switch (kind) {
-      case 'thief-mark': {
-        soundManager.playClockTick();
-        const ghost = sim.ghosts[Number(a)];
-        if (ghost) {
-          this.floatLabel(
-            `HOOK-HAND — SLOT ${Number(a) + 1}`,
-            ghost.x + ACTOR_WIDTH / 2,
-            ghost.y - 18,
-            '#c9a6ff'
-          );
-        }
-        break;
-      }
-      case 'thief-theft': {
-        soundManager.playDevour();
-        const ghost = sim.ghosts[Number(a)];
-        if (!ghost) break;
-        const cx = ghost.x + ACTOR_WIDTH / 2;
-        this.rings.push({
-          x: cx,
-          y: ghost.y + ACTOR_HEIGHT / 2,
-          age: 0,
-          color: VIOLET,
-          radius: 50,
-        });
-        this.floatLabel('STOLEN — KNOT GOLD', cx, ghost.y - 10, '#c9a6ff');
-        break;
-      }
-      case 'thief-empty':
-        this.floatLabel(
-          `EMPTY-HANDED — SLOT ${a ?? ''}`,
-          knot.x,
-          knot.y - 40,
-          '#c9c4dc'
-        );
-        break;
-      case 'thief-bagged':
-        soundManager.playDevour();
-        this.puffs(mouth.x, mouth.y, 10, WISP);
-        this.floatLabel(
-          'BAGGED — GORGED',
-          mouth.x,
-          heist.bag.y - 20,
-          '#ffffff'
-        );
-        break;
-      case 'thief-hoist':
-        soundManager.playBossLaugh();
-        break;
-      case 'thief-gloat':
-        this.floatLabel('GLOATING — KNOT GOLD', knot.x, knot.y - 40, '#ffd166');
-        break;
-      case 'thief-stagger':
-        this.hitT = 0.6;
-        soundManager.playStunHit();
-        soundManager.playBossHit();
-        this.scene.cameras.main.shake(220, 0.007);
-        this.rings.push({ ...knot, age: 0, color: GOLD, radius: 110 });
-        this.burst(knot.x, knot.y, 22, GOLD, 220);
-        this.floatLabel(
-          'STAGGERED — ONE KNOT ARROW',
-          knot.x,
-          knot.y - 40,
-          '#ffd166'
-        );
-        break;
-      case 'thief-thread-snap': {
-        const ghost = sim.ghosts[Number(a)];
-        if (ghost) {
-          this.burst(
-            ghost.x + ACTOR_WIDTH / 2,
-            ghost.y + 8,
-            10,
-            VIOLET_LIGHT,
-            120
-          );
-        }
-        break;
-      }
-      case 'thief-knot':
-        soundManager.playOrganChord();
-        this.rings.push({ ...knot, age: 0, color: GOLD, radius: 160 });
-        break;
-      case 'thief-snap': {
-        const say: Record<string, [string, string]> = {
-          sack: ['TOO LOW — THE SACK', '#c9c4dc'],
-          rim: ['WHITE RIM', '#ffffff'],
-          gorged: ['GORGED — WHITE KNOT', '#ffffff'],
-          shut: ['NOT NOW', '#c9c4dc'],
-          snatch: ['THE DRAWSTRING — CHAIN IT', '#e3b85a'],
-        };
-        const line = say[a ?? ''];
-        if (line) this.floatLabel(line[0], knot.x, knot.y - 30, line[1]);
-        break;
-      }
-      case 'thief-sack-snatch':
-        soundManager.playRopeSnap();
-        this.burst(g.ring.x, g.ring.y, 14, BRASS, 200);
-        break;
-      case 'thief-defeated':
-        this.defeatT = 0;
-        this.defeatAt = {
-          x: g.x,
-          y: heist.body.y + heist.body.h,
-          facing: g.facing,
-        };
-        soundManager.playBossDefeat();
-        this.scene.cameras.main.flash(260, 220, 250, 255);
-        for (let i = 0; i < 18; i += 1) {
-          const ang = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
-          const v = 160 + Math.random() * 160;
-          this.wisps.push({
-            x: mouth.x,
-            y: mouth.y,
-            vx: Math.cos(ang) * v,
-            vy: Math.sin(ang) * v,
-            age: 0,
-          });
-        }
-        this.floatLabel('SACK SNATCHED', knot.x, knot.y - 50, '#ffd166');
-        break;
-      case 'phase-cleared':
-        this.brokenT = 0;
-        soundManager.playBossRoar();
-        this.puffs(g.x, heist.body.y + heist.body.h - 60, 20, INK);
-        break;
-      default:
-        break;
-    }
-  }
-
-  /**
-   * Her alcove: the hijack road on the floor, her figure, the sack (swollen
-   * when Gorged, hoisted in a gloat), threads to her hauls, the hook-hand's
-   * glyph, the knot (gold, white rim, window timer), the drawstring ring
-   * and the belt clock.
-   */
-  private drawHeist(
-    sim: SimulationState,
-    g: ThiefState,
-    def: ThiefPhaseDef,
-    heist: ThiefHeistDef,
-    power: HijackPower,
-    view: ViewRect
-  ): void {
-    const live =
-      sim.status === 'running' && !g.defeated && !g.broken && !this.hidden();
-    this.drawRoad(heist, def.floorY);
-    this.drawThief(sim, g, def, power);
-    this.drawHeistSack(sim, g, heist, live);
-    if (live) {
-      this.drawHauls(sim, heist);
-      this.drawHookHand(sim, g, heist);
-    }
-    this.drawKnot(sim, g, heist, live);
-    if (live && heistRingUp(g, def, heist)) this.drawDrawstring(g);
-    this.drawBeltClock(g, heist, live);
-    if (this.brokenT >= 0) {
-      const alpha = Math.max(0, 0.35 - this.brokenT * 0.45);
-      this.front.fillStyle(0xd9c8ff, alpha);
-      this.front.fillRect(view.x, view.y, view.width, view.height);
-    }
-  }
-
-  /** The hijack road: a violet dotted line along the floor to the sack. */
-  private drawRoad(heist: ThiefHeistDef, floor: number): void {
-    const pulse = 0.5 + 0.5 * Math.sin(this.clock * 2);
-    this.back.fillStyle(VIOLET, 0.22 + 0.1 * pulse);
-    const shift = (this.clock * 40) % 24;
-    for (let x = 40 + shift; x < heist.bag.x; x += 24) {
-      this.back.fillRect(x, floor - 3, 10, 2);
-    }
-  }
-
-  /** The sack on the floor: swollen while Gorged, hoisted in a gloat. */
-  private drawHeistSack(
-    sim: SimulationState,
-    g: ThiefState,
-    heist: ThiefHeistDef,
-    live: boolean
-  ): void {
-    const s = heist.sack;
-    const gorged = Boolean(g.heist?.gorged);
-    const gloat = heistGloat(g, heist);
-    const lift = live && gloat !== '' ? (gloat === 'lit' ? 26 : 14) : 0;
-    const swell = gorged ? 10 : 0;
-    const cx = s.x + s.w / 2;
-    const bottom = s.y + s.h - lift;
-    const w = s.w + swell * 2;
-    const h = s.h - 20 + swell;
-    const gfx = this.fx;
-    gfx.fillStyle(BURLAP_DARK, 1);
-    gfx.fillEllipse(cx, bottom - h / 2, w + 8, h);
-    gfx.fillStyle(BURLAP, 1);
-    gfx.fillEllipse(cx - 4, bottom - h / 2 - 2, w - 4, h - 8);
-    gfx.lineStyle(1.5, INK, 0.9);
-    gfx.strokeEllipse(cx, bottom - h / 2, w + 8, h);
-    // The mouth, open toward the room.
-    const m = heist.bag;
-    gfx.fillStyle(INK, 1);
-    gfx.fillEllipse(m.x + 6, m.y + m.h / 2 - lift, 16, m.h * 0.7);
-    if (live && heistHauling(sim) && Math.random() < 0.1) {
-      this.puffs(m.x + 6, m.y + m.h / 2 - lift, 1, WISP);
-    }
-    if (gorged) {
-      this.front.lineStyle(2, WHITE, 0.5);
-      this.front.strokeEllipse(cx, bottom - h / 2, w + 14, h + 6);
-    }
-  }
-
-  /** Violet tint and a taut thread from the sack's mouth to each haul. */
-  private drawHauls(sim: SimulationState, heist: ThiefHeistDef): void {
-    const mouth = { x: heist.bag.x + 6, y: heist.bag.y + heist.bag.h / 2 };
-    sim.ghosts.forEach((ghost) => {
-      if (!ghost.alive || ghost.hijack !== 'haul') return;
-      const pulse = 0.5 + 0.5 * Math.sin(this.clock * 6 + ghost.ghostIndex);
-      this.light.fillStyle(VIOLET, 0.2 + 0.15 * pulse);
-      this.light.fillRoundedRect(
-        ghost.x - 3,
-        ghost.y - 3,
-        ACTOR_WIDTH + 6,
-        ACTOR_HEIGHT + 6,
-        8
-      );
-      this.thread(
-        mouth.x,
-        mouth.y,
-        ghost.x + ACTOR_WIDTH / 2,
-        ghost.y + 4,
-        1,
-        0.9
-      );
-    });
-  }
-
-  /** The theft wind-up: a violet hook over the slot's echo, closing in. */
-  private drawHookHand(
-    sim: SimulationState,
-    g: ThiefState,
-    heist: ThiefHeistDef
-  ): void {
-    if (g.marked < 0) return;
-    const ghost = sim.ghosts[g.marked];
-    const due = heistTheftDue(g, heist);
-    if (!ghost?.alive || !due) return;
-    const k = Math.min(1, 1 - (due.tick - g.clock) / heist.windupTicks);
-    const cx = ghost.x + ACTOR_WIDTH / 2;
-    const top = ghost.y - 16;
-    this.front.lineStyle(3, VIOLET_LIGHT, 0.6 + 0.4 * k);
-    this.front.beginPath();
-    this.front.arc(cx + 5, top, 7, 0, Math.PI, false);
-    this.front.strokePath();
-    this.front.lineBetween(cx + 12, top, cx + 12, top - 12);
-    this.light.lineStyle(2, VIOLET_LIGHT, 0.5 + 0.4 * k);
-    this.light.strokeCircle(cx, ghost.y + ACTOR_HEIGHT / 2, 34 - 12 * k);
-  }
-
-  /** The knot: gold while exposed, a white rim after a stagger or Gorged. */
-  private drawKnot(
-    sim: SimulationState,
-    g: ThiefState,
-    heist: ThiefHeistDef,
-    live: boolean
-  ): void {
-    const r = Math.min(heist.knot.w, heist.knot.h) / 2;
-    const cx = heist.knot.x + heist.knot.w / 2;
-    const cy = heist.knot.y + heist.knot.h / 2;
-    const pulse = 0.5 + 0.5 * Math.sin(this.clock * 6);
-    this.front.fillStyle(BURLAP_DARK, 1);
-    this.front.fillCircle(cx, cy, r - 6);
-    this.front.lineStyle(2, BRASS_DARK, 1);
-    this.front.lineBetween(cx - r + 8, cy - 4, cx + r - 8, cy + 4);
-    this.front.lineBetween(cx - r + 8, cy + 4, cx + r - 8, cy - 4);
-    if (!live) return;
-    const white = Boolean(g.heist?.gorged) || g.clock < g.rimUntil;
-    if (thiefExposed(sim)) {
-      this.light.fillStyle(GOLD, 0.3 + 0.3 * pulse);
-      this.light.fillCircle(cx, cy, r + 4 * pulse);
-      this.front.lineStyle(2.5, GOLD, 0.95);
-      this.front.strokeCircle(cx, cy, r - 2);
-    } else if (white) {
-      this.front.lineStyle(3, WHITE, 0.6 + 0.3 * pulse);
-      this.front.strokeCircle(cx, cy, r - 2);
-    } else {
-      this.front.lineStyle(1.5, VIOLET_LIGHT, 0.5);
-      this.front.strokeCircle(cx, cy, r - 2);
-    }
-    // The damage window's timer.
-    if (heistWindowOpen(g, heist)) {
-      const left = heistWindowLeft(g, heist) / heist.windowTicks;
-      this.front.lineStyle(3, GOLD, 0.95);
-      this.front.beginPath();
-      this.front.arc(
-        cx,
-        cy,
-        r + 6,
-        -Math.PI / 2,
-        -Math.PI / 2 + Math.PI * 2 * left
-      );
-      this.front.strokePath();
-    }
-  }
-
-  /** The brass drawstring ring, a cyan pulse while it takes a hook. */
-  private drawDrawstring(g: ThiefState): void {
-    const pulse = 0.5 + 0.5 * Math.sin(this.clock * 7);
-    this.front.lineStyle(3, BRASS, 1);
-    this.front.strokeCircle(g.ring.x, g.ring.y, 7);
-    this.front.lineStyle(1, BRASS_DARK, 1);
-    this.front.strokeCircle(g.ring.x, g.ring.y, 4);
-    if (g.hookable) {
-      this.light.lineStyle(2, CYAN, 0.4 + 0.5 * pulse);
-      this.light.strokeCircle(g.ring.x, g.ring.y, 12 + 6 * pulse);
-    }
-  }
-
-  /** The belt clock: every theft still to come (slot and seconds). */
-  private drawBeltClock(
-    g: ThiefState,
-    heist: ThiefHeistDef,
-    live: boolean
-  ): void {
-    const secs = (ticks: number): string =>
-      (Math.max(0, ticks) / 60).toFixed(1);
-    let text = '';
-    if (live) {
-      const next = g.heist?.next ?? heist.thefts.length;
-      text = heist.thefts
-        .slice(next)
-        .map((t) => `${secs(t.tick - g.clock)} · SLOT ${t.slot}`)
-        .join('  →  ');
-      if (!text && g.heist?.gorged) text = 'GORGED';
-    }
-    if (!this.beltClock) {
-      this.beltClock = this.scene.add
-        .text(
-          heist.body.x + heist.body.w / 2,
-          heist.body.y + heist.body.h - 150,
-          '',
-          {
-            fontFamily: 'Inter, system-ui, sans-serif',
-            fontSize: '13px',
-            fontStyle: '900',
-            color: '#ffd166',
-            backgroundColor: '#1c1640',
-            padding: { x: 6, y: 3 },
-          }
-        )
-        .setOrigin(1, 0.5)
-        .setDepth(23)
-        .setResolution(2);
-    }
-    if (this.beltClock.text !== text) this.beltClock.setText(text);
-    this.beltClock.setVisible(text !== '').setScale(this.labelScale());
-  }
-
   // ── Effects ────────────────────────────────────────────────────────────
 
   /** A violet thread with a slight sag between two points. */
@@ -1494,8 +1089,6 @@ export class EchoThiefStage {
       label.destroy();
     }
     this.labels = [];
-    this.beltClock?.destroy();
-    this.beltClock = null;
     this.back.destroy();
     this.fx.destroy();
     this.front.destroy();

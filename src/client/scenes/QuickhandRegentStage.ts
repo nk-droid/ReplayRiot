@@ -241,10 +241,6 @@ export class QuickhandRegentStage {
         if (parts[1] === 'reset') {
           const p = head();
           this.floatLabel('THROUGH!', p.x, p.y, '#ffd166');
-        } else if (parts[1] === 'full') {
-          // Daily 83: both hands hold, so the third arrow passes.
-          const p = head();
-          this.floatLabel('HANDS FULL — THROUGH!', p.x, p.y, '#ffd166');
         }
         break;
       }
@@ -387,8 +383,7 @@ export class QuickhandRegentStage {
     if (live) {
       this.drawMainspring(g, def, power);
       this.drawHands(g, def, power);
-      this.drawHeld(g, def, power);
-      this.drawCrownPips(g, def, power);
+      this.drawHeld(g, power);
       this.drawThrown(g);
       this.drawHexes(sim, g, power);
       this.drawSweep(g, power);
@@ -683,14 +678,10 @@ export class QuickhandRegentStage {
   }
 
   /** Arrows in his claws: red-hot, an aim line to where they will fly. */
-  private drawHeld(
-    g: QuickhandState,
-    def: QuickhandPhaseDef,
-    power: ArrowCatchPower
-  ): void {
+  private drawHeld(g: QuickhandState, power: ArrowCatchPower): void {
     for (const h of g.held) {
       const p = quickhandHand(g, power, h.side, h.pair);
-      const throwAt = h.throwAt ?? h.at + power.throwback.holdTicks;
+      const throwAt = h.at + power.throwback.holdTicks;
       const t = Math.min(1, (g.clock - h.at) / Math.max(1, throwAt - h.at));
       this.fx.lineStyle(3, HOLD_RED, 0.9);
       this.fx.lineBetween(p.x - 12, p.y - 4, p.x + 12, p.y + 4);
@@ -699,20 +690,6 @@ export class QuickhandRegentStage {
       const dx = h.aim.x - p.x;
       const dy = h.aim.y - p.y;
       const d = Math.hypot(dx, dy) || 1;
-      // Daily 83: the tracking aim line is faint until it locks, then solid.
-      if (def.hands) {
-        const locked = g.clock >= throwAt - def.hands.lockTicks;
-        if (locked) {
-          const pulse = 0.5 + 0.5 * Math.sin(this.clock * 16);
-          this.light.lineStyle(2.5, HOLD_RED, 0.55 + 0.35 * pulse);
-          this.light.lineBetween(p.x, p.y, h.aim.x, h.aim.y);
-          this.light.lineStyle(2, HOLD_RED, 0.9);
-          this.light.strokeCircle(h.aim.x, h.aim.y, 12);
-          this.light.lineBetween(h.aim.x - 16, h.aim.y, h.aim.x + 16, h.aim.y);
-          this.light.lineBetween(h.aim.x, h.aim.y - 16, h.aim.x, h.aim.y + 16);
-          continue;
-        }
-      }
       this.light.lineStyle(1.5, HOLD_RED, 0.2 + 0.5 * t);
       for (let s = 0; s < d; s += 16) {
         const e = Math.min(d, s + 8);
@@ -725,34 +702,6 @@ export class QuickhandRegentStage {
       }
       this.light.lineStyle(2, HOLD_RED, 0.5 + 0.4 * t);
       this.light.strokeCircle(h.aim.x, h.aim.y, 18 - 6 * t);
-    }
-  }
-
-  /**
-   * Daily 83: three pips above his crown. The first two light red as his
-   * hands fill; the third lights gold while both hold (the third lands).
-   */
-  private drawCrownPips(
-    g: QuickhandState,
-    def: QuickhandPhaseDef,
-    power: ArrowCatchPower
-  ): void {
-    if (!def.hands) return;
-    const full = Math.min(2, g.held.length);
-    const x = g.x;
-    const y = g.y - power.body.h - 30;
-    for (let k = 0; k < 3; k += 1) {
-      const px = x + (k - 1) * 16;
-      const lit = k < 2 ? k < full : full >= 2;
-      const col = k < 2 ? HOLD_RED : GOLD;
-      this.fx.fillStyle(0x0b0719, 0.8);
-      this.fx.fillCircle(px, y, 6);
-      this.fx.lineStyle(1.5, k < 2 ? BONE : GOLD, 0.9);
-      this.fx.strokeCircle(px, y, 6);
-      if (lit) {
-        this.light.fillStyle(col, 0.9);
-        this.light.fillCircle(px, y, 4.5);
-      }
     }
   }
 

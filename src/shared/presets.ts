@@ -270,8 +270,6 @@ export type WaypointAction =
       kind: 'fire';
       up?: boolean;
       arrow?: 'stun' | 'resonance' | 'anchor' | 'heavy';
-      /** Daily 89: hold FIRE this long before letting go (45° from 15). */
-      holdTicks?: number;
     }
   /**
    * Run toward centre x and, on ice, let go in time to slide to a stop
@@ -901,7 +899,7 @@ const executeWaypointActions = (
         if (!advanceSim(sim, INPUT_SWAP, stopOnEscape)) return;
         if (!advanceSim(sim, INPUT_NONE, stopOnEscape)) return;
       }
-      const hold = action.holdTicks ?? (action.up ? 16 : 1);
+      const hold = action.up ? 16 : 1;
       for (let i = 0; i < hold; i += 1) {
         if (!advanceSim(sim, INPUT_FIRE, stopOnEscape)) return;
       }

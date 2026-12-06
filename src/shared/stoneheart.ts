@@ -2,7 +2,6 @@ import type { StoneSentinelPower } from './bosses';
 import type { LevelDef, PlatformDef, Point, QuiverDef } from './levels';
 import { pendulumHitsBox } from './pendulums';
 import type { Loadout } from './api';
-import { shackleChains, type ShacklePoint } from './chain';
 import { damageWindowMultiplier, sealHitBonus } from './satchel';
 import type {
   ActorState,
@@ -43,28 +42,12 @@ export type StoneheartBeat = { first: number; every: number };
 
 /**
  * A gaze: its zone runs `lengthPx` ahead of its front face and `bandPx`
- * tall, its foot `liftPx` (default 0) above the Knight's feet.
+ * tall, up from the Knight's feet.
  */
 export type StoneheartGaze = StoneheartBeat & {
   lengthPx: number;
   bandPx: number;
-  liftPx?: number;
 };
-
-/**
- * Daily 46: the Phase Break is a tie. Once every heart seal is broken, a
- * ring on its belt (`behindFront` px behind its front face, `up` px above
- * its feet) shows in its roars; a chain hooked to it and tied to post
- * `postId` breaks the last seal.
- */
-export type StoneheartBeltDef = {
-  postId: string;
-  up: number;
-  behindFront: number;
-};
-
-/** The belt ring's shackle id (`SimulationState.shackles`). */
-export const STONEHEART_BELT = 'stoneheart-belt';
 
 /** One phase of the fight (one segment of the chamber). */
 export type StoneheartPhaseDef = {
@@ -85,17 +68,6 @@ export type StoneheartPhaseDef = {
   floorY: number;
   /** The gaze: the zone runs `lengthPx` ahead of its front face, `bandPx` up from its feet. */
   gaze: StoneheartGaze;
-  /** Daily 46: a second gaze on its own beat (a higher band, `liftPx`). */
-  highGaze?: StoneheartGaze;
-  /** Daily 46: nothing shields a body from its gazes, not stone, not statues. */
-  gazePierces?: boolean;
-  /**
-   * Daily 46: a charge that meets no statue skids to a halt with its front
-   * face here (no roar) and walks back, short of the hall's end.
-   */
-  skidX?: number;
-  /** Daily 46: the last seal is a belt ring tied to a post (`StoneheartBeltDef`). */
-  belt?: StoneheartBeltDef;
   charge?: StoneheartBeat;
   slam?: StoneheartBeat;
   /** The heart stays exposed this long after each stop or slam. */
@@ -136,12 +108,10 @@ export type StoneheartState = {
   /** Pendulums freed by its own charge: their blade takes it down. */
   armed: string[];
   /** What its last charge ran into, and when (presentation). */
-  lastStop: '' | 'crack' | 'shatter' | 'smash' | 'wall' | 'skid';
+  lastStop: '' | 'crack' | 'shatter' | 'smash' | 'wall';
   lastStopAt: number;
   /** The last gaze and slam (presentation). */
   lastGazeAt: number;
-  /** Daily 46: whether the last gaze was the high one. */
-  lastGazeHigh: boolean;
   lastSlamAt: number;
   broken: boolean;
   defeated: boolean;
@@ -250,7 +220,6 @@ export const createStoneheartState = (
     lastStop: '',
     lastStopAt: -1,
     lastGazeAt: -1,
-    lastGazeHigh: false,
     lastSlamAt: -1,
     broken: false,
     defeated: false,
@@ -298,47 +267,26 @@ export const stoneheartHeart = (
   y: sk.feet - power.heartHeight,
 });
 
-/** The gaze zone from where it stands now (the low gaze unless given one). */
+/** The gaze zone from where it stands now. */
 export const gazeZone = (
   sk: Pick<StoneheartState, 'x' | 'feet' | 'facing'>,
   def: StoneheartPhaseDef,
-  power: StoneSentinelPower,
-  gaze: StoneheartGaze = def.gaze
+  power: StoneSentinelPower
 ): Box => {
+  const gaze = def.gaze;
   const front = stoneheartFront(sk, power);
   const len = gaze.lengthPx;
   return {
     x: sk.facing < 0 ? front - len : front,
-    y: sk.feet - (gaze.liftPx ?? 0) - gaze.bandPx,
+    y: sk.feet - gaze.bandPx,
     w: len,
     h: gaze.bandPx,
   };
 };
 
-/** Seals heart hits can break in a phase (the rest: a takedown or the belt). */
+/** Seals heart hits can break in a phase (the rest: a takedown). */
 const heartCap = (def: StoneheartPhaseDef): number =>
-  def.seals - (def.takedown?.seals ?? 0) - (def.belt ? 1 : 0);
-
-/** Daily 46: its belt ring, where it would show. */
-export const stoneheartBelt = (
-  sk: Pick<StoneheartState, 'x' | 'feet' | 'facing'>,
-  belt: StoneheartBeltDef,
-  power: StoneSentinelPower
-): Point => ({
-  x: stoneheartFront(sk, power) - sk.facing * belt.behindFront,
-  y: sk.feet - belt.up,
-});
-
-/** Daily 46: the belt ring shows (hookable) in a roar once the heart is spent. */
-export const stoneheartBeltOpen = (
-  sk: StoneheartState,
-  def: StoneheartPhaseDef
-): boolean =>
-  Boolean(def.belt) &&
-  !sk.broken &&
-  !sk.defeated &&
-  sk.mode === 'roar' &&
-  sk.heartSeals >= heartCap(def);
+  def.seals - (def.takedown?.seals ?? 0);
 
 export const stoneheartStaggered = (
   sk: StoneheartState,
@@ -369,8 +317,6 @@ export type StoneheartTelegraph = {
   ticksLeft: number;
   /** 0 → 1 through the telegraph. */
   progress: number;
-  /** Daily 46: the high gaze (`highGaze`). */
-  high?: boolean;
 };
 
 export const stoneheartTelegraph = (
@@ -383,18 +329,14 @@ export const stoneheartTelegraph = (
   const tell = (
     kind: StoneheartTelegraph['kind'],
     beat: StoneheartBeat | undefined,
-    len: number,
-    high = false
+    len: number
   ): StoneheartTelegraph | null => {
     const left = beatIn(beat, tick + 1) + 1;
     if (!beat || left <= 0 || left > len) return null;
-    const out = { kind, ticksLeft: left, progress: 1 - left / len };
-    return high ? { ...out, high } : out;
+    return { kind, ticksLeft: left, progress: 1 - left / len };
   };
   return (
     (sk.mode !== 'charge' && tell('gaze', def.gaze, power.gazeTelegraph)) ||
-    (sk.mode !== 'charge' &&
-      tell('gaze', def.highGaze, power.gazeTelegraph, true)) ||
     ((sk.mode === 'post' || sk.mode === 'walk') &&
       tell('charge', def.charge, power.chargeTelegraph)) ||
     tell('slam', def.slam, power.slamTelegraph) ||
@@ -499,19 +441,8 @@ const stepCharge = (
   const wall = west ? 0 : ctx.worldWidth;
   let stopAt = ahead(wall) ? wall : west ? -Infinity : Infinity;
   let stopBy:
-    | { kind: 'statue'; idx: number }
-    | { kind: 'stone'; id: string }
-    | { kind: 'skid' }
-    | null = null;
-  // Daily 46: the skid line (it halts there without a roar).
-  if (
-    def.skidX !== undefined &&
-    ahead(def.skidX) &&
-    (!Number.isFinite(stopAt) || nearer(def.skidX, stopAt))
-  ) {
-    stopAt = def.skidX;
-    stopBy = { kind: 'skid' };
-  }
+    { kind: 'statue'; idx: number } | { kind: 'stone'; id: string } | null =
+    null;
   for (const g of state.ghosts) {
     if (g.fate !== 'petrified') continue;
     if (g.y >= sk.feet || g.y + ctx.actorHeight <= top) continue;
@@ -538,12 +469,6 @@ const stepCharge = (
   sk.x = stopAt - (sk.facing * power.bodyW) / 2;
   const t = state.tick;
   sk.lastStopAt = t;
-  if (stopBy?.kind === 'skid') {
-    sk.lastStop = 'skid';
-    state.events.push(`stoneheart-skid:${Math.round(stopAt)}`);
-    settle(sk, def, t);
-    return;
-  }
   if (stopBy?.kind === 'statue') {
     const i = stopBy.idx;
     sk.cracks[i] = (sk.cracks[i] ?? 0) + 1;
@@ -582,14 +507,11 @@ const stepGaze = (
   sk: StoneheartState,
   def: StoneheartPhaseDef,
   power: StoneSentinelPower,
-  ctx: StoneheartContext,
-  gaze: StoneheartGaze = def.gaze
+  ctx: StoneheartContext
 ): void => {
-  const high = gaze !== def.gaze;
   sk.lastGazeAt = state.tick;
-  sk.lastGazeHigh = high;
-  state.events.push(high ? 'stoneheart-gaze-high' : 'stoneheart-gaze');
-  const zone = gazeZone(sk, def, power, gaze);
+  state.events.push('stoneheart-gaze');
+  const zone = gazeZone(sk, def, power);
   const front = stoneheartFront(sk, power);
   const west = sk.facing < 0;
   const blockers: Box[] = [
@@ -609,17 +531,14 @@ const stepGaze = (
   for (const a of seen) {
     const box = actorBox(a, ctx);
     const near = west ? box.x + box.w : box.x;
-    // Daily 46: a piercing gaze sees through stone and statues alike.
-    const shielded =
-      !def.gazePierces &&
-      blockers.some(
-        (b) =>
-          b.y < box.y + box.h &&
-          b.y + b.h > box.y &&
-          (west
-            ? b.x + b.w > near + 0.001 && b.x < front
-            : b.x < near - 0.001 && b.x + b.w > front)
-      );
+    const shielded = blockers.some(
+      (b) =>
+        b.y < box.y + box.h &&
+        b.y + b.h > box.y &&
+        (west
+          ? b.x + b.w > near + 0.001 && b.x < front
+          : b.x < near - 0.001 && b.x + b.w > front)
+    );
     if (shielded) continue;
     if (!a.isGhost) {
       ctx.failRun('knight', "Turned to stone by the Knight's gaze!");
@@ -740,46 +659,6 @@ const stepArrows = (
   state.shots = kept;
 };
 
-/**
- * Daily 46: a chain tied from its belt ring to the belt post breaks the
- * last seal (the Phase Break); otherwise it publishes the ring for the
- * chain while it shows (a roar once the heart is spent).
- */
-const stepBelt = (
-  state: SimulationState,
-  sk: StoneheartState,
-  def: StoneheartPhaseDef,
-  power: StoneSentinelPower
-): void => {
-  const belt = def.belt;
-  if (!belt) return;
-  const open = stoneheartBeltOpen(sk, def);
-  const tied = shackleChains(state, STONEHEART_BELT).some(
-    (c) =>
-      c.phase === 'tied' && c.tie?.kind === 'post' && c.tie.id === belt.postId
-  );
-  if (open && tied) {
-    sk.sealsBroken = Math.min(def.seals, sk.sealsBroken + 1);
-    state.events.push(`stoneheart-shackled:${belt.postId}`);
-    state.shackles = [];
-    if (sk.sealsBroken >= def.seals) phaseBreak(state, sk);
-    return;
-  }
-  if (!open) {
-    state.shackles = [];
-    return;
-  }
-  const ring = stoneheartBelt(sk, belt, power);
-  const point: ShacklePoint = {
-    id: STONEHEART_BELT,
-    x: ring.x,
-    y: ring.y,
-    hookable: true,
-    catchBox: stoneheartBox(sk, power),
-  };
-  state.shackles = [point];
-};
-
 /** The nearest live body (for which way it turns while walking back). */
 const nearestX = (
   state: SimulationState,
@@ -855,27 +734,12 @@ export const stepStoneheart = (
     stepGaze(state, sk, def, power, ctx);
     if (state.status !== 'running') return;
   }
-  // Daily 46: the high gaze, on its own beat.
-  if (
-    def.highGaze &&
-    sk.mode !== 'stagger' &&
-    sk.mode !== 'charge' &&
-    beatIn(def.highGaze, t) === 0
-  ) {
-    stepGaze(state, sk, def, power, ctx, def.highGaze);
-    if (state.status !== 'running') return;
-  }
   if (sk.mode !== 'stagger' && beatIn(def.slam, t) === 0) {
     stepSlam(state, sk, def, ctx);
     if (state.status !== 'running') return;
   }
 
   stepArrows(state, sk, def, power);
-  if (sk.broken || sk.defeated) {
-    if (def.belt) state.shackles = [];
-    return;
-  }
-  stepBelt(state, sk, def, power);
   if (sk.broken || sk.defeated) return;
 
   // P2: a blade freed by its own charge comes back and strikes it.
@@ -946,9 +810,6 @@ export const stoneheartBar = (
   if (state.status === 'escaped') return say('defeated', 'Phase broken');
   if (sk.mode === 'stagger') return say('vulnerable', 'Staggered');
   if (sk.mode === 'roar') {
-    if (stoneheartBeltOpen(sk, def)) {
-      return say('vulnerable', `Belt ring open · ${secs(sk.modeUntil - t)}s`);
-    }
     return stoneheartRim(sk, power, t, state.loadout)
       ? say('stop', 'Roaring · white rim')
       : say('vulnerable', `Heart open · ${secs(sk.modeUntil - t)}s`);
@@ -956,7 +817,7 @@ export const stoneheartBar = (
   const tell = stoneheartTelegraph(sk, def, power, t);
   if (tell) {
     const what = {
-      gaze: tell.high ? 'High gaze' : 'Gaze',
+      gaze: 'Gaze',
       charge: 'Charge',
       slam: 'Sword Slam',
     }[tell.kind];
@@ -968,7 +829,6 @@ export const stoneheartBar = (
   }
   const next = [
     { what: 'Gaze', at: beatIn(def.gaze, t) },
-    { what: 'High gaze', at: beatIn(def.highGaze, t) },
     { what: 'Charge', at: beatIn(def.charge, t) },
     { what: 'Sword Slam', at: beatIn(def.slam, t) },
   ]

@@ -72,27 +72,6 @@ export const CUFF_IDS = ['quickhand-cuff-l', 'quickhand-cuff-r'] as const;
 
 export type QuickhandBreak = 'tangle' | 'dash-slam' | 'untied-triple';
 
-/**
- * Daily 83 (rehearsal): the Regent's Hands. His two lower hands each catch
- * one arrow (left first) and hold it `hold` ticks (`hastedHold` if he is
- * hasted at the catch) before the throw; a hand that holds can't catch. An
- * arrow from a third bow arriving while both hands hold passes ('full'): on
- * his open mainspring it's a seal. The throw's aim tracks its shooter until
- * `lockTicks` before the throw. A hit doesn't make him drop what he holds.
- * A tied wrist keeps its arrow for `tetherTicks` (Tempered doubles it); the
- * other hand still catches. A slam only dazes him: his mainspring is open
- * while he's dazed, and any arrow on it then is the Break.
- */
-export type QuickhandHandsDef = {
-  hold: number;
-  hastedHold: number;
-  lockTicks: number;
-  tetherTicks: number;
-  /** This phase's seals: ordinary third-arrow hits, and the Break's worth. */
-  ordinary: number;
-  breakSeals: number;
-};
-
 /** One phase of the fight (one segment of the chamber). */
 export type QuickhandPhaseDef = {
   /** What the phase asks of you (its title card). */
@@ -131,8 +110,6 @@ export type QuickhandPhaseDef = {
   /** Platforms, posts, crates and rift fields only in this phase. */
   layer?: string[];
   quiver?: QuiverDef;
-  /** Daily 83 (rehearsal): two hands that hold, and the third arrow. */
-  hands?: QuickhandHandsDef;
 };
 
 /** An arrow in his claw: thrown at `aim` 36 ticks after `at`. */
@@ -146,8 +123,6 @@ export type QuickhandHeld = {
   pair: 0 | 1;
   at: number;
   aim: Point;
-  /** Daily 83: the clock it's thrown (its aim locks `lockTicks` before). */
-  throwAt?: number;
 };
 
 export type QuickhandThrown = {
@@ -173,8 +148,7 @@ export type QuickhandHex = {
 export type QuickhandThrough = {
   id: number;
   owner: number;
-  /** Daily 83: 'full', both hands held arrows (the third arrow). */
-  why: 'reset' | 'tangle' | 'blind' | 'full';
+  why: 'reset' | 'tangle' | 'blind';
   triple: boolean;
   tied: boolean;
 };
@@ -251,14 +225,6 @@ export type QuickhandContext = {
 /** Seals each phase: two ordinary (volleys) and the Phase Break (2). */
 export const QUICKHAND_ORDINARY_SEALS = 2;
 export const QUICKHAND_BREAK_SEALS = 2;
-
-/** Daily 83: a phase's ordinary seals and the Break's worth (2 and 2 unless remixed). */
-export const quickhandPhaseSeals = (
-  def: QuickhandPhaseDef | null | undefined
-): { ordinary: number; breaks: number } => ({
-  ordinary: def?.hands?.ordinary ?? QUICKHAND_ORDINARY_SEALS,
-  breaks: def?.hands?.breakSeals ?? QUICKHAND_BREAK_SEALS,
-});
 
 /** A tangle goes red for its last second. */
 const RED_TICKS = 60;
@@ -426,15 +392,13 @@ export const quickhandCapacity = (
   g: QuickhandState,
   def: QuickhandPhaseDef
 ): number => {
-  // Daily 83: two hands; a tied one is out, the other still catches.
-  if (def.hands) return g.tangle ? 1 : 2;
   if (!g.tangle) return def.capacity;
   return def.capacity > 1 ? def.capacity - 1 : 0;
 };
 
 /** Whether a tangle stops everything (phases 1–2: one pair, held fast). */
 const tangleStopsAll = (g: QuickhandState, def: QuickhandPhaseDef): boolean =>
-  g.tangle !== null && def.capacity <= 1 && !def.hands;
+  g.tangle !== null && def.capacity <= 1;
 
 /** Whether his hands can catch now. */
 export const quickhandCanCatch = (
@@ -456,12 +420,8 @@ export const quickhandExposed = (
   g: QuickhandState,
   def: QuickhandPhaseDef
 ): boolean => {
-  // Daily 83: slammed and dazed, his mainspring is open for the Break.
-  if (def.hands && acting(g) && quickhandDazed(g)) {
-    return def.breakHit === 'dash-slam' && g.breaks < def.hands.breakSeals;
-  }
   if (!acting(g) || quickhandDazed(g) || g.clock < g.reelUntil) return false;
-  if (def.breakHit === 'tangle' && g.tangle && !def.hands) return true;
+  if (def.breakHit === 'tangle' && g.tangle) return true;
   if (g.clock < g.armourUntil) return false;
   return quickhandWinding(g, def) || quickhandOverheated(g, def);
 };
@@ -475,9 +435,7 @@ export const quickhandHands = (
   def: QuickhandPhaseDef
 ): HandGlow[][] => {
   const pairs = def.capacity > 1 ? 2 : 1;
-  // Daily 83: each hand is free until it holds; no shared reset.
-  const resetting =
-    !def.hands && g.run !== null && g.run.caught >= quickhandCapacity(g, def);
+  const resetting = g.run !== null && g.run.caught >= quickhandCapacity(g, def);
   return Array.from({ length: pairs }, (_, pair) =>
     ([-1, 1] as const).map((side): HandGlow => {
       if (g.tangle && pair === 0 && g.tangle.side === side) return 'tangled';
@@ -593,14 +551,8 @@ const tethers = (state: SimulationState, id: string): ChainState[] =>
 
 const cuffId = (side: -1 | 1): string => CUFF_IDS[side < 0 ? 0 : 1];
 
-const tetherTicks = (
-  state: SimulationState,
-  power: ArrowCatchPower,
-  def: QuickhandPhaseDef
-): number =>
-  // Daily 83: the remix's own hold.
-  (def.hands?.tetherTicks ?? power.tetherTicks) *
-  (state.level.chain?.tempered ? 2 : 1);
+const tetherTicks = (state: SimulationState, power: ArrowCatchPower): number =>
+  power.tetherTicks * (state.level.chain?.tempered ? 2 : 1);
 
 /** Hooks hanging on a cuff (not tied) let go. */
 const releaseCuff = (state: SimulationState, side: -1 | 1): void => {
@@ -662,10 +614,8 @@ const publish = (state: SimulationState, g: QuickhandState): void => {
 
 const sealCount = (g: QuickhandState): number => g.ordinary + g.breaks;
 
-const phaseDone = (g: QuickhandState, def: QuickhandPhaseDef): boolean => {
-  const need = quickhandPhaseSeals(def);
-  return g.ordinary >= need.ordinary && g.breaks >= need.breaks;
-};
+const phaseDone = (g: QuickhandState): boolean =>
+  g.ordinary >= QUICKHAND_ORDINARY_SEALS && g.breaks >= QUICKHAND_BREAK_SEALS;
 
 const phaseBreak = (state: SimulationState, g: QuickhandState): void => {
   state.shackles = [];
@@ -689,11 +639,10 @@ const phaseBreak = (state: SimulationState, g: QuickhandState): void => {
 const takeBreak = (
   state: SimulationState,
   g: QuickhandState,
-  def: QuickhandPhaseDef,
   kind: string,
   who: string
 ): boolean => {
-  const worth = quickhandPhaseSeals(def).breaks;
+  const worth = QUICKHAND_BREAK_SEALS;
   if (g.breaks >= worth) return false;
   for (let n = 0; n < worth; n += 1) {
     g.breaks += 1;
@@ -744,34 +693,6 @@ const endTangle = (
   dropHeld(state, g, (h) => h.side === t.side && h.pair === 0);
 };
 
-/**
- * Daily 83: what a hit on his open mainspring earns in the remix. Dazed by
- * a slam, any arrow is the Break; otherwise only the third arrow (through
- * two full hands) seals: the Break with a hand tied (phase 1), else ordinary.
- */
-const handsSeal = (
-  state: SimulationState,
-  g: QuickhandState,
-  def: QuickhandPhaseDef,
-  hands: QuickhandHandsDef,
-  who: string,
-  entry: QuickhandThrough | undefined
-): 'break' | 'ordinary' | 'stagger' => {
-  if (def.breakHit === 'dash-slam' && quickhandDazed(g)) {
-    return takeBreak(state, g, def, 'slam', who) ? 'break' : 'stagger';
-  }
-  if (entry?.why !== 'full') return 'stagger';
-  if (def.breakHit === 'tangle' && g.tangle) {
-    const broke = takeBreak(state, g, def, 'tangle', who);
-    endTangle(state, g, 'struck');
-    if (broke) return 'break';
-  }
-  if (g.ordinary >= hands.ordinary) return 'stagger';
-  g.ordinary += 1;
-  state.events.push(`quickhand-seal:ordinary:volley:${who}:${sealCount(g)}`);
-  return 'ordinary';
-};
-
 /** A hit on his mainspring: the seal (or Break) and the stagger. */
 const springHit = (
   state: SimulationState,
@@ -784,20 +705,18 @@ const springHit = (
   const who = String(shot.owner);
   g.hitAt = g.clock;
   let what: 'break' | 'ordinary' | 'stagger' = 'stagger';
-  if (def.hands) {
-    what = handsSeal(state, g, def, def.hands, who, entry);
-  } else if (def.breakHit === 'tangle' && g.tangle) {
-    if (takeBreak(state, g, def, 'tangle', who)) what = 'break';
+  if (def.breakHit === 'tangle' && g.tangle) {
+    if (takeBreak(state, g, 'tangle', who)) what = 'break';
     endTangle(state, g, 'struck');
   } else if (entry?.why === 'reset') {
     if (
       def.breakHit === 'untied-triple' &&
       entry.triple &&
       !entry.tied &&
-      takeBreak(state, g, def, 'triple', who)
+      takeBreak(state, g, 'triple', who)
     ) {
       what = 'break';
-    } else if (g.ordinary < quickhandPhaseSeals(def).ordinary) {
+    } else if (g.ordinary < QUICKHAND_ORDINARY_SEALS) {
       g.ordinary += 1;
       state.events.push(
         `quickhand-seal:ordinary:volley:${who}:${sealCount(g)}`
@@ -810,10 +729,9 @@ const springHit = (
   g.armourUntil = g.clock + power.armourTicks;
   g.reelUntil = g.clock + power.reelTicks;
   g.run = null;
-  // Daily 83: he never drops a thing: what his hands hold is still thrown.
-  if (!def.hands) dropHeld(state, g);
+  dropHeld(state, g);
   cancelAttacks(state, g);
-  if (phaseDone(g, def)) phaseBreak(state, g);
+  if (phaseDone(g)) phaseBreak(state, g);
 };
 
 // ── Arrows ────────────────────────────────────────────────────────────────
@@ -872,85 +790,12 @@ const slotOrder = (owner: number): number => (owner < 0 ? 1e6 : owner);
 const shooter = (state: SimulationState, owner: number): ActorState | null =>
   owner < 0 ? state.player : (state.ghosts[owner] ?? null);
 
-/**
- * Daily 83: the remix's arrivals. A bow whose arrow he holds is swatted;
- * otherwise a free hand (left first) catches and holds; with both hands
- * holding, the arrow passes ('full').
- */
-const resolveHandArrivals = (
-  state: SimulationState,
-  g: QuickhandState,
-  def: QuickhandPhaseDef,
-  hands: QuickhandHandsDef
-): void => {
-  const arrivals = [...g.pending].sort(
-    (a, b) => slotOrder(a.owner) - slotOrder(b.owner)
-  );
-  g.pending = [];
-  const remove = new Set<number>();
-  for (const a of arrivals) {
-    const shot = state.shots.find((s) => s.id === a.id);
-    if (!shot) continue;
-    const through = (why: QuickhandThrough['why']): void => {
-      g.through.push({
-        id: a.id,
-        owner: a.owner,
-        why,
-        triple: false,
-        tied: g.tangle !== null,
-      });
-      state.events.push(`quickhand-through:${why}:${a.owner}`);
-    };
-    if (!quickhandCanCatch(g, def)) {
-      through('blind');
-      continue;
-    }
-    if (g.held.some((h) => h.owner === a.owner)) {
-      // He watches that bow: swatted aside, no hand spent.
-      remove.add(a.id);
-      state.events.push(`quickhand-swat:${a.owner}`);
-      continue;
-    }
-    const side = ([-1, 1] as const).find(
-      (s) => !g.held.some((h) => h.side === s)
-    );
-    if (side === undefined) {
-      through('full');
-      continue;
-    }
-    const by = shooter(state, a.owner);
-    const hold = quickhandHasted(g, def) ? hands.hastedHold : hands.hold;
-    g.held.push({
-      shot: a.id,
-      kind: shot.kind,
-      owner: a.owner,
-      side,
-      pair: 0,
-      at: g.clock,
-      aim: by ? centre(by) : { x: shot.x, y: shot.y },
-      throwAt: g.clock + hold,
-    });
-    remove.add(a.id);
-    g.facing = side;
-    state.events.push(`quickhand-catch:${a.owner}:${side}:0`);
-  }
-  if (remove.size > 0)
-    state.shots = state.shots.filter((s) => !remove.has(s.id));
-  const live = new Set(state.shots.map((s) => s.id));
-  g.through = g.through.filter((t) => live.has(t.id));
-  if (g.seen.length > MEMORY) g.seen = g.seen.slice(-MEMORY);
-};
-
 /** He takes this tick's arrivals: catches, swats, or lets them through. */
 const resolveArrivals = (
   state: SimulationState,
   g: QuickhandState,
   def: QuickhandPhaseDef
 ): void => {
-  if (def.hands) {
-    resolveHandArrivals(state, g, def, def.hands);
-    return;
-  }
   if (g.run && g.clock > g.run.until) g.run = null;
   const arrivals = [...g.pending].sort(
     (a, b) => slotOrder(a.owner) - slotOrder(b.owner)
@@ -1024,19 +869,12 @@ const resolveArrivals = (
 const stepThrows = (
   state: SimulationState,
   g: QuickhandState,
-  power: ArrowCatchPower,
-  def: QuickhandPhaseDef
+  power: ArrowCatchPower
 ): void => {
   const keep: QuickhandHeld[] = [];
   for (const h of g.held) {
     const tangled = g.tangle?.side === h.side && h.pair === 0;
-    const throwAt = h.throwAt ?? h.at + power.throwback.holdTicks;
-    // Daily 83: the aim follows its shooter until it locks.
-    const lock = def.hands ? throwAt - def.hands.lockTicks : -1;
-    if (!tangled && g.clock <= lock) {
-      const by = shooter(state, h.owner);
-      if (by) h.aim = centre(by);
-    }
+    const throwAt = h.at + power.throwback.holdTicks;
     if (tangled || g.clock < throwAt) {
       keep.push(h);
       continue;
@@ -1387,10 +1225,8 @@ const slam = (
   dropHeld(state, g);
   cancelAttacks(state, g);
   state.events.push(`quickhand-slam:${what}:${Math.round(g.x)}`);
-  // Daily 83: the slam only dazes; an arrow on him dazed is the Break.
-  if (def.hands) return;
-  if (def.breakHit === 'dash-slam' && takeBreak(state, g, def, 'slam', what)) {
-    if (phaseDone(g, def)) phaseBreak(state, g);
+  if (def.breakHit === 'dash-slam' && takeBreak(state, g, 'slam', what)) {
+    if (phaseDone(g)) phaseBreak(state, g);
   }
 };
 
@@ -1503,7 +1339,7 @@ const stepTangle = (
       g.tangle = {
         side,
         at: g.clock,
-        until: g.clock + tetherTicks(state, power, def),
+        until: g.clock + tetherTicks(state, power),
       };
       g.run = null;
       const owner = tethers(state, cuffId(side))[0]?.owner ?? -1;
@@ -1581,7 +1417,7 @@ export const stepQuickhand = (
   if (state.status !== 'running') return;
   stepShake(state, g, power);
   stepTangle(state, g, def, power);
-  stepThrows(state, g, power, def);
+  stepThrows(state, g, power);
   stepHexes(state, g);
   stepSchedule(state, g, def, power);
   stepDash(state, g, def, power, ctx);
@@ -1599,22 +1435,19 @@ export const quickhandExitOpen = (g: QuickhandState): boolean => g.defeated;
 
 // ── Scripted solutions (`presets.ts`) and the boss bar ────────────────────
 
-/** Daily 83: one phase's seals (4 unless remixed). */
-const phaseSealTotal = (def: QuickhandPhaseDef): number => {
-  const s = quickhandPhaseSeals(def);
-  return s.ordinary + s.breaks;
-};
+/** One phase's seals (4). */
+const PHASE_SEALS = QUICKHAND_ORDINARY_SEALS + QUICKHAND_BREAK_SEALS;
 
-/** Seals across the whole fight (4 a phase; daily 83: the remix's own). */
+/** Seals across the whole fight (4 a phase). */
 export const quickhandSealCount = (level: LevelDef): number =>
-  (level.quickhand ?? []).reduce((n, def) => n + phaseSealTotal(def), 0);
+  (level.quickhand?.length ?? 0) * PHASE_SEALS;
 
 /** The boss bar's pips (true = still standing). */
 export const quickhandSealsIntact = (state: SimulationState): boolean[] => {
   const g = state.quickhand;
   if (!g) return [];
-  return (state.level.quickhand ?? []).flatMap((def, i) =>
-    Array.from({ length: phaseSealTotal(def) }, (__, k) => {
+  return (state.level.quickhand ?? []).flatMap((_def, i) =>
+    Array.from({ length: PHASE_SEALS }, (__, k) => {
       if (i < g.phase) return false;
       if (i > g.phase) return true;
       if (g.broken || g.defeated) return false;
@@ -1643,28 +1476,18 @@ export const quickhandBar = (
   }
   if (state.status === 'escaped') return say('defeated', 'Phase broken');
   if (g.mode === 'opening') {
-    // Daily 83: the remix shows two.
-    return say('calm', `He flexes ${def.hands ? 'two' : 'four'} hands…`);
+    return say('calm', 'He flexes four hands…');
   }
   const need: string[] = [];
-  const seals = quickhandPhaseSeals(def);
-  if (g.ordinary < seals.ordinary) {
-    need.push(
-      def.hands
-        ? 'fill both hands, then a third arrow'
-        : def.capacity > 1
-          ? 'three arrows at once'
-          : 'two arrows at once'
-    );
+  if (g.ordinary < QUICKHAND_ORDINARY_SEALS) {
+    need.push(def.capacity > 1 ? 'three arrows at once' : 'two arrows at once');
   }
-  if (g.breaks < seals.breaks) {
+  if (g.breaks < QUICKHAND_BREAK_SEALS) {
     need.push(
       def.breakHit === 'tangle'
         ? 'tie the hand that holds'
         : def.breakHit === 'dash-slam'
-          ? def.hands
-            ? 'wall his dash, then hit him dazed'
-            : 'wall his dash'
+          ? 'wall his dash'
           : 'an untied triple volley'
     );
   }
@@ -1729,11 +1552,7 @@ export const quickhandWaitDone = (
     case 'tangled':
       return g.tangle !== null;
     case 'free':
-      // Daily 83: both hands empty.
-      return (
-        (def.hands ? g.held.length === 0 : g.run === null) &&
-        quickhandCanCatch(g, def)
-      );
+      return g.run === null && quickhandCanCatch(g, def);
     case 'dazed':
       return quickhandDazed(g);
     case 'home':

@@ -105,18 +105,6 @@ export type ShepherdPhaseDef = {
   /** Platforms, posts and rings only in this phase. */
   layer?: string[];
   quiver?: QuiverDef;
-  /**
-   * Daily 81 (rehearsal): rings a Binding Clasp bind may tie his antlers
-   * to. A bind keeps its own knot (no keeper), and two binds may share a
-   * ring (each is its own chain).
-   */
-  bindRings?: string[];
-  /** Daily 81: only an echo's hook takes his antler rings (yours fly through). */
-  antlerLayer?: 'echo';
-  /** Daily 81: the phase's seals in order (default Darkness, Bind, finisher). */
-  seals?: ShepherdSeal[];
-  /** Daily 81: the flare breaks its seal only while these plates are held. */
-  flareRequires?: string[];
 };
 
 export type ShepherdMode = 'lit' | 'kindle' | 'dark' | 'bound' | 'relight';
@@ -415,9 +403,11 @@ export const shepherdFinisherPoint = (
 // ── Seals ─────────────────────────────────────────────────────────────────
 
 /** The phase's seals, in order. */
-export const shepherdSeals = (def: ShepherdPhaseDef): ShepherdSeal[] =>
-  // Daily 81: a phase may list its own (a rehearsal's Bind breaks none).
-  def.seals ?? ['darkness', 'bind', def.finisher];
+export const shepherdSeals = (def: ShepherdPhaseDef): ShepherdSeal[] => [
+  'darkness',
+  'bind',
+  def.finisher,
+];
 
 export const shepherdNextSeal = (
   g: ShepherdState,
@@ -637,23 +627,14 @@ const antlerChains = (
         def.bindPosts.includes(c.tie.id)
       ) {
         ok.set(id, [...(ok.get(id) ?? []), c]);
-      } else if (
-        // Daily 81: a bind (Chain III) tied at a bind ring.
-        c.phase === 'tied' &&
-        c.bind &&
-        c.tie?.kind === 'ring' &&
-        def.bindRings?.includes(c.tie.id)
-      ) {
-        ok.set(id, [...(ok.get(id) ?? []), c]);
       }
     }
   }
   return { ok, all };
 };
 
-/** A knot's place for `shepherdBindHolds`: each bind is its own (Daily 81). */
-const knotKey = (c: ChainState): string =>
-  c.bind ? `${c.tie?.id ?? ''}#${c.id}` : (c.tie?.id ?? '');
+/** A knot's place for `shepherdBindHolds`: its post. */
+const knotKey = (c: ChainState): string => c.tie?.id ?? '';
 
 /**
  * Whether `ties` antler rings are tied at bind posts, each at a post of its
@@ -705,8 +686,6 @@ const stepKeepers = (
     for (const c of chains) {
       live.add(c.id);
       if (!c.tie) continue;
-      // Daily 81: a bind is world-owned and keeps its own knot.
-      if (c.bind) continue;
       if (shepherdKnotKept(state, c.tie)) {
         g.unkept[c.id] = 0;
         continue;
@@ -821,11 +800,6 @@ const stepFlare = (
   if (!st || !lan || st.litTick !== state.tick) return;
   const head = { x: g.x, y: def.floorY - power.skull.up };
   if (Math.hypot(head.x - lan.x, head.y - lan.y) > power.flareRange) return;
-  // Daily 81: the crown flares only while its plates are held.
-  if (def.flareRequires?.some((id) => !state.activeSwitches[id])) {
-    state.events.push(`shepherd-flare-unheld:${st.litBy}`);
-    return;
-  }
   g.flareAt = g.clock;
   state.events.push(`shepherd-flare:${st.litBy}`);
   breakSeal(state, g, def, 'flare', st.litBy, ctx);
@@ -918,8 +892,6 @@ const publish = (
         x: r.at.x,
         y: r.at.y,
         hookable: g.mode === 'dark',
-        // Daily 81: only an echo's hook takes them.
-        ...(def.antlerLayer ? { layer: def.antlerLayer } : {}),
       });
     }
   }
@@ -1192,26 +1164,18 @@ export const shepherdBar = (
   }
   if (g.mode === 'bound') {
     const left = secs(g.boundUntil - g.clock);
-    // Daily 81: the crown crystal flares only over held plates.
-    const unheld = def.flareRequires?.some((id) => !state.activeSwitches[id]);
     const what =
       def.finisher === 'skull'
         ? 'Stun his skull face'
         : def.finisher === 'flare'
-          ? def.flareRequires
-            ? unheld
-              ? 'the trough plate is empty'
-              : 'strike the crown crystal'
-            : 'strike the tip crystal'
+          ? 'strike the tip crystal'
           : 'Resonance into the dark lantern';
     return say('vulnerable', `Bound · ${left}s · ${what}`);
   }
   if (g.mode === 'dark') {
     const left = secs(g.darkUntil - g.clock);
     const ties = def.ties ?? 1;
-    // Daily 81: a rehearsal binds (Chain III) instead of tying.
-    const verb = def.bindRings ? 'bind' : 'tie';
-    const tie = ties > 1 ? `${verb} both antlers` : `${verb} an antler`;
+    const tie = ties > 1 ? 'tie both antlers' : 'tie an antler';
     if (g.arrived) return say('vulnerable', `Darkness · ${left}s · ${tie}`);
     if (g.seekX !== null) {
       return say(

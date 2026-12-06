@@ -114,64 +114,6 @@ export type AbbotPhaseDef = {
   layer?: string[];
   /** This phase's quiver (else the chamber's). */
   quiver?: QuiverDef;
-  /**
-   * Daily 79: the rehearsal's staff plants. He stays in his one basin and
-   * none of the campaign rules (Undertow, drains, Stranded) run.
-   */
-  plants?: AbbotPlantsDef;
-};
-
-/**
- * Daily 79 · Abbot's Undertow: a rehearsal phase on a displayed schedule.
- * - He plants his staff at each `strikes` tick (phase clock), after a
- *   `windupTicks` raise. Every strike lifts the slowtide (`tide.waterId`,
- *   a slow film) one terrace, `stepPx` over `riseTicks`. A stagger never
- *   stops one: the gauge is the gauge.
- * - The hourglass (a fixed weak point) is gold for `exposeTicks` from each
- *   strike: a Stun Arrow staggers him and opens a `windowTicks` damage
- *   window; it is rimmed white for `cooldownTicks`. One hourglass arrow
- *   per window breaks one seal (`arrowSeals` of them). After those, the
- *   Phase Break is an hourglass arrow in a window while every one of
- *   `sluices` is open (Ebb, Low Tide).
- * - Any open sluice on the tide ebbs it to `ebbY` at `ebbPxPerTick` (and
- *   it refills as fast once they shut); his staff drags an open sluice shut after
- *   `sluiceOpenTicks` (the chains on its ring are torn off).
- * - His robes snap arrows; bodies pass him. Once the last exposure and
- *   window are spent the run fails (the gauge has run out).
- */
-export type AbbotPlantsDef = {
-  strikes: number[];
-  windupTicks: number;
-  exposeTicks: number;
-  hourglass: { x: number; y: number; radius: number };
-  robes: { x: number; y: number; w: number; h: number };
-  arrowSeals: number;
-  windowTicks: number;
-  cooldownTicks: number;
-  sluices: string[];
-  sluiceOpenTicks: number;
-  tide: {
-    waterId: string;
-    startY: number;
-    stepPx: number;
-    riseTicks: number;
-    ebbY: number;
-    ebbPxPerTick: number;
-  };
-};
-
-/** Daily 79: a rehearsal phase's plant state (`AbbotPlantsDef`). */
-export type AbbotPlantsState = {
-  /** Strikes so far, and the last strike's clock (-1 before the first). */
-  struck: number;
-  strikeAt: number;
-  /** This damage window has taken its hourglass arrow. */
-  windowUsed: boolean;
-  arrowSeals: number;
-  /** When each open sluice on the tide opened (phase clock). */
-  openAt: Record<string, number>;
-  /** The tide is ebbing, or refilling from an ebb. */
-  ebbing: boolean;
 };
 
 export type AbbotMode =
@@ -234,8 +176,6 @@ export type AbbotState = {
   broken: boolean;
   defeated: boolean;
   defeatedAt: number;
-  /** Daily 79: the rehearsal's staff plants (`AbbotPhaseDef.plants`). */
-  plants?: AbbotPlantsState;
 };
 
 /** The run's hooks for his turn. */
@@ -339,19 +279,6 @@ export const createAbbotState = (
     defeated: false,
     defeatedAt: -1,
   };
-  // Daily 79: a rehearsal phase stands calm in its basin from tick 0.
-  if (def.plants) {
-    g.mode = 'stay';
-    g.modeAt = 0;
-    g.plants = {
-      struck: 0,
-      strikeAt: -1,
-      windowUsed: false,
-      arrowSeals: 0,
-      openAt: {},
-      ebbing: false,
-    };
-  }
   return g;
 };
 
@@ -382,9 +309,6 @@ export const abbotHourglass = (
   def: AbbotPhaseDef,
   power: SlowTidePower
 ): Point | null => {
-  // Daily 79: the rehearsal's hourglass is a fixed point each phase.
-  if (def.plants)
-    return { x: def.plants.hourglass.x, y: def.plants.hourglass.y };
   const b = abbotBasin(g, def);
   if (!b) return null;
   if (g.mode === 'windup' || g.mode === 'charged') {
@@ -419,8 +343,6 @@ export const abbotBody = (
 ): Box | null => {
   const b = abbotBasin(g, def);
   if (!b || g.broken || g.defeated) return null;
-  // Daily 79: his robes in the font (arrows snap on them).
-  if (def.plants) return { ...def.plants.robes };
   if (g.mode === 'sink') return null;
   if (g.mode === 'emerge' && g.clock - g.modeAt < EMERGE_INTANGIBLE) {
     return null;
@@ -443,16 +365,6 @@ export const abbotBody = (
 
 export const abbotRimmed = (g: AbbotState): boolean => g.clock < g.rimUntil;
 
-/** Daily 79: the hourglass is gold from the last strike for `exposeTicks`. */
-export const plantExposure = (g: AbbotState, p: AbbotPlantsDef): boolean => {
-  const at = g.plants?.strikeAt ?? -1;
-  return at >= 0 && g.clock >= at && g.clock < at + p.exposeTicks;
-};
-
-/** Daily 79: a damage window that hasn't taken its hourglass arrow yet. */
-export const plantWindowOpen = (g: AbbotState): boolean =>
-  g.clock < g.windowUntil && g.plants?.windowUsed === false;
-
 /** What the phase still needs before its Phase Break. */
 const breakNext = (g: AbbotState): boolean => g.sealStagger && g.sealStrand;
 
@@ -460,13 +372,6 @@ const breakNext = (g: AbbotState): boolean => g.sealStagger && g.sealStrand;
 export const abbotExposed = (state: SimulationState): boolean => {
   const g = state.abbot;
   if (!g || g.broken || g.defeated) return false;
-  // Daily 79: gold in an unspent damage window, or a fresh exposure.
-  const def = abbotPhase(state.level, g.phase);
-  if (def?.plants && g.plants) {
-    return (
-      plantWindowOpen(g) || (plantExposure(g, def.plants) && !abbotRimmed(g))
-    );
-  }
   if (abbotRimmed(g)) return false;
   if (g.mode === 'stranded') return breakNext(g);
   return g.mode === 'windup' || g.mode === 'charged';
@@ -965,166 +870,6 @@ const publish = (
   state.shackles = [point];
 };
 
-// ── Daily 79: the rehearsal's staff plants ────────────────────────────────
-
-/** Daily 79: whether a sluice is open this tick (`sluices.ts` publishes it). */
-const sluiceIsOpen = (state: SimulationState, id: string): boolean =>
-  Boolean(state.sluices?.[id]?.open);
-
-/** Daily 79: the Phase Break (Ebb, Low Tide). The last one ends the run. */
-const plantBreak = (state: SimulationState, g: AbbotState): void => {
-  if (!isFinalAbbotPhase(state.level, g.phase)) {
-    phaseBreak(state, g);
-    return;
-  }
-  g.defeated = true;
-  g.defeatedAt = state.tick;
-  state.status = 'escaped';
-  state.events.push('abbot-defeated');
-  state.events.push('level-escaped');
-};
-
-/** Daily 79: the gauge's tide level after `struck` strikes. */
-export const plantTideY = (p: AbbotPlantsDef, struck: number): number =>
-  p.tide.startY - p.tide.stepPx * struck;
-
-/**
- * Daily 79: one tick of a rehearsal phase: the staff raise and strike on
- * the schedule, the slowtide's level (terrace by terrace, or ebbing while
- * a sluice is open), the staff dragging open sluices shut, and the end of
- * the gauge.
- */
-const stepPlants = (
-  state: SimulationState,
-  g: AbbotState,
-  p: AbbotPlantsDef,
-  power: SlowTidePower,
-  ctx: AbbotContext
-): void => {
-  const ps = g.plants;
-  if (!ps) return;
-  const next = p.strikes[ps.struck];
-  if (next !== undefined && g.clock >= next - p.windupTicks) {
-    if (g.mode !== 'windup') {
-      setMode(g, 'windup');
-      state.events.push(`abbot-plant-windup:${ps.struck + 1}`);
-    }
-    if (g.clock >= next) {
-      ps.struck += 1;
-      ps.strikeAt = g.clock;
-      setMode(g, 'recover');
-      state.events.push(`abbot-plant:${ps.struck}:${plantTideY(p, ps.struck)}`);
-    }
-  } else if (g.mode === 'stagger' && g.clock - g.modeAt >= power.staggerTicks) {
-    setMode(g, 'stay');
-  } else if (g.mode === 'recover' && !plantExposure(g, p)) {
-    setMode(g, 'stay');
-  }
-  // The slowtide: any open sluice on it ebbs it, else it climbs to the gauge.
-  const sluices = (state.level.sluices ?? []).filter(
-    (s) => s.waterId === p.tide.waterId
-  );
-  const open = sluices.filter((s) => sluiceIsOpen(state, s.id));
-  const gauge = plantTideY(p, ps.struck);
-  const surface = waterSurfaceY(state, p.tide.waterId) ?? gauge;
-  if (open.length > 0) ps.ebbing = true;
-  else if (surface <= gauge + 1e-6) ps.ebbing = false;
-  setWaterTarget(
-    state,
-    p.tide.waterId,
-    open.length > 0 ? p.tide.ebbY : gauge,
-    ps.ebbing
-      ? p.tide.ebbPxPerTick
-      : p.tide.stepPx / Math.max(1, p.tide.riseTicks)
-  );
-  // His staff drags an open sluice shut: the chains on its ring tear off.
-  for (const s of sluices) {
-    if (!sluiceIsOpen(state, s.id)) {
-      delete ps.openAt[s.id];
-      continue;
-    }
-    const at = ps.openAt[s.id] ?? g.clock;
-    ps.openAt[s.id] = at;
-    if (g.clock - at < p.sluiceOpenTicks) continue;
-    for (const c of state.chain?.chains ?? []) {
-      if (c.phase !== 'attached' && c.phase !== 'tied') continue;
-      if (c.target?.kind !== 'sluice' || c.target.id !== s.id) continue;
-      snapChain(state, c, 'tension');
-    }
-    state.events.push(`abbot-drag:${s.id}`);
-  }
-  // The gauge has run out: no exposure or window is left to break him.
-  const last = p.strikes[p.strikes.length - 1] ?? 0;
-  if (
-    ps.struck >= p.strikes.length &&
-    g.clock >= last + p.exposeTicks &&
-    g.clock >= g.windowUntil
-  ) {
-    ctx.failRun('abbot', 'The gauge has run out: the slowtide has the chapel.');
-  }
-};
-
-/**
- * Daily 79: an arrow on the rehearsal's hourglass or robes. In an unspent
- * damage window a Stun Arrow breaks a seal (or, after the arrow seals and
- * with every Phase Break sluice open, the Phase Break); in a fresh exposure
- * it staggers him; otherwise it snaps on the white rim.
- */
-const plantShotHit = (
-  state: SimulationState,
-  g: AbbotState,
-  p: AbbotPlantsDef,
-  shot: ShotState,
-  x: number,
-  y: number
-): boolean => {
-  const ps = g.plants;
-  if (!ps) return false;
-  const owner = shot.owner;
-  const snap = (why: string): boolean => {
-    state.events.push(`abbot-snap:${why}:${owner}`);
-    state.events.push(`arrow-snap:${Math.round(x)}:${Math.round(y)}`);
-    return true;
-  };
-  const hg = p.hourglass;
-  if (dist2(x, y, hg.x, hg.y) <= hg.radius * hg.radius) {
-    if (shot.kind !== 'stun') return snap('kind');
-    if (plantWindowOpen(g)) {
-      if (ps.arrowSeals < p.arrowSeals) {
-        ps.arrowSeals += 1;
-        ps.windowUsed = true;
-        g.sealsBroken += 1;
-        g.hitAt = g.clock;
-        state.events.push(`abbot-seal:arrow:${owner}:${g.sealsBroken}`);
-        return true;
-      }
-      if (!p.sluices.every((id) => sluiceIsOpen(state, id))) {
-        return snap('shut');
-      }
-      ps.windowUsed = true;
-      g.sealsBroken += 1;
-      g.hitAt = g.clock;
-      state.events.push(`abbot-seal:ebb:${owner}:${g.sealsBroken}`);
-      plantBreak(state, g);
-      return true;
-    }
-    if (plantExposure(g, p) && !abbotRimmed(g)) {
-      state.events.push(`abbot-stagger:${owner}`);
-      g.rimUntil = g.clock + p.cooldownTicks;
-      g.windowUntil = g.clock + p.windowTicks;
-      ps.windowUsed = false;
-      if (g.mode !== 'windup') setMode(g, 'stagger');
-      return true;
-    }
-    return snap('rim');
-  }
-  const r = p.robes;
-  if (x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h) {
-    return snap('robes');
-  }
-  return false;
-};
-
 /**
  * The Slowtide Abbot's turn, after every body, chain and arrow moved this
  * tick: his basin (drains answered, dry ground), his mode (emerge, stay,
@@ -1140,12 +885,6 @@ export const stepAbbot = (state: SimulationState, ctx: AbbotContext): void => {
   stepTide(state, g, def);
   if (g.broken || g.defeated) {
     state.shackles = [];
-    g.clock += 1;
-    return;
-  }
-  // Daily 79: a rehearsal phase runs only its staff plants.
-  if (def.plants) {
-    stepPlants(state, g, def.plants, power, ctx);
     g.clock += 1;
     return;
   }
@@ -1179,8 +918,6 @@ export const abbotShotHit = (
   if (!g || !power || g.broken || g.defeated) return false;
   const def = abbotPhase(state.level, g.phase);
   if (!def) return false;
-  // Daily 79: the rehearsal's hourglass and robes.
-  if (def.plants) return plantShotHit(state, g, def.plants, shot, x, y);
   const owner = shot.owner;
   const snap = (why: string): boolean => {
     state.events.push(`abbot-snap:${why}:${owner}`);
@@ -1273,63 +1010,24 @@ export const abbotWaitDone = (sim: SimulationState, w: AbbotWait): boolean => {
 
 // ── The boss bar ──────────────────────────────────────────────────────────
 
-/** Seals in one phase: 3 (daily 79's rehearsal: its arrow seals + 1). */
-const phaseSeals = (def: AbbotPhaseDef): number =>
-  def.plants ? def.plants.arrowSeals + 1 : 3;
+/** Seals in one phase. */
+const PHASE_SEALS = 3;
 
 /** Seals across the whole fight (3 a phase). */
 export const abbotSealCount = (level: LevelDef): number =>
-  (level.abbot ?? []).reduce((n, def) => n + phaseSeals(def), 0);
+  (level.abbot?.length ?? 0) * PHASE_SEALS;
 
 /** The boss bar's pips (true = still standing). */
 export const abbotSealsIntact = (state: SimulationState): boolean[] => {
   const g = state.abbot;
   if (!g) return [];
-  return (state.level.abbot ?? []).flatMap((def, i) =>
-    Array.from({ length: phaseSeals(def) }, (_, k) => k).map((k) => {
+  return (state.level.abbot ?? []).flatMap((_def, i) =>
+    Array.from({ length: PHASE_SEALS }, (_, k) => k).map((k) => {
       if (i < g.phase) return false;
       if (i > g.phase) return true;
       if (g.broken || g.defeated) return false;
       return k >= g.sealsBroken;
     })
-  );
-};
-
-/** Daily 79: the boss bar's line in a rehearsal phase. */
-const plantBar = (
-  g: AbbotState,
-  ps: AbbotPlantsState,
-  p: AbbotPlantsDef,
-  say: (kind: string, text: string) => { state: string; status: string },
-  secs: (ticks: number) => string
-): { state: string; status: string } => {
-  const n = p.strikes.length;
-  if (plantWindowOpen(g)) {
-    const left = secs(g.windowUntil - g.clock);
-    if (ps.arrowSeals < p.arrowSeals) {
-      return say('vulnerable', `Staggered · ${left}s · shoot the hourglass`);
-    }
-    const names = p.sluices.length > 1 ? 'both sluices are' : 'the sluice is';
-    return say(
-      'vulnerable',
-      `Staggered · ${left}s · shoot him while ${names} open`
-    );
-  }
-  if (g.clock < g.windowUntil) {
-    return say('calm', `Reeling · ${secs(g.windowUntil - g.clock)}s`);
-  }
-  if (plantExposure(g, p) && !abbotRimmed(g)) {
-    const left = secs(ps.strikeAt + p.exposeTicks - g.clock);
-    return say('windup', `Gold hourglass · ${left}s · stagger him`);
-  }
-  const next = p.strikes[ps.struck];
-  if (next === undefined) return say('calm', 'The gauge has run out');
-  if (g.mode === 'windup') {
-    return say('windup', `Staff raised · plant ${ps.struck + 1} of ${n}`);
-  }
-  return say(
-    'calm',
-    `Plant ${ps.struck + 1} of ${n} in ${secs(next - g.clock)}s · the tide climbs a terrace`
   );
 };
 
@@ -1353,9 +1051,6 @@ export const abbotBar = (
       : say('vulnerable', 'The tide is out · to the portal!');
   }
   if (state.status === 'escaped') return say('defeated', 'Phase broken');
-  // Daily 79: the rehearsal's plants, windows and Phase Break sluices.
-  if (def.plants && g.plants)
-    return plantBar(g, g.plants, def.plants, say, secs);
   if (g.mode === 'stranded') {
     const left = secs(def.strandTicks - (g.clock - g.strandedAt));
     if (!g.sealStagger) {

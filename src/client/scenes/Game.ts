@@ -29,7 +29,6 @@ import {
   type CloneFate,
   type SimulationState,
 } from '../../shared/simulation';
-import { bossPhaseAt } from '../../shared/bosses';
 import {
   describePlacementProblem,
   EDITOR_CELL,
@@ -163,7 +162,6 @@ import {
   LAST_ECHO_PHASE_RULES,
 } from '../../shared/lastEcho';
 import {
-  COPY_DUEL_RULE,
   COPYCAT_PHASE_NAMES,
   COPYCAT_PHASE_RULES,
   COPYCAT_PROP_IDS,
@@ -1435,8 +1433,7 @@ export class Game extends Scene {
 
     // 3. Pressure plates (depth 13): the plate art in its circuit's own
     // colour at one scale, its sloped ends as caps and its flat middle
-    // repeated to the plate's width. Daily 80: a ceiling plate hangs face
-    // down under the vault.
+    // repeated to the plate's width.
     this.switchSprites = level.switches.map(
       (sw) =>
         new TiledStrip(
@@ -1445,11 +1442,10 @@ export class Game extends Scene {
           PLATE_CUTS,
           sw.x - 8,
           sw.width + 16,
-          sw.ceiling ? sw.y - 3 : sw.y + 3,
+          sw.y + 3,
           PLATE_HEIGHT,
-          sw.ceiling ? 0 : 1,
-          13,
-          Boolean(sw.ceiling)
+          1,
+          13
         )
     );
 
@@ -3198,9 +3194,7 @@ export class Game extends Scene {
             ? 0xff2a85
             : 0xffbe0b;
       fx.fillStyle(swGlowCol, isPressed ? 0.26 : 0.1);
-      // Daily 80: a ceiling plate glows below it.
-      const glowY = sw.ceiling ? sw.y + 4 : sw.y - 4;
-      fx.fillEllipse(sw.x + sw.width / 2, glowY, sw.width + 12, 16);
+      fx.fillEllipse(sw.x + sw.width / 2, sw.y - 4, sw.width + 12, 16);
       // A feral plate (stage 115's pen) wears a crimson rim.
       if (sw.feralOnly) {
         fx.lineStyle(2, 0xe0303a, 0.9);
@@ -3341,23 +3335,6 @@ export class Game extends Scene {
             fx.fillRect(ls.x1 - 1, y, 2, 7);
           }
         }
-      } else if (ls.offWhileClonesFrozen && !isOn) {
-        // Daily 44: a metronome beam, dark while time is stopped.
-        for (let y = beamTop; y < ls.y2; y += 14) {
-          fx.fillStyle(0xff1e56, 0.22);
-          fx.fillRect(ls.x1 - 1, y, 2, 7);
-        }
-      }
-      // ...and it flickers amber through his wind-up before it drops.
-      if (
-        ls.offWhileClonesFrozen &&
-        isOn &&
-        level.boss &&
-        bossPhaseAt(level.boss, this.sim.tick).kind === 'windup' &&
-        Math.floor(this.sim.tick / 3) % 2 === 0
-      ) {
-        fx.lineStyle(4, 0xffbe0b, 0.7);
-        fx.lineBetween(ls.x1, beamTop, ls.x2, ls.y2);
       }
 
       if (isOn) {
@@ -5656,17 +5633,6 @@ export class Game extends Scene {
       });
       return;
     }
-    if (this.sim.level.copycatDuel) {
-      // Daily 43: one fight on the copy thread.
-      this.copycatStage?.playEntrance();
-      sharedGameUiInstance?.showBossIntro(boss.boss, {
-        kicker: 'Warden Rehearsal',
-        title: boss.boss.name,
-        epithet: 'The Copy Thread',
-        power: COPY_DUEL_RULE,
-      });
-      return;
-    }
     if (this.sim.level.copycat) {
       // Stage 8: it climbs out of its cog; each phase has its own card.
       this.copycatStage?.playEntrance();
@@ -5728,11 +5694,7 @@ export class Game extends Scene {
       const seg = this.sim.segment;
       const name = this.sim.level.segments?.[seg]?.title ?? '';
       sharedGameUiInstance?.showBossIntro(boss.boss, {
-        // Daily 47's one-phase rehearsal has no phase count.
-        kicker:
-          gaoler.length > 1
-            ? `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${gaoler.length}`
-            : 'Warden Rehearsal',
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${gaoler.length}`,
         title: seg === 0 ? boss.boss.name : name,
         epithet: seg === 0 ? name : boss.boss.name,
         power: gaoler[seg]?.rule ?? boss.boss.powerText,
@@ -5802,8 +5764,7 @@ export class Game extends Scene {
       const seg = this.sim.segment;
       const name = this.sim.level.segments?.[seg]?.title ?? '';
       sharedGameUiInstance?.showBossIntro(boss.boss, {
-        // Daily 78: the Heist is a rehearsal.
-        kicker: `${thief[seg]?.heist ? 'Warden Rehearsal · ' : ''}Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${thief.length}`,
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${thief.length}`,
         title: seg === 0 ? boss.boss.name : name,
         epithet: seg === 0 ? name : boss.boss.name,
         power: thief[seg]?.rule ?? boss.boss.powerText,
@@ -5817,8 +5778,7 @@ export class Game extends Scene {
       const seg = this.sim.segment;
       const name = this.sim.level.segments?.[seg]?.title ?? '';
       sharedGameUiInstance?.showBossIntro(boss.boss, {
-        // Daily 79: the staff plants are a rehearsal.
-        kicker: `${abbot[seg]?.plants ? 'Warden Rehearsal · ' : ''}Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${abbot.length}`,
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${abbot.length}`,
         title: seg === 0 ? boss.boss.name : name,
         epithet: seg === 0 ? name : boss.boss.name,
         power: abbot[seg]?.rule ?? boss.boss.powerText,
@@ -5846,8 +5806,7 @@ export class Game extends Scene {
       const seg = this.sim.segment;
       const name = this.sim.level.segments?.[seg]?.title ?? '';
       sharedGameUiInstance?.showBossIntro(boss.boss, {
-        // Daily 80: the peal board marks the rehearsal.
-        kicker: `${bellringer[seg]?.pealBoard ? 'Warden Rehearsal · ' : ''}Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${bellringer.length}`,
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${bellringer.length}`,
         title: seg === 0 ? boss.boss.name : name,
         epithet: seg === 0 ? name : boss.boss.name,
         power: bellringer[seg]?.rule ?? boss.boss.powerText,
@@ -5861,8 +5820,7 @@ export class Game extends Scene {
       const seg = this.sim.segment;
       const name = this.sim.level.segments?.[seg]?.title ?? '';
       sharedGameUiInstance?.showBossIntro(boss.boss, {
-        // Daily 81: the bind rings mark the rehearsal.
-        kicker: `${shepherd[seg]?.bindRings ? 'Warden Rehearsal · ' : ''}Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${shepherd.length}`,
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${shepherd.length}`,
         title: seg === 0 ? boss.boss.name : name,
         epithet: seg === 0 ? name : boss.boss.name,
         power: shepherd[seg]?.rule ?? boss.boss.powerText,
@@ -5876,8 +5834,7 @@ export class Game extends Scene {
       const seg = this.sim.segment;
       const name = this.sim.level.segments?.[seg]?.title ?? '';
       sharedGameUiInstance?.showBossIntro(boss.boss, {
-        // Daily 82: the shuffle is a rehearsal.
-        kicker: `${jesters[seg]?.act === 'shuffle' ? 'Warden Rehearsal · ' : ''}Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${jesters.length}`,
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${jesters.length}`,
         title: seg === 0 ? boss.boss.name : name,
         epithet: seg === 0 ? name : boss.boss.name,
         power: jesters[seg]?.rule ?? boss.boss.powerText,
@@ -5933,8 +5890,7 @@ export class Game extends Scene {
       const seg = this.sim.segment;
       const name = this.sim.level.segments?.[seg]?.title ?? '';
       sharedGameUiInstance?.showBossIntro(boss.boss, {
-        // Daily 83: the Regent's Hands are a rehearsal.
-        kicker: `${quickhand[seg]?.hands ? 'Warden Rehearsal · ' : ''}Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${quickhand.length}`,
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${quickhand.length}`,
         title: seg === 0 ? boss.boss.name : name,
         epithet: seg === 0 ? name : boss.boss.name,
         power: quickhand[seg]?.rule ?? boss.boss.powerText,
@@ -5949,10 +5905,7 @@ export class Game extends Scene {
       const name = this.sim.level.segments?.[seg]?.title ?? '';
       const hours = sovereign.phases.length;
       sharedGameUiInstance?.showBossIntro(boss.boss, {
-        // Daily 89: the remix is a rehearsal, in phases.
-        kicker: sovereign.phases[seg]?.remix
-          ? `Warden Rehearsal · Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${hours}`
-          : `Hour ${['I', 'II', 'III', 'IV'][seg] ?? seg + 1} of ${hours}`,
+        kicker: `Hour ${['I', 'II', 'III', 'IV'][seg] ?? seg + 1} of ${hours}`,
         title: seg === 0 ? boss.boss.name : name,
         epithet: seg === 0 ? name : boss.boss.name,
         power: sovereign.phases[seg]?.rule ?? boss.boss.powerText,
@@ -5966,8 +5919,7 @@ export class Game extends Scene {
       const seg = this.sim.segment;
       const name = this.sim.level.segments?.[seg]?.title ?? '';
       sharedGameUiInstance?.showBossIntro(boss.boss, {
-        // Daily 84: the two eyes are a rehearsal.
-        kicker: `${seer[seg]?.eyes ? 'Warden Rehearsal · ' : ''}Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${seer.length}`,
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${seer.length}`,
         title: seg === 0 ? boss.boss.name : name,
         epithet: seg === 0 ? name : boss.boss.name,
         power: seer[seg]?.rule ?? boss.boss.powerText,
@@ -5981,8 +5933,7 @@ export class Game extends Scene {
       const seg = this.sim.segment;
       const name = this.sim.level.segments?.[seg]?.title ?? '';
       sharedGameUiInstance?.showBossIntro(boss.boss, {
-        // Daily 69: the Ball is a rehearsal.
-        kicker: `${matron[seg]?.ball ? 'Warden Rehearsal · ' : ''}Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${matron.length}`,
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${matron.length}`,
         title: seg === 0 ? boss.boss.name : name,
         epithet: seg === 0 ? name : boss.boss.name,
         power: matron[seg]?.rule ?? boss.boss.powerText,
@@ -6009,11 +5960,7 @@ export class Game extends Scene {
       const seg = this.sim.segment;
       const name = this.sim.level.segments?.[seg]?.title ?? '';
       sharedGameUiInstance?.showBossIntro(boss.boss, {
-        // Daily 44: a one-phase rehearsal has no phase count.
-        kicker:
-          lagwarden.length > 1
-            ? `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${lagwarden.length}`
-            : 'Warden Rehearsal',
+        kicker: `Phase ${['I', 'II', 'III'][seg] ?? seg + 1} of ${lagwarden.length}`,
         title: seg === 0 ? boss.boss.name : name,
         epithet: seg === 0 ? name || boss.boss.epithet : boss.boss.name,
         power: lagwarden[seg]?.rule ?? boss.boss.powerText,

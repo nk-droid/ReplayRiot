@@ -25,7 +25,6 @@ import {
 } from './lastEcho';
 import {
   copycatExitOpen,
-  copycatShotHit,
   copycatSolid,
   createCopycatState,
   stepCopycat,
@@ -35,7 +34,6 @@ import {
   createLagwardenState,
   lagwardenExitOpen,
   lagwardenPhaseLevel,
-  lagwardenShotHit,
   stepLagwarden,
   type LagwardenState,
 } from './lagwarden';
@@ -108,7 +106,6 @@ import {
   type HollowTwinState,
 } from './hollowTwin';
 import {
-  ballPartners,
   createMatronState,
   matronExitOpen,
   matronHoldsMount,
@@ -861,8 +858,6 @@ export type CrumbleState = {
   phase: 'solid' | 'shaking' | 'gone';
   /** Ticks until it falls (shaking) or may grow back (gone). */
   ticks: number;
-  /** `crumbleBearsOne`: who set it shaking (-1 you, else the echo's index). */
-  bearer?: number;
 };
 
 /** An arrow in flight; (x, y) is its tip. */
@@ -1480,8 +1475,7 @@ export const createInitialSimulation = (
         ACTOR_WIDTH,
         ACTOR_HEIGHT,
         ghostRuns.length + 1,
-        crates,
-        level.copycatDuel
+        crates
       )
     : null;
 
@@ -1665,11 +1659,7 @@ const recordingPath = (
 const planarDistance = (dx: number, dy: number): number =>
   Math.sqrt(dx * dx + dy * dy);
 
-const onSwitchGeometry = (
-  // Daily 69: a glass partner (a box, not an actor) stands on plates too.
-  actor: Pick<ActorState, 'x' | 'y'>,
-  sw: SwitchDef
-): boolean => {
+const onSwitchGeometry = (actor: ActorState, sw: SwitchDef): boolean => {
   const centerX = actor.x + ACTOR_WIDTH / 2;
   const bottom = actor.y + ACTOR_HEIGHT;
   return (
@@ -1690,14 +1680,6 @@ const pressesSwitch = (actor: ActorState, sw: SwitchDef): boolean =>
 const crateOnSwitch = (crate: CrateState, sw: SwitchDef): boolean => {
   const crateCenterX = crate.x + crate.size / 2;
   const crateBottom = crate.y + crate.size;
-  // Daily 80: a ceiling plate feels a crate's top pressed up against it.
-  if (sw.ceiling) {
-    return (
-      crateCenterX >= sw.x - 8 &&
-      crateCenterX <= sw.x + sw.width + 8 &&
-      Math.abs(crate.y - sw.y) <= 2
-    );
-  }
   return (
     crateCenterX >= sw.x - 8 &&
     crateCenterX <= sw.x + sw.width + 8 &&
@@ -2780,16 +2762,6 @@ const stepShots = (
         done = true;
         break;
       }
-      // Daily 44: the Lagwarden's caged lanterns and his watch-face.
-      if (state.lagwarden && lagwardenShotHit(state, x, y)) {
-        done = true;
-        break;
-      }
-      // Daily 43: the Copycat's open mirror face, then its body.
-      if (state.copycat?.duel && copycatShotHit(state, shot, x, y)) {
-        done = true;
-        break;
-      }
       // Stage 73: her back face, heartglass, gown, Reflections and pools.
       if (state.matron && matronShotHit(state, shot, x, y)) {
         done = true;
@@ -3344,34 +3316,6 @@ const anyoneStandsOn = (state: SimulationState, platId: string): boolean => {
   );
 };
 
-/**
- * Daily 45: while a one-body stone (`crumbleBearsOne`) shakes it bears only
- * the body that set it shaking; anyone else falls through it.
- */
-const bearsOneFor = (
-  state: SimulationState,
-  platforms: PlatformDef[],
-  who: number
-): PlatformDef[] =>
-  platforms.some((p) => p.crumbleBearsOne)
-    ? platforms.filter((p) => {
-        const c = p.crumbleBearsOne ? state.crumbles[p.id] : undefined;
-        return !c || c.phase !== 'shaking' || c.bearer === who;
-      })
-    : platforms;
-
-/** Who stands on a platform (-1 you, else the echo's index). */
-const standersOn = (state: SimulationState, platId: string): number[] => {
-  const out: number[] = [];
-  if (state.player.alive && state.player.groundId === platId) out.push(-1);
-  for (const g of state.ghosts) {
-    if ((g.alive || g.fate === 'petrified') && g.groundId === platId) {
-      out.push(g.ghostIndex);
-    }
-  }
-  return out;
-};
-
 const anythingInside = (state: SimulationState, plat: PlatformDef): boolean => {
   const overlaps = (x: number, y: number, w: number, h: number): boolean =>
     x + w > plat.x &&
@@ -3407,9 +3351,6 @@ const stepCrumbles = (state: SimulationState): void => {
         c.phase = 'shaking';
         c.ticks = CRUMBLE_DELAY_TICKS;
         state.events.push(`crumble-shake:${plat.id}`);
-        if (plat.crumbleBearsOne) {
-          c.bearer = standersOn(state, plat.id)[0] ?? -2;
-        }
       }
     } else if (c.phase === 'shaking') {
       c.ticks -= 1;
@@ -3424,17 +3365,6 @@ const stepCrumbles = (state: SimulationState): void => {
         c.phase = 'solid';
         c.ticks = 0;
         state.events.push(`crumble-restore:${plat.id}`);
-      }
-    }
-    // Daily 45: a shaking one-body stone drops anyone but its bearer.
-    if (plat.crumbleBearsOne && c.phase === 'shaking') {
-      for (const a of [state.player, ...state.ghosts]) {
-        const who = a.isGhost ? a.ghostIndex : -1;
-        if (a.groundId !== plat.id || who === c.bearer) continue;
-        a.onGround = false;
-        a.groundId = '';
-        a.coyoteTicks = 0;
-        state.events.push(`crumble-slip:${plat.id}:${who}`);
       }
     }
   }
@@ -3989,8 +3919,6 @@ export const stepSimulation = (
   // so they replay the same run, only later.
   // Each clone keeps its own clock: corruption pauses one clone at a time.
   // Stage 146: the Lagwarden, remembered, cancels and rebounds his stops.
-  // Each clone's input this tick (daily 43's Copycat copies them).
-  const ghostInputs: InputBitmask[] = state.ghosts.map(() => INPUT_NONE);
   if (
     !clonesFrozenAt(level.boss, state.tick) &&
     !(state.reprise && repriseFreezesEchoes(state))
@@ -4017,7 +3945,6 @@ export const stepSimulation = (
         ghost,
         ghostInputFor(state, i, echoPlatforms)
       );
-      ghostInputs[i] = ghostInput;
       // The Gaol Chain moves a hanging or swinging echo itself.
       const hanging =
         state.chain !== null &&
@@ -4026,7 +3953,7 @@ export const stepSimulation = (
         stepActorPhysics(
           ghost,
           ghostInput,
-          bearsOneFor(state, echoPlatforms, ghost.ghostIndex),
+          echoPlatforms,
           state.crates,
           bodiesUnder(state, ghost),
           worldWidth,
@@ -4081,7 +4008,7 @@ export const stepSimulation = (
     stepActorPhysics(
       state.player,
       playerInput,
-      bearsOneFor(state, runnerPlatforms, -1),
+      runnerPlatforms,
       state.crates,
       bodiesUnder(state, state.player),
       worldWidth,
@@ -4264,8 +4191,6 @@ export const stepSimulation = (
       if (sw.cleanOnly && actor.strain !== 'none') continue;
       // A block plate feels only crates and blocks (stage 112).
       if (sw.blocksOnly) continue;
-      // Daily 80: no body stands on a ceiling plate.
-      if (sw.ceiling) continue;
       // A bellows pedal is worked standing on it, not by jumping past.
       const treads = actor.onGround || actor.fate === 'petrified';
       if (pressesSwitch(actor, sw) && (!sw.bellows || treads)) load += 1;
@@ -4284,12 +4209,6 @@ export const stepSimulation = (
     }
     // Stage 148: a frozen echo is one body (`frozenEchoes.ts`).
     if (state.frozenEchoes) load += frozenEchoLoad(state, sw, stoneOnly);
-    // Daily 69: the Matron's glass partners weigh plates that take them.
-    if (sw.acceptsReflections && state.matron) {
-      for (const p of ballPartners(state)) {
-        if (onSwitchGeometry(p, sw)) load += 1;
-      }
-    }
     // A sleeping or tethered sentinel, a tick mite (`enemyChain.ts`).
     if (!stoneOnly) {
       load +=
@@ -4364,8 +4283,6 @@ export const stepSimulation = (
     state.activeLasers[ls.id] =
       !cut &&
       laserPulseOn(ls, state.tick) &&
-      // Daily 44: a metronome beam is dark only while time is stopped.
-      !(ls.offWhileClonesFrozen && clonesFrozenAt(level.boss, state.tick)) &&
       (state.laserShorts[ls.id] ?? 0) <= 0;
   }
 
@@ -4780,8 +4697,6 @@ export const stepSimulation = (
       solidPlatforms,
       endClone: (ghost, fate) => endClone(state, ghost, fate),
       failRun: (cause, reason) => failRun(state, cause, reason),
-      inputs: [playerInput, ...ghostInputs],
-      crumbleDelayTicks: CRUMBLE_DELAY_TICKS,
     });
     // It can kill you, or a takedown can clear the phase.
     const after: string = state.status;
@@ -4914,7 +4829,6 @@ export const stepSimulation = (
   if (state.leech) {
     stepLeech(state, {
       endClone: (ghost, fate) => endClone(state, ghost, fate),
-      sandRunner: (reason) => failRun(state, 'timesand', reason),
     });
     const after: string = state.status;
     if (after === 'failed') return;

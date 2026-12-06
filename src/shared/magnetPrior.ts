@@ -1,10 +1,5 @@
 import type { MagnetPower } from './bosses';
-import {
-  chainHolderPoint,
-  chainTargetPoint,
-  tearChainOff,
-  type ShacklePoint,
-} from './chain';
+import { chainHolderPoint, chainTargetPoint, type ShacklePoint } from './chain';
 import type { LevelDef, PlatformDef, Point, QuiverDef } from './levels';
 import {
   crateInField,
@@ -97,52 +92,6 @@ export type MagnetPhaseDef = {
   /** Pieces (platforms, crates, posts, rings, braces, racks, rods) of this phase only. */
   layer: string[];
   quiver?: QuiverDef;
-  /** Daily 48's rehearsal: his field breathes in halves (`MagnetHalvesDef`). */
-  halves?: MagnetHalvesDef;
-};
-
-/**
- * Daily 48 · Prior's Pull: his field breathes in two halves split at his x,
- * each on its own schedule (`cycle` is the west's). A half's pulse moves
- * crates, tears untied chains and bends arrows on its side only. An
- * in-breath reaches the floor only while a body has stood on the pylon's
- * copper cap since it began (`capSwitch`); else it's lost for that pulse.
- * Iron crates drawn against the pylon's faces hold `slamSeals` seals open
- * each, until a throw flings them out; with every crate in at once they
- * sink into the pylon and his nail halo cracks (seals − 1 broken). Then a
- * Stun Arrow through his gem from a half that is breathing in breaks the
- * last seal. His halo snaps arrows near his chest until it cracks. Nails,
- * staggers and grounding rods are off.
- */
-export type MagnetHalvesDef = {
-  /** The east half's schedule, on the same `cycleTicks`. */
-  east: Array<[number, MagnetPolarity]>;
-  /** Both halves are calm before this tick. */
-  from?: number;
-  /** An in-breath draws only while this plate has been held since it began. */
-  capSwitch?: string;
-  /** The pylon (a platform id) whose faces the crates are drawn into. */
-  pylon: string;
-  /** The iron crates that crack his halo by resting in the pylon together. */
-  crates: string[];
-  /** Seals each crate holds open while it rests in the pylon. */
-  slamSeals: number;
-};
-
-export type MagnetHalfState = {
-  scheduled: MagnetPolarity;
-  at: number;
-  /** Its in-breath reaches the floor (the cap was held since it began). */
-  drawn: boolean;
-};
-
-export type MagnetHalvesState = {
-  west: MagnetHalfState;
-  east: MagnetHalfState;
-  /** Crates resting against a pylon face now. */
-  home: Record<string, boolean>;
-  /** Every crate was in at once: they sank and his halo cracked. */
-  cracked: boolean;
 };
 
 export type MagnetGround = 'idle' | 'arcing' | 'grounded' | 'overheat';
@@ -183,8 +132,6 @@ export type MagnetPriorState = {
   broken: boolean;
   defeated: boolean;
   defeatedAt: number;
-  /** Daily 48: each half's pulse, the crates in the pylon, the halo. */
-  halves?: MagnetHalvesState;
 };
 
 export type MagnetPriorContext = {
@@ -294,16 +241,6 @@ export const createMagnetPriorState = (
     broken: false,
     defeated: false,
     defeatedAt: -1,
-    ...(def.halves
-      ? {
-          halves: {
-            west: { scheduled: 'neutral', at: 0, drawn: false },
-            east: { scheduled: 'neutral', at: 0, drawn: false },
-            home: {},
-            cracked: false,
-          },
-        }
-      : {}),
   };
 };
 
@@ -321,66 +258,22 @@ const scheduleOf = (
   return p;
 };
 
-/**
- * What one half's schedule says on a phase tick (daily 48; −1 west, 1
- * east). Without halves, the whole field's schedule.
- */
-export const halfSchedule = (
-  def: MagnetPhaseDef,
-  side: -1 | 1,
-  tick: number
-): MagnetPolarity => {
-  const h = def.halves;
-  if (!h) return scheduleOf(def.cycle, def.cycleTicks, tick);
-  if (tick < (h.from ?? 0)) return 'neutral';
-  return scheduleOf(side < 0 ? def.cycle : h.east, def.cycleTicks, tick);
-};
-
-/** What his schedule says on a phase tick (with halves: whichever half pulses). */
+/** What his schedule says on a phase tick. */
 export const scheduledPolarity = (
   def: MagnetPhaseDef,
   tick: number
-): MagnetPolarity => {
-  if (!def.halves) return scheduleOf(def.cycle, def.cycleTicks, tick);
-  const w = halfSchedule(def, -1, tick);
-  return w !== 'neutral' ? w : halfSchedule(def, 1, tick);
-};
+): MagnetPolarity => scheduleOf(def.cycle, def.cycleTicks, tick);
 
-/** Which half pulses on a tick (−1 west, 1 east), or null (calm, or no halves). */
-export const pulsingHalf = (
-  def: MagnetPhaseDef,
-  tick: number
-): -1 | 1 | null => {
-  if (!def.halves) return null;
-  if (halfSchedule(def, -1, tick) !== 'neutral') return -1;
-  return halfSchedule(def, 1, tick) !== 'neutral' ? 1 : null;
-};
-
-/** A pulse's identity on a tick: its polarity (and half), or 'neutral'. */
-const pulseKey = (def: MagnetPhaseDef, tick: number): string => {
-  const p = scheduledPolarity(def, tick);
-  const side = pulsingHalf(def, tick);
-  return side === null ? p : `${p}:${side}`;
-};
-
-/**
- * The next pulse to start after `tick` (within one cycle), or null. With
- * halves (daily 48), also the half it pulses.
- */
+/** The next pulse to start after `tick` (within one cycle), or null. */
 export const nextMagnetPulse = (
   def: MagnetPhaseDef,
   tick: number
-): { at: number; polarity: MagnetPolarity; side?: -1 | 1 } | null => {
-  let prev = pulseKey(def, tick);
+): { at: number; polarity: MagnetPolarity } | null => {
+  let prev = scheduledPolarity(def, tick);
   for (let k = 1; k <= def.cycleTicks; k += 1) {
-    const key = pulseKey(def, tick + k);
+    const key = scheduledPolarity(def, tick + k);
     if (key !== prev && key !== 'neutral') {
-      const side = pulsingHalf(def, tick + k);
-      return {
-        at: tick + k,
-        polarity: scheduledPolarity(def, tick + k),
-        ...(side === null ? {} : { side }),
-      };
+      return { at: tick + k, polarity: key };
     }
     prev = key;
   }
@@ -397,8 +290,6 @@ export const magnetTelegraph = (
   polarity: MagnetPolarity;
   ticksLeft: number;
   progress: number;
-  /** Daily 48: the half it will pulse (null: the whole field). */
-  side: -1 | 1 | null;
 } | null => {
   const m = state.magnetPrior;
   const power = magnetPriorPower(state.level);
@@ -412,7 +303,6 @@ export const magnetTelegraph = (
     polarity: next.polarity,
     ticksLeft: left,
     progress: 1 - left / power.telegraph,
-    side: next.side ?? null,
   };
 };
 
@@ -463,12 +353,9 @@ export const magnetPriorExposed = (
 ): boolean =>
   !m.broken &&
   !m.defeated &&
-  // Daily 48: his gem, once the halo cracks, faces a half breathing in.
-  (def.halves && !m.halves?.cracked
-    ? false
-    : def.exposed === 'grounded'
-      ? m.ground === 'grounded'
-      : m.polarity === 'attract');
+  (def.exposed === 'grounded'
+    ? m.ground === 'grounded'
+    : m.polarity === 'attract');
 
 /** His orbiting nails snap arrows near his chest. */
 export const magnetPriorShieldUp = (
@@ -480,8 +367,6 @@ export const magnetPriorShieldUp = (
   if (m.broken || m.defeated || magnetPriorStaggered(m, power, tick)) {
     return false;
   }
-  // Daily 48: his nail halo stands until both crates crack it.
-  if (def.halves) return !m.halves?.cracked;
   if (def.shield === 'always') return m.ground !== 'grounded';
   if (def.shield === 'notAttract') return m.polarity !== 'attract';
   return false;
@@ -833,223 +718,6 @@ const trackCrates = (
 };
 
 /**
- * One half's field now (daily 48): its pulse, but a pull lost for want of
- * a body on the cap is calm. Without halves, the whole field's polarity.
- */
-export const magnetHalfPolarity = (
-  m: MagnetPriorState,
-  side: -1 | 1
-): MagnetPolarity => {
-  const half = m.halves ? (side < 0 ? m.halves.west : m.halves.east) : null;
-  if (!half) return m.polarity;
-  return half.scheduled === 'attract' && !half.drawn
-    ? 'neutral'
-    : half.scheduled;
-};
-
-/** A crate resting flush against one of the pylon's faces. */
-const againstPylon = (
-  c: { x: number; y: number; size: number },
-  p: PlatformDef
-): boolean =>
-  c.y < p.y + p.height &&
-  c.y + c.size > p.y &&
-  (Math.abs(c.x + c.size - p.x) <= 0.5 ||
-    Math.abs(c.x - (p.x + p.width)) <= 0.5);
-
-/** His lethal habit, and his body for the chain (hooks clank off it). */
-const stepPriorBody = (
-  state: SimulationState,
-  m: MagnetPriorState,
-  power: MagnetPower,
-  ctx: MagnetPriorContext
-): void => {
-  const box = magnetPriorBox(m, power);
-  for (const a of [state.player, ...state.ghosts]) {
-    if (!a.alive) continue;
-    const ab = { x: a.x, y: a.y, w: ctx.actorWidth, h: ctx.actorHeight };
-    if (overlaps(ab, box)) kill(state, m, ctx, a, 'Touched the Magnet Prior!');
-    if (state.status !== 'running') return;
-  }
-  state.shackles = [
-    {
-      id: MAGNET_PRIOR_BODY,
-      x: m.x,
-      y: m.feet - power.bodyH / 2,
-      hookable: false,
-      catchBox: box,
-    },
-  ];
-};
-
-/**
- * Daily 48's turn (`MagnetHalvesDef`): each half's schedule and whether its
- * in-breath is drawn through the cap, its pull on chains, crates and
- * arrows, the crates in the pylon, the halo, his gem and his body.
- */
-const stepMagnetHalves = (
-  state: SimulationState,
-  m: MagnetPriorState,
-  def: MagnetPhaseDef,
-  h: MagnetHalvesDef,
-  hs: MagnetHalvesState,
-  power: MagnetPower,
-  ctx: MagnetPriorContext
-): void => {
-  const t = state.tick;
-  const capHeld =
-    h.capSwitch === undefined || Boolean(state.activeSwitches[h.capSwitch]);
-  const halves = [
-    [-1, hs.west, 'W'],
-    [1, hs.east, 'E'],
-  ] as const;
-  for (const [side, half, tag] of halves) {
-    const sched = halfSchedule(def, side, t);
-    if (sched !== half.scheduled || t === 0) {
-      half.scheduled = sched;
-      half.at = t;
-      half.drawn = sched === 'attract' && capHeld;
-      if (sched === 'attract' && !capHeld) {
-        state.events.push(`magnet-draw-lost:${tag}`);
-      } else if (sched !== 'neutral') {
-        state.events.push(`magnet-pulse:${sched}:${tag}`);
-      }
-    } else if (half.drawn && !capHeld) {
-      // The cap emptied: this in-breath goes to the air.
-      half.drawn = false;
-      state.events.push(`magnet-draw-lost:${tag}`);
-    }
-  }
-  const west = magnetHalfPolarity(m, -1);
-  const east = magnetHalfPolarity(m, 1);
-  const scheduled =
-    hs.west.scheduled !== 'neutral' ? hs.west.scheduled : hs.east.scheduled;
-  if (scheduled !== m.scheduled || t === 0) {
-    m.scheduled = scheduled;
-    m.pulseAt = t;
-  }
-  m.polarity = west !== 'neutral' ? west : east;
-  const field = (side: -1 | 1, polarity: MagnetPolarity): MagnetField => ({
-    ...magnetPriorField(m, def, power, polarity),
-    body: null,
-    hover: false,
-    side,
-  });
-  const fields = [field(-1, west), field(1, east)] as const;
-  const fieldAt = (x: number): MagnetField => (x < m.x ? fields[0] : fields[1]);
-
-  // Untied chains in a pulsing half are torn away; tied ones hold.
-  for (const f of fields) {
-    const torn = tearUntiedChains(
-      state,
-      f,
-      (c) => chainHolderPoint(state, c),
-      (c) => (c.target ? chainTargetPoint(state, c.target) : null)
-    );
-    for (const c of torn) {
-      state.events.push(
-        `magnet-tore:${c.owner}:${Math.round(c.x)}:${Math.round(c.y)}`
-      );
-    }
-  }
-
-  // Iron crates, each moved by its own half.
-  for (const f of fields) {
-    stepMagnetCrates(state, f, m.crateVx, ctx.solidPlatforms, {
-      actorWidth: ctx.actorWidth,
-      actorHeight: ctx.actorHeight,
-      crush: (a) => kill(state, m, ctx, a, 'Crushed by a flying iron crate!'),
-    });
-    if (state.status !== 'running') return;
-  }
-
-  // Crates in the pylon hold seals open; all at once, they sink.
-  const pylon = state.level.platforms.find((p) => p.id === h.pylon);
-  if (pylon && !hs.cracked) {
-    let inside = 0;
-    for (const id of h.crates) {
-      const c = state.crates.find((k) => k.id === id);
-      const home = c !== undefined && againstPylon(c, pylon);
-      if (home !== Boolean(hs.home[id])) {
-        state.events.push(`${home ? 'magnet-home' : 'magnet-out'}:${id}`);
-      }
-      hs.home[id] = home;
-      if (home) inside += 1;
-    }
-    m.sealsBroken = Math.min(def.seals - 1, inside * h.slamSeals);
-    if (h.crates.length > 0 && inside === h.crates.length) {
-      hs.cracked = true;
-      m.sealsBroken = def.seals - 1;
-      const sunk = new Set(h.crates);
-      for (const c of [...(state.chain?.chains ?? [])]) {
-        if (c.target?.kind === 'crate' && sunk.has(c.target.id)) {
-          tearChainOff(state, c);
-        }
-      }
-      state.crates = state.crates.filter((c) => !sunk.has(c.id));
-      for (const id of sunk) delete m.crateVx[id];
-      state.events.push('magnet-cracked');
-    }
-  }
-
-  // Arrows: his gem, his nail halo, then the pull of the half they're in.
-  const key = magnetPriorKeeper(m, power);
-  const chest = magnetPriorChest(m, power);
-  const kept: ShotState[] = [];
-  let broke = false;
-  for (const shot of state.shots) {
-    if (broke) {
-      kept.push(shot);
-      continue;
-    }
-    // The half it flew from this tick.
-    const from = fieldAt(shot.x - shot.vx / 60);
-    if (shotPassedWithin(shot, key, power.keeper.radius)) {
-      const why =
-        shot.kind !== 'stun'
-          ? 'iron'
-          : !hs.cracked
-            ? 'nails'
-            : from.polarity !== 'attract'
-              ? 'closed'
-              : null;
-      if (why) {
-        state.events.push(`magnet-snap:${why}:${shot.owner}`);
-        state.events.push(
-          `arrow-snap:${Math.round(shot.x)}:${Math.round(shot.y)}`
-        );
-        continue;
-      }
-      m.sealsBroken = def.seals;
-      m.staggerAt = t;
-      m.staggerOwner = shot.owner;
-      state.events.push(`magnet-stagger:${shot.owner}:${m.sealsBroken}`);
-      broke = true;
-      continue;
-    }
-    if (!hs.cracked && shotPassedWithin(shot, chest, power.shieldPx)) {
-      state.events.push(`magnet-snap:nails:${shot.owner}`);
-      state.events.push(
-        `arrow-snap:${Math.round(shot.x)}:${Math.round(shot.y)}`
-      );
-      continue;
-    }
-    const did = magnetSteer(fieldAt(shot.x), shot);
-    if (did === 'flung') state.events.push(`magnet-fling:${shot.id}`);
-    kept.push(shot);
-  }
-  state.shots = kept;
-  if (broke) {
-    // The gem breaks: the last seal, and he falls.
-    phaseBreak(state, m);
-    state.shackles = [];
-    return;
-  }
-
-  stepPriorBody(state, m, power, ctx);
-};
-
-/**
  * The Magnet Prior's turn, after every body, chain and arrow moved this
  * tick: his schedule, the rods, his pull on chains, crates and arrows, his
  * nails, his lethal body, and his body for the chain.
@@ -1065,10 +733,6 @@ export const stepMagnetPrior = (
   if (!def) return;
   if (m.broken || m.defeated) {
     state.shackles = [];
-    return;
-  }
-  if (def.halves && m.halves) {
-    stepMagnetHalves(state, m, def, def.halves, m.halves, power, ctx);
     return;
   }
   const t = state.tick;
@@ -1215,29 +879,6 @@ export const magnetPriorBar = (
       : say('vulnerable', 'Let go · to the belfry door!');
   }
   if (state.status === 'escaped') return say('defeated', 'Phase broken');
-  if (def.halves && m.halves) {
-    // Daily 48: which half breathes, and the halo.
-    const side = pulsingHalf(def, t);
-    const half = side === null ? '' : side < 0 ? 'West' : 'East';
-    const cracked = m.halves.cracked;
-    const tell = magnetTelegraph(state);
-    const tellHalf = tell?.side ? (tell.side < 0 ? 'West' : 'East') : '';
-    const pull = cracked ? 'pull · hit his gem from here!' : 'pull';
-    if (m.polarity === 'attract') {
-      return say(cracked ? 'vulnerable' : 'windup', `${half} ${pull}`);
-    }
-    if (m.polarity === 'repel') return say('windup', `${half} throw`);
-    if (m.scheduled === 'attract') {
-      return say('calm', `${half} pull lost · nobody on the cap`);
-    }
-    if (tell) {
-      return say(
-        'windup',
-        `${tellHalf} ${tell.polarity === 'attract' ? 'pull' : 'throw'} in ${secs(tell.ticksLeft)}s`
-      );
-    }
-    return say('calm', cracked ? 'Halo cracked' : 'Keeping his vigil');
-  }
   if (magnetPriorStaggered(m, power, t)) {
     const left = secs(m.staggerAt + power.staggerTicks - t);
     if (def.phaseBreak === 'coordinated') {

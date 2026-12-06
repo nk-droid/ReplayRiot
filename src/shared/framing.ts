@@ -121,10 +121,7 @@ const contentSpans = (
   if (gold) add(gold.y - 15, gold.y + 15);
   for (const c of level.inkCaches ?? []) add(c.y - 13, c.y + 13);
   if (level.boss) add(level.boss.y - level.boss.height, level.boss.y);
-  for (const sw of level.switches) {
-    if (sw.ceiling) add(sw.y - 3, sw.y + 22);
-    else add(sw.y - 19, sw.y + 3);
-  }
+  for (const sw of level.switches) add(sw.y - 19, sw.y + 3);
   for (const l of level.levers ?? []) add(l.y - 52, l.y + 12);
   for (const l of level.lamps ?? []) add(l.y - 8, l.y + 8);
   for (const b of level.boulders ?? []) add(b.y, b.y + 80);

@@ -21,7 +21,6 @@ import {
   sovereignPhase,
   sovereignPower,
   sovereignStaffRing,
-  sovereignStopped,
   upcomingSovereignFrame,
   type SovereignHour,
   type SovereignPhaseDef,
@@ -85,8 +84,6 @@ const HOUR_COLOUR: Record<SovereignHour, number> = {
   stutter: 0xff4fb8,
 };
 const HOURS: SovereignHour[] = ['freeze', 'rewind', 'haste', 'stutter'];
-/** Daily 89: the Stopped Hour's sepia. */
-const SEPIA = 0x7a5230;
 
 /**
  * Stage 149's boss on stage: the Sovereign of Hours cut from his sheet
@@ -252,51 +249,6 @@ export class SovereignStage {
         if (parts[1] === 'armour' || parts[1] === 'closed') {
           this.burst(chest.x, chest.y, 5, WHITE, 100);
         }
-        // Daily 89: a fresh arrow after the rewind (only the past hits him).
-        if (parts[1] === 'present') {
-          this.burst(chest.x, chest.y, 6, HOUR_COLOUR.rewind, 110);
-          this.floatLabel('ONLY THE PAST', chest.x, chest.y - 40, '#d6b8ff');
-        }
-        break;
-      // Daily 89: the rehearsal's thaw volley, erasures, counts and stop.
-      case 'sovereign-loose': {
-        const a = sim.ghosts[Number(parts[1])];
-        if (a) {
-          const c = this.centreOf(a);
-          this.rings.push({
-            ...c,
-            age: 0,
-            color: HOUR_COLOUR.freeze,
-            radius: 30,
-          });
-        }
-        break;
-      }
-      case 'sovereign-erased':
-        this.burst(
-          Number(parts[2]),
-          Number(parts[3]),
-          6,
-          HOUR_COLOUR.rewind,
-          90
-        );
-        break;
-      case 'sovereign-mark':
-        this.burst(chest.x, chest.y, 8, GOLD, 160);
-        this.floatLabel(
-          `${parts[1]}/${parts[2]}`,
-          chest.x,
-          chest.y - 40,
-          '#ffd166'
-        );
-        break;
-      case 'sovereign-stopped':
-        soundManager.playTimeStop();
-        this.flashT = 0.3;
-        this.floatLabel('THE STOPPED HOUR', chest.x, chest.y - 90, '#e8c99a');
-        break;
-      case 'sovereign-resumed':
-        soundManager.playClockTick();
         break;
       case 'sovereign-catch': {
         soundManager.playArrowStick();
@@ -406,11 +358,8 @@ export class SovereignStage {
     if (!s || !power || !def || this.awaitingEntrance) return;
     const live = sim.status === 'running' && !s.defeated && !s.broken;
     this.drawFigure(sim, s, def, power);
-    // Daily 89: the rehearsal draws its keyhole, marks and paired hours.
-    if (def.remix) {
-      this.drawRemix(sim, s, def, power, view, live);
-    } else this.drawChest(sim, s, def, power);
-    if (live && !def.remix) {
+    this.drawChest(sim, s, def, power);
+    if (live) {
       this.drawHeart(s);
       if (def.hour === 'freeze') this.drawFreeze(sim, s, def);
       if (def.hour === 'rewind') this.drawRewind(sim, s, def);
@@ -458,8 +407,6 @@ export class SovereignStage {
       return this.entranceT < 0.7 ? FRAME.emerge : FRAME.rise;
     }
     const t = s.clock;
-    // Daily 89: in the Stopped Hour he stands as he was.
-    if (sovereignStopped(s, def, t)) return Math.max(0, this.frame);
     if (this.hitT > 0 || t < s.reelUntil) return FRAME.hit;
     if (this.tauntT > 0) return FRAME.taunt;
     if (this.chimeT > 0) return FRAME.roar;
@@ -485,19 +432,6 @@ export class SovereignStage {
     if (def.hour === 'stutter') {
       const next = sovereignNextChime(def, t);
       if (next && next.at - t <= (def.chimes?.windup ?? 36)) return FRAME.roar;
-    }
-    // Daily 89: a paired phase casts, hastes and vents by its own clocks.
-    if (def.remix) {
-      if (sovereignFreezeWindup(def, t) !== null) return FRAME.cast;
-      const r = def.rewind;
-      if (r && nextSovereignRewind(r, t + 1) - t <= r.telegraph) {
-        return FRAME.cast;
-      }
-      const p = def.haste ? sovereignHastePhase(s, def, t) : 'calm';
-      if (p === 'windup') return FRAME.taunt;
-      if (p === 'hasted') return FRAME.charged;
-      if (p === 'overheat') return FRAME.recover;
-      if (s.hexes.some((h) => !h.live)) return FRAME.taunt;
     }
     void sim;
     return Math.floor(this.clock * 4) % 4;
@@ -646,118 +580,6 @@ export class SovereignStage {
     }
   }
 
-  /**
-   * Daily 89 · the rehearsal: the painted XV marks and their 45° guide
-   * lines, his chest dial (this phase's hours lit) around the hairline
-   * keyhole (gold open, red-gold for a Phase Break, white armoured), the
-   * paired hours' own effects, his gold catch ring while hasted, and the
-   * Stopped Hour's sepia, still dial and countdown.
-   */
-  private drawRemix(
-    sim: SimulationState,
-    s: SovereignState,
-    def: SovereignPhaseDef,
-    power: SovereignPower,
-    view: ViewRect,
-    live: boolean
-  ): void {
-    const c = sovereignChest(this.level, power);
-    const fight = this.level.sovereign;
-    const floorY = fight?.gearRain.floorY ?? 720;
-    const midY = floorY - ACTOR_HEIGHT / 2;
-    // The marks: XV painted on the floor, a dashed line up to the keyhole.
-    for (const x of fight?.marks ?? []) {
-      this.back.fillStyle(GOLD, 0.35);
-      this.back.fillRect(x - 17, floorY - 3, 34, 3);
-      this.back.lineStyle(2, GOLD, 0.55);
-      this.back.lineBetween(x - 9, floorY - 16, x - 3, floorY - 6);
-      this.back.lineBetween(x - 3, floorY - 16, x - 9, floorY - 6);
-      this.back.lineBetween(x + 1, floorY - 16, x + 5, floorY - 6);
-      this.back.lineBetween(x + 9, floorY - 16, x + 5, floorY - 6);
-      const dx = c.x - x;
-      const dy = c.y - midY;
-      const d = Math.hypot(dx, dy) || 1;
-      this.back.lineStyle(1, GOLD, 0.18);
-      for (let k = 30; k < d - 20; k += 18) {
-        const e = Math.min(d - 20, k + 8);
-        this.back.lineBetween(
-          x + (dx * k) / d,
-          midY + (dy * k) / d,
-          x + (dx * e) / d,
-          midY + (dy * e) / d
-        );
-      }
-    }
-    if (this.defeatT >= 1.5) return;
-    // The dial: four hour glyphs, this phase's lit; the hand on the first.
-    const ring = c.r + 22;
-    const mine = HOURS.filter(
-      (h) =>
-        (h === 'freeze' && def.freeze) ||
-        (h === 'rewind' && def.rewind) ||
-        (h === 'haste' && def.haste) ||
-        (h === 'stutter' && def.chimes)
-    );
-    const stopped = live && sovereignStopped(s, def, s.clock);
-    this.fx.lineStyle(2, BRASS, 0.9);
-    this.fx.strokeCircle(c.x, c.y, ring);
-    HOURS.forEach((hour, k) => {
-      const a = -Math.PI / 2 + (k * Math.PI) / 2;
-      const on = mine.includes(hour) && !stopped;
-      this.light.fillStyle(HOUR_COLOUR[hour], on ? 0.95 : 0.2);
-      this.light.fillCircle(
-        c.x + Math.cos(a) * (ring - 6),
-        c.y + Math.sin(a) * (ring - 6),
-        on ? 4 : 3
-      );
-    });
-    // The keyhole: a hairline crack in the clock's door.
-    const open = sovereignChestOpen(sim);
-    const armoured = s.clock < s.armourUntil;
-    this.fx.fillStyle(0x140f22, 1);
-    this.fx.fillCircle(c.x, c.y, c.r);
-    this.fx.lineStyle(2, open === 'closed' ? BRASS : GOLD, 1);
-    this.fx.strokeCircle(c.x, c.y, c.r);
-    this.fx.lineBetween(c.x, c.y - c.r - 6, c.x, c.y + c.r + 6);
-    if (open !== 'closed') {
-      const pulse = 0.5 + 0.5 * Math.sin(this.clock * 8);
-      this.light.lineStyle(3, open === 'break' ? RED : GOLD, 0.5 + 0.5 * pulse);
-      this.light.strokeCircle(c.x, c.y, c.r + 4 + pulse * 3);
-    } else if (armoured) {
-      this.fx.lineStyle(2, WHITE, 0.7);
-      this.fx.strokeCircle(c.x, c.y, c.r + 4);
-    }
-    if (!live) return;
-    if (def.freeze) this.drawFreeze(sim, s, def);
-    if (def.rewind || def.scythe) this.drawRewind(sim, s, def);
-    if (def.haste) {
-      this.drawHaste(sim, s, def, power);
-      if (sovereignHastePhase(s, def, s.clock) === 'hasted' && !stopped) {
-        this.light.lineStyle(2, GOLD, 0.35 + 0.15 * Math.sin(this.clock * 9));
-        this.light.strokeCircle(c.x, c.y, power.catchZone);
-      }
-    }
-    if (def.chimes) this.drawStutter(sim, s, def);
-    const st = def.remix?.stopped;
-    if (st && stopped && def.remix) {
-      // The Stopped Hour: sepia, his figure still, the hour running out.
-      this.front.fillStyle(SEPIA, 0.16);
-      this.front.fillRect(view.x, view.y, view.width, view.height);
-      this.sprite?.setTint(0xd8b48a);
-      const left = (st.to - (s.clock % def.remix.cycle)) / (st.to - st.from);
-      this.light.lineStyle(4, 0xe8c99a, 0.85);
-      this.light.beginPath();
-      this.light.arc(
-        c.x,
-        c.y,
-        ring + 10,
-        -Math.PI / 2,
-        -Math.PI / 2 + Math.PI * 2 * left
-      );
-      this.light.strokePath();
-    }
-  }
-
   /** His heartbeat: a pulse at the pivot every pass; red while jammed. */
   private drawHeart(s: SovereignState): void {
     const p = this.heartPivot();
@@ -876,7 +698,7 @@ export class SovereignStage {
     const catching = phase !== 'anchored';
     this.back.lineStyle(1.5, WHITE, catching ? 0.14 : 0.04);
     this.back.strokeCircle(chest.x, chest.y, power.catchZone);
-    // The hex's reach, bright while he points (daily 89: only if he hexes).
+    // The hex's reach, bright while he points (only if he hexes).
     const pointing = s.hexes.some((h) => !h.live);
     if (def.hexAt !== undefined) {
       this.back.lineStyle(pointing ? 3 : 1.5, VIOLET, pointing ? 0.55 : 0.1);
