@@ -8,6 +8,7 @@ import {
 import type { LevelDef } from '../../shared/levels';
 import type { SimulationState } from '../../shared/simulation';
 import { soundManager } from '../audio/SoundManager';
+import { addWorldPill } from './WorldLabel';
 
 type ViewRect = { x: number; y: number; width: number; height: number };
 
@@ -63,16 +64,14 @@ export class DriveGearRenderer {
     this.fx = scene.add.graphics().setDepth(21);
     for (const def of this.gears) {
       const r = def.governor ? 9 : 12;
-      const label = scene.add
-        .text(def.center.x, def.center.y - r - 30, String(def.strain), {
-          fontFamily: 'Georgia, serif',
-          fontSize: def.governor ? '12px' : '15px',
-          color: '#f3dca0',
-          stroke: '#1a1420',
-          strokeThickness: 3,
-        })
-        .setOrigin(0.5, 0.5)
-        .setDepth(10.5);
+      const label = addWorldPill(
+        scene,
+        def.center.x,
+        def.center.y - r - 30,
+        String(def.strain),
+        0xf3dca0,
+        def.governor ? 10 : 12
+      ).setDepth(10.5);
       this.labels.push(label);
     }
   }
@@ -134,9 +133,8 @@ export class DriveGearRenderer {
       this.drawHub(def, st?.stopped ?? false, st?.halted ?? false);
       this.drawDial(def, st?.sum ?? 0, st?.halted ?? false);
       if (st) this.drawHoldPips(sim, st.holds, st.halted);
-      if (label) {
-        label.setColor(st?.halted ? '#ffffff' : '#f3dca0');
-      }
+      // Its pill turns white once the gear is halted.
+      label?.setBackgroundColor(st?.halted ? '#ffffff' : '#f3dca0');
     });
     this.drawPuffs(dtSec);
   }

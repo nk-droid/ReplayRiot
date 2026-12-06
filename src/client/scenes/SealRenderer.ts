@@ -11,6 +11,7 @@ import {
 import type { LevelDef, PlatformDef, Point } from '../../shared/levels';
 import type { SimulationState } from '../../shared/simulation';
 import { soundManager } from '../audio/SoundManager';
+import { WORLD_LABEL_FONT, addWorldPill } from './WorldLabel';
 
 type ViewRect = { x: number; y: number; width: number; height: number };
 
@@ -88,6 +89,7 @@ export class SealRenderer {
     // Over the door's portcullis (Game.ts draws gates at depth 25).
     this.lockG = scene.add.graphics().setDepth(25.5);
     this.fx = scene.add.graphics().setDepth(21);
+    // A seal's numeral in its badge ring: heavy Inter in brass.
     const numeral = (
       x: number,
       y: number,
@@ -97,15 +99,24 @@ export class SealRenderer {
     ): Phaser.GameObjects.Text =>
       scene.add
         .text(x, y, text, {
-          fontFamily: 'Georgia, serif',
+          fontFamily: WORLD_LABEL_FONT,
           fontSize: `${size}px`,
-          fontStyle: 'bold',
+          fontStyle: '900',
           color: '#f2d27e',
           stroke: '#2a1c0c',
           strokeThickness: 3,
         })
         .setOrigin(0.5, 0.5)
+        .setResolution(2)
         .setDepth(depth);
+    // One standing free (under a tracker pip, beside a lock): a pill.
+    const pill = (
+      x: number,
+      y: number,
+      text: string,
+      depth: number
+    ): Phaser.GameObjects.Text =>
+      addWorldPill(scene, x, y, text, BRASS_LIGHT, 8).setDepth(depth);
     this.seals.forEach((def, i) => {
       for (const { input, at } of this.badgeSpots(def)) {
         this.badges.push({
@@ -115,11 +126,11 @@ export class SealRenderer {
           label: numeral(at.x, at.y + 0.5, def.id, 9, 13.6),
         });
       }
-      this.pipLabels.push(numeral(0, 0, def.id, 9, 21.1));
+      this.pipLabels.push(pill(0, 0, def.id, 21.1));
       const lock = this.lockPoint(i);
       if (this.door) {
         this.lockLabels.push(
-          numeral(lock.x - 18, lock.y + 2, def.id, 10, 25.6).setOrigin(1, 0.5)
+          pill(lock.x - 18, lock.y + 2, def.id, 25.6).setOrigin(1, 0.5)
         );
       }
     });

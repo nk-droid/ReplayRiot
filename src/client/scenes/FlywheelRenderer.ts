@@ -6,6 +6,7 @@ import {
 import type { LevelDef } from '../../shared/levels';
 import type { SimulationState } from '../../shared/simulation';
 import { soundManager } from '../audio/SoundManager';
+import { addWorldPill } from './WorldLabel';
 
 type ViewRect = { x: number; y: number; width: number; height: number };
 
@@ -58,11 +59,11 @@ export class FlywheelRenderer {
       this.label(
         kind === 'flywheel-forward' ? 'Engine forward' : 'Engine backward',
         def,
-        kind === 'flywheel-forward' ? '#5ef2ff' : '#ff4a3a'
+        kind === 'flywheel-forward' ? 0x5ef2ff : 0xff4a3a
       );
     } else if (kind === 'flywheel-released') {
       soundManager.playDrawbridgeSlam();
-      this.label('Brake off', def, '#e6c06a');
+      this.label('Brake off', def, 0xe6c06a);
     } else if (kind === 'flywheel-idle') {
       soundManager.playClockTick();
     }
@@ -181,17 +182,15 @@ export class FlywheelRenderer {
     }
   }
 
-  private label(text: string, def: FlywheelDef, color: string): void {
-    const t = this.scene.add
-      .text(def.x, def.y - def.radius - 44, text, {
-        fontFamily: 'Georgia, serif',
-        fontSize: '14px',
-        color,
-        stroke: '#1a1420',
-        strokeThickness: 3,
-      })
-      .setOrigin(0.5, 0.5)
-      .setDepth(21);
+  /** A pill over the wheel that floats up and fades. */
+  private label(text: string, def: FlywheelDef, color: number): void {
+    const t = addWorldPill(
+      this.scene,
+      def.x,
+      def.y - def.radius - 44,
+      text,
+      color
+    ).setDepth(42);
     this.labels.push(t);
     this.scene.tweens.add({
       targets: t,
