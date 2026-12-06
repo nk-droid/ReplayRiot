@@ -316,6 +316,11 @@ const RUNNER_MARGIN = 60;
 const MAX_ACTION_ZOOM_OUT = 2;
 /** How long the camera glides to the next segment after a beacon commit. */
 const BEACON_PAN_SEC = 1.1;
+/** The boss shot: glide to the boss and back, and where it's framed. */
+const BOSS_SHOT_GLIDE_SEC = 0.6;
+const BOSS_SHOT_EYE_LINE = 0.4;
+/** The title card covers the screen below this share of its height. */
+const BOSS_SHOT_CARD_TOP = 0.68;
 /** The longest a chamber waits for its lazily loaded art before it starts. */
 const LEVEL_ART_WAIT_MS = 5000;
 /** The stage preview: holds on the exit and each beacon, and sweep speed. */
@@ -525,6 +530,12 @@ export class Game extends Scene {
   /** The boss title card plays once per visit to a boss chamber (and once per phase). */
   private bossIntroShownFor: string | null = null;
   private bossIntroUntil = 0;
+  /** The camera's visit to the boss during its entrance (`startBossShot`). */
+  private bossShot: {
+    at: { x: number; y: number };
+    start: number;
+    until: number;
+  } | null = null;
 
   private particles: DustParticle[] = [];
   private assistRings: AssistRing[] = [];
@@ -1171,6 +1182,10 @@ export class Game extends Scene {
       : null;
     const panKept = panGoesOn ? this.camPan : null;
     const panKeptAt = { x: this.camCenterX, y: this.camCenterY };
+    // A new chamber doesn't wait on the last one's boss entrance.
+    if (prev?.level.id !== gameController.currentLevel.id) {
+      this.bossIntroUntil = 0;
+    }
     this.sim = createInitialSimulation(
       gameController.currentLevel,
       activeGhosts,
@@ -1190,6 +1205,7 @@ export class Game extends Scene {
     this.snapCamera();
     this.camPan = null;
     this.linkTour = null;
+    this.bossShot = null;
     this.clearPreview();
     if (panFrom) {
       this.camPan = { fromX: panFrom.x, fromY: panFrom.y, age: 0 };
@@ -2812,6 +2828,7 @@ export class Game extends Scene {
     this.keepLastEchoCoreInView();
     if (
       !this.updatePreview(dtSec) &&
+      !this.updateBossShot() &&
       !this.updateLinkTour(dtSec) &&
       !this.updateBeaconPan(dtSec)
     ) {
@@ -5471,6 +5488,7 @@ export class Game extends Scene {
     // The boss performs its entrance (emerge → rise → roar → taunt) while
     // the title card is up; the run starts once it has finished.
     this.bossIntroUntil = performance.now() + 2300;
+    this.startBossShot();
     this.bossStage?.playEntrance();
     if (this.sim.level.lastEcho) {
       // Each phase opens with its own card.
@@ -5848,6 +5866,67 @@ export class Game extends Scene {
       return;
     }
     sharedGameUiInstance?.showBossIntro(boss.boss);
+  }
+
+  /**
+   * The boss's entrance plays on camera: when it stands off screen (or
+   * under the HUD or the title card), the camera glides to it, holds while
+   * it rises, and is back on the runner by the time the run starts.
+   */
+  private startBossShot(): void {
+    this.bossShot = null;
+    const boss = this.sim.level.boss;
+    if (!boss) return;
+    const band = levelBand(this.sim.level, this.sim.segment);
+    if (band && (boss.y <= band.top || boss.y > band.bottom)) return;
+    const v = this.viewRect;
+    const half = Math.min(boss.height * 0.35, v.width * 0.3);
+    const inView =
+      boss.x - half >= v.x &&
+      boss.x + half <= v.x + v.width &&
+      boss.y - boss.height >= v.y + this.hudWorld &&
+      boss.y <= v.y + v.height * BOSS_SHOT_CARD_TOP;
+    if (inView) return;
+    const now = performance.now();
+    this.bossShot = {
+      at: { x: boss.x, y: boss.y - boss.height / 2 },
+      start: now,
+      until: this.bossIntroUntil,
+    };
+  }
+
+  /** Steps the boss shot (see `startBossShot`). True while it runs. */
+  private updateBossShot(): boolean {
+    const shot = this.bossShot;
+    if (!shot) return false;
+    const now = performance.now();
+    if (now >= shot.until || this.sim.tick > 0) {
+      this.bossShot = null;
+      return false;
+    }
+    const cam = this.cameras.main;
+    const viewHeight = cam.height / cam.zoom;
+    // The boss a little above the middle, clear of the title card below.
+    const on = this.clampedCenter({
+      x: shot.at.x,
+      y: shot.at.y + viewHeight * (0.5 - BOSS_SHOT_EYE_LINE),
+    });
+    const rest = this.runnerRestCenter();
+    const total = (shot.until - shot.start) / 1000;
+    const glide = Math.min(BOSS_SHOT_GLIDE_SEC, total / 3);
+    const t = (now - shot.start) / 1000;
+    const ease = (u: number): number =>
+      u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    const k =
+      t < glide
+        ? ease(t / glide)
+        : t < total - glide
+          ? 1
+          : 1 - ease((t - (total - glide)) / glide);
+    this.camCenterX = rest.x + (on.x - rest.x) * k;
+    this.camCenterY = rest.y + (on.y - rest.y) * k;
+    this.placeCamera();
+    return true;
   }
 
   /**
