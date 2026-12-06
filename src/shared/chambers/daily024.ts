@@ -72,7 +72,7 @@ export const DAILY_024: LevelDef = {
   parMoves: 32,
   echoVault: false,
   quiver: { stun: 4, resonance: 2 },
-  chain: { tier: 2, ratchet: true },
+  chain: { tier: 2, ratchet: true, showArc: true },
   spawn: spawnOn(50, 440),
   platforms: [
     // Screen 1: floor A, the baffle, T1's stub, rope housing H1 (TB1 and

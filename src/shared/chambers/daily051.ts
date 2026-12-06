@@ -72,7 +72,7 @@ export const DAILY_051: LevelDef = {
   echoVault: false,
   corruption: true,
   quiver: { stun: 4, resonance: 2 },
-  chain: { tier: 2 },
+  chain: { tier: 2, showArc: true },
   spawn: spawnOn(80, 1020),
   platforms: [
     block('fc-wall-w', 0, 0, 25, 1080),

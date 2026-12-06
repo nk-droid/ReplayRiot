@@ -158,6 +158,7 @@ export const DAILY_070: LevelDef = {
     tier: 3,
     ratchet: true,
     tempered: true,
+    showArc: true,
     bind: true,
     quickRelease: true,
   },

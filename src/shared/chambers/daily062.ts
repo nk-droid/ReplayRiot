@@ -91,7 +91,7 @@ export const DAILY_062: LevelDef = {
   corruption: true,
   relay: true,
   quiver: { stun: 1, resonance: 0, recover: false },
-  chain: { tier: 2 },
+  chain: { tier: 2, showArc: true },
   spawn: spawnOn(80, FLOOR),
   platforms: [
     block('rs-wall-w', 0, 0, 25),

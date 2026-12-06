@@ -79,7 +79,7 @@ export const DAILY_023: LevelDef = {
   parMoves: 14,
   echoVault: false,
   quiver: { stun: 2, resonance: 2 },
-  chain: { tier: 2, ratchet: true },
+  chain: { tier: 2, ratchet: true, showArc: true },
   spawn: spawnOn(960, 440),
   platforms: [
     block('rt-wall-l', 0, 0, 40),
