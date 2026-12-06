@@ -296,7 +296,7 @@ export const STAGE_092: LevelDef = {
   },
   hints: [
     'The marks on the wall show where the flood will be each second. An echo is safe only until the water reaches it.',
-    'Ride the crate up on an echo’s head. Shoot each chimney slit as your hand passes it: the four gates to beacon B2 open.',
+    'Ride the crate up on an echo’s head. Shoot each chimney slit as your hand passes it: the four gates to the next beacon open.',
     'One echo holds the hatch plate; the other jumps in the static and freezes as your step up the shaft.',
     'Where the crate jams, jump again at the top of the echo’s jump.',
   ],

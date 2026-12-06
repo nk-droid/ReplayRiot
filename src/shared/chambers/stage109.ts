@@ -190,7 +190,7 @@ export const STAGE_109: LevelDef = {
     'Toppled onto its plate, the rook is two bodies. That is the key.',
     'Five seconds is not enough. A winch whose plate is held pulls it down again.',
     'Chains pass through light; bodies don’t. The breaker darkens only the west wall.',
-    'Arrows turn P3 clockwise. Keep a chain free to pull its collar toward you.',
+    'Arrows turn the upper prism clockwise. Keep a chain free to pull its collar toward you.',
   ],
 };
 

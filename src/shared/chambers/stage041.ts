@@ -227,7 +227,7 @@ export const STAGE_041: LevelDef = {
     'Its collar ring glows while it growls, lies dazed or recovers: hook it, then tap again by a ring to tie it.',
     'At the end of a tied chain it strains and its throat latch opens: one level arrow staggers it.',
     'A knot with nobody at it is bitten through in moments: whoever ties it stays on the perch by the ring.',
-    'P3: tied from both pillars at once, it can’t move at all.',
+    'Phase 3: tied from both pillars at once, it can’t move at all.',
   ],
 };
 

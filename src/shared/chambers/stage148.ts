@@ -162,7 +162,7 @@ export const STAGE_148: LevelDef = {
       y: 420,
       width: 80,
       color: 'magenta',
-      label: "Keeper's hour",
+      label: 'Keeper’s hour',
       wirePoints: [
         { x: 1600, y: 420 },
         { x: 2720, y: 420 },

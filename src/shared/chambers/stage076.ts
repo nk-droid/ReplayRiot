@@ -194,6 +194,7 @@ export const STAGE_076: LevelDef = {
   hints: [
     'Hook it, tie it, walk away. It strains toward you at the end of the chain.',
     'Three seconds, then it’s free. Be through by then.',
+    'At the second gate, push the crate onto its plate first: the tied feral strains beside it, and that’s two bodies.',
   ],
 };
 

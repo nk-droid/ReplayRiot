@@ -196,7 +196,7 @@ export const STAGE_032: LevelDef = {
   },
   hints: [
     'Gear slabs carry whoever stands on them. Some run on their own; others move only while their switch is held.',
-    'Shoot the hourglass bullseye from F2: the slab slides out for as long as it stays lit.',
+    'Shoot the hourglass bullseye from the ledge past the first pit: the slab slides out for as long as it stays lit.',
     'The lift leaves when its plate is pressed. Be on it first, with the echo that will hold the far plate.',
     'Wait on the low slab under the high ledge; an echo on the magenta plate sends it across.',
   ],

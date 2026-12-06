@@ -148,7 +148,7 @@ export const STAGE_038: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'Hold Jump and tap the chain to throw 45° up. Hold the chain to reel.',
+    'Hold Jump and tap {chain} to throw 45° up. Hold {chain} to reel.',
     'Reeling a lever pulls it toward you: the balcony lever opens the niche.',
     'Reel the niche crate across the pit onto the wide plate; reel the shelf crate down into the cradle.',
     'The ledge needs a step, and the crate is busy. Record an echo that ends at the ledge.',

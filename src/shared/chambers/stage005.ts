@@ -74,6 +74,7 @@ export const STAGE_005: LevelDef = {
   hints: [
     'Crates can be pushed and stood on, and they hold plates down.',
     'You can walk through your echo. You can’t walk through a crate.',
+    'Leave your echo on the plate and push the crate past it to the terrace wall: your step up.',
   ],
 };
 

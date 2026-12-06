@@ -275,6 +275,7 @@ export const STAGE_077: LevelDef = {
   hints: [
     'A pan lift rises while someone stands on it. Teach an echo to stand there most of the time.',
     'An amber mote loops an echo on its last two seconds, whatever they were.',
+    'At the top, fire level into the ring: the arrow comes out inside the glass case and lights the bullseye.',
   ],
 };
 

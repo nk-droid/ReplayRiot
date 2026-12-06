@@ -100,7 +100,7 @@ export const STAGE_026: LevelDef = {
   hints: [
     'A bat that flares its wings dives at anyone in the air below it. Stun it first.',
     'Echoes are your gunners. From a chimney top a level shot crosses the bats’ path.',
-    'Into the fog a stunned bat is gone for 4 s. Alley C’s two must both be down.',
+    'Into the fog a stunned bat is gone for 4 s. The third alley has two: both must be down.',
     'From the roof’s middle, drop the last bat by the belfry wall and the guard above it, then climb.',
   ],
 };

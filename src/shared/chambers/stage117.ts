@@ -239,7 +239,7 @@ export const STAGE_117: LevelDef = {
   },
   hints: [
     'The pendulum block is the clock’s weight: one push and the hands turn for good.',
-    'The noon door wants a body at IX and one at III. Only the hour hand reaches III.',
+    'The noon door wants a body at nine and one at three. Only the hour hand reaches three.',
     'At twenty to three the minute hand catches the hour hand: step down onto it.',
     'Each tooth on the minute hand’s round spares one end. Change ends between them.',
   ],

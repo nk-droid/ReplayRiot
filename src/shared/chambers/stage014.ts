@@ -188,7 +188,7 @@ export const STAGE_014: LevelDef = {
   hints: [
     'Two echoes side by side on the trapdoor: the pan needs both.',
     'A lit sundial keeps the moment: your echoes clear, the world stays.',
-    'Pad S2 throws you through the shaft beam. Short it first, then ride.',
+    'The pad under the shaft throws you through its beam. Short it first, then ride.',
   ],
 };
 

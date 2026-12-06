@@ -243,7 +243,7 @@ export const STAGE_116: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'Bind IB-A from the chalk mark and push it: the link stops it at the lip. A jumping echo vaults you over the icefall.',
+    'Bind the ice block from the chalk mark and push it: the link stops it at the lip. A jumping echo vaults you over the icefall.',
     'Board the platform, then let an echo haul its weight down. Ride an echo’s jump off the ice to the summit.',
     'The crown’s only stone is its lintel: anchor it from the summit’s edge and swing east.',
   ],

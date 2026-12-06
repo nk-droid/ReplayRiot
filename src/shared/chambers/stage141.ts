@@ -277,7 +277,7 @@ export const STAGE_141: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'Cross the grey bands in the light. In the dark, a short hop off the lip freezes an echo in the low cloud; leap over the cloud onto its head and jump again to freeze the next.',
+    'Cross the grey bands in the light. In the dark, a short hop off the lip freezes an echo in the low cloud: leap onto its head and jump again to freeze the next.',
     'Hold the grate while your crawler passes, then light the lamp. Purified in the static, an echo walks another second before it freezes again.',
     'When the light returns, the lamps release your stair: be on the lift by then. The two echoes land on its plate.',
   ],

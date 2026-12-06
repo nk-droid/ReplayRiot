@@ -118,7 +118,7 @@ export const STAGE_114: LevelDef = {
   },
   hints: [
     'A lone hit only makes them laugh: hit both masks inside half a second. Tie an ankle to a post while they wind up a swap and they fumble.',
-    'Each turn a jester trades places with the nearest body, and a body traded away is lost. Give him an echo, then bait the other onto the gold star and drop the chandelier.',
+    'Each turn a jester swaps with the nearest body, and the one swapped away is lost. Give him an echo, bait the other onto the gold star, drop the chandelier.',
     'Jump their rope, or stay off the floor while it turns. Bind one ankle to the other and they tangle into a heap: hit both masks.',
   ],
   jesters: [

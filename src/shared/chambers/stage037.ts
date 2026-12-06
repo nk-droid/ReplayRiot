@@ -202,7 +202,7 @@ export const STAGE_037: LevelDef = {
     'The bellows needs two bodies, and you have to be on the floor.',
     'Push the crate off a grate the moment its crusher slams.',
     'Every time the hammer lever is crossed, the drop-hammer strikes once.',
-    'Take the chain, hop onto the step, and tap the chain at the lever.',
+    'Take the chain, hop onto the step, and tap {chain} at the lever.',
   ],
 };
 

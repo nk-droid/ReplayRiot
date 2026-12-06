@@ -182,8 +182,8 @@ export const STAGE_093: LevelDef = {
   },
   hints: [
     'A pumper caught in the amber breath pumps forever, exactly as it last did.',
-    'Lock A must fill while lock B drains: pull HB just after HA.',
-    'Board crate A low, hop to crate B as it sinks to you, ride it up.',
+    'The first lock must fill while the second drains: pump the second handle just after the first.',
+    'Board the first crate low, hop to the second as it sinks to you, ride it up.',
   ],
 };
 

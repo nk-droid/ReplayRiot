@@ -135,7 +135,7 @@ export const STAGE_011: LevelDef = {
   },
   hints: [
     'Springs launch anything: you, echoes, crates.',
-    'Push the crate off the bench’s east end. Pad A does the rest.',
+    'Push the crate off the bench’s east end. The pad below does the rest.',
     'Hold a direction mid-air to steer a launch.',
   ],
 };

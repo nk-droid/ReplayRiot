@@ -115,7 +115,7 @@ export const STAGE_048: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'Jump + chain at the ring from the very edge, then hold the chain a moment to swing free.',
+    'Jump + {chain} at the ring from the very edge, then hold it a moment to swing free.',
     'Tap → as you swing out to pump. Let go on the forward rise and you fly.',
     'Hauled all the way up, an echo hangs still under its ring: a step in mid-air.',
     'Stand on a hanging echo to reach the top ring. It has to be the older echo.',

@@ -73,7 +73,7 @@ export const STAGE_086: LevelDef = {
   id: 'the-lighthouse',
   dayLabel: 'Lv 86 • Lighthouse',
   title: 'The Lighthouse',
-  subtitle: "Freeze your echoes. The Keeper's Eye will wake them.",
+  subtitle: 'Freeze your echoes. The Keeper’s Eye will wake them.',
   bgKey: 'bg-sunken-clock-harbor',
   bgAssetUrl: 'assets/backgrounds/sunken-clock-harbor.jpg',
   width: 960,

@@ -156,10 +156,10 @@ export const STAGE_052: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'Stand on the painted mark, hold Fire and let go: the slit takes only that 45° arrow.',
+    'Stand on the painted mark, hold {fire} and let go: the slit takes only that 45° arrow.',
     'Each hourglass holds its door for 5 s. The posts are sealed: echoes shoot from them, not you.',
-    'Record post A first, and have it wait: post B’s shutter only opens while T1 runs.',
-    'Reach G1 just as it opens, then dash to the third mark: T2 runs only 5 s.',
+    'Record the west post’s archer first, and have it wait: the east post’s shutter opens only while the first hourglass runs.',
+    'Reach the second gate just as it opens, then dash to the third mark: its hourglass runs only 5 s.',
   ],
 };
 

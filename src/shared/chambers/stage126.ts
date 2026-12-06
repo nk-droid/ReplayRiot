@@ -130,9 +130,9 @@ export const STAGE_126: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'NOW (violet) only you can touch her; ECHO (cyan) only your echoes can. Tie her train ring to a post in her echo-layer and she tears at her next phase change: you hit the solid pin, an echo the ghost pin.',
-    'Last Dance takes the nearest echo: give her a partner so another echo can shoot her pin in the waltz. Ring the wedding bell as she waltzes past it to ring her out of the echo-layer.',
-    'Two brides, one per layer, mirrored. Strike both pins in their gaze. Their trains belong to the past: two echoes must tie both at the same turn, and they snap together, torn.',
+    'NOW (violet): only you touch her. ECHO (cyan): only echoes. Tie her train to a post in ECHO and she tears at the next change: you hit a pin, an echo the other.',
+    'Last Dance takes the nearest echo: give her a partner so another can shoot her pin in the waltz. Ring the wedding bell as she passes to ring her out of ECHO.',
+    'Two brides, one per layer, mirrored: strike both pins in their gaze. Their trains belong to the past: two echoes tie both on one turn and they tear together.',
   ],
   duchess: [
     {

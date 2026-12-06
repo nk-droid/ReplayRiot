@@ -49,7 +49,7 @@ export const STAGE_030: LevelDef = {
   id: 'rewind-wraith',
   dayLabel: 'Lv 30 • Rooftops',
   title: 'The Rewind Wraith',
-  subtitle: "The world forgets three seconds. You don't.",
+  subtitle: 'The world forgets three seconds. You don’t.',
   bgKey: 'bg-moonlit-rooftops',
   bgAssetUrl: 'assets/backgrounds/moonlit-rooftops.jpg',
   width: 1920,
@@ -175,8 +175,8 @@ export const STAGE_030: LevelDef = {
   hints: [
     'An arrow fired in the 3 s before a rewind is unmade. Fire right after one: the next rewind even renews your steps.',
     'Its clasp opens for 1 s after each rewind. After a stagger the white rim lasts 4 s: wait for the next opening.',
-    'P2: lead the drifting Wraith from under the weight, then cut the rope while it lies stunned.',
-    'P3: latch the bullseye early, then two arrows in the hourglass within half a second.',
+    'Phase 2: lead the drifting Wraith from under the weight, then cut the rope while it lies stunned.',
+    'Phase 3: latch the bullseye early, then two arrows in the hourglass within half a second.',
   ],
 };
 

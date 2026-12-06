@@ -174,6 +174,7 @@ export const STAGE_078: LevelDef = {
   hints: [
     'Hounds leap at anyone above and ahead of them. Stay behind their backs.',
     'Wood breaks. Iron and stone stop them cold.',
+    'Let an echo stall on the last plate in the grey static: stone holds the plate and stops the hound’s charge.',
   ],
 };
 

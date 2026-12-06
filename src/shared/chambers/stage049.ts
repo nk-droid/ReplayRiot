@@ -172,7 +172,7 @@ export const STAGE_049: LevelDef = {
   hints: [
     'The braziers only burn while someone treads their bellows.',
     'Run your chain over the wheel and through the flame, then tie it: a hot chain burns rope.',
-    'Reel the barrel back through the lit brazier, hop it, and get 80 px clear.',
+    'Reel the barrel back through the lit brazier, hop it, and run clear of the blast.',
   ],
 };
 

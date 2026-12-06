@@ -178,8 +178,8 @@ export const STAGE_102: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'Turnabout: after the peal your Left is Right, and your echoes’ too. Tie his crown loop from gallery-W and his clapper ring from post FW while he winds up.',
-    'Upfall: the peal throws crates to the ceiling. Tie the crate on the plate to post P first, or the cage drops over post FW.',
+    'Turnabout: after the peal your Left is Right, echoes’ too. In his wind-up, tie his crown loop from the west gallery and his clapper from the post below.',
+    'Upfall: the peal throws crates to the ceiling. Tie the crate on its plate to the post beside it first, or the cage drops over the gallery’s floor post.',
     'Unring: the peal Loops echoes near him, so keep them west until it passes. Then cut the hemp lashing at the east cleat while the bell is hushed.',
   ],
   bellringer: [

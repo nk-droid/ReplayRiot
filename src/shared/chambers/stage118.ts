@@ -156,7 +156,7 @@ export const STAGE_118: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'Read the hymn: Bell, Crescent, Star. A mouth opens only while its plate is held, and every note snaps your echoes back half a second: get them on the plate early and still.',
+    'Read the hymn: Bell, Crescent, Star. A mouth opens only while its plate is held, and each note snaps echoes back half a second: get them on early and still.',
     'Double stitches: only an arrow and its echo cut both. Loose just before the note and the note looses it again.',
     'Silence the chord together, then hold the far Star plate from the Amen’s first glow. One shot just before it, four arrows.',
   ],

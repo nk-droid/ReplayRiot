@@ -170,10 +170,10 @@ export const STAGE_044: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'His flails land at the nearest actor, never past 240 px: stand back at a post and the ball lands just short of you.',
+    'His flails land at the nearest actor, but only so far: stand back at a post and the ball lands just short of you.',
     'Hook a flail’s brass ring while the ball is embedded, then tap again by a post to tie it. He rips it free 3 s later.',
     'Both weapons tied opens his keyhole for a 45° Stun Arrow, but not for anyone whose chain is on him.',
-    'P3: tie his flail and he walks in with the shears. Hook his shears hand (a 45° throw) before they snip.',
+    'Phase 3: tie his flail and he walks in with the shears. Hook his shears hand (a 45° throw) before they snip.',
   ],
 };
 

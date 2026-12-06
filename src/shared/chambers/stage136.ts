@@ -256,9 +256,9 @@ export const STAGE_136: LevelDef = {
   },
   hints: [
     'A lattice’s gold floor line brightens while its gap is open: loose your arrow then.',
-    'Only an echo can light T-A, from the cellar. The Loop static there keeps its shot going: LA opens every 2 s.',
+    'Only an echo can light the near lock, from the cellar. The Loop static there keeps its shot going: its lattice opens every 2 s.',
     'In totality the grey field freezes an echo in half a second: step in, fire, and let it.',
-    'Fire through LC in the same window as stand B, then walk through the Gate.',
+    'Fire through the far lattice in the same window as your echo in the grey field, then walk through the Gate.',
   ],
 };
 

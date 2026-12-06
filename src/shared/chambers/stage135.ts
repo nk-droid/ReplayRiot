@@ -170,8 +170,8 @@ export const STAGE_135: LevelDef = {
   },
   hints: [
     'Watch the dial: in the dark, static freezes an echo twice as fast and the lamp goes out.',
-    'Walk your first echo through the grey band in the light, onto P1.',
-    'Record the second echo jumping off the lip in the dark. It freezes over the pit as your step; the light drops it onto P2.',
+    'Walk your first echo through the grey band in the light, onto the first plate.',
+    'Record the second echo jumping off the lip in the dark. It freezes over the pit as your step; the light drops it onto the far plate.',
   ],
 };
 

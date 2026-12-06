@@ -268,10 +268,10 @@ export const STAGE_058: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'Every drink freezes the world for a second while you and your echoes move on. An echo whose recording has ended is drained to sand: keep it recording through the drink.',
+    'Each drink freezes the world for a second while you and your echoes move on. An echo whose recording has ended is drained to sand: keep it recording.',
     'Its sac swells one gulp for every body it drank from. Each arrow bursts one.',
     'The sucker reaches for whoever is nearest. Hook its ring once it’s out and tie it to a ring before the drink.',
-    'Whoever’s chain is on the sucker can’t shoot it. P3 wants two arrows within half a second.',
+    'Whoever’s chain is on the sucker can’t shoot it. Phase 3 wants two arrows within half a second.',
   ],
 };
 

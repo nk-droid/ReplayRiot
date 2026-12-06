@@ -297,8 +297,9 @@ export const STAGE_138: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'Echoes walk through amber glass: bump the cell, step back. Only the hot lane beats the hourglass. A looping echo counts presses; two binds can share one node.',
-    'Heavy the pane, Heavy the ice, Stun the bullseye. Unmake the mote, then stand. While the turret watches an echo, hook its ring from α and tie it there.',
+    'Echoes walk through amber glass: bump the cell, step back. Only the hot lane beats the hourglass.',
+    'A looping echo in the pit presses its plate on every pass, and two binds can share one node.',
+    'Heavy the pane, Heavy the ice, Stun the bullseye; unmake the mote, then stand. While the turret watches an echo, hook its ring 45° from the west post and tie.',
   ],
 };
 

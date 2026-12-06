@@ -252,7 +252,7 @@ export const STAGE_062: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'It hunts your echoes first and can’t reach anything 80 px up. An echo on a gallery plate lights the lamp and lures it into the light.',
+    'It hunts your echoes first and can’t climb to the galleries. An echo on a gallery plate lights the lamp and lures it into the light.',
     'Burned, it kneels. Hook the brass ring on its ankle and tie it to a post: the crack in its chest turns gold. Shoot it.',
     'It kneels only while every lamp that burned it still shines. In phase 2 let its stomp turn your first bait to stone on its plate.',
     'Grey puddles stall an echo that lingers in them. You are immune.',

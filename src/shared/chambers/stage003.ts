@@ -56,6 +56,7 @@ export const STAGE_003: LevelDef = {
   hints: [
     'The key counts for everyone.',
     'Stuck? That run might be exactly the echo you need.',
+    'Send your echo down the well for the key, and walk out the door yourself.',
   ],
 };
 

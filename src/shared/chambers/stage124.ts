@@ -79,7 +79,7 @@ const PLATE_IDS = ['gr-pa', 'gr-pb'];
 export const STAGE_124: LevelDef = {
   id: 'gardeners-riddle',
   dayLabel: 'Lv 124 • Conservatory',
-  title: "The Gardener's Riddle",
+  title: 'The Gardener’s Riddle',
   subtitle: 'Break the frost and bind the stone.',
   bgKey: 'bg-moonbloom-conservatory',
   bgAssetUrl: 'assets/backgrounds/moonbloom-conservatory.jpg',

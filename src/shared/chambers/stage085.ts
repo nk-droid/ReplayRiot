@@ -314,8 +314,8 @@ export const STAGE_085: LevelDef = {
   },
   hints: [
     'Each beacon lights only once you hold its segment’s key part.',
-    'Reel the iron crate onto the Bulkhead plate, then ride the tide up.',
-    'Drop the Bilge breaker’s crate before you touch the water.',
+    'Reel the iron crate off the rack onto the plate by the door, then ride the tide up.',
+    'In the hold, walk the iron crate off its bracket onto the plate before you touch the water.',
     'A tied mooring holds the crate where you can hop it to the gallery.',
   ],
 };

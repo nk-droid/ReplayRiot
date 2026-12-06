@@ -176,9 +176,9 @@ export const STAGE_084: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'Cyan water is live. Push the crate onto the Node A plate and it goes dark: swim under the reef.',
+    'Cyan water is live. Push the crate onto the plate by the first pool and it goes dark: swim under the reef.',
     'Hook a mite from a hole’s edge and reel: it drops into the live lagoon.',
-    'Plate C kills node C while someone stands on it. Dive, hook the node, tie at the socket, and be out before they step off.',
+    'The last plate cuts the far pool’s node while someone stands on it. Dive, hook the node, tie at the socket, and be out before they step off.',
   ],
 };
 

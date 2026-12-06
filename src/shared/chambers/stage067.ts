@@ -184,7 +184,7 @@ export const STAGE_067: LevelDef = {
   hints: [
     'Cyan static reflects an echo: its rights become lefts.',
     'To send an echo left, walk the right gallery.',
-    'PR cuts the laser. The echo bound for PR has to ride first.',
+    'The right gallery’s plate cuts the laser. The echo bound for it has to ride first.',
   ],
 };
 

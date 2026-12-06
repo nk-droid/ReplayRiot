@@ -226,10 +226,10 @@ export const STAGE_146: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'An echo standing on the iron crate is a step to the high ledge. Strike his dial level in a wind-up; tie his lantern cuff 45° from the post in a wind-up and the stop freezes him instead.',
+    'An echo on the iron crate steps you to the high ledge. In a wind-up, strike his dial level, or tie his lantern cuff 45° from the post: the stop freezes him.',
     'Two post ties open his keyhole for a third, free archer, before the shears. Then hook one flail and Bind it to the other: he can’t shear that.',
     'Your echo turns her and stands at the heart tile with a Heavy Arrow. Stagger her back face from the rose tile, then the Heavy goes in.',
-    'Bind the flails as they land, strike her back face and his dial in the same second: an echo binds and shoots the keyhole, one shoots her back, you take the dial from the plinth.',
+    'Bind the flails as they land, then hit her back and his dial in one second: one echo binds and shoots the keyhole, one her back, you the dial from the plinth.',
   ],
 };
 

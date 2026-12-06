@@ -285,7 +285,7 @@ export const STAGE_143: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'A grey perch waits at the top of P2’s and P4’s swing. An echo that stands there freezes, and the blade stops on it, high over the passage.',
+    'A grey perch waits at the top of the second and fourth blades’ swing. An echo that stands there freezes, and the blade stops on it, high over the passage.',
     'Iron needs two shoulders. Shove each crate under its hammer, then stun the turret from the edge of the strip and cross the Fist in haste.',
     'No jumping a rook in the low hall. Two chains from behind topple it; hop the block before it rises.',
   ],

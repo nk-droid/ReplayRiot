@@ -178,6 +178,7 @@ export const STAGE_079: LevelDef = {
   },
   hints: [
     'Nothing crosses the red pit clean. Ferals don’t care about hounds.',
+    'The lift’s cyan static mirrors an echo: rehearse a walk right to send it left onto the near plate.',
     'Calm it on the plate, and the hound will keep itself busy.',
   ],
 };

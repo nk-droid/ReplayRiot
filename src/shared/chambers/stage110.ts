@@ -137,7 +137,7 @@ export const STAGE_110: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'His beam takes whoever stands in it for ¾ s. Stun the lantern while he Kindles, light C1, and tie his antler at the mooring post.',
+    'His beam takes whoever stands in it for ¾ s. Stun the lantern while he Kindles, light the middle crystal, and tie his antler at the mooring post.',
     'The eye watches your eldest echo: keep it on the perch. Tie both antlers, then strike the tip crystal.',
     'In the dark he goes to his flock. Make a feral, keep it Stunned east of the pillar, and bind him beside it.',
   ],

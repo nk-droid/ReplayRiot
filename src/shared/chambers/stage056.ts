@@ -156,9 +156,9 @@ export const STAGE_056: LevelDef = {
   },
   hints: [
     'Ride the lift once and count: it reaches the door at 4.8 s, every time.',
-    'The slit under the door is level with your hand only for a moment on the lift: tap Fire then.',
-    'The shutter opens only while P3 is held, and mark B is far from P3: two bodies.',
-    'Record the archer first. Then hold P3 until you see its arrow go through.',
+    'The slit under the door is level with your hand only for a moment on the lift: tap {fire} then.',
+    'The shutter opens only while its plate is held, and the archer’s mark is far from the plate: two bodies.',
+    'Record the archer first. Then hold the plate until you see its arrow go through.',
   ],
 };
 

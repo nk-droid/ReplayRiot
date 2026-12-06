@@ -226,9 +226,9 @@ export const STAGE_053: LevelDef = {
   },
   hints: [
     'Iron won’t come to one chain. Reel it from the brace with your echo.',
-    'Seal 2’s crate rides into the chute fast. Have an echo waiting to tie it.',
+    'The second seal’s crate rides into the chute fast. Have an echo waiting to tie it.',
     'The beacon needs both seals held by the world, not by echoes, and the key.',
-    'Seal 3 counts your echo, or the sentinel dozing after a meal, never a stunned one.',
+    'The door’s seal counts your echo, or a sentinel dozing after a meal, never a stunned one.',
   ],
 };
 

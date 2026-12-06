@@ -117,8 +117,8 @@ export const STAGE_134: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'A lone arrow is always caught and thrown back at where you stood. Two arrows from two bows inside his reset: the second hits while he winds. Tie the hand that holds an arrow to post-l and any arrow is the Break.',
-    'Hasted, he dashes the deck to a perch and back. Stand an echo in the grey field on his lane until it stalls: he slams into it. Overheated, volley his mainspring.',
+    'A lone arrow is caught and thrown back at you; a second from another bow inside his reset hits. Tie his arrow hand to the west post and any arrow is the Break.',
+    'Hasted, he dashes to a perch and back. Stand an echo in the grey field on his lane until it stalls: he slams into it. Overheated, volley his mainspring.',
     'All four hands catch: it takes three bows inside the reset. Keep echoes out of his violet ring when he points.',
   ],
   quickhand: [

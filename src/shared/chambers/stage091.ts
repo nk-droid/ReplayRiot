@@ -182,7 +182,7 @@ export const STAGE_091: LevelDef = {
     'Stone blocks are Heavy: one chain just goes taut. Two reeling at once drag one.',
     'Record a pull for a partner who hasn’t come yet. Hooks bite older echoes: the newer one stands nearer the block.',
     'One block holds a two-pip plate alone.',
-    'Pass Valve A before the block moves, Valve B after.',
+    'Pass the first gate before the block moves; the second opens only once it has.',
   ],
 };
 

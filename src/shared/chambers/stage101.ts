@@ -207,7 +207,7 @@ export const STAGE_101: LevelDef = {
     'The Silent Bell must never ring: no arrow, chain, jump or bat may touch it. Cross the gallery at a walk.',
     'Shoot the bat level as it dips over the gallery’s seam: it drops into the live water. Anywhere else it’s back in 4 s.',
     'Every echo freezes in the static. Woken, it plays the rest of its wait, so wake it a wait before the laser’s dark beat.',
-    'The portal opens only while the Lamp plate is held.',
+    'The portal opens only while the cyan plate is held. It lights the lamp too.',
   ],
 };
 

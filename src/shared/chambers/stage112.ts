@@ -185,7 +185,7 @@ export const STAGE_112: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'Hook the crate, turn, tap CHAIN again at the ring. From between them the link is taut. Then walk away.',
+    'Hook the crate, turn, tap {chain} again at the ring. From between them the link is taut. Then walk away.',
     'A bind is as long as the chain you paid out. Hook from farther off for a longer one; walking back only adds slack.',
     'A bound block stops dead where its link goes taut. Bind the far block, curl it out from the stone, then measure the near one.',
   ],

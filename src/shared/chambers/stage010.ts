@@ -132,7 +132,7 @@ export const STAGE_010: LevelDef = {
   hints: [
     'Walking through a lever knocks it over. Walking back knocks it back.',
     'The last one through decides. Make it an echo walking home.',
-    'Everyone else crosses first and waits by Gate I.',
+    'Everyone else crosses first and waits by the first gate.',
   ],
 };
 

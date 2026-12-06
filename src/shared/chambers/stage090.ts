@@ -140,7 +140,7 @@ export const STAGE_090: LevelDef = {
       y: 380,
       width: 80,
       color: 'amber',
-      label: "Keepers' gate",
+      label: 'Keepers’ gate',
       wirePoints: [
         { x: 520, y: 380 },
         { x: 520, y: 290 },
@@ -178,7 +178,7 @@ export const STAGE_090: LevelDef = {
   hints: [
     'Swim under the wall to reach the plate. Crimson static turns any echo that comes up through it Feral.',
     'Send echo 2 through the gate first and stay between it and the Feral.',
-    'Hunters swim like stones: hook the ring in the Spill and haul across. It can’t follow.',
+    'Hunters swim like stones: drop into the current, hook the ring and haul across. It can’t follow.',
   ],
 };
 

@@ -121,8 +121,8 @@ export const STAGE_024: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'Tap Fire: a level shot. The bullseye on the shutter is at bow height.',
-    'Hold Fire, then let go: 45° up. Try it from the pit’s edge.',
+    'Tap {fire}: a level shot. The bullseye on the shutter is at bow height.',
+    'Hold {fire}, then let go: 45° up. Try it from the pit’s edge.',
     'Stun the sentinel from outside its walk, then run straight through.',
     'The hourglass target holds the far gate 4 s. Leave an echo on the chalk mark to fire it late.',
   ],

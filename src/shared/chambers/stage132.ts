@@ -197,7 +197,7 @@ export const STAGE_132: LevelDef = {
   hints: [
     'One chain stops a gear for 2 s, then snaps. The dial on the hub says how much it takes for good.',
     'A winch line counts 4 while someone stands on its plate, and the grey static keeps an echo there.',
-    'The amber static loops an echo that lingers at P-A. A bind reaches: throw at the post from outside it.',
+    'The amber static loops an echo that lingers by the middle post. A bind reaches: throw at the post from outside it.',
   ],
 };
 

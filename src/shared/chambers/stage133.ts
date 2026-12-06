@@ -245,10 +245,10 @@ export const STAGE_133: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'The stepping stone stands only while PA is held. Leave an echo standing on it.',
+    'The stepping stone stands only while the plate on the start pier is held. Leave an echo standing on it.',
     'Hook the hanging weight, reel it onto the plate, then Bind it to the post behind you. Leave before the crimson wake reaches you, head-on.',
     'Echo glass holds echoes: jump onto the stub and fall. Your echo stalls there, a step.',
-    'No post on pier 4: shoot an Anchor into the marked stone, then Bind the weight to its ring and cross in its 6 s.',
+    'No post on the fourth pier: shoot an Anchor into the marked stone, then Bind the weight to its ring and cross in its 6 s.',
   ],
 };
 

@@ -200,6 +200,7 @@ export const STAGE_128: LevelDef = {
   hints: [
     'An echo can clear its own path: one arrow at the crystal darkens the static for 4 s.',
     'A frozen echo still holds its plate, and a feral never hunts a corrupted echo.',
+    'Let the feral hunt you over the keystone well: it drops in, can’t climb out, and holds the last plate.',
   ],
 };
 

@@ -170,7 +170,7 @@ export const STAGE_042: LevelDef = {
   },
   hints: [
     'Reel a flue mite over the trench, then let go: the spikes do the rest.',
-    'Stand on post M’s base, reel the pen mite onto the plate and tap: tied.',
+    'Stand on the post’s base, reel the pen mite onto the plate and tap: tied.',
     'Both echoes end on plates. The gate is the mite’s job: 6 s for all three.',
     'A sentinel is too heavy until it’s stunned. Shoot, hook, reel it off.',
   ],

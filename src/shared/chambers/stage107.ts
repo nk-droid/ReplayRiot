@@ -137,7 +137,7 @@ export const STAGE_107: LevelDef = {
   },
   hints: [
     'Turrets shoot the nearest body they can see. Stun one from outside its red circle.',
-    'Its tail ring faces away from whoever it watches. Hook it from p2 then, and tie it there.',
+    'Its tail ring faces away from whoever it watches. Hook it 45° from the post then, and tie it there.',
     'Wood stops bolts but not sight: an echo behind the panel keeps the last turret busy.',
   ],
 };

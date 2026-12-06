@@ -149,7 +149,7 @@ export const STAGE_149: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'Frozen echoes are stone to his heartbeat. Leave one in the well where the blade will meet it when the freeze lands: the jam opens his chest. The opening after a freeze is yours alone.',
+    'Frozen echoes are stone to his heartbeat. Leave one in the well where the blade meets it as the freeze lands: the jam opens his chest for you alone.',
     'An arrow in flight 3 s before a rewind flies again. Four arrows in one window after a rewind is the Break; jump the scythe waves.',
     'A lone arrow is caught and thrown back at where you stood; a second inside his reset hits his vented chest. Tie his staff ring to the post while he plants it.',
     'Each chime replays your echoes’ last half-second. An arrow loosed just before the Last Hour is loosed on every chime.',

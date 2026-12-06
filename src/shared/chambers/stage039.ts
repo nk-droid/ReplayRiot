@@ -77,8 +77,8 @@ export const STAGE_039: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'Reel a ring and you move: tap the chain at R1, then hold it to haul across.',
-    'At the crawlway’s end, Jump + chain hooks R2 at 45°. Hang, then tap to drop onto the ledge.',
+    'Reel a ring and you move: tap {chain} at the ring over the gap, then hold it to haul across.',
+    'At the crawlway’s end, Jump + {chain} hooks the high ring at 45°. Hang, then tap to drop onto the ledge.',
     'Hauling to the crane ring leaves you hanging over the pit. A hanging body is solid.',
   ],
 };

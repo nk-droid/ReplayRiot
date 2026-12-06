@@ -126,7 +126,7 @@ export const STAGE_105: LevelDef = {
   hints: [
     'One chain on a rook is too heavy: it parks the rook until the chain snaps. Two pulling from behind topple it.',
     'Record the first pull from the brace before anyone can help. Then pull with it.',
-    'A toppled rook weighs two bodies. Knock R2 down on the plate: park it over the crack first.',
+    'A toppled rook weighs two bodies. Knock the bridge rook down on the plate: park it over the painted crack first.',
   ],
 };
 

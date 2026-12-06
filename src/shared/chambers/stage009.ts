@@ -80,6 +80,7 @@ export const STAGE_009: LevelDef = {
   hints: [
     'The pan needs two at once, and you can’t be one of them.',
     'Crates can’t climb. Echoes can.',
+    'The crate and one echo go in the pan. The other echo is your step up to the gallery.',
   ],
 };
 

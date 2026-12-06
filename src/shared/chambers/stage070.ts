@@ -182,6 +182,7 @@ export const STAGE_070: LevelDef = {
   },
   hints: [
     'A feral hunts whoever is nearest, and it jumps as high as you. Your chain goes higher.',
+    'Keep one echo on the first plate. Send the other through the crimson bath, and be nearer the feral than the first echo is.',
     'Stand above the plate. It will wait there for you.',
   ],
 };

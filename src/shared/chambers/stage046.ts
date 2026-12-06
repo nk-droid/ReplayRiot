@@ -184,7 +184,7 @@ export const STAGE_046: LevelDef = {
   hints: [
     'A node’s body kills. Its brass lug is safe: from a socket, hook the lug, then tap again to tie.',
     'A tied chain powers its socket for good, and you can walk away. It just isn’t yours anymore.',
-    'A live line along the floor stuns whatever walks into it. Tie S2 while the mite is on the plate.',
+    'A live line along the floor stuns whatever walks into it. Tie the low lug from the trench’s rim while the mite is on the plate.',
   ],
 };
 

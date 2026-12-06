@@ -186,7 +186,7 @@ export const STAGE_073: LevelDef = {
   hints: [
     'Every body has a Reflection across the hall, you too. Touching anyone else’s kills you; an arrow shatters one for 4 s.',
     'She faces your oldest echo. Shoot her screaming back face from the other side while a volley winds up.',
-    'While she reels her pools cloud: have the beam on (P1) or an arrow on its way (P2) first.',
+    'While she reels, her pools cloud: have the beam on (phase 1) or an arrow on its way (phase 2) first.',
     'The Waltz swaps everyone with their Reflection. Record on the west what must happen on the east.',
   ],
 };

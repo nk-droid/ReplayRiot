@@ -167,7 +167,7 @@ const staticField = (
 export const STAGE_147: LevelDef = {
   id: 'throne-sovereigns-archive',
   dayLabel: 'Lv 147 • Vault • Sovereign Throne',
-  title: "The Sovereign's Archive",
+  title: 'The Sovereign’s Archive',
   subtitle: 'Three locks. The order you record in is the key.',
   bgKey: 'bg-sovereign-throne',
   bgAssetUrl: 'assets/backgrounds/sovereign-throne.jpg',
@@ -477,9 +477,9 @@ export const STAGE_147: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'Record the still body first: grey on the Ledger, it turns the rook and stops the wake. Then two chains from the plinth topple the rook as it walks away, and your reeler keeps the brace while you pass.',
+    'Record the still body first: grey on the Ledger, it turns the rook and stops the wake. Two chains from the plinth topple the rook; your reeler holds the brace.',
     'The lamp undoes any mirror, and the seam mirrors only in the early light. Hold the lamp plate first, then rehearse the climb on the amber stair.',
-    'Drop the block on the crimson band before anyone treads the winch. A winch line and a bind make six: bind at range, never inside the amber static, and keep your own chain for the ring.',
+    'Drop the block on the crimson band before anyone treads the winch. Winch line and bind make six: bind outside the amber static; keep your chain for the ring.',
   ],
 };
 

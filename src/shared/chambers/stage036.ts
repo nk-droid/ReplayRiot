@@ -174,8 +174,8 @@ export const STAGE_036: LevelDef = {
   hints: [
     'Only a level arrow at heart height reaches its heart, and only while it roars after a stop.',
     'Its charge stops on a statue and its gaze makes them: stand an echo where it will stop, then climb it.',
-    'P2: a statue in the blade’s arc jams it. When the Knight shatters that statue, the blade swings free.',
-    'P3: crate, plinth, statue, perch. Stay off the floor when the sword comes down.',
+    'Phase 2: a statue in the blade’s arc jams it. When the Knight shatters that statue, the blade swings free.',
+    'Phase 3: crate, plinth, statue, perch. Stay off the floor when the sword comes down.',
   ],
 };
 

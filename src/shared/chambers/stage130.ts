@@ -184,9 +184,9 @@ export const STAGE_130: LevelDef = {
   },
   hints: [
     'The runner walks through static untouched. Echoes don’t: a ring fills while they’re inside.',
-    'Stand an echo on P1 and let the grey wake stop it there. A carriage dies against its own victim.',
-    'Meet the cyan wake head-on to pass it clean. Then let it catch you standing on P3.',
-    'A mirrored echo walks its recording backwards: to send it west to P2, walk east.',
+    'Stand an echo on the first plate and let the grey wake stop it there. A carriage dies against its own victim.',
+    'Meet the cyan wake head-on to pass it clean. Then let it catch you standing on the far plate.',
+    'A mirrored echo walks its recording backwards: to send it west to the middle plate, walk east.',
   ],
 };
 

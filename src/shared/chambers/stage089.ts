@@ -199,7 +199,7 @@ export const STAGE_089: LevelDef = {
   hints: [
     'Reel a sluice handle to the end of its slot and tie it off: the lock fills.',
     'The lower gate shuts while its sluice is open. Board the crate first.',
-    'Keep your own chain for the iron crate at the top of lock 2.',
+    'Keep your own chain for the iron crate at the top of the second lock.',
   ],
 };
 

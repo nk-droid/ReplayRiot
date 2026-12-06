@@ -119,7 +119,7 @@ export const STAGE_142: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'She strikes where your echoes’ recordings say they’ll be. Shoot the lever west to close the gate in front of an echo: it arrives somewhere else. Stall her next target before its strike for the Break.',
+    'She strikes where your echoes’ recordings put them. Shoot the lever west to shut a gate before an echo: it lands elsewhere. Stall her next target to Break her.',
     'She reads both echoes now. Stop both before one strike. A Resonance Arrow wakes a stalled echo late and wrong.',
     'She drifts along the fate walk. Record an echo standing where she will be when its lance falls, and close the gate behind it in front of the other.',
   ],
