@@ -75,10 +75,10 @@ const gate = (id: string, x: number, rx: string) => ({
  * lighting RW, which cuts gate A. Only the spawn side can click it (a
  * level arrow off the floor mirror; the fuse ledge beside it stops every
  * 45° shot from past gate A). Four clicks bring it round to east: the beam
- * runs east, cuts gate B through RE and drops as column C1 in front of you.
- * Past C1 the back beam drops as column C2, the last thing before the
- * beacon. Two beams, one short each, and nobody but you gets past gate A
- * once the lens has turned.
+ * runs east, lights RE (which cuts gates B and D) and drops as column C1
+ * between them. Past gate D the back beam drops as column C2, the last
+ * thing before the beacon. Two beams, one short each, and nobody but you
+ * gets past gate A once the lens has turned.
  *
  * - Echo 1 clicks the lens four times from the floor mirror once you are
  *   through gate A, then climbs to the fuse ledge (in the east-pointing
@@ -86,7 +86,14 @@ const gate = (id: string, x: number, rx: string) => ({
  * - Echo 2 waits at the spawn and steps back into the back beam as you
  *   reach C2: C2 is dark for 2 s.
  * - You pass gate A while the lens points west, gate B on the fourth
- *   click, C1 and C2 in their shorts, and light the beacon.
+ *   click, C1 in its short, gate D when the lens beam comes back, C2 in
+ *   its short, and light the beacon.
+ *
+ * Gate D is why the lens must end pointing east: with a fifth click (south
+ * east, into the fuse ledge) C1 would vanish and nobody would need to
+ * short it, but gate D would never open again: back round to east is seven
+ * more clicks, twelve in all, and two echoes carry ten arrows (an arrow
+ * that strikes the lens is spent).
  *
  * The Eclipse Bridge (Afterglow, with echo glass and a ring). A pulsing
  * beam (1 s lit, 1 s dark) rises in the sealed fuse room, runs along the
