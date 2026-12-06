@@ -1,4 +1,5 @@
 import type { PostKind } from './api';
+import { formatDailyDayLabel } from './dates';
 import { isRecord } from './guards';
 
 /** Feed-only data; no replay inputs or community level lists. */
@@ -46,9 +47,10 @@ export const splashFromPostData = (raw: unknown): SplashSummary | null => {
       ...(typeof raw.levelSubtitle === 'string'
         ? { todayDailySubtitle: raw.levelSubtitle }
         : {}),
-      ...(typeof raw.levelDayLabel === 'string'
-        ? { todayDailyDayLabel: raw.levelDayLabel }
-        : {}),
+      todayDailyDayLabel: formatDailyDayLabel(
+        raw.date,
+        typeof raw.levelDayLabel === 'string' ? raw.levelDayLabel : ''
+      ),
       ...(typeof raw.levelBg === 'string'
         ? { todayDailyBg: currentBgUrl(raw.levelBg) }
         : {}),

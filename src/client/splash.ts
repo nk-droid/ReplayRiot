@@ -231,10 +231,14 @@ export const openGameWithModal = (e: MouseEvent, modalName: string): void => {
 };
 
 if (splashCard) {
-  splashCard.addEventListener('click', (e) => openGameWithModal(e, ''));
+  splashCard.addEventListener('click', (e) =>
+    openGameWithModal(e, splashCard.classList.contains('is-daily') ? 'daily' : '')
+  );
 }
 if (startButton) {
-  startButton.addEventListener('click', (e) => openGameWithModal(e, ''));
+  startButton.addEventListener('click', (e) =>
+    openGameWithModal(e, splashCard?.classList.contains('is-daily') ? 'daily' : '')
+  );
 }
 if (btnDaily) {
   btnDaily.addEventListener('click', (e) => openGameWithModal(e, 'daily'));

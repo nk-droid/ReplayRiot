@@ -1,5 +1,7 @@
 import * as Phaser from 'phaser';
 import { AUTO, Game as PhaserGame } from 'phaser';
+import { context } from '@devvit/web/client';
+import { splashFromPostData } from '../shared/splash';
 import {
   applyStageLayout,
   GAME_HEIGHT,
@@ -58,6 +60,8 @@ document.addEventListener('DOMContentLoaded', () => {
     gameController.pausedForModal = true;
   }
   const initialModal = readInitialModal();
+  // Post identity is available before /api/init, even when iframe storage is blocked.
+  const postSummary = splashFromPostData(context?.postData);
 
   const initReady = Promise.race([
     gameController.fetchInitData(),
@@ -96,7 +100,9 @@ document.addEventListener('DOMContentLoaded', () => {
         gameController.customLevel
       ) {
         ui.openChambersPage({ withSound: false, category: 'community' });
-      } else if (gameController.postKind === 'daily') {
+      } else if (
+        gameController.postKind === 'daily' || postSummary?.postKind === 'daily'
+      ) {
         ui.openChambersPage({ withSound: false, category: 'daily' });
       } else {
         ui.openChambersPage({ withSound: false });

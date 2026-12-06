@@ -34,6 +34,7 @@ import {
 } from '../../shared/satchel';
 import {
   getDailyLevelIdForDate,
+  formatDailyDayLabel,
   isDailyLevelAvailable,
   previousUtcDate,
   utcDateString,
@@ -197,8 +198,9 @@ api.get('/init', async (c) => {
     const todayDailySubtitle =
       dailyLevel?.subtitle ??
       'Co-op time-clone puzzle with a community relay ghost.';
-    const todayDailyDayLabel = (
-      dailyLevel?.dayLabel ?? 'Daily Challenge'
+    const todayDailyDayLabel = formatDailyDayLabel(
+      daily?.date ?? todayUtc,
+      dailyLevel?.dayLabel
     ).replace(/\s*[\u2022\u00b7]\s*/g, ' — ');
     const todayDailyBg =
       dailyLevel?.bgAssetUrl ?? 'assets/backgrounds/gearwork-foundry.jpg';
@@ -238,8 +240,9 @@ api.get('/init', async (c) => {
     const todayDailySubtitle =
       fallbackDailyLevel?.subtitle ??
       'Co-op time-clone puzzle with a community relay ghost.';
-    const todayDailyDayLabel = (
-      fallbackDailyLevel?.dayLabel ?? 'Daily Challenge'
+    const todayDailyDayLabel = formatDailyDayLabel(
+      utcDateString(),
+      fallbackDailyLevel?.dayLabel
     ).replace(/\s*[\u2022\u00b7]\s*/g, ' — ');
     const todayDailyBg =
       fallbackDailyLevel?.bgAssetUrl ??

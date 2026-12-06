@@ -8,7 +8,8 @@ import type {
 } from '../../shared/api';
 import {
   dailyBoardScore,
-  formatDailyDate,
+  dailyPostTitle,
+  formatDailyDayLabel,
   getDailyLevelIdForDate,
   dailyUsesRelay,
   pickRelayGhost,
@@ -156,14 +157,12 @@ export const ensureDailyPost = async (
       levelTitle: level.title,
       relayAuthor,
       levelSubtitle: level.subtitle,
-      levelDayLabel: level.dayLabel,
+      levelDayLabel: formatDailyDayLabel(date, level.dayLabel),
       levelBg: level.bgAssetUrl,
       usesRelay: relay !== null,
     };
     const post = await reddit.submitCustomPost({
-      title: relay
-        ? `Replay Riot Daily — ${formatDailyDate(date)}: ${level.title} (${relayAuthor})`
-        : `Replay Riot Daily — ${formatDailyDate(date)}: ${level.title}`,
+      title: dailyPostTitle(date, level.title, relayAuthor),
       postData,
     });
 

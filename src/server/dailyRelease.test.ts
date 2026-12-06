@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {
   DAILY_START_DATE,
   dailyDayIndex,
+  dailyNumberForDate,
+  dailyPostTitle,
+  formatDailyDayLabel,
   getDailyLevelIdForDate,
   getReleasedDailyLevels,
   isDailyLevelAvailable,
@@ -43,12 +46,57 @@ void describe('Daily release calendar', () => {
     );
   });
 
+  void it('publishes Daily 1, 2, 3, 4 and 5 in date order using the fixed chamber order', () => {
+    const expected = [
+      ['2026-12-03', 'Glass Footing'],
+      ['2026-12-04', 'Backlight'],
+      ['2026-12-05', 'The Relay Baton'],
+      ['2026-12-06', 'Stone Under the Hammer'],
+      ['2026-12-07', 'Short Fuse'],
+    ];
+    for (const [index, [date, title]] of expected.entries()) {
+      assert.ok(date && title);
+      const level = DAILY_LEVELS.find(
+        (candidate) => candidate.id === getDailyLevelIdForDate(date)
+      );
+      assert.equal(level?.title, title);
+      assert.equal(dailyNumberForDate(date), index + 1);
+      assert.equal(
+        dailyPostTitle(date, title),
+        `Replay Riot Daily ${index + 1} — Dec ${index + 3}: ${title}`
+      );
+      assert.match(level?.dayLabel ?? '', new RegExp(`^Daily ${index + 1} • `));
+    }
+    assert.equal(
+      dailyPostTitle('2026-12-05', 'The Relay Baton', 'u/helper'),
+      'Replay Riot Daily 3 — Dec 5: The Relay Baton (u/helper)'
+    );
+  });
+
+  void it('derives saved card numbers from the post date instead of an old chamber label', () => {
+    assert.equal(
+      formatDailyDayLabel('2026-12-03', 'Daily 13 • Echo Drills'),
+      'Daily 1 • Echo Drills'
+    );
+    assert.equal(
+      formatDailyDayLabel('2026-12-04', 'Daily 77 • Lightworks'),
+      'Daily 2 • Lightworks'
+    );
+    assert.equal(formatDailyDayLabel('2026-12-07'), 'Daily 5');
+    assert.equal(dailyNumberForDate('2026-12-02'), null);
+  });
+
   void it('wraps the daily selection after 90 days without relocking past chambers', () => {
     const nextCycle = utcDateString(
       Date.parse(`${DAILY_START_DATE}T00:00:00Z`) + 90 * 86400000
     );
     assert.equal(getDailyLevelIdForDate(nextCycle), DAILY_LEVELS[0]?.id);
     assert.equal(getReleasedDailyLevels(nextCycle).length, 90);
+    assert.equal(dailyNumberForDate(nextCycle), 91);
+    assert.match(
+      dailyPostTitle(nextCycle, 'Glass Footing'),
+      /^Replay Riot Daily 91 — /
+    );
   });
 
   void it('does not release content for malformed or nonexistent dates', () => {

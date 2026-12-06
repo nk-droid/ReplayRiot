@@ -496,7 +496,11 @@ export const DAILY_CHAMBERS: LevelDef[] = [
   DAILY_090,
   DAILY_042,
   DAILY_088,
-];
+].map((level, index) => ({
+  ...level,
+  // A stable chamber ID is not its release number. The fixed list owns that.
+  dayLabel: level.dayLabel.replace(/^Daily\s+\d+/, `Daily ${index + 1}`),
+}));
 
 const ALL: Array<[LevelDef, LevelSolutionScript]> = [
   [STAGE_001, STAGE_001_SOLUTION],

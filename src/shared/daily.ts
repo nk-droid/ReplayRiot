@@ -1,25 +1,37 @@
 import type { CommunityGhost, DailyBoardEntry } from './api';
-import { formatDailyDate } from './dates';
+import {
+  dailyDayIndex,
+  dailyNumberForDate,
+  formatDailyDate,
+  formatDailyDayLabel,
+} from './dates';
 import { DAILY_LEVELS, LEVELS, type LevelDef } from './levels';
 import { solveCampaignLevel } from './presets';
 import { ghostDoesUsefulWork, ticksToMs } from './simulation';
 import { TUTORIAL_LEVEL_ID } from './tutorial';
 
-export { formatDailyDate, previousUtcDate, utcDateString } from './dates';
+export {
+  DAILY_START_DATE,
+  dailyDayIndex,
+  dailyNumberForDate,
+  formatDailyDate,
+  formatDailyDayLabel,
+  previousUtcDate,
+  utcDateString,
+} from './dates';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-export const DAILY_START_DATE = '2026-12-03';
-
-/** Zero-based release day, anchored to launch rather than the Unix epoch. */
-export const dailyDayIndex = (date: string): number | null => {
-  const ms = Date.parse(`${date}T00:00:00Z`);
-  if (!Number.isFinite(ms) || new Date(ms).toISOString().slice(0, 10) !== date)
-    return null;
-  const day = Math.floor(
-    (ms - Date.parse(`${DAILY_START_DATE}T00:00:00Z`)) / DAY_MS
-  );
-  return day >= 0 ? day : null;
+const dailyEdition = (date: string): string => {
+  const number = dailyNumberForDate(date);
+  return `Replay Riot Daily${number === null ? '' : ` ${number}`}`;
 };
+
+/** Date and displayed edition always advance together, including after day 90. */
+export const dailyPostTitle = (
+  date: string,
+  levelTitle: string,
+  relayAuthor = ''
+): string =>
+  `${dailyEdition(date)} — ${formatDailyDate(date)}: ${levelTitle}${relayAuthor ? ` (${relayAuthor})` : ''}`;
 
 /** Past chambers stay available for practice; tomorrow's is never listed. */
 export const getReleasedDailyLevels = (date: string): LevelDef[] => {
@@ -159,12 +171,12 @@ export const renderDailyScoreboard = (input: ScoreboardInput): string => {
   const lines: string[] = [];
   lines.push(
     final
-      ? `## 🏁 Final results — Replay Riot Daily, ${formatDailyDate(date)}`
-      : `## ⏱ Live scoreboard — Replay Riot Daily, ${formatDailyDate(date)}`
+      ? `## 🏁 Final results — ${dailyEdition(date)}, ${formatDailyDate(date)}`
+      : `## ⏱ Live scoreboard — ${dailyEdition(date)}, ${formatDailyDate(date)}`
   );
   lines.push('');
   lines.push(
-    `**Chamber:** ${escapeMarkdown(level.dayLabel.replace(/\s*[\u2022\u00b7]\s*/g, ' — '))} — ${escapeMarkdown(level.title)}`
+    `**Chamber:** ${escapeMarkdown(formatDailyDayLabel(date, level.dayLabel).replace(/\s*[\u2022\u00b7]\s*/g, ' — '))} — ${escapeMarkdown(level.title)}`
   );
   if (relay) {
     lines.push(
@@ -214,8 +226,8 @@ export const renderDailyResultsComment = (input: {
 }): string => {
   const top = input.entries[0];
   const head = top
-    ? `🏁 **Replay Riot Daily results, ${formatDailyDate(input.date)}.** ${describeFastest(top)}. ${input.runners} runner${input.runners === 1 ? '' : 's'} escaped${input.relay ? ' with a relay ghost' : ''}.`
-    : `🏁 **Replay Riot Daily, ${formatDailyDate(input.date)} is closed.** Nobody escaped this one, but the chamber stays open for practice.`;
+    ? `🏁 **${dailyEdition(input.date)} results, ${formatDailyDate(input.date)}.** ${describeFastest(top)}. ${input.runners} runner${input.runners === 1 ? '' : 's'} escaped${input.relay ? ' with a relay ghost' : ''}.`
+    : `🏁 **${dailyEdition(input.date)}, ${formatDailyDate(input.date)} is closed.** Nobody escaped this one, but the chamber stays open for practice.`;
   return input.nextPostUrl
     ? `${head}\n\nToday's chamber is live: ${input.nextPostUrl}`
     : head;

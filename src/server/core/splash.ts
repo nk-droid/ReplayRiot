@@ -1,6 +1,6 @@
 import { isRecord } from '../../shared/guards';
 import { getLevelById } from '../../shared/levels';
-import { utcDateString } from '../../shared/dates';
+import { formatDailyDayLabel, utcDateString } from '../../shared/dates';
 import { splashFromPostData, type SplashSummary } from '../../shared/splash';
 
 type SplashStore = {
@@ -78,7 +78,7 @@ export const getSplashSummary = async (
     if (level) {
       summary.todayDailyTitle = level.title;
       summary.todayDailySubtitle = level.subtitle;
-      summary.todayDailyDayLabel = level.dayLabel;
+      summary.todayDailyDayLabel = formatDailyDayLabel(date, level.dayLabel);
       summary.todayDailyBg = level.bgAssetUrl;
     }
   } else if (!initial && boundLevelId?.startsWith('custom-')) {

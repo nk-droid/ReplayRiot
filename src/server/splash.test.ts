@@ -66,6 +66,22 @@ void describe('daily feed splash', () => {
     );
   });
 
+  void it('uses chronological numbers when a saved daily card contains an obsolete number', async () => {
+    const postData: ReplayRiotPostData = {
+      ...legacyPostData,
+      date: '2026-12-03',
+      levelDayLabel: 'Daily 82 • Echo Drills',
+    };
+    const initial = splashFromPostData(postData);
+    assert.equal(initial?.todayDailyDayLabel, 'Daily 1 • Echo Drills');
+    const refreshed = await getSplashSummary(memoryStore(), {
+      postId,
+      postData,
+    });
+    assert.equal(refreshed.todayDailyDayLabel, 'Daily 1 • Echo Drills');
+    assert.equal(refreshed.daily?.levelId, legacyPostData.levelId);
+  });
+
   void it('keeps a daily card when a refresh falls back to a generic post', () => {
     const initial = splashFromPostData(legacyPostData);
     const fallbackKinds: PostKind[] = ['none', 'chamber'];
