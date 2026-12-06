@@ -358,9 +358,14 @@ const PLATE_HEIGHT = 22;
 const PLATE_PRESSED_HEIGHT = 16;
 /** The plate art's sloped ends (fractions of its 240 px frame). */
 const PLATE_CUTS = { left: 0.3, right: 0.3 };
-/** A crystal spike cluster's height, and its natural width at that height. */
+/**
+ * A crystal spike cluster's height, and the width of its crystals (not its
+ * frame's empty margins) at that height.
+ */
 const SPIKE_CLUSTER_HEIGHT = 30;
-const SPIKE_CLUSTER_WIDTH = 70;
+const SPIKE_ART_WIDTH = 56;
+/** A wooden panel's board art is this wide (world px), whatever the panel. */
+const PANEL_BOARD_WIDTH = 30;
 /** The sprite's bottom edge sits this far below the hitbox's feet. */
 const CHARACTER_FOOT_DROP = 3;
 
@@ -1372,25 +1377,35 @@ export class Game extends Scene {
         )
     );
 
-    // 4. Crystal spike strips (depth 13): a row of crystal clusters at
-    // their natural width side by side, never one stretched cluster.
+    // 4. Crystal spike strips (depth 13): crystal clusters at one size,
+    // never stretched, spread from end to end of the strip (overlapping a
+    // little where it isn't a whole number of them). A strip narrower than
+    // a cluster shows the middle of one.
     this.spikeSprites = level.spikes.flatMap((sp) => {
       const isDown = sp.orientation === 'down';
-      const span = sp.width + 8;
-      const count = Math.max(1, Math.round(span / SPIKE_CLUSTER_WIDTH));
-      const piece = span / count;
-      return Array.from({ length: count }, (_, k) =>
-        this.add
+      const span = sp.width + 4;
+      const count = Math.max(1, Math.ceil(span / SPIKE_ART_WIDTH));
+      const step = count > 1 ? (span - SPIKE_ART_WIDTH) / (count - 1) : 0;
+      return Array.from({ length: count }, (_, k) => {
+        const img = this.add
           .image(
-            sp.x - 4 + (k + 0.5) * piece,
+            count > 1
+              ? sp.x - 2 + SPIKE_ART_WIDTH / 2 + k * step
+              : sp.x + sp.width / 2,
             isDown ? sp.y - 3 : sp.y + 3,
             'prop-spikes'
           )
           .setOrigin(0.5, isDown ? 0 : 1)
-          .setDisplaySize(piece + 6, SPIKE_CLUSTER_HEIGHT)
           .setFlip(k % 2 === 1, isDown)
-          .setDepth(13)
-      );
+          .setDepth(13);
+        img.setScale(SPIKE_CLUSTER_HEIGHT / Math.max(1, img.frame.realHeight));
+        if (span < SPIKE_ART_WIDTH) {
+          const w = span / img.scaleX;
+          const fw = img.frame.realWidth;
+          img.setCrop((fw - w) / 2, 0, w, img.frame.realHeight);
+        }
+        return img;
+      });
     });
 
     // 5. Create Flat Orthogonal 2D Wooden Crate Sprites (depth 14)
@@ -2071,23 +2086,39 @@ export class Game extends Scene {
   }
 
   private createArrowWorks(level: LevelDef): void {
-    // Wooden panels: the board art tiled down the panel.
+    // Wooden panels: the board art at one size, tiled over the panel from
+    // its top (centred across it) and cropped at its edges, never stretched.
     for (const panel of level.panels ?? []) {
       if (!this.textures.exists('art-panel')) break;
       const frame = this.textures.getFrame('art-panel');
-      const aspect = frame.width / Math.max(1, frame.height);
-      const drawW = panel.width + 6;
-      const count = Math.max(1, Math.round(panel.height / (drawW / aspect)));
-      const tileH = panel.height / count;
-      for (let i = 0; i < count; i += 1) {
-        const img = this.add
-          .image(panel.x + panel.width / 2, panel.y + i * tileH, 'art-panel')
-          .setOrigin(0.5, 0)
-          .setDisplaySize(drawW, tileH + 1)
-          .setDepth(11);
-        // Ironwood (daily 37): dark, iron-grey; only long shots hold.
-        if (panel.minFlight !== undefined) img.setTint(0x8a8f9c);
-        this.panelSprites.push(img);
+      const s = PANEL_BOARD_WIDTH / Math.max(1, frame.realWidth);
+      const tileW = PANEL_BOARD_WIDTH;
+      const tileH = frame.realHeight * s;
+      const left = panel.x - 3;
+      const right = panel.x + panel.width + 3;
+      const bottom = panel.y + panel.height + 1;
+      const cols = Math.max(1, Math.ceil((right - left) / tileW - 0.01));
+      const x0 = (left + right) / 2 - (cols * tileW) / 2;
+      for (let ty = panel.y; ty < bottom - 0.5; ty += tileH) {
+        for (let c = 0; c < cols; c += 1) {
+          const tx = x0 + c * tileW;
+          const from = Math.max(tx, left);
+          const to = Math.min(tx + tileW, right);
+          const img = this.add
+            .image(tx, ty, 'art-panel')
+            .setOrigin(0, 0)
+            .setScale(s)
+            .setDepth(11)
+            .setCrop(
+              (from - tx) / s,
+              0,
+              (to - from) / s,
+              (Math.min(ty + tileH, bottom) - ty) / s
+            );
+          // Ironwood (daily 37): dark, iron-grey; only long shots hold.
+          if (panel.minFlight !== undefined) img.setTint(0x8a8f9c);
+          this.panelSprites.push(img);
+        }
       }
     }
 
