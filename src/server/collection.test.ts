@@ -132,12 +132,18 @@ void describe('hero and relic collection rewards', () => {
       const level = LEVELS.find((entry) => entry.rewardRelicId === id);
       assert.ok(level, id);
       const meta = RELIC_META[id];
-      if (meta.atlasIndex === undefined) continue;
       const number = level.dayLabel.match(/^Lv (\d+)/)?.[1];
-      assert.equal(meta.unlockHint, `Beat Lv ${number} to unlock`);
-      atlasCells.push(meta.atlasIndex);
+      assert.equal(meta.unlockHint, `Beat Lv ${number} to unlock`, id);
+      if (meta.atlasIndex !== undefined) atlasCells.push(meta.atlasIndex);
     }
     assert.deepEqual(atlasCells, [0, 1, 2, 3, 4, 5]);
+  });
+
+  void it('never rewards a starter skin, which every player already owns', () => {
+    for (const level of LEVELS) {
+      if (!level.rewardSkinId) continue;
+      assert.ok(!STARTER_SKINS.includes(level.rewardSkinId), level.id);
+    }
   });
 
   void it('resolves both ghost variants for every character and reward skin', () => {

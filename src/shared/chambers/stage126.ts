@@ -71,7 +71,7 @@ export const STAGE_126: LevelDef = {
     'bell-ring-out',
     'quick-release',
   ],
-  rewardSkinId: 'void-knight',
+  // No skin: the doc's void-knight is a starter skin every player owns.
   rewardUpgradeId: 'quick-release',
   quiver: { stun: 5, resonance: 2, anchor: 2, heavy: 2 },
   chain: { tier: 3, ratchet: true, tempered: true, bind: true },

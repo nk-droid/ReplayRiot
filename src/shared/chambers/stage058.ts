@@ -73,8 +73,8 @@ export const STAGE_058: LevelDef = {
   parAttempts: 9,
   parTimeMs: 50000,
   parMoves: 48,
+  // No skin: the doc's cyber-cat is a starter skin every player owns.
   rewardRelicId: 'time-shard',
-  rewardSkinId: 'cyber-cat',
   echoVault: false,
   teaches: ['recording-drain', 'lurch', 'sucker-muzzle'],
   quiver: { stun: 4, resonance: 0 },

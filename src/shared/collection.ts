@@ -108,42 +108,52 @@ export const RELIC_META: Record<RelicId, RelicMeta> = {
   'echo-hourglass': {
     name: 'Echo Hourglass',
     desc: 'A fragment of time that remembers your past attempts across the Clocktower.',
+    unlockHint: 'Beat Lv 1 to unlock',
   },
   'time-shard': {
     name: 'Chrono Prism Shard',
     desc: 'Refracts a single runner into synchronized cyan and violet echoes.',
+    unlockHint: 'Beat Lv 58 to unlock',
   },
   'astral-compass': {
     name: 'Astral Relay Compass',
     desc: 'Aligns community ghost timelines across the Relay Tower.',
+    unlockHint: 'Beat Lv 21 to unlock',
   },
   'clockwork-key': {
     name: 'Grand Sovereign Key',
-    desc: 'Forged in the Clocktower Vault to pacify ancient mechanical sentinels.',
+    desc: 'Forged in the Clockmaker’s Workshop and won from the Lagwarden; it quiets the tower’s old sentinels.',
+    unlockHint: 'Beat Lv 16 to unlock',
   },
   'arcane-grimoire': {
     name: 'Arcane Grimoire',
     desc: 'Suspended spellbook inscribed with repeating relay incantations.',
+    unlockHint: 'Beat Lv 80 to unlock',
   },
   'foundry-core': {
     name: 'Foundry Core',
     desc: 'A blazing molten gear heart harvested from the Gearwork Foundry.',
+    unlockHint: 'Beat Lv 44 to unlock',
   },
   'starlight-lens': {
     name: 'Starlight Lens',
-    desc: 'Refracts temporal lightning across the Shattered Rift Causeway.',
+    desc: 'The Stoneheart Knight’s visor lens, still holding the Pendulum Gallery’s starlight.',
+    unlockHint: 'Beat Lv 36 to unlock',
   },
   'phantom-lantern': {
     name: 'Phantom Lantern',
-    desc: 'Guides echoes safely past the crypt sentinels of the Catacombs.',
+    desc: 'The Lantern Shepherd’s lamp, which guides echoes through the dark of the Crystal Caverns.',
+    unlockHint: 'Beat Lv 110 to unlock',
   },
   'alchemical-vial': {
     name: 'Alchemical Vial',
-    desc: 'Dual-helix spirit ink distilled inside the Neon Aqueduct.',
+    desc: 'Dual-helix spirit ink distilled in the Bellringer’s bell-forge in the Bell Sanctum.',
+    unlockHint: 'Beat Lv 102 to unlock',
   },
   'sovereign-crown': {
     name: 'Sovereign Crown',
     desc: 'The apex crown of time recovered from the Final Sanctum.',
+    unlockHint: 'Beat Lv 150 to unlock',
   },
   'pendulum-sigil': {
     name: 'Pendulum Sigil',
