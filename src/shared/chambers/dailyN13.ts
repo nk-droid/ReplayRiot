@@ -53,8 +53,8 @@ export const DAILY_N13: LevelDef = {
   width: 960,
   maxClones: 2,
   parAttempts: 5,
-  parTimeMs: 9000,
-  parMoves: 8,
+  parTimeMs: 9500,
+  parMoves: 12,
   echoVault: false,
   spawn: spawnOn(60, FLOOR),
   platforms: [
