@@ -54,7 +54,6 @@ const lab = (patch: Partial<LevelDef> = {}, spawnX = 60): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1,
-  parMoves: 1,
   spawn: { x: spawnX, y: 382 },
   platforms: [stone('floor', 0, 420, 1920)],
   switches: [],

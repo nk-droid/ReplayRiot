@@ -56,7 +56,6 @@ export const STAGE_114: LevelDef = {
   maxClones: 2,
   parAttempts: 12,
   parTimeMs: 36000,
-  parMoves: 60,
   echoVault: true,
   corruption: true,
   teaches: ['swap', 'coordinated-strike'],

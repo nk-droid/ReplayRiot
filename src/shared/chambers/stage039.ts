@@ -38,7 +38,6 @@ export const STAGE_039: LevelDef = {
   maxClones: 1,
   parAttempts: 3,
   parTimeMs: 24000,
-  parMoves: 20,
   echoVault: false,
   teaches: ['chain-ring', 'haul', 'hang'],
   quiver: { stun: 4, resonance: 0 },

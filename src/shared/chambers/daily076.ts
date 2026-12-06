@@ -122,7 +122,6 @@ export const DAILY_076: LevelDef = {
   maxClones: 2,
   parAttempts: 15,
   parTimeMs: 20000,
-  parMoves: 40,
   echoVault: false,
   corruption: true,
   skatingEnemies: true,

@@ -49,7 +49,6 @@ export const STAGE_105: LevelDef = {
   maxClones: 2,
   parAttempts: 8,
   parTimeMs: 13000,
-  parMoves: 22,
   teaches: ['iron-rook'],
   echoVault: true,
   corruption: true,

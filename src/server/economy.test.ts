@@ -32,7 +32,6 @@ const secretsLab = (): LevelDef => ({
   maxClones: 1,
   parAttempts: 1,
   parTimeMs: 1,
-  parMoves: 1,
   rewardRelicId: 'echo-hourglass',
   spawn: { x: 100, y: 462 },
   platforms: [

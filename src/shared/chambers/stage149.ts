@@ -66,7 +66,6 @@ export const STAGE_149: LevelDef = {
   maxClones: 2,
   parAttempts: 18,
   parTimeMs: 60000,
-  parMoves: 90,
   echoVault: true,
   corruption: true,
   teaches: ['the-four-hours'],

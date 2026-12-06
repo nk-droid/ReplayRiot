@@ -75,7 +75,6 @@ export const STAGE_102: LevelDef = {
   maxClones: 2,
   parAttempts: 11,
   parTimeMs: 40000,
-  parMoves: 46,
   echoVault: true,
   corruption: true,
   rewardRelicId: 'alchemical-vial',

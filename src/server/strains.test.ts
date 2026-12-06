@@ -49,7 +49,6 @@ const room = (extra: Partial<LevelDef> = {}): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1000,
-  parMoves: 1,
   width: 1400,
   corruption: true,
   spawn: { x: 60, y: FLOOR - ACTOR_HEIGHT },

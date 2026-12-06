@@ -158,7 +158,6 @@ const IDLE_STAGE: LevelDef = {
   maxClones: 0,
   parAttempts: 1,
   parTimeMs: 0,
-  parMoves: 0,
   rewardRelicId: 'echo-hourglass',
   spawn: { x: 466, y: 462 },
   platforms: [

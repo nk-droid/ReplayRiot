@@ -48,7 +48,6 @@ export const STAGE_038: LevelDef = {
   maxClones: 1,
   parAttempts: 2,
   parTimeMs: 11000,
-  parMoves: 16,
   echoVault: false,
   teaches: ['chain-hook', 'chain-reel', 'chain-lever'],
   quiver: { stun: 4, resonance: 0 },

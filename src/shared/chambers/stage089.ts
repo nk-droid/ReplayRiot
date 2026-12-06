@@ -52,7 +52,6 @@ export const STAGE_089: LevelDef = {
   maxClones: 2,
   parAttempts: 3,
   parTimeMs: 20000,
-  parMoves: 28,
   echoVault: true,
   corruption: true,
   teaches: ['sluice-gate'],

@@ -26,7 +26,6 @@ const basins = (aY: number, bY: number, tolerance?: number): LevelDef => ({
   maxClones: 0,
   parAttempts: 1,
   parTimeMs: 1,
-  parMoves: 1,
   echoVault: false,
   hints: [],
   spawn: { x: 60, y: 462 },

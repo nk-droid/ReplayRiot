@@ -23,7 +23,6 @@ export const STAGE_011: LevelDef = {
   maxClones: 2,
   parAttempts: 4,
   parTimeMs: 11000,
-  parMoves: 10,
   echoVault: false,
   teaches: ['spring-pad'],
   spawn: spawnOn(60, 460),

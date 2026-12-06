@@ -63,7 +63,6 @@ export const STAGE_042: LevelDef = {
   maxClones: 2,
   parAttempts: 4,
   parTimeMs: 18000,
-  parMoves: 24,
   echoVault: false,
   teaches: ['chain-enemy-pull', 'enemy-weight', 'stun-then-reel'],
   quiver: { stun: 4, resonance: 0 },

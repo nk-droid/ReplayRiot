@@ -100,7 +100,6 @@ export const DAILY_035: LevelDef = {
   maxClones: 2,
   parAttempts: 25,
   parTimeMs: 26000,
-  parMoves: 40,
   echoVault: false,
   corruption: true,
   quiver: { stun: 4, resonance: 2 },

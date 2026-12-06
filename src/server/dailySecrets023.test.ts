@@ -34,7 +34,6 @@ const lab = (rook: RookDef, patch: Partial<LevelDef> = {}): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1,
-  parMoves: 1,
   spawn: { x: 100, y: 462 },
   platforms: [
     { id: 'floor', x: 0, y: 500, width: 1400, height: 40, style: 'stone' },

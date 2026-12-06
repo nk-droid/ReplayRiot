@@ -23,7 +23,6 @@ export const STAGE_003: LevelDef = {
   teaches: ['chrono-key'],
   parAttempts: 2,
   parTimeMs: 8000,
-  parMoves: 4,
   echoVault: false,
   rewardSkinId: 'starfall-fox',
   spawn: spawnOn(160, 400),

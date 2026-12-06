@@ -546,7 +546,6 @@ export const compileCustomLevel = (
     maxClones: clones,
     parAttempts: meta.parClones + 1,
     parTimeMs: meta.parTimeMs,
-    parMoves: 0,
     rewardRelicId: 'echo-hourglass',
     spawn: spec.spawn
       ? {

@@ -42,7 +42,6 @@ const lab = (extra: Partial<LevelDef> = {}): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1000,
-  parMoves: 1,
   width: 1600,
   echoVault: true,
   spawn: { x: 100, y: FLOOR - ACTOR_HEIGHT },

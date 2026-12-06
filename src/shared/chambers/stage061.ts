@@ -54,7 +54,6 @@ export const STAGE_061: LevelDef = {
   maxClones: 2,
   parAttempts: 4,
   parTimeMs: 18000,
-  parMoves: 30,
   echoVault: true,
   corruption: true,
   teaches: ['paradox-snag', 'drift-ghost'],

@@ -46,7 +46,6 @@ const gap = (swoop: boolean): LevelDef => {
     maxClones: 2,
     parAttempts: 1,
     parTimeMs: 1000,
-    parMoves: 1,
     echoVault: false,
     spawn: { x: 286, y: 262 },
     platforms: [

@@ -91,7 +91,6 @@ export const DAILY_058: LevelDef = {
   sealedSlots: 2,
   parAttempts: 5,
   parTimeMs: 11000,
-  parMoves: 16,
   echoVault: false,
   corruption: true,
   quiver: { stun: 3, resonance: 0, recover: false },

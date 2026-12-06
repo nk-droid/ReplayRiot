@@ -45,7 +45,6 @@ const room = (portal: PortalDef = GATED): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1000,
-  parMoves: 1,
   width: 1200,
   spawn: { x: 150, y: FLOOR - ACTOR_HEIGHT },
   platforms: [

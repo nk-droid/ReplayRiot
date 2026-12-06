@@ -343,7 +343,6 @@ const lab = (killsMedium: boolean, cut: boolean): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1,
-  parMoves: 1,
   spawn: { x: 580, y: 362 },
   platforms: [
     { id: 'west', x: 0, y: 400, width: 400, height: 140, style: 'stone' },

@@ -47,7 +47,6 @@ export const STAGE_135: LevelDef = {
   maxClones: 2,
   parAttempts: 3,
   parTimeMs: 11000,
-  parMoves: 18,
   teaches: ['eclipse-cycle'],
   spawn: spawnOn(60, 420),
   echoVault: true,

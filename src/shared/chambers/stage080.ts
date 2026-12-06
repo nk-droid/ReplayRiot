@@ -74,7 +74,6 @@ export const STAGE_080: LevelDef = {
   maxClones: 2,
   parAttempts: 12,
   parTimeMs: 34000,
-  parMoves: 42,
   // The Longreach Links (Chain II), from his sack.
   rewardUpgradeId: 'chain-2',
   echoVault: true,

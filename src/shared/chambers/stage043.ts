@@ -49,7 +49,6 @@ export const STAGE_043: LevelDef = {
   maxClones: 2,
   parAttempts: 3,
   parTimeMs: 13000,
-  parMoves: 22,
   echoVault: false,
   teaches: ['pulley', 'counterweight'],
   quiver: { stun: 4, resonance: 0 },

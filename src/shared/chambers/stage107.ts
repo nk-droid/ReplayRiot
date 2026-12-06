@@ -59,7 +59,6 @@ export const STAGE_107: LevelDef = {
   maxClones: 2,
   parAttempts: 7,
   parTimeMs: 30000,
-  parMoves: 30,
   teaches: ['bolt-turret'],
   echoVault: true,
   corruption: true,

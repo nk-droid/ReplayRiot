@@ -40,7 +40,6 @@ const room = (extra: Partial<LevelDef> = {}): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1000,
-  parMoves: 1,
   spawn: { x: 100, y: 382 },
   platforms: [
     { id: 'floor', x: 0, y: 420, width: 960, height: 120, style: 'stone' },

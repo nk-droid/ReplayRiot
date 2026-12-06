@@ -52,7 +52,6 @@ export const STAGE_047: LevelDef = {
   maxClones: 2,
   parAttempts: 4,
   parTimeMs: 21000,
-  parMoves: 30,
   echoVault: false,
   teaches: ['brass-cannon'],
   quiver: { stun: 4, resonance: 0 },

@@ -62,7 +62,6 @@ export const STAGE_049: LevelDef = {
   maxClones: 2,
   parAttempts: 3,
   parTimeMs: 15000,
-  parMoves: 24,
   echoVault: false,
   teaches: ['clock-bomb', 'breakable-wall', 'brazier', 'hot-chain'],
   quiver: { stun: 4, resonance: 0 },

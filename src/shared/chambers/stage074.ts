@@ -60,7 +60,6 @@ export const STAGE_074: LevelDef = {
   maxClones: 2,
   parAttempts: 5,
   parTimeMs: 34000,
-  parMoves: 44,
   echoVault: true,
   corruption: true,
   teaches: ['chain-bridge'],

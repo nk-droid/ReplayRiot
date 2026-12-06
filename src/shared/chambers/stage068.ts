@@ -56,7 +56,6 @@ export const STAGE_068: LevelDef = {
   maxClones: 2,
   parAttempts: 4,
   parTimeMs: 16000,
-  parMoves: 30,
   echoVault: true,
   corruption: true,
   teaches: ['mirror-reflector'],

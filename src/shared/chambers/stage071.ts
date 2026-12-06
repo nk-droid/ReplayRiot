@@ -84,7 +84,6 @@ export const STAGE_071: LevelDef = {
   maxClones: 2,
   parAttempts: 5,
   parTimeMs: 18000,
-  parMoves: 28,
   echoVault: true,
   corruption: true,
   teaches: [],

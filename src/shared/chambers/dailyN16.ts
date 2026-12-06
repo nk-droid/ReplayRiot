@@ -62,7 +62,6 @@ export const DAILY_N16: LevelDef = {
   maxClones: 2,
   parAttempts: 25,
   parTimeMs: 20000,
-  parMoves: 24,
   echoVault: false,
   spawn: spawnOn(60, UPPER),
   platforms: [

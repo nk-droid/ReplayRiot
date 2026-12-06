@@ -52,7 +52,6 @@ export const STAGE_040: LevelDef = {
   maxClones: 2,
   parAttempts: 3,
   parTimeMs: 13000,
-  parMoves: 18,
   echoVault: false,
   teaches: ['chain-post', 'tie-off', 'one-chain-per-actor'],
   quiver: { stun: 4, resonance: 0 },

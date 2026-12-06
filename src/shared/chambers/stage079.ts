@@ -49,7 +49,6 @@ export const STAGE_079: LevelDef = {
   vaultUnlock: { region: 4, goldFragments: 9 },
   parAttempts: 7,
   parTimeMs: 26000,
-  parMoves: 34,
   // No paradox snags (`corruption` unset): echo 2, calmed on PB, is off
   // its recording, and a snag would stall it; a stalled echo is no hound
   // target, so the pin breaks (the scripted run fails with snags on).

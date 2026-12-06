@@ -93,7 +93,6 @@ export const STAGE_146: LevelDef = {
   maxClones: 2,
   parAttempts: 16,
   parTimeMs: 55000,
-  parMoves: 80,
   // No paradox snags (`corruption` unset): the four wardens' own rules
   // move and freeze the echoes, so snags stay out of the arena.
   echoVault: true,

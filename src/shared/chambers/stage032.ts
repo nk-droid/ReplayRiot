@@ -48,7 +48,6 @@ export const STAGE_032: LevelDef = {
   maxClones: 2,
   parAttempts: 3,
   parTimeMs: 28000,
-  parMoves: 20,
   echoVault: false,
   teaches: ['gear-platform'],
   quiver: { stun: 3, resonance: 0 },

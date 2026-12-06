@@ -46,7 +46,6 @@ export const STAGE_045: LevelDef = {
   maxClones: 2,
   parAttempts: 3,
   parTimeMs: 12000,
-  parMoves: 18,
   echoVault: false,
   teaches: ['iron-crate', 'combined-strength', 'brace-plate'],
   quiver: { stun: 4, resonance: 0 },

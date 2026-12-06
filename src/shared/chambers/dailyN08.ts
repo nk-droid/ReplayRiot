@@ -125,7 +125,6 @@ export const DAILY_N08: LevelDef = {
   maxClones: 2,
   parAttempts: 25,
   parTimeMs: 32000,
-  parMoves: 40,
   echoVault: false,
   quiver: { stun: 5, resonance: 0 },
   spawn: spawnOn(170, FLOOR),

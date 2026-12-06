@@ -77,7 +77,6 @@ export const STAGE_127: LevelDef = {
   maxClones: 2,
   parAttempts: 3,
   parTimeMs: 12000,
-  parMoves: 22,
   teaches: ['echo-glass', 'now-glass'],
   echoVault: true,
   corruption: true,

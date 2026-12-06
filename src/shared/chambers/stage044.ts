@@ -60,7 +60,6 @@ export const STAGE_044: LevelDef = {
   maxClones: 2,
   parAttempts: 9,
   parTimeMs: 30000,
-  parMoves: 40,
   echoVault: false,
   rewardRelicId: 'foundry-core',
   rewardUpgradeId: 'ratchet-grip',

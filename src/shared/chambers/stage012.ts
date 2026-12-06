@@ -22,7 +22,6 @@ export const STAGE_012: LevelDef = {
   maxClones: 2,
   parAttempts: 3,
   parTimeMs: 9000,
-  parMoves: 4,
   echoVault: false,
   teaches: ['laser-short'],
   rewardSkinId: 'brass-hare',

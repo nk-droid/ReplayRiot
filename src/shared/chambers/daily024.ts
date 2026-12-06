@@ -69,7 +69,6 @@ export const DAILY_024: LevelDef = {
   maxClones: 2,
   parAttempts: 10,
   parTimeMs: 24000,
-  parMoves: 32,
   echoVault: false,
   quiver: { stun: 4, resonance: 2 },
   chain: { tier: 2, ratchet: true, showArc: true },

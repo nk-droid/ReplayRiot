@@ -57,7 +57,6 @@ export const STAGE_016: LevelDef = {
   maxClones: 2,
   parAttempts: 9,
   parTimeMs: 30000,
-  parMoves: 35,
   rewardRelicId: 'clockwork-key',
   echoVault: false,
   teaches: [],

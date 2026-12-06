@@ -44,7 +44,6 @@ export const STAGE_064: LevelDef = {
   maxClones: 2,
   parAttempts: 6,
   parTimeMs: 26000,
-  parMoves: 40,
   // No paradox snags (`corruption` unset): the motes and stall fields are
   // the lesson, and no echo on the route drifts off its recording (the run
   // plays the same with snags on).

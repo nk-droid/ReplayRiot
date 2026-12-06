@@ -70,7 +70,6 @@ export const DAILY_N03: LevelDef = {
   maxClones: 2,
   parAttempts: 15,
   parTimeMs: 10000,
-  parMoves: 20,
   echoVault: false,
   spawn: spawnOn(50, UP),
   platforms: [

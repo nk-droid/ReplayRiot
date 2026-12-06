@@ -33,7 +33,6 @@ const yard = (rackArrows?: number): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1000,
-  parMoves: 1,
   echoVault: false,
   quiver: { stun: 3, resonance: 0, recover: false },
   spawn: { x: 60, y: 420 - ACTOR_HEIGHT },

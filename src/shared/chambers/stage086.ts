@@ -81,7 +81,6 @@ export const STAGE_086: LevelDef = {
   maxClones: 2,
   parAttempts: 3,
   parTimeMs: 20000,
-  parMoves: 40,
   echoVault: true,
   corruption: true,
   teaches: ['sweeping-lamp'],

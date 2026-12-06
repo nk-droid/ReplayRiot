@@ -67,7 +67,6 @@ export const STAGE_110: LevelDef = {
   maxClones: 2,
   parAttempts: 12,
   parTimeMs: 45000,
-  parMoves: 48,
   rewardRelicId: 'phantom-lantern',
   echoVault: true,
   corruption: true,

@@ -64,7 +64,6 @@ const room = (
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1000,
-  parMoves: 1,
   width: 960,
   spawn,
   platforms,

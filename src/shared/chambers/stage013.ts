@@ -47,7 +47,6 @@ export const STAGE_013: LevelDef = {
   maxClones: 2,
   parAttempts: 4,
   parTimeMs: 21000,
-  parMoves: 17,
   echoVault: false,
   teaches: ['sentinel-feed'],
   spawn: spawnOn(60, 380),

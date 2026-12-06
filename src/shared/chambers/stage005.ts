@@ -22,7 +22,6 @@ export const STAGE_005: LevelDef = {
   teaches: ['crate-push'],
   parAttempts: 3,
   parTimeMs: 9000,
-  parMoves: 8,
   echoVault: false,
   spawn: spawnOn(300, 420),
   platforms: [

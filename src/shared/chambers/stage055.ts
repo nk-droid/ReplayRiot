@@ -56,7 +56,6 @@ export const STAGE_055: LevelDef = {
   maxClones: 2,
   parAttempts: 4,
   parTimeMs: 15000,
-  parMoves: 22,
   echoVault: false,
   teaches: ['crusher-jam'],
   quiver: { stun: 4, resonance: 0 },

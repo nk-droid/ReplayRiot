@@ -62,7 +62,6 @@ export const STAGE_142: LevelDef = {
   maxClones: 2,
   parAttempts: 15,
   parTimeMs: 40000,
-  parMoves: 65,
   echoVault: true,
   corruption: true,
   teaches: ['prophecy', 'broken-prophecy'],

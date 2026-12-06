@@ -26,7 +26,6 @@ export const DAILY_010: LevelDef = {
   maxClones: 2,
   parAttempts: 10,
   parTimeMs: 19000,
-  parMoves: 30,
   echoVault: false,
   spawn: spawnOn(100, 1040),
   // Two arrows each and no recovery: five bats need both echoes' volleys.

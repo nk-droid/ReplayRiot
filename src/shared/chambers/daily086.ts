@@ -127,7 +127,6 @@ export const DAILY_086: LevelDef = {
   maxClones: 2,
   parAttempts: 25,
   parTimeMs: 21000,
-  parMoves: 70,
   echoVault: false,
   corruption: true,
   recordedLineups: true,

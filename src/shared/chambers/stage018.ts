@@ -24,7 +24,6 @@ export const STAGE_018: LevelDef = {
   maxClones: 2,
   parAttempts: 3,
   parTimeMs: 11000,
-  parMoves: 16,
   echoVault: false,
   teaches: ['arrow-steps'],
   spawn: spawnOn(200, 1040),

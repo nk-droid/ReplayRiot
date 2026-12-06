@@ -66,7 +66,6 @@ const lab = (budgetTicks: number | undefined, beacon = true): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1,
-  parMoves: 1,
   spawn: { x: 86, y: 402 },
   segments: [
     {

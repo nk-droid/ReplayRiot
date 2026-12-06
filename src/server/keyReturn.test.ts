@@ -33,7 +33,6 @@ const room = (returns: boolean): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1000,
-  parMoves: 1,
   width: 960,
   spawn: { x: 100, y: FLOOR - ACTOR_HEIGHT },
   // A floor that ends at x 600: past it is the abyss.

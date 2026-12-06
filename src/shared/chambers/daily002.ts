@@ -21,7 +21,6 @@ export const DAILY_002: LevelDef = {
   maxClones: 2,
   parAttempts: 5,
   parTimeMs: 11500,
-  parMoves: 10,
   echoVault: false,
   relay: true,
   relayJob: { event: 'clone-shorted:L1', beforeTick: 3000 },

@@ -82,7 +82,6 @@ export const STAGE_069: LevelDef = {
   maxClones: 2,
   parAttempts: 3,
   parTimeMs: 14000,
-  parMoves: 22,
   echoVault: true,
   corruption: true,
   teaches: ['portal-ring'],

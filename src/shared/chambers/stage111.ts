@@ -56,7 +56,6 @@ export const STAGE_111: LevelDef = {
   maxClones: 1,
   parAttempts: 5,
   parTimeMs: 22000,
-  parMoves: 20,
   rewardUpgradeId: 'heavy-arrow',
   teaches: ['ice-floor', 'ice-block', 'curling', 'heavy-arrow'],
   echoVault: true,

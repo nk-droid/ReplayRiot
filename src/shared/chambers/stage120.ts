@@ -73,7 +73,6 @@ export const STAGE_120: LevelDef = {
   maxClones: 2,
   parAttempts: 6,
   parTimeMs: 36000,
-  parMoves: 34,
   teaches: ['updraft-vent'],
   echoVault: true,
   corruption: true,

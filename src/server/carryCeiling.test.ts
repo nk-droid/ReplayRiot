@@ -46,7 +46,6 @@ const room = (platforms: PlatformDef[]): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1000,
-  parMoves: 1,
   width: 1600,
   // Under the middle of the slab (its centre is x 500).
   spawn: { x: 486, y: FLOOR - ACTOR_HEIGHT },

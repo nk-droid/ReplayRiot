@@ -64,7 +64,6 @@ export const STAGE_051: LevelDef = {
   maxClones: 2,
   parAttempts: 9,
   parTimeMs: 32000,
-  parMoves: 40,
   echoVault: false,
   teaches: ['magnetism', 'grounding-rod'],
   quiver: { stun: 4, resonance: 0 },

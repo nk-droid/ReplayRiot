@@ -52,7 +52,6 @@ export const STAGE_059: LevelDef = {
   maxClones: 2,
   parAttempts: 4,
   parTimeMs: 19000,
-  parMoves: 26,
   echoVault: true,
   rewardUpgradeId: 'echo-vault',
   teaches: ['echo-vault', 'corruption', 'rift-field', 'strain-stall'],

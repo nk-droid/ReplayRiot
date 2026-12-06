@@ -46,7 +46,6 @@ const lab = (patch: Partial<LevelDef> = {}): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1,
-  parMoves: 1,
   width: 1440,
   spawn: { x: 200, y: 342 },
   platforms: [

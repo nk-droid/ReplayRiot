@@ -76,7 +76,6 @@ export const STAGE_073: LevelDef = {
   maxClones: 2,
   parAttempts: 10,
   parTimeMs: 24000,
-  parMoves: 30,
   echoVault: true,
   teaches: ['reflections', 'shard-volley', 'waltz', 'looking-pool'],
   quiver: { stun: 4, resonance: 1 },

@@ -55,7 +55,6 @@ const lab = (platforms: PlatformDef[]): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1000,
-  parMoves: 1,
   width: WIDTH,
   spawn: { x: 60, y: FLOOR - ACTOR_HEIGHT },
   platforms,

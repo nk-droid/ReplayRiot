@@ -22,7 +22,6 @@ export const STAGE_002: LevelDef = {
   teaches: ['echo-scheduling'],
   parAttempts: 3,
   parTimeMs: 10000,
-  parMoves: 8,
   echoVault: false,
   spawn: spawnOn(240, 420),
   platforms: [

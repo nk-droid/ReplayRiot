@@ -26,7 +26,6 @@ export const STAGE_031: LevelDef = {
   maxClones: 2,
   parAttempts: 3,
   parTimeMs: 17000,
-  parMoves: 14,
   echoVault: false,
   teaches: ['pendulum'],
   spawn: spawnOn(60, 420),

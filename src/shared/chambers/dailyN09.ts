@@ -44,7 +44,6 @@ export const DAILY_N09: LevelDef = {
   maxClones: 1,
   parAttempts: 5,
   parTimeMs: 10000,
-  parMoves: 12,
   echoVault: false,
   chain: { tier: 1, showArc: true },
   spawn: spawnOn(150, BANK),

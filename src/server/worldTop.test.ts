@@ -22,7 +22,6 @@ const room = (): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1000,
-  parMoves: 1,
   echoVault: false,
   spawn: { x: 60, y: 200 - ACTOR_HEIGHT },
   platforms: [

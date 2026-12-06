@@ -28,7 +28,6 @@ export const STAGE_024: LevelDef = {
   maxClones: 1,
   parAttempts: 2,
   parTimeMs: 11000,
-  parMoves: 16,
   echoVault: false,
   teaches: ['bow', 'quiver-rack'],
   quiver: { stun: 3, resonance: 0 },
