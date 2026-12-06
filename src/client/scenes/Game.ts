@@ -316,6 +316,8 @@ const RUNNER_MARGIN = 60;
 const MAX_ACTION_ZOOM_OUT = 2;
 /** How long the camera glides to the next segment after a beacon commit. */
 const BEACON_PAN_SEC = 1.1;
+/** The longest a chamber waits for its lazily loaded art before it starts. */
+const LEVEL_ART_WAIT_MS = 5000;
 /** The stage preview: holds on the exit and each beacon, and sweep speed. */
 const PREVIEW_EXIT_HOLD = 0.5;
 const PREVIEW_BEACON_HOLD = 0.25;
@@ -512,6 +514,12 @@ export class Game extends Scene {
   private houndRenderer: HoundRenderer | null = null;
   /** Iron rooks: sprite, mace tell, topple and lying block (`RookRenderer`). */
   private rookRenderer: RookRenderer | null = null;
+  /** The chamber whose lazily loaded art is still on its way (`ensureLevelAssets`). */
+  private artPendingFor: LevelDef | null = null;
+  /** Until when (performance.now()) the run waits for that art. */
+  private artWaitUntil = 0;
+  /** That art arrived: rebuild the chamber if its run hasn't started. */
+  private artArrived = false;
   /** The exit opens on the first step: drawn open before it too. */
   private exitOpenAtStart = false;
   /** The boss title card plays once per visit to a boss chamber (and once per phase). */
@@ -1204,11 +1212,22 @@ export class Game extends Scene {
         if (this.sim?.level === level) sharedGameUiInstance?.refreshStaticHud();
       });
     }
-    ensureLevelAssets(this, level, this.sim.player.skinId, () => {
-      if (this.sim?.level === level && this.sim.tick < 180) {
-        this.resetLevelSimulation();
+    // Art that loads on first visit: the stage preview, the boss's entrance
+    // and the run wait for it (a few seconds at most), and the chamber is
+    // rebuilt with it before anything moves. Art that arrives once the run
+    // is going shows from the next attempt; a run is never restarted.
+    this.artArrived = false;
+    const artReady = ensureLevelAssets(
+      this,
+      level,
+      this.sim.player.skinId,
+      () => {
+        if (this.artPendingFor === level) this.artPendingFor = null;
+        if (this.sim?.level === level) this.artArrived = true;
       }
-    });
+    );
+    this.artPendingFor = artReady ? null : level;
+    if (!artReady) this.artWaitUntil = performance.now() + LEVEL_ART_WAIT_MS;
 
     // 1. Create High-DPI Painted Stone Platform & Walkway Slab Sprites (depth 10)
     // (a multi-phase chamber shows only its phase's band: the hall's floor
@@ -2225,15 +2244,30 @@ export class Game extends Scene {
       return;
     }
 
-    this.maybeStartPreview();
-    // The boss's entrance (or a segment's card) waits for the preview.
-    if (!this.preview) this.maybeShowBossIntro();
+    const now = performance.now();
+    // Late art for a chamber whose run hasn't started: rebuild it with it
+    // (after the stage preview or the boss's entrance, if one is playing).
+    if (this.artArrived && this.sim.tick > 0) this.artArrived = false;
+    if (this.artArrived && !this.preview && now >= this.bossIntroUntil) {
+      this.artArrived = false;
+      this.resetLevelSimulation();
+    }
+    const artWaiting =
+      this.artPendingFor === this.sim.level &&
+      this.sim.tick === 0 &&
+      now < this.artWaitUntil;
+    if (!artWaiting) {
+      this.maybeStartPreview();
+      // The boss's entrance (or a segment's card) waits for the preview.
+      if (!this.preview) this.maybeShowBossIntro();
+    }
     const bossIntroPlaying = performance.now() < this.bossIntroUntil;
 
     if (
       !gameController.pausedForModal &&
       this.sim.status === 'running' &&
       !this.replayHalted &&
+      !artWaiting &&
       !bossIntroPlaying &&
       !this.preview &&
       !this.linkTourActive()
