@@ -140,7 +140,7 @@ import { HoundRenderer, houndFrame } from './HoundRenderer';
 import { RookRenderer } from './RookRenderer';
 import { isBomb, levelUsesFire } from '../../shared/fire';
 import { isIceBlock } from '../../shared/ice';
-import { ChainRenderer } from './ChainRenderer';
+import { ChainRenderer, crusherHeadBox } from './ChainRenderer';
 import { levelUsesChain } from '../../shared/chain';
 import { levelHasMachines } from '../../shared/machines';
 import {
@@ -5086,6 +5086,18 @@ export class Game extends Scene {
       .setDepth(42)
       .setResolution(2);
     const k = this.worldTextScale();
+    // Clear of crusher faces (daily 69's stone step under the press): a tag
+    // that would sit on or rise into a row of faces waits just under it.
+    let rise = 30;
+    const lw = label.width * k;
+    const lh = label.height * k;
+    for (const def of this.sim.level.crushers ?? []) {
+      const b = crusherHeadBox(def, this.sim);
+      if (x + lw / 2 < b.x || x - lw / 2 > b.x + b.w) continue;
+      if (label.y <= b.y || label.y - lh - rise >= b.y + b.h) continue;
+      label.y = Math.max(label.y, b.y + b.h + lh + 2);
+      rise = 0;
+    }
     label.setScale(0.6 * k);
     this.assistLabels.push(label);
     this.tweens.add({
@@ -5096,7 +5108,7 @@ export class Game extends Scene {
     });
     this.tweens.add({
       targets: label,
-      y: y - 30,
+      y: label.y - rise,
       alpha: 0,
       delay: 650,
       duration: 480,
