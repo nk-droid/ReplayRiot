@@ -103,6 +103,7 @@ import {
   drawCarvedGlyph,
   drawFaintGlyph,
   glyphOrder,
+  glyphFor,
 } from './SwitchLinkRenderer';
 import { isGrate } from '../../shared/grates';
 import { SealRenderer } from './SealRenderer';
@@ -3724,13 +3725,16 @@ export class Game extends Scene {
   private glyphCache: { level: LevelDef; order: Map<string, number> } | null =
     null;
 
-  /** A plate's or lever's glyph index, as SwitchLinkRenderer assigns it. */
+  /**
+   * A plate's or lever's glyph index, as SwitchLinkRenderer assigns it, or
+   * the mechanism mark for any other circuit (a target, a timer...).
+   */
   private glyphIndex(id: string): number {
     const level = this.sim.level;
     if (this.glyphCache?.level !== level) {
       this.glyphCache = { level, order: glyphOrder(level) };
     }
-    return this.glyphCache.order.get(id) ?? 0;
+    return glyphFor(this.glyphCache.order, id);
   }
 
   private drawCrumblingLedges(fx: Phaser.GameObjects.Graphics): void {

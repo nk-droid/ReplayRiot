@@ -165,6 +165,14 @@ const anchorOf = (o: Record<string, unknown>): Point | null => {
 /** Distinct small glyphs, one per plate in a chamber (they repeat after 10). */
 const GLYPH_COUNT = 10;
 
+/**
+ * The one mark for a circuit that is not a plate or a lever (a target, a
+ * receiver, a flywheel, a socket, a timer, a seal, a crown point...): a
+ * small lightning bolt, unlike every plate glyph, so a wall such a circuit
+ * opens never seems to answer to a plate.
+ */
+export const MECHANISM_GLYPH = -1;
+
 /** Draws glyph `i` centred on (cx, cy), about 2r across. */
 const drawGlyph = (
   g: Phaser.GameObjects.Graphics,
@@ -183,6 +191,17 @@ const drawGlyph = (
   };
   g.fillStyle(color, alpha);
   g.lineStyle(1.5, color, alpha);
+  if (i === MECHANISM_GLYPH) {
+    poly([
+      [0.45, -1.25],
+      [-0.6, 0.2],
+      [-0.05, 0.2],
+      [-0.45, 1.25],
+      [0.6, -0.2],
+      [0.05, -0.2],
+    ]);
+    return;
+  }
   switch (i % GLYPH_COUNT) {
     case 0: // diamond
       poly([
@@ -259,7 +278,14 @@ export const glyphOrder = (level: LevelDef): Map<string, number> => {
   return new Map(ids.map((id, i) => [id, i % GLYPH_COUNT]));
 };
 
-/** A circuit's colour: its plate's, or amber for a lever. */
+/**
+ * A circuit's glyph: its plate's or lever's, or the mechanism mark for any
+ * other circuit.
+ */
+export const glyphFor = (order: Map<string, number>, id: string): number =>
+  order.get(id) ?? MECHANISM_GLYPH;
+
+/** A circuit's colour: its plate's, or amber for a lever or anything else. */
 export const circuitColor = (level: LevelDef, id: string): number => {
   const sw = level.switches.find((s) => s.id === id);
   return sw ? SWITCH_COLOR[sw.color] : SWITCH_COLOR.amber;
