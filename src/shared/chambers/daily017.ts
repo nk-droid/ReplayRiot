@@ -41,7 +41,7 @@ export const DAILY_017: LevelDef = {
   dayLabel: 'Daily 15 • Links of Iron',
   title: 'Swing Set',
   subtitle: 'Not enough rings. Hang your own.',
-  bgKey: 'bg-long-way-round',
+  bgKey: 'bg-the-long-way-round',
   bgAssetUrl: 'assets/backgrounds/the-long-way-round.jpg',
   width: 2880,
   maxClones: 2,
