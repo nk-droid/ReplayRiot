@@ -146,7 +146,7 @@ export const DAILY_073: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/moonbloom-conservatory.jpg',
   width: G5.x + G5.w,
   maxClones: 2,
-  parAttempts: 15,
+  parAttempts: 25,
   parTimeMs: 40000,
   parMoves: 70,
   echoVault: false,

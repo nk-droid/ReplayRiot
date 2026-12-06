@@ -86,7 +86,7 @@ export const DAILY_026: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/phantom-catacombs.jpg',
   width: 1920,
   maxClones: 2,
-  parAttempts: 15,
+  parAttempts: 10,
   parTimeMs: 19000,
   parMoves: 24,
   echoVault: false,

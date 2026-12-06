@@ -33,7 +33,7 @@ export const DAILY_012: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/pendulum-gallery.jpg',
   width: 1920,
   maxClones: 2,
-  parAttempts: 12,
+  parAttempts: 10,
   parTimeMs: 11000,
   parMoves: 26,
   echoVault: false,

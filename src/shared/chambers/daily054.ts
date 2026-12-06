@@ -122,7 +122,7 @@ export const DAILY_054: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/neon-aqueduct.jpg',
   width: 2880,
   maxClones: 2,
-  parAttempts: 15,
+  parAttempts: 10,
   parTimeMs: 19000,
   parMoves: 30,
   echoVault: false,

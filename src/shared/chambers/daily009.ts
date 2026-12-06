@@ -31,7 +31,7 @@ export const DAILY_009: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/clockmakers-workshop.jpg',
   width: 1920,
   maxClones: 2,
-  parAttempts: 12,
+  parAttempts: 10,
   parTimeMs: 24000,
   parMoves: 40,
   echoVault: false,

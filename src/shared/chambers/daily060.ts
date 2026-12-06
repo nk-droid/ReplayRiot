@@ -79,7 +79,7 @@ export const DAILY_060: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/gearwork-foundry.jpg',
   width: 1920,
   maxClones: 2,
-  parAttempts: 15,
+  parAttempts: 10,
   parTimeMs: 9000,
   parMoves: 18,
   echoVault: false,

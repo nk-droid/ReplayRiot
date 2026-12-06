@@ -74,7 +74,7 @@ export const DAILY_023: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/crystal-caverns.jpg',
   width: 1920,
   maxClones: 2,
-  parAttempts: 10,
+  parAttempts: 5,
   parTimeMs: 9000,
   parMoves: 14,
   echoVault: false,

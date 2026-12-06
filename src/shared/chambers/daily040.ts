@@ -97,7 +97,7 @@ export const DAILY_040: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/frozen-spire.jpg',
   width: 4840,
   maxClones: 2,
-  parAttempts: 15,
+  parAttempts: 25,
   parTimeMs: 36000,
   parMoves: 60,
   echoVault: false,

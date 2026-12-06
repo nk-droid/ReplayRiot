@@ -89,7 +89,7 @@ export const DAILY_058: LevelDef = {
   maxClones: 0,
   // Both of Week 9's sockets show sealed brass in the HUD.
   sealedSlots: 2,
-  parAttempts: 10,
+  parAttempts: 5,
   parTimeMs: 11000,
   parMoves: 16,
   echoVault: false,

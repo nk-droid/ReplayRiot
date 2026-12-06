@@ -32,7 +32,7 @@ export const DAILY_007: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.png',
   width: 2880,
   maxClones: 2,
-  parAttempts: 5,
+  parAttempts: 10,
   parTimeMs: 18500,
   parMoves: 18,
   echoVault: false,

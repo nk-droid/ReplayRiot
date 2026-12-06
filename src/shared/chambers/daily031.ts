@@ -54,7 +54,7 @@ export const DAILY_031: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/hall-of-mirrors.jpg',
   width: 1920,
   maxClones: 2,
-  parAttempts: 10,
+  parAttempts: 5,
   parTimeMs: 11000,
   parMoves: 26,
   echoVault: false,

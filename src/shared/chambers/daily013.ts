@@ -43,7 +43,7 @@ export const DAILY_013: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/starlight-observatory.jpg',
   width: 1920,
   maxClones: 2,
-  parAttempts: 18,
+  parAttempts: 15,
   parTimeMs: 22000,
   parMoves: 34,
   echoVault: false,
