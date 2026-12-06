@@ -174,7 +174,7 @@ export const DAILY_N12: LevelDef = {
       id: 'ww-wheel',
       sluiceId: 'ww-drain-b',
       x: WEIR + 20,
-      y: 150,
+      y: 190,
       radius: 60,
       spinDownTicks: 90,
     },
