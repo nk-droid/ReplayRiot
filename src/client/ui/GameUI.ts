@@ -1496,14 +1496,21 @@ const FATE_SLOTS: Record<
 const DIFFICULTY_TIERS = ['Novice', 'Adept', 'Expert', 'Master'];
 
 /**
- * The campaign runs gentlest to hardest, so its quarters are the tiers.
- * Player-made chambers are ranked by how many clones they need.
+ * The campaign and the dailies both run gentlest to hardest, so their
+ * quarters are the tiers. Player-made chambers are ranked by how many
+ * clones they need.
  */
 const difficultyTier = (level: LevelDef): number => {
-  const idx = LEVELS.findIndex((l) => l.id === level.id);
-  if (idx === -1) return Math.min(3, Math.max(0, level.maxClones));
-  return Math.min(3, Math.floor((idx * 4) / LEVELS.length));
+  for (const list of [LEVELS, DAILY_LEVELS]) {
+    const idx = list.findIndex((l) => l.id === level.id);
+    if (idx !== -1) return Math.min(3, Math.floor((idx * 4) / list.length));
+  }
+  return Math.min(3, Math.max(0, level.maxClones));
 };
+
+/** The three gentlest dailies (the first in the order) are the starter drills. */
+const isStarterDaily = (levelId: string): boolean =>
+  DAILY_LEVELS.slice(0, 3).some((l) => l.id === levelId);
 
 const STAR_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z"/></svg>`;
 
@@ -3917,17 +3924,12 @@ export class GameUI {
   private chamberItems(category: ChamberCategory): ChamberItem[] {
     if (category === 'daily') {
       const todayId = gameController.todayDailyLevelId();
-      const starters = new Set([
-        'daily-001-perfect-stack',
-        'daily-002-relay-baton',
-        'daily-003-crumble-clockwork',
-      ]);
       return DAILY_LEVELS.map((level) => {
         if (level.id === todayId) {
           return { level, badge: 'Today’s Daily', tone: 'gold', category };
         }
         const cleared = (gameController.profile.starsByLevel[level.id] ?? 0) > 0;
-        if (starters.has(level.id) && !cleared) {
+        if (isStarterDaily(level.id) && !cleared) {
           return { level, badge: 'Starter Drill', tone: 'gold', category };
         }
         return {
@@ -5662,10 +5664,7 @@ export class GameUI {
     const relay = gameController.isRelayRun()
       ? gameController.relayGhost
       : null;
-    const isStarter =
-      lvl.id === 'daily-001-perfect-stack' ||
-      lvl.id === 'daily-002-relay-baton' ||
-      lvl.id === 'daily-003-crumble-clockwork';
+    const isStarter = isStarterDaily(lvl.id);
     if (!relay && !isStarter) return;
 
     this.hideRelayCallout();
