@@ -154,7 +154,9 @@ export const DAILY_077: LevelDef = {
     block('fb-deck', 1960, DECK, 320, 20),
     { ...block('fb-chw', 2460, 0, 20, 340), material: 'metal' },
     { ...block('fb-post', 2570, 320, 30, 160), material: 'wood' },
-    { ...block('fb-roof', 2600, 0, 280, ROOF), material: 'metal' },
+    { ...block('fb-roof', 2600, 0, 140, ROOF), material: 'metal' },
+    // Past the portcullis the roof steps up, clear of the door's arch.
+    { ...block('fb-roof-e', 2740, 0, 140, ROOF - 56), material: 'metal' },
     { ...block('fb-es', 2720, SLOT, 160), material: 'metal' },
     {
       id: 'eg',

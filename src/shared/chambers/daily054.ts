@@ -170,7 +170,7 @@ export const DAILY_054: LevelDef = {
   sentinels: [],
   key: null,
   exit: {
-    x: 2790,
+    x: 2826,
     y: 240,
     width: 68,
     height: 86,
