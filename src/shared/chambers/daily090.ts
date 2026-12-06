@@ -151,7 +151,7 @@ export const DAILY_090: LevelDef = {
   height: HEIGHT,
   maxClones: 2,
   parAttempts: 25,
-  parTimeMs: 36000,
+  parTimeMs: 41000,
   parMoves: 90,
   echoVault: false,
   corruption: true,
