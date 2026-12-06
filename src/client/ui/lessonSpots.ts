@@ -1,12 +1,28 @@
+import { BOULDER_SIZE } from '../../shared/boulders';
+import { moverTopLeft } from '../../shared/fields';
 import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
   type LevelDef,
   type MechanicId,
+  type MoverDef,
 } from '../../shared/levels';
+import { MITE_HEIGHT, MITE_WIDTH } from '../../shared/mites';
+import { ROOK_H, ROOK_W } from '../../shared/rooks';
+import type { SimulationState } from '../../shared/simulation';
 
 /** A rectangle of the world (px). */
-export type WorldBox = { x: number; y: number; w: number; h: number };
+export type WorldBox = {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /**
+   * A lesson's frame on a thing that moves (a clock hand, a sentinel on its
+   * beat): the frame where the running chamber has it now, or null.
+   */
+  now?: (sim: SimulationState) => WorldBox | null;
+};
 
 /**
  * Where a lesson's thing sits in the chamber that teaches it, for the
@@ -35,7 +51,7 @@ const SPOTS: Partial<Record<MechanicId, string>> = {
   'chime-bat': 'bats',
   pendulum: 'pendulums',
   'gear-platform': 'movers',
-  'clock-hand': 'movers',
+  'clock-hand': 'movers.mode=orbit|movers',
   conveyor: 'conveyors',
   crusher: 'crushers',
   'crusher-jam': 'crushers',
@@ -165,6 +181,35 @@ const num = (v: unknown): v is number => typeof v === 'number';
 const bag = (v: unknown): v is Bag => typeof v === 'object' && v !== null;
 
 /**
+ * Bodies placed by a point without a size of their own: by their top-left
+ * corner, or (`feet`) by their centre x and the floor they stand on.
+ */
+const BODIES: Partial<
+  Record<string, { w: number; h: number; feet?: boolean }>
+> = {
+  boulders: { w: BOULDER_SIZE, h: BOULDER_SIZE },
+  rooks: { w: ROOK_W, h: ROOK_H, feet: true },
+  mites: { w: MITE_WIDTH, h: MITE_HEIGHT, feet: true },
+};
+
+/**
+ * Lists whose things move, with run state under the same id whose x/y
+ * start where the level's do: their pictures follow them.
+ */
+const MOVING = new Set(['sentinels', 'mites', 'rooks', 'boulders', 'crates']);
+
+const union = (a: WorldBox, b: WorldBox): WorldBox => {
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return {
+    x,
+    y,
+    w: Math.max(a.x + a.w, b.x + b.w) - x,
+    h: Math.max(a.y + a.h, b.y + b.h) - y,
+  };
+};
+
+/**
  * The box an object occupies: x/y with width/height, size, r or w/h (a
  * rect), a line's ends, or a bare point; else the first such thing one
  * level inside it (a boss phase's start, a pool…).
@@ -182,6 +227,20 @@ const boxOf = (o: unknown, depth = 0): WorldBox | null => {
     const r = num(o['r']) ? o['r'] : num(o['radius']) ? o['radius'] : null;
     if (r !== null) return { x: x - r, y: y - r, w: 2 * r, h: 2 * r };
     return { x, y, w: 0, h: 0 };
+  }
+  // A pendulum: the low part of its swing, where the blade sweeps.
+  const pivot = o['pivot'];
+  const length = o['length'];
+  if (bag(pivot) && num(pivot['x']) && num(pivot['y']) && num(length)) {
+    const amp = num(o['amplitude']) ? o['amplitude'] : 45;
+    const reach = length * Math.sin((amp * Math.PI) / 180);
+    const top = pivot['y'] + length * Math.cos((amp * Math.PI) / 180) - 30;
+    return {
+      x: pivot['x'] - reach - 30,
+      y: top,
+      w: 2 * reach + 60,
+      h: pivot['y'] + length + 30 - top,
+    };
   }
   // A column (a crusher's head and its slam).
   if (num(x) && num(o['topY']) && num(o['bottomY'])) {
@@ -215,8 +274,20 @@ const boxOf = (o: unknown, depth = 0): WorldBox | null => {
   return null;
 };
 
+/** A gear platform's deck at a point, and a clock hand's hub with it. */
+const moverBox = (def: MoverDef, at: { x: number; y: number }): WorldBox => {
+  const deck = { x: at.x, y: at.y, w: def.width, h: def.height };
+  const hub = def.mode === 'orbit' ? def.center : undefined;
+  return hub ? union(deck, { x: hub.x - 8, y: hub.y - 8, w: 16, h: 16 }) : deck;
+};
+
+/** A spec's thing: its box at the start, and where it is in a run. */
+type Spot = { box: WorldBox; live?: (sim: SimulationState) => WorldBox | null };
+
+const still = (b: WorldBox | null): Spot | null => (b ? { box: b } : null);
+
 /** One spec alternative: `field[.prop[=value]][>sub]`. */
-const resolve = (level: LevelDef, spec: string): WorldBox | null => {
+const resolve = (level: LevelDef, spec: string): Spot | null => {
   const [path = '', sub] = spec.split('>');
   const [field = '', filter] = path.split('.');
   let value: unknown = (level as unknown as Bag)[field];
@@ -231,38 +302,76 @@ const resolve = (level: LevelDef, spec: string): WorldBox | null => {
   } else if (Array.isArray(value)) {
     value = value[0];
   }
-  if (sub && bag(value)) value = value[sub];
-  return boxOf(value);
+  if (sub) return bag(value) ? still(boxOf(value[sub])) : null;
+  // A gear platform or clock hand: where it is on its path or lap (a clock
+  // hand on the chamber's smallest lap, so its hub fits in the picture).
+  const first = field === 'movers' && level.movers?.find((m) => m === value);
+  const mover =
+    first && first.mode === 'orbit'
+      ? (level.movers ?? []).reduce(
+          (a, m) =>
+            m.mode === 'orbit' && (m.radius ?? 0) < (a.radius ?? 0) ? m : a,
+          first
+        )
+      : first;
+  if (mover) {
+    return {
+      box: moverBox(mover, moverTopLeft(mover, 0)),
+      live: (sim) => {
+        const at = sim.movers[mover.id];
+        return at ? moverBox(mover, at) : null;
+      },
+    };
+  }
+  if (!bag(value)) return still(boxOf(value));
+  const body = BODIES[field];
+  const { id, x, y } = value;
+  const start =
+    body && num(x) && num(y)
+      ? body.feet
+        ? { x: x - body.w / 2, y: y - body.h, w: body.w, h: body.h }
+        : { x, y, w: body.w, h: body.h }
+      : boxOf(value);
+  if (!start) return null;
+  if (!MOVING.has(field) || typeof id !== 'string' || !num(x) || !num(y)) {
+    return { box: start };
+  }
+  // A thing that moves is framed where it is now.
+  return {
+    box: start,
+    live: (sim) => {
+      const list = (sim as unknown as Bag)[field];
+      const now = Array.isArray(list)
+        ? list.find((e) => bag(e) && e['id'] === id)
+        : null;
+      if (!bag(now) || !num(now['x']) || !num(now['y'])) return null;
+      return { ...start, x: start.x + now['x'] - x, y: start.y + now['y'] - y };
+    },
+  };
 };
 
-/** The picture's aspect (width / height) and its smallest and largest width. */
+/**
+ * The picture's usual aspect (width / height) and its smallest and largest
+ * width at that aspect; a wider picture keeps those heights.
+ */
 const ASPECT = 5 / 3;
 const MIN_W = 220;
 const MAX_W = 520;
 
-/**
- * The world rectangle to picture for a lesson in this chamber: its thing
- * with some room around it, inside the world. Null when the lesson has no
- * thing to show, or the chamber hasn't got one.
- */
-export const lessonFrame = (
+/** A thing's box with some room around it, at the aspect, inside the world. */
+const frameAround = (
   level: LevelDef,
-  id: MechanicId
-): WorldBox | null => {
-  const spec = SPOTS[id];
-  if (!spec) return null;
-  let box: WorldBox | null = null;
-  for (const alt of spec.split('|')) {
-    box = resolve(level, alt);
-    if (box) break;
-  }
-  if (!box) return null;
+  box: WorldBox,
+  aspect: number
+): WorldBox => {
   const worldW = level.width ?? WORLD_WIDTH;
   const worldH = level.height ?? WORLD_HEIGHT;
-  let w = Math.max(MIN_W, box.w + 80, (box.h + 60) * ASPECT);
-  w = Math.min(w, MAX_W, worldW);
-  const h = Math.min(w / ASPECT, worldH);
-  w = h * ASPECT;
+  const minW = Math.max(MIN_W, (MIN_W / ASPECT) * aspect);
+  const maxW = Math.max(MAX_W, (MAX_W / ASPECT) * aspect);
+  let w = Math.max(minW, box.w + 80, (box.h + 60) * aspect);
+  w = Math.min(w, maxW, worldW);
+  const h = Math.min(w / aspect, worldH);
+  w = h * aspect;
   const cx = box.x + box.w / 2;
   const cy = box.y + box.h / 2;
   return {
@@ -270,5 +379,36 @@ export const lessonFrame = (
     y: Math.max(0, Math.min(worldH - h, cy - h / 2)),
     w,
     h,
+  };
+};
+
+/**
+ * The world rectangle to picture for a lesson in this chamber, for a
+ * picture of this aspect: its thing with some room around it, inside the
+ * world (with `now` when the thing moves). Null when the lesson has no
+ * thing to show, or the chamber hasn't got one.
+ */
+export const lessonFrame = (
+  level: LevelDef,
+  id: MechanicId,
+  aspect = ASPECT
+): WorldBox | null => {
+  const spec = SPOTS[id];
+  if (!spec) return null;
+  let spot: Spot | null = null;
+  for (const alt of spec.split('|')) {
+    spot = resolve(level, alt);
+    if (spot) break;
+  }
+  if (!spot) return null;
+  const frame = frameAround(level, spot.box, aspect);
+  const { live } = spot;
+  if (!live) return frame;
+  return {
+    ...frame,
+    now: (sim) => {
+      const at = live(sim);
+      return at ? frameAround(level, at, aspect) : null;
+    },
   };
 };

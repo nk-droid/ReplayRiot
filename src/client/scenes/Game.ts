@@ -880,8 +880,9 @@ export class Game extends Scene {
 
   /**
    * Draws a box of the running chamber into a small picture (the
-   * briefing's lesson cards) at the end of the next frame. Null if another
-   * chamber is running by then.
+   * briefing's lesson cards) at the end of the next frame, on the backdrop
+   * as the camera would show it there; a thing that moves is framed where
+   * it is now. Null if another chamber is running by then.
    */
   private captureWorld(
     levelId: string,
@@ -889,8 +890,97 @@ export class Game extends Scene {
     width: number,
     height: number
   ): Promise<string | null> {
+    const frame = (this.sim.level.id === levelId && box.now?.(this.sim)) || box;
+    // The backdrop is fitted to the screen's view, so a box off screen
+    // would have none: it sits out the frame drawn for the picture and is
+    // painted in under it, centred on the box at the size it has on screen.
+    const bg = this.bgImage;
+    const src = bg?.visible ? bg.texture.getSourceImage() : null;
+    const backdrop =
+      bg &&
+      (src instanceof HTMLImageElement || src instanceof HTMLCanvasElement)
+        ? (() => {
+            const f = bg.frame;
+            const kx = f.cutWidth / Math.max(1, bg.displayWidth);
+            const ky = f.cutHeight / Math.max(1, bg.displayHeight);
+            const viewH = (height * frame.w) / width;
+            return {
+              src,
+              alpha: bg.alpha,
+              sx: f.cutX + ((bg.displayWidth - frame.w) / 2) * kx,
+              sy: f.cutY + ((bg.displayHeight - viewH) / 2) * ky,
+              sw: frame.w * kx,
+              sh: viewH * ky,
+            };
+          })()
+        : null;
     return new Promise((resolve) => {
-      this.captureQueue.push({ levelId, box, width, height, resolve });
+      let hidden = false;
+      const entry = {
+        levelId,
+        box: frame,
+        width,
+        height,
+        resolve: (snap: string | null): void => {
+          this.events.off(Phaser.Scenes.Events.UPDATE, hide);
+          this.events.off(Phaser.Scenes.Events.POST_UPDATE, show);
+          show();
+          if (!snap || !backdrop) {
+            resolve(snap);
+            return;
+          }
+          const img = new Image();
+          img.onerror = () => resolve(snap);
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              resolve(snap);
+              return;
+            }
+            ctx.fillStyle = '#0b0719';
+            ctx.fillRect(0, 0, width, height);
+            ctx.globalAlpha = backdrop.alpha;
+            ctx.drawImage(
+              backdrop.src,
+              backdrop.sx,
+              backdrop.sy,
+              backdrop.sw,
+              backdrop.sh,
+              0,
+              0,
+              width,
+              height
+            );
+            ctx.globalAlpha = 1;
+            ctx.drawImage(img, 0, 0, width, height);
+            try {
+              resolve(canvas.toDataURL());
+            } catch {
+              resolve(snap);
+            }
+          };
+          img.src = snap;
+        },
+      };
+      // Hidden from the scene's update until the frame drawn for the
+      // picture is taken (`flushCaptures`, the POST_UPDATE before render).
+      const hide = (): void => {
+        if (!backdrop || !bg?.visible || !this.captureQueue.includes(entry)) {
+          return;
+        }
+        bg.setVisible(false);
+        hidden = true;
+      };
+      const show = (): void => {
+        if (hidden) bg?.setVisible(true);
+        hidden = false;
+      };
+      this.events.on(Phaser.Scenes.Events.UPDATE, hide);
+      this.events.on(Phaser.Scenes.Events.POST_UPDATE, show);
+      this.captureQueue.push(entry);
     });
   }
 

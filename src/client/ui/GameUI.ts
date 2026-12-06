@@ -31,12 +31,9 @@ import {
   type LastEchoState,
 } from '../../shared/lastEcho';
 import {
-  COPY_DUEL,
   COPYCAT_PHASE_NAMES,
   COPYCAT_TOTAL_SEALS,
   copycatSealsBefore,
-  duelFaceOpen,
-  duelTicksLeft,
   ticksToAfterimage,
   type CopycatState,
 } from '../../shared/copycat';
@@ -100,8 +97,6 @@ import {
   abbotSealCount,
   abbotSealsIntact,
 } from '../../shared/slowtideAbbot';
-// Daily 79: the lag readout on slowed echoes' slots.
-import { echoSlowed, slowLag } from '../../shared/slowField';
 import {
   collectorBar,
   collectorSealCount,
@@ -401,6 +396,8 @@ type ChamberItem = {
   level: LevelDef;
   badge: string | null;
   tone: 'gold' | 'cyan';
+  /** A relay day's Relay Chain badge, under a Starter Drill or Today's one. */
+  relay?: boolean;
   category: ChamberCategory;
 };
 
@@ -415,9 +412,8 @@ const kbd = (key: string): string => `<kbd class="rr-kbd">${key}</kbd>`;
 const touchKey = (svg: string): string =>
   `<span class="rr-ctl-btn">${svg}</span>`;
 
-/** A lesson picture's size in pixels (shown at half, for sharpness). */
-const LESSON_PIC_W = 300;
-const LESSON_PIC_H = 180;
+/** A lesson picture's pixels per CSS pixel at most (sharp on retina). */
+const LESSON_PIC_DENSITY = 2;
 
 /** The least height a modal's tab panels get (px); below it they scroll. */
 const TAB_STAGE_MIN = 140;
@@ -1202,6 +1198,15 @@ const difficultyTier = (level: LevelDef): number => {
 const isStarterDaily = (levelId: string): boolean =>
   DAILY_LEVELS.slice(0, 3).some((l) => l.id === levelId);
 
+/** Each campaign chamber's number (Lv N): its place in the campaign. */
+const CAMPAIGN_NUMBERS = new Map(LEVELS.map((l, i) => [l.id, i + 1]));
+
+/**
+ * A par time as cards show it: whole seconds, or tenths when it has them
+ * (11.5s, not 12s), never rounded up past the par.
+ */
+const parSeconds = (ms: number): string => `${Math.floor(ms / 100) / 10}s`;
+
 const STAR_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z"/></svg>`;
 
 /** The Devvit context is only injected inside Reddit; stay safe in local previews. */
@@ -1259,8 +1264,10 @@ export class GameUI {
         height: number
       ) => Promise<string | null>)
     | null = null;
-  /** Lesson pictures drawn so far, by `levelId:lessonId`. */
-  private lessonPics = new Map<string, string>();
+  /** Lesson pictures drawn so far, by `levelId:lessonId`, and their shape. */
+  private lessonPics = new Map<string, { url: string; aspect: number }>();
+  /** Redraws the open briefing's lesson pictures when they change shape. */
+  private lessonPicWatch: ResizeObserver | null = null;
   private editorTopEl: HTMLElement;
   private editorBottomEl: HTMLElement;
   private editorStatusEl: HTMLElement;
@@ -1905,9 +1912,7 @@ export class GameUI {
       const seals = lvl.lastEcho
         ? LAST_ECHO_PHASE_SEALS * (lvl.segments?.length ?? 3)
         : lvl.copycat
-          ? lvl.copycatDuel
-            ? COPY_DUEL.seals
-            : COPYCAT_TOTAL_SEALS
+          ? COPYCAT_TOTAL_SEALS
           : lvl.lagwarden
             ? lagwardenSealCount(lvl)
             : lvl.wraith
@@ -1959,7 +1964,7 @@ export class GameUI {
             <span class="rr-boss-bar-status"></span>
           </div>
           <div class="rr-boss-bar-seals">${'<i class="on"></i>'.repeat(seals)}</div>
-          ${lvl.choir ? '<canvas class="rr-choir-staff" width="480" height="56" style="width:240px;height:28px;display:block;margin-top:3px"></canvas>' : ''}
+          ${lvl.choir ? '<canvas class="rr-choir-staff" width="480" height="56"></canvas>' : ''}
         </div>`;
     } else if (!boss) {
       this.bossBarFor = null;
@@ -2045,7 +2050,6 @@ export class GameUI {
     }
     this.updateSundial(sim);
     this.updateBossBar(sim);
-    this.updateSlotLag(sim);
     if (sim.leech) this.updateSandBars(sim);
     this.updateBowButtons(sim);
     this.updateQuiverSlate(sim);
@@ -2073,38 +2077,6 @@ export class GameUI {
       'hidden',
       !canRecord || gameController.mode === 'tutorial'
     );
-  }
-
-  /**
-   * Daily 79: the Abbot's rehearsal shows each echo's lag on its slot: how
-   * far it has fallen behind its recording (+4.6s), with an hourglass while
-   * the slowtide holds it.
-   */
-  private updateSlotLag(sim: SimulationState): void {
-    if (!sim.level.abbot?.some((p) => p.plants)) return;
-    sim.ghosts.forEach((_, i) => {
-      const slot = this.clonePillsEl.querySelector<HTMLElement>(
-        `.rr-runner-slot[data-slot="${i}"]`
-      );
-      if (!slot) return;
-      const lag = slowLag(sim, i);
-      const slowed = echoSlowed(sim, i);
-      let chip = slot.querySelector<HTMLElement>('.rr-slot-lag');
-      if (lag <= 0 && !slowed) {
-        chip?.remove();
-        slot.classList.remove('lagging');
-        return;
-      }
-      if (!chip) {
-        chip = document.createElement('span');
-        chip.className = 'rr-slot-lag';
-        slot.appendChild(chip);
-        slot.classList.add('lagging');
-      }
-      const text = `${slowed ? '⧗' : ''}+${(lag / 60).toFixed(1)}s`;
-      if (chip.textContent !== text) chip.textContent = text;
-      chip.classList.toggle('slowed', slowed);
-    });
   }
 
   /** Timed beacons: the seconds of sand this segment has left. */
@@ -2711,10 +2683,6 @@ export class GameUI {
 
   /** Stage 8: 8 seals over three phases, and what the Automaton is doing. */
   private updateCopycatBar(sim: SimulationState, cc: CopycatState): void {
-    if (cc.duel) {
-      this.updateCopyDuelBar(sim, cc);
-      return;
-    }
     const secs = (ticks: number): string => (ticks / 60).toFixed(1);
     const phaseName = COPYCAT_PHASE_NAMES[cc.phase] ?? '';
     const ai = cc.afterimage;
@@ -2750,50 +2718,6 @@ export class GameUI {
     this.bossBarEl.className = `rr-boss-bar state-${state}`;
     const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
     if (statusEl) statusEl.textContent = `${phaseName} — ${status}`;
-    this.bossBarEl
-      .querySelectorAll('.rr-boss-bar-seals i')
-      .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
-  }
-
-  /**
-   * Daily 43: who holds the copy thread and how long their recording has
-   * left (the face opens when it runs out), or the open face's countdown.
-   */
-  private updateCopyDuelBar(sim: SimulationState, cc: CopycatState): void {
-    const secs = (ticks: number): string => (ticks / 60).toFixed(1);
-    const who = (idx: number): string => (idx < 0 ? 'you' : `echo ${idx + 1}`);
-    let state = 'calm';
-    let status: string;
-    if (cc.mode === 'defeated') {
-      state = 'defeated';
-      status = 'Collapsed — walk out';
-    } else if (cc.mode === 'falling') {
-      state = 'vulnerable';
-      status = cc.duel?.lit ? 'Into the lit furnace!' : 'Into the furnace';
-    } else if (cc.mode === 'emerging') {
-      status = 'Reassembling — face shut';
-    } else if (duelFaceOpen(sim, cc)) {
-      state = 'vulnerable';
-      const left = (cc.duel?.rethreadUntil ?? sim.tick) - sim.tick;
-      status = `FACE OPEN ${secs(left)}s — thread to ${who(cc.leader)}`;
-    } else {
-      const left = duelTicksLeft(sim, cc.leader);
-      status =
-        cc.leader < 0
-          ? 'Copying you'
-          : `Copying ${who(cc.leader)} — ${secs(left)}s left`;
-    }
-    const broken = cc.sealsBroken;
-    const intact = Array.from(
-      { length: COPY_DUEL.seals },
-      (_, i) => i >= broken
-    );
-    const key = `${state}|${status}|${broken}`;
-    if (key === this.bossBarState) return;
-    this.bossBarState = key;
-    this.bossBarEl.className = `rr-boss-bar state-${state}`;
-    const statusEl = this.bossBarEl.querySelector('.rr-boss-bar-status');
-    if (statusEl) statusEl.textContent = `Copy Thread — ${status}`;
     this.bossBarEl
       .querySelectorAll('.rr-boss-bar-seals i')
       .forEach((pip, i) => pip.classList.toggle('on', intact[i] ?? false));
@@ -3404,7 +3328,9 @@ export class GameUI {
           : 'Today’s Daily Board';
         return `<div class="rr-result-chip relay">${SVG_ICONS.link}${rank ? `#${rank} of ${victory.daily.runners}` : 'On the board'} — ${board}</div>`;
       }
-      return `<div class="rr-result-chip muted">Today’s board only counts runs that keep the relay ghost</div>`;
+      return gameController.daily?.relay
+        ? `<div class="rr-result-chip muted">Today’s board only counts runs that keep the relay ghost</div>`
+        : `<div class="rr-result-chip muted">Today’s board only counts item-free clears</div>`;
     })();
     const bossLine = victory.level.boss
       ? `<div class="rr-result-chip boss">${SVG_ICONS.skull}Boss defeated: <strong>${escapeHtml(victory.level.boss.boss.name)}</strong></div>`
@@ -3615,16 +3541,29 @@ export class GameUI {
     if (category === 'daily') {
       const todayId = gameController.todayDailyLevelId();
       return DAILY_LEVELS.map((level) => {
+        const relay = dailyUsesRelay(level);
         if (level.id === todayId) {
-          return { level, badge: 'Today’s Daily', tone: 'gold', category };
+          return {
+            level,
+            badge: 'Today’s Daily',
+            tone: 'gold',
+            relay,
+            category,
+          };
         }
         const cleared = (gameController.profile.starsByLevel[level.id] ?? 0) > 0;
         if (isStarterDaily(level.id) && !cleared) {
-          return { level, badge: 'Starter Drill', tone: 'gold', category };
+          return {
+            level,
+            badge: 'Starter Drill',
+            tone: 'gold',
+            relay,
+            category,
+          };
         }
         return {
           level,
-          badge: dailyUsesRelay(level) ? 'Relay Chain' : null,
+          badge: relay ? 'Relay Chain' : null,
           tone: 'cyan',
           category,
         };
@@ -3658,8 +3597,17 @@ export class GameUI {
     const profile = gameController.profile;
     const stars = profile.starsByLevel[level.id] ?? 0;
     const cleared = stars > 0;
-    const levelNumber = /^Lv (\d+)/.exec(level.dayLabel)?.[1] ?? null;
-    const dailyNumber = /^Daily (\d+)/.exec(level.dayLabel)?.[1] ?? null;
+    // A campaign chamber's number is its place in the campaign, whatever its
+    // label says (vaults' read `Vault • Area`).
+    const campaignNumber = CAMPAIGN_NUMBERS.get(level.id);
+    const levelNumber =
+      campaignNumber !== undefined
+        ? String(campaignNumber)
+        : (/^Lv (\d+)/.exec(level.dayLabel)?.[1] ?? null);
+    const dailyNumber =
+      campaignNumber === undefined
+        ? (/^Daily (\d+)/.exec(level.dayLabel)?.[1] ?? null)
+        : null;
     const isCommunity =
       item.category === 'community' || level.id.startsWith(CUSTOM_LEVEL_PREFIX);
     const customInfo = isCommunity
@@ -3674,8 +3622,13 @@ export class GameUI {
       ? regionGoldCount(profile.goldFragments, vaultReq.region)
       : 0;
     const vaultLocked = !vaultOpenFor(level, profile);
-    const status = item.badge
+    const badge = item.badge
       ? `<span class="rr-car-badge ${item.tone}">${escapeHtml(item.badge)}</span>`
+      : '';
+    const status = badge
+      ? item.relay
+        ? `<span class="rr-car-badges">${badge}<span class="rr-car-badge cyan">Relay Chain</span></span>`
+        : badge
       : vaultLocked && vaultReq
         ? `<span class="rr-car-badge new" title="Collect ${vaultReq.goldFragments} Gold Fragments in Region ${vaultReq.region} to unseal">Vault (${goldCount}/${vaultReq.goldFragments} Gold)</span>`
         : boss
@@ -3708,8 +3661,8 @@ export class GameUI {
       bestMs !== undefined
         ? `Best <strong>${(bestMs / 1000).toFixed(2)}s</strong>`
         : customInfo
-          ? `${customInfo.clears} clears | 3★ ${Math.round(level.parTimeMs / 1000)}s`
-          : `3★ in ${level.parAttempts} runs | ${Math.round(level.parTimeMs / 1000)}s`;
+          ? `${customInfo.clears} clears | 3★ ${parSeconds(level.parTimeMs)}`
+          : `3★ in ${level.parAttempts} runs | ${parSeconds(level.parTimeMs)}`;
 
     const medalClass = cleared
       ? 'gold'
@@ -5090,7 +5043,7 @@ export class GameUI {
         // A picture of the thing, drawn from this chamber (`fillLessonPics`);
         // a boss's power that has no one spot shows the boss.
         const framed = this.worldCapture !== null && lessonFrame(level, id);
-        const cached = this.lessonPics.get(`${level.id}:${id}`);
+        const cached = this.lessonPics.get(`${level.id}:${id}`)?.url;
         const boss = level.boss?.boss;
         const portrait =
           !framed && boss ? bossPreviewDataUrls[boss.artFrom ?? boss.id] : '';
@@ -5127,35 +5080,76 @@ export class GameUI {
 
   /**
    * Fills each new lesson's picture with its thing as this chamber shows
-   * it; a lesson whose picture can't be drawn loses its frame.
+   * it, drawn to the picture's own shape once it is laid out (a narrow
+   * card's is a wide strip) and again if that changes; a lesson whose
+   * picture can't be drawn loses its frame.
    */
   private fillLessonPics(card: HTMLElement, level: LevelDef): void {
+    this.lessonPicWatch?.disconnect();
+    this.lessonPicWatch = null;
     const capture = this.worldCapture;
-    const slots = card.querySelectorAll<HTMLElement>(
-      '.rr-teach-pic[data-lesson]'
-    );
-    for (const el of slots) {
-      const id = el.dataset['lesson'] as MechanicId;
+    const slots = [
+      ...card.querySelectorAll<HTMLElement>('.rr-teach-pic[data-lesson]'),
+    ];
+    const drop = (el: HTMLElement): void => {
+      el.closest('.rr-context-box')?.classList.remove('has-pic');
+      el.remove();
+    };
+    const lessonOf = (el: HTMLElement): MechanicId | null =>
+      level.teaches?.find((id) => id === el.dataset['lesson']) ?? null;
+    const drawn = new Map<HTMLElement, number>();
+    const draw = (el: HTMLElement): void => {
+      const id = lessonOf(el);
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (!capture || !id || !el.isConnected || w <= 0 || h <= 0) return;
+      const aspect = w / h;
+      const near = (a: number): boolean => Math.abs(a - aspect) < 0.04 * aspect;
+      const last = drawn.get(el);
+      if (last !== undefined && near(last)) return;
+      drawn.set(el, aspect);
       const key = `${level.id}:${id}`;
-      if (this.lessonPics.has(key)) continue;
-      const frame = lessonFrame(level, id);
-      const drop = (): void => {
-        el.closest('.rr-context-box')?.classList.remove('has-pic');
-        el.remove();
-      };
-      if (!capture || !frame) {
-        drop();
-        continue;
+      const cached = this.lessonPics.get(key);
+      if (cached && near(cached.aspect)) {
+        el.innerHTML = `<img src="${cached.url}" alt="" />`;
+        return;
       }
-      void capture(level.id, frame, LESSON_PIC_W, LESSON_PIC_H).then((url) => {
+      const frame = lessonFrame(level, id, aspect);
+      if (!frame) {
+        drop(el);
+        return;
+      }
+      const density = Math.min(
+        LESSON_PIC_DENSITY,
+        window.devicePixelRatio || 1
+      );
+      void capture(
+        level.id,
+        frame,
+        Math.round(w * density),
+        Math.round(h * density)
+      ).then((url) => {
+        // Reshaped while it was drawn: the newer picture wins.
+        if (drawn.get(el) !== aspect) return;
         if (!url) {
-          drop();
+          if (!el.querySelector('img')) drop(el);
           return;
         }
-        this.lessonPics.set(key, url);
+        this.lessonPics.set(key, { url, aspect });
         el.innerHTML = `<img src="${url}" alt="" />`;
       });
+    };
+    const watch = new ResizeObserver((entries) => {
+      for (const el of slots) {
+        if (entries.some((e) => e.target === el)) draw(el);
+      }
+    });
+    for (const el of slots) {
+      const id = lessonOf(el);
+      if (!capture || !id || !lessonFrame(level, id)) drop(el);
+      else watch.observe(el);
     }
+    this.lessonPicWatch = watch;
   }
 
   /** Boss chambers: who you face and how they bend your clones. */
