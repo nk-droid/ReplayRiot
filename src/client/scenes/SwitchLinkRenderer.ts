@@ -17,8 +17,17 @@ type Source = {
   sparkFrom: Point;
 };
 
-/** One plaque: where it sits and the plates it answers to (in order). */
-type Plaque = { at: Point; switchIds: string[]; flash: number };
+/**
+ * One plaque: where it sits and the plates it answers to (in order). A
+ * `badge` plaque is not drawn: an upright button wall wears its own plate
+ * badge there (`Game.drawBadgeWall`), and sparks still land on it.
+ */
+type Plaque = {
+  at: Point;
+  switchIds: string[];
+  flash: number;
+  badge?: boolean;
+};
 
 /**
  * A spark running from a pressed plate to a plaque it lights. A toured one
@@ -92,6 +101,26 @@ const refsOf = (o: Record<string, unknown>, plates: Set<string>): string[] => {
   }
   return [...new Set(ids.filter((id) => plates.has(id)))];
 };
+
+/**
+ * Whether a platform is an upright button wall of the default skin, which
+ * wears a plate badge instead of a plaque.
+ */
+export const isBadgeWall = (o: Record<string, unknown>): boolean =>
+  o['style'] === 'bridge' &&
+  o['skin'] !== 'portcullis' &&
+  num(o['width']) &&
+  num(o['height']) &&
+  o['height'] > o['width'] &&
+  (typeof o['controlledBySwitchId'] === 'string' ||
+    Array.isArray(o['controlledBySwitchIds']));
+
+/**
+ * Where an upright button wall's badge sits (the spot its plaque would
+ * take): near its top, under the HUD, above its foot.
+ */
+export const badgeWallAnchorY = (wall: { y: number; height: number }): number =>
+  Math.min(Math.max(wall.y + 22, HUD_CLEAR_Y), wall.y + wall.height - 14);
 
 /**
  * Where an object's plaque goes: on the face of a tall gate near its top,
@@ -275,7 +304,7 @@ export class SwitchLinkRenderer {
   /** Every object in the level that names a plate or lever gets a plaque. */
   private collectPlaques(): void {
     const plates = new Set(this.sources.keys());
-    const addIds = (ids: string[], at: Point | null): void => {
+    const addIds = (ids: string[], at: Point | null, badge = false): void => {
       if (ids.length === 0 || !at) return;
       // A door built of several pieces wears one plaque.
       const twin = this.plaques.find(
@@ -284,10 +313,24 @@ export class SwitchLinkRenderer {
           Math.hypot(p.at.x - at.x, p.at.y - at.y) < 60
       );
       if (twin) return;
-      this.plaques.push({ at, switchIds: ids, flash: -1 });
+      this.plaques.push({ at, switchIds: ids, flash: -1, badge });
       for (const id of ids) this.linked.add(id);
     };
     const add = (o: Record<string, unknown>, at: Point | null): void => {
+      if (isBadgeWall(o)) {
+        const wall = o as {
+          x: number;
+          y: number;
+          width: number;
+          height: number;
+        };
+        addIds(
+          refsOf(o, plates),
+          { x: wall.x + wall.width / 2, y: badgeWallAnchorY(wall) },
+          true
+        );
+        return;
+      }
       addIds(refsOf(o, plates), at);
     };
     for (const [key, value] of Object.entries(this.level)) {
@@ -414,6 +457,23 @@ export class SwitchLinkRenderer {
   }
 
   private drawPlaque(sim: SimulationState, p: Plaque, dtSec: number): void {
+    if (p.badge) {
+      // The wall's own badge stands here: only flash where a pulse lands.
+      if (p.flash >= 0) {
+        const t = p.flash / FLASH_SEC;
+        this.fx.lineStyle(2, 0xffffff, 0.8 * (1 - t));
+        this.fx.strokeRoundedRect(
+          p.at.x - 12 - 3 * t,
+          p.at.y - 12 - 3 * t,
+          24 + 6 * t,
+          24 + 6 * t,
+          6
+        );
+        p.flash += dtSec;
+        if (p.flash > FLASH_SEC) p.flash = -1;
+      }
+      return;
+    }
     const g = this.g;
     const n = p.switchIds.length;
     const w = n * LAMP_STEP + 4;

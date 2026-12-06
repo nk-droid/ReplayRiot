@@ -96,7 +96,7 @@ import { GlassRenderer } from './GlassRenderer';
 import { BellRenderer } from './BellRenderer';
 import { TurretRenderer } from './TurretRenderer';
 import { GrateRenderer } from './GrateRenderer';
-import { SwitchLinkRenderer } from './SwitchLinkRenderer';
+import { SwitchLinkRenderer, badgeWallAnchorY } from './SwitchLinkRenderer';
 import { isGrate } from '../../shared/grates';
 import { SealRenderer } from './SealRenderer';
 // Daily 90: crown points' lamps, held or kept.
@@ -2916,7 +2916,7 @@ export class Game extends Scene {
       // Upright button walls of the default skin: a stone slab wearing a
       // tiny plate badge, sinking into its foot cap as it opens.
       if (!isHorizontal && plat.skin !== 'portcullis') {
-        this.drawBadgeWall(fx, plat, bSprite, solid, accentCol, pulse);
+        this.drawBadgeWall(fx, plat, bSprite, solid, accentCol);
       } else if (isHorizontal) {
         // Switch bridges build in from both ends and break from the middle.
         this.drawBuildingBridge(fx, plat, bSprite, solid, accentCol, pulse);
@@ -3015,7 +3015,8 @@ export class Game extends Scene {
           fx.fillStyle(solid ? 0xffffff : accentCol, solid ? 1 : 0.8);
           fx.fillCircle(ex + clampW / 2, plat.y + plat.height / 2, 1.8);
         }
-      } else {
+      } else if (plat.skin === 'portcullis') {
+        // (Upright button walls draw their own lintel and floor slot.)
         const clampW = plat.width + 4;
         const clampH = 6;
         const clampX = plat.x - 2;
@@ -3606,20 +3607,21 @@ export class Game extends Scene {
   private badgeWallOpen = new Map<string, number>();
 
   /**
-   * An upright button wall: a stone slab edged in its plate's colour,
-   * wearing a tiny plate badge (a plate under a down arrow) near its top
-   * that lights while every plate it needs is held. Opening, it sinks into
-   * its foot cap in a fifth of a second; shutting, it rises in under a
-   * tenth so it never looks open while it blocks. While open, a faint
-   * outline marks where it will return.
+   * An upright button wall (the "plate badge" look): a plain stone slab
+   * with a crisp edge in its plate's colour, hanging from a dark lintel
+   * and standing in a slot in the floor. Near its top it wears a tiny
+   * plate badge (a plate under a down arrow) that lights, with the
+   * lintel's pip, while every plate it needs is held. Opening, the slab
+   * sinks into its floor slot in a fifth of a second; shutting, it rises in
+   * under a tenth so it never looks open while it blocks. Open, only the
+   * lintel and the slot remain.
    */
   private drawBadgeWall(
     fx: Phaser.GameObjects.Graphics,
     plat: PlatformDef,
     sprite: Phaser.GameObjects.Image | undefined,
     solid: boolean,
-    accent: number,
-    pulse: number
+    accent: number
   ): void {
     const ids =
       plat.controlledBySwitchIds ??
@@ -3650,33 +3652,37 @@ export class Game extends Scene {
       }
     }
 
-    if (!solid) {
-      fx.fillStyle(accent, 0.05);
-      fx.fillRoundedRect(plat.x + 1, plat.y, plat.width - 2, plat.height, 4);
-      fx.lineStyle(1, accent, 0.3);
-      fx.strokeRoundedRect(plat.x + 1, plat.y, plat.width - 2, plat.height, 4);
+    const lit = ids.length > 0 && held >= ids.length;
+    if (shown >= 3) {
+      // A crisp edge in the plate's colour; the stone itself stays untinted.
+      fx.lineStyle(2, accent, 0.9);
+      fx.strokeRect(plat.x + 1, top + 1, plat.width - 2, shown - 2);
     }
-    if (shown < 1) return;
-    fx.fillStyle(accent, 0.08 + 0.04 * pulse);
-    fx.fillRect(plat.x, top, plat.width, shown);
-    fx.lineStyle(2, accent, 0.9);
-    fx.strokeRoundedRect(
-      plat.x,
-      top - 1,
-      plat.width,
-      shown + 2,
-      Math.min(5, (shown + 2) / 2, plat.width / 2)
-    );
-    if (shown > 34) {
+    // The badge stands where the wall's plaque would (SwitchLinkRenderer
+    // draws none here and lands its sparks on it), riding the slab down.
+    const badgeOffset = badgeWallAnchorY(plat) - plat.y;
+    const badgeY = top + badgeOffset;
+    if (shown > badgeOffset + 12) {
       this.drawPlateBadge(
         fx,
         plat.x + plat.width / 2,
-        top + 20,
+        badgeY,
         accent,
         ids.length,
         held
       );
     }
+    // The slot in the floor it sinks into.
+    fx.fillStyle(0x12082a, 1);
+    fx.fillRect(plat.x - 2, plat.y + plat.height - 1, plat.width + 4, 3);
+    // The lintel it hangs from, its pip lit while the plates are held.
+    const lintelW = plat.width + 6;
+    fx.fillStyle(0x1f113c, 0.96);
+    fx.fillRoundedRect(plat.x - 3, plat.y - 4, lintelW, 7, 2);
+    fx.lineStyle(1.5, accent, 0.95);
+    fx.strokeRoundedRect(plat.x - 3, plat.y - 4, lintelW, 7, 2);
+    fx.fillStyle(lit ? 0xffffff : accent, 1);
+    fx.fillCircle(plat.x + plat.width / 2, plat.y - 0.5, 1.9);
   }
 
   /**
