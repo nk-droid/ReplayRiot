@@ -230,8 +230,8 @@ export const DAILY_085: LevelDef = {
   },
   hints: [
     'The stranger never moves again. Stand on it, hook from it, bind to it.',
-    "A held chain slips once you walk off. Bind the weight to something that won't move.",
-    "Your echo's shot opens G3 for a moment only. Be in the row when it lands.",
+    'A held chain slips once you walk off. Bind the weight to something that won’t move.',
+    'Your echo’s shot opens G3 for a moment only. Be in the row when it lands.',
     'Count the gold glow, not the gap: the last crusher sets your band.',
   ],
 };

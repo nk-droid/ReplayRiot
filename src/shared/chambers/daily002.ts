@@ -99,7 +99,7 @@ export const DAILY_002: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    "Watch the relay: its shatter buys two seconds. They're your echo's.",
+    'Watch the relay: its shatter buys two seconds. They’re your echo’s.',
     'Plate B keeps the beam off. Hold it longer than feels needed.',
     'One echo, two jobs: plate B first, then down the well onto C.',
   ],

@@ -198,7 +198,7 @@ export const DAILY_062: LevelDef = {
   },
   hints: [
     'Watch the stranger first. Which plate is lit, and is the rope still up?',
-    "Two arrows are yours, your echo's and your own. The rope takes one if it's up; the bat always takes one.",
+    'Two arrows are yours, your echo’s and your own. The rope takes one if it’s up; the bat always takes one.',
     'Any jump in the tunnel draws the bat. Stun it on its westward swing, then hop the sill.',
     'The crate can hold P1. Hook it 45° from just east of the plate and let go as it tips.',
   ],

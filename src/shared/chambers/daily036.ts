@@ -167,7 +167,7 @@ export const DAILY_036: LevelDef = {
   id: 'daily-036-collapse',
   dayLabel: 'Daily 64 • Clockwork Gauntlet',
   title: 'Collapse',
-  subtitle: "Walk in your echo's footsteps, six seconds late.",
+  subtitle: 'Walk in your echo’s footsteps, six seconds late.',
   bgKey: 'bg-starlight-observatory',
   bgAssetUrl: 'assets/backgrounds/starlight-observatory.jpg',
   width: 4800,
