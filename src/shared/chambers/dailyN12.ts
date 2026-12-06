@@ -22,18 +22,19 @@ const GATE_X = 660;
 const BRIDGE_X = 1460;
 
 /** Echo 2 lets reach B fill (the gate opens), drains it again, refills. */
-const T_GATE = 230;
-const T_REDRAIN = 470;
-const T_REFILL = 640;
+const T_GATE = 300;
+const T_REDRAIN = 490;
+const T_REFILL = 700;
 /** Echo 1 lets reach A fill once the raft is through the gate. */
-const T_A_FILL = 300;
+const T_A_FILL = 360;
 
 /**
  * Daily N12 · The Weir Works (plans/daily/challenges/new_n12.md), Iron &
  * Tide, Master. Two and a half screens of a live canal (electric water)
  * in two reaches, A and B, split by a weir, each with a drain ring on the
- * bank: held, its reach drops from FULL (300) to LOW (420); let go, it
- * fills again. The raft rides a current east from the bank to the dock.
+ * bank: held, its reach drops from FULL (300) to LOW (420) in 1 s; let
+ * go, it fills again. The raft rides a current east from the bank to the
+ * dock.
  *
  * - The sluice gate G stands under the first low bridge. It opens only
  *   while the engine's wheel turns forward, and the wheel is turned by
@@ -49,11 +50,11 @@ const T_A_FILL = 300;
  *
  * Solution:
  * - Echo 1 shoves the iron crate in with you (P holds; D opens), then
- *   drains reach A from its ring at the bank's west end. It lets A fill
- *   at 5 s, with the raft through the gate.
- * - Echo 2 drains reach B, lets it fill at 3.8 s (G opens), drains it
- *   again at 7.8 s as the raft clears the weir, and lets it fill at 10.7 s
- *   with the raft at the dock.
+ *   drains reach A from its ring at the bank's west end (low by 5 s). It
+ *   lets A fill at 6 s, with the raft through the gate.
+ * - Echo 2 drains reach B, lets it fill at 5 s (G opens), drains it again
+ *   at 8.2 s as the raft clears the weir, and lets it fill at 11.7 s with
+ *   the raft at the dock.
  * - You shove the iron, jump onto the raft and ride: down with A, through
  *   G and under the first bridge, up with A and over the weir, down with B
  *   under the second bridge, up with B to the dock, and out through D.
@@ -61,7 +62,11 @@ const T_A_FILL = 300;
  * The gate needs A already low when it opens (else the raft is pinned
  * under the bridge at full water and draining sweeps you off), and B must
  * fill while A is held down: two hands at once, so it takes both echoes.
- * Both rings are well out of reach of anyone on the raft.
+ * Both rings are well out of reach of anyone on the raft. Windows in the
+ * solution (tested): B's refill from 4.5 s on once A is low; the second
+ * drain between 8.0 and 9.1 s (earlier strands the raft on the weir,
+ * later pins it under the second bridge at full water); A's refill any
+ * time from 5.3 s until the raft needs the weir.
  */
 export const DAILY_N12: LevelDef = {
   id: 'daily-n12-weir-works',
@@ -73,7 +78,7 @@ export const DAILY_N12: LevelDef = {
   width: 2400,
   maxClones: 2,
   parAttempts: 25,
-  parTimeMs: 15000,
+  parTimeMs: 17000,
   parMoves: 24,
   echoVault: false,
   chain: { tier: 1, showArc: true },
@@ -156,7 +161,7 @@ export const DAILY_N12: LevelDef = {
       id: 'ww-drain-a',
       waterId: 'ww-reach-a',
       levels: [FULL, LOW],
-      ratePxPerSec: 240,
+      ratePxPerSec: 120,
       handle: { x: 130, y: BANK - 19 },
       slotDir: -1,
     },
@@ -164,7 +169,7 @@ export const DAILY_N12: LevelDef = {
       id: 'ww-drain-b',
       waterId: 'ww-reach-b',
       levels: [FULL, LOW],
-      ratePxPerSec: 240,
+      ratePxPerSec: 120,
       handle: { x: 250, y: BANK - 19 },
       slotDir: 1,
     },
