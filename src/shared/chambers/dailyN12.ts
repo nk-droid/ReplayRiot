@@ -122,7 +122,6 @@ export const DAILY_N12: LevelDef = {
   maxClones: 2,
   parAttempts: 25,
   parTimeMs: 12500,
-  parMoves: 24,
   echoVault: false,
   chain: { tier: 1, showArc: true },
   spawn: spawnOn(BOLLARD_X + 22, BANK),

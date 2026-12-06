@@ -853,11 +853,6 @@ export type LevelDef = {
   sealedSlots?: number;
   parAttempts: number;
   parTimeMs: number;
-  /**
-   * Never read. Optional only while dailyN10, dailyN11 and dailyN12 still
-   * set it; delete it once they drop theirs.
-   */
-  parMoves?: number;
   /** The relic a first clear unlocks (some chambers give none). */
   rewardRelicId?: RelicId;
   rewardSkinId?: SkinId;

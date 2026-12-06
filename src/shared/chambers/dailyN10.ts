@@ -89,7 +89,6 @@ export const DAILY_N10: LevelDef = {
   maxClones: 2,
   parAttempts: 10,
   parTimeMs: 10500,
-  parMoves: 12,
   echoVault: false,
   chain: { tier: 1, showArc: true },
   spawn: spawnOn(160, TOP),
