@@ -92,7 +92,7 @@ export const DAILY_005: LevelDef = {
     'You can’t stop between the gates: cross both in one jump.',
     'Lay each short before the pulse gap, not during it.',
     'The jump works only when both pulse gaps line up. Echo 2 flies ahead of you on the same arc.',
-    'Keep moving after you land: P3 runs on P1’s clock.',
+    'Keep moving after you land: the last beam keeps the first gate’s beat.',
   ],
 };
 

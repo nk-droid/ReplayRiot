@@ -31,7 +31,7 @@ export const DAILY_003: LevelDef = {
   width: 1920,
   maxClones: 2,
   parAttempts: 5,
-  parTimeMs: 18500,
+  parTimeMs: 22000,
   parMoves: 20,
   echoVault: false,
   spawn: spawnOn(60, 400),

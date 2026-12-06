@@ -26,7 +26,7 @@ export const DAILY_004: LevelDef = {
   id: 'daily-004-heavy-hearts',
   dayLabel: 'Daily 7 • Echo Drills',
   title: 'Heavy Hearts',
-  subtitle: "Three pans. Spend what can't move last.",
+  subtitle: 'Three pans. Spend what can’t move last.',
   bgKey: 'bg-clockmakers-workshop',
   bgAssetUrl: 'assets/backgrounds/clockmakers-workshop.jpg',
   width: 960,
@@ -114,7 +114,7 @@ export const DAILY_004: LevelDef = {
   hints: [
     'Each pan needs two bodies. The crate counts.',
     'Only stone can rest on the spiked pan: a crate, and a statue.',
-    "The crate and the statue can't move again. Spend them last.",
+    'The crate and the statue can’t move again. Spend them last.',
   ],
 };
 

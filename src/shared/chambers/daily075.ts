@@ -100,6 +100,7 @@ export const DAILY_075: LevelDef = {
     tier: 3,
     ratchet: true,
     tempered: true,
+    showArc: true,
     bind: true,
     quickRelease: true,
   },
@@ -185,7 +186,7 @@ export const DAILY_075: LevelDef = {
   },
   hints: [
     'Hook the ring from the floor and walk into the draft: you rise until the chain is taut. How far you stood is how high you hang.',
-    'V2 has no ring. An Anchor Arrow in the wooden post is one for 6 s: anchor, hook from the mark, rise, shoot.',
+    'The east draft has no ring. An Anchor Arrow in the wooden post is one for 6 s: anchor, hook from the mark, rise, shoot.',
     'No chain reaches the top slit, and nobody who flies up to it comes back through the loft. That shot is an echo’s last job.',
     'Timers ring for 4 s. Fire them last, so both still ring as you reach the door.',
   ],

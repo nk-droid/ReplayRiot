@@ -58,7 +58,7 @@ export const DAILY_N01: LevelDef = {
     'The cyan glass holds echoes, not you.',
     'Your echo stops where your run ended.',
     'Jump far out over the glass before you fall.',
-    'Hop onto its head, then jump for the far side.',
+    'An echo standing on the glass is solid under your feet.',
   ],
 };
 

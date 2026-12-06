@@ -57,7 +57,7 @@ export const DAILY_037: LevelDef = {
   height: H,
   maxClones: 2,
   parAttempts: 10,
-  parTimeMs: 22000,
+  parTimeMs: 26000,
   parMoves: 40,
   echoVault: false,
   corruption: true,
@@ -146,8 +146,8 @@ export const DAILY_037: LevelDef = {
   },
   hints: [
     'From the floor your arrows only reach the bottom of the panel. Drop an echo into the sump: its long shots build the whole ladder, then the sand takes it.',
-    'L3 is out of reach from L2 unless you jump off an echo standing there.',
-    "Spikes turn an echo to stone, and a statue is a step. You'll need two.",
+    'The long west ledge is out of reach from the short one below it unless you jump off an echo standing there.',
+    'Spikes turn an echo to stone, and a statue is a step. You’ll need two.',
   ],
 };
 

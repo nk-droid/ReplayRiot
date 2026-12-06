@@ -46,7 +46,7 @@ export const DAILY_020: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/gearwork-foundry.jpg',
   width: 1920,
   maxClones: 2,
-  parAttempts: 5,
+  parAttempts: 15,
   parTimeMs: 21500,
   parMoves: 24,
   echoVault: false,
@@ -181,9 +181,9 @@ export const DAILY_020: LevelDef = {
   },
   hints: [
     'A chain holding a crate against a belt or a cart goes red at once: let go inside a second.',
-    'Cart M2 docks at B late. Hold the crate on the belt until it does.',
+    'The second cart docks at the belt late. Hold the crate on the belt until it does.',
     'Through the crusher, crates ride the rear and bodies the front.',
-    'Tie the crate at dock C near the deck’s front: the deck slides out from under it.',
+    'Tie the crate at the far dock near the deck’s front: the deck slides out from under it.',
   ],
 };
 

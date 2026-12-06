@@ -136,6 +136,7 @@ export const DAILY_086: LevelDef = {
     tier: 3,
     ratchet: true,
     tempered: true,
+    showArc: true,
     bind: true,
     quickRelease: true,
   },
@@ -219,7 +220,7 @@ export const DAILY_086: LevelDef = {
   hints: [
     'The duct echo leaves by a door the east echo opens; the east echo crosses on the bridge the duct echo raises.',
     'An echo stands only on echoes recorded before it. With both slots full, recording again pushes out the oldest.',
-    'Record a stand-in first, then record over it. The new take keeps the old one’s promise: T1 in time for echo 2.',
+    'Record a stand-in first, then record over it. The new take keeps the old one’s promise: the bridge’s bullseye in time for echo 2.',
   ],
 };
 

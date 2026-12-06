@@ -19,7 +19,7 @@ export const DAILY_002: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/clockmakers-workshop.jpg',
   width: 1920,
   maxClones: 2,
-  parAttempts: 4,
+  parAttempts: 5,
   parTimeMs: 11500,
   parMoves: 10,
   echoVault: false,
@@ -99,9 +99,9 @@ export const DAILY_002: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    "Watch the relay: its shatter buys two seconds. They're your echo's.",
-    'Plate B keeps the beam off. Hold it longer than feels needed.',
-    'One echo, two jobs: plate B first, then down the well onto C.',
+    'Watch the relay: its shatter buys two seconds. They’re your echo’s.',
+    'The amber plate keeps the beam off. Hold it longer than feels needed.',
+    'One echo, two jobs: the amber plate first, then down the well onto the cyan one.',
   ],
 };
 

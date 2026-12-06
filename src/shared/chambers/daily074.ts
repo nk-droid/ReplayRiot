@@ -148,7 +148,7 @@ export const DAILY_074: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/frozen-spire.jpg',
   width: 5760,
   maxClones: 1,
-  parAttempts: 15,
+  parAttempts: 25,
   parTimeMs: 44000,
   parMoves: 70,
   echoVault: false,
@@ -158,6 +158,7 @@ export const DAILY_074: LevelDef = {
     tier: 3,
     ratchet: true,
     tempered: true,
+    showArc: true,
     bind: true,
     quickRelease: true,
   },
@@ -309,8 +310,8 @@ export const DAILY_074: LevelDef = {
   hints: [
     'Whoever walks into a wire with its boulder at their back is crushed. Let an echo spring it.',
     'A boulder that strikes a resting ice block stops dead, and the block flies on with its speed.',
-    'From W1, hook IB1 off its bracket so it lies on the runway ice: the boulder sends it on to the keystone.',
-    'Push IB2 to the brink of the pit: the boulder that stops against it is your step to the cliff.',
+    'From the glass walk, hook the ice block off its bracket so it lies on the runway ice: the boulder sends it on to the keystone.',
+    'Push the next ice block to the brink of the pit: the boulder that stops against it is your step to the cliff.',
     'Follow the third boulder down the lane, then hang your own ring in the beam.',
   ],
 };

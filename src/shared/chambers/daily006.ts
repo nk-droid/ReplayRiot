@@ -85,7 +85,7 @@ export const DAILY_006: LevelDef = {
   hints: [
     'Three sentinels, two meals: one of them never gets fed.',
     'A sentinel chases an echo in its lane before it chases you.',
-    'S3 is faster than you but not your echo. Ride it in behind S3.',
+    'The vault’s sentinel is faster than you but not your echo. Ride your echo in behind it.',
     'Leap off only under the open exit shaft.',
   ],
 };

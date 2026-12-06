@@ -74,12 +74,12 @@ export const DAILY_023: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/crystal-caverns.jpg',
   width: 1920,
   maxClones: 2,
-  parAttempts: 10,
+  parAttempts: 5,
   parTimeMs: 9000,
   parMoves: 14,
   echoVault: false,
   quiver: { stun: 2, resonance: 2 },
-  chain: { tier: 2, ratchet: true },
+  chain: { tier: 2, ratchet: true, showArc: true },
   spawn: spawnOn(960, 440),
   platforms: [
     block('rt-wall-l', 0, 0, 40),
@@ -140,7 +140,7 @@ export const DAILY_023: LevelDef = {
   },
   hints: [
     'One chain only parks a rook. Two reeling from behind topple it, and it falls toward the pull.',
-    'Both rooks reach their plates together, and you can’t be in both bays. Make rook R late.',
+    'Both rooks reach their plates together, and you can’t be in both bays. Make the east rook late.',
     'An arrow in a rook’s back stops it 1 s. One sooner than 2 s after it wakes barely does.',
   ],
 };

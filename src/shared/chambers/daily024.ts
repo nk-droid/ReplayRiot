@@ -72,7 +72,7 @@ export const DAILY_024: LevelDef = {
   parMoves: 32,
   echoVault: false,
   quiver: { stun: 4, resonance: 2 },
-  chain: { tier: 2, ratchet: true },
+  chain: { tier: 2, ratchet: true, showArc: true },
   spawn: spawnOn(50, 440),
   platforms: [
     // Screen 1: floor A, the baffle, T1's stub, rope housing H1 (TB1 and
@@ -170,7 +170,7 @@ export const DAILY_024: LevelDef = {
   hints: [
     'A tied turret fires along the line from the post through its pivot, away from the post.',
     'A turret watches the nearest body it can see. Give it one under the planks.',
-    'The rook hides you from T3. Throw over it, not into its back.',
+    'The rook hides you from the last turret. Throw over it, not into its back.',
   ],
 };
 

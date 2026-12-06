@@ -58,7 +58,7 @@ export const DAILY_034: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/rift-bridge.jpg',
   width: 1920,
   maxClones: 2,
-  parAttempts: 15,
+  parAttempts: 10,
   parTimeMs: 24000,
   parMoves: 26,
   echoVault: false,

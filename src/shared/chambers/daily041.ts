@@ -209,9 +209,9 @@ export const DAILY_041: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'Two ways up. The west lift runs only while two bodies stand on PW. The centre shaft is faster and takes everything.',
-    'An echo that walks off CL2 in the grey static freezes in mid-air: a step across the gap.',
-    'From CL3 that frozen echo blocks your shot at the bullseye. Resonance first, then Stun: the hatch stays open just for the climb.',
+    'Two ways up. The west lift runs only while two bodies stand on its plate. The centre shaft is faster and takes everything.',
+    'An echo that walks off the ledge in the grey static freezes in mid-air: a step across the gap.',
+    'From the far ledge that frozen echo blocks your shot at the bullseye. Resonance first, then Stun: the hatch stays open just for the climb.',
   ],
 };
 

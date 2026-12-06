@@ -109,7 +109,7 @@ export const DAILY_001: LevelDef = {
   },
   hints: [
     'The base must be your first echo: a newer echo can stand on an older one, never the reverse.',
-    "Plan the base's departures from the three lock clocks before you record it.",
+    'Plan the base’s departures from the three lock clocks before you record it.',
     'The top echo falls off when the base moves on. It has to climb back on.',
     'Wait on top of the tower for the beam to drop, then flip the lever and leave in one motion.',
   ],

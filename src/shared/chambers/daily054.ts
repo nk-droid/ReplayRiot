@@ -122,7 +122,7 @@ export const DAILY_054: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/neon-aqueduct.jpg',
   width: 2880,
   maxClones: 2,
-  parAttempts: 15,
+  parAttempts: 10,
   parTimeMs: 19000,
   parMoves: 30,
   echoVault: false,
@@ -170,7 +170,7 @@ export const DAILY_054: LevelDef = {
   sentinels: [],
   key: null,
   exit: {
-    x: 2790,
+    x: 2826,
     y: 240,
     width: 68,
     height: 86,
@@ -181,7 +181,7 @@ export const DAILY_054: LevelDef = {
     'Six crossings and two Anchor Arrows each. An echo that rings its own way across leaves its rings for whoever comes next.',
     'Loose the Anchor 45° from the lip, throw the chain 45° from the same spot, reel, then let go on the far side.',
     'A ring rusts through 6 s after it strikes. Stay close behind, but not ahead.',
-    'The last ring goes in the lamp-post: 45° from P5’s lip, then reel up onto the landing.',
+    'The last ring goes in the lamp-post: 45° from the last pier’s lip, then reel up onto the landing.',
   ],
 };
 

@@ -264,10 +264,10 @@ export const DAILY_072: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'Four binds, three chains. A bind keeps your chain until it ends: a blast breaks it (back in 3 s) or you recall it (hold CHAIN 0.5 s).',
+    'Four binds, three chains. A bind keeps your chain until it ends: a blast breaks it (back in 3 s) or you recall it (hold {chain} 0.5 s).',
     'The link is the delivery. Bind the barrel to the mite as it turns at the barrel: it drags the barrel through the flame to the cracked tile.',
-    'P2 feels C1 only while it is bound. From the chalk mark hook C1 at 45° through the slit, then C2 on the belt: the length is where C1 stops.',
-    'The rook turns at IB1. Bind IB1 to its ring, then IB2 to IB1, and release each over its stone strip, IB2 first.',
+    'The amber plate feels the shelf crate only while bound. From the chalk mark hook it 45° through the slit, then the belt crate: the length sets where it stops.',
+    'The rook turns at the east ice block. Bind it to the rook’s ring, then the west block to it, and release each over its stone strip, west first.',
   ],
 };
 

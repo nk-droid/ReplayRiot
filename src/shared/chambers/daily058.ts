@@ -89,7 +89,7 @@ export const DAILY_058: LevelDef = {
   maxClones: 0,
   // Both of Week 9's sockets show sealed brass in the HUD.
   sealedSlots: 2,
-  parAttempts: 10,
+  parAttempts: 5,
   parTimeMs: 11000,
   parMoves: 16,
   echoVault: false,
@@ -182,7 +182,7 @@ export const DAILY_058: LevelDef = {
   hints: [
     'Four locks, and none of them can be you. The crate holds forever; the mite, the bullseye and the guard each hold for a while.',
     'Count backward from the gate: a stunned guard gives 2 s, the bullseye 4 s, a mite tied to the post 6 s. Set the longest first.',
-    'Hook the mite close to the post, after it turns back toward you, and tie at once. Shoot the guard from outside its patrol, from behind, as it walks over its plate.',
+    'Hook the mite near the post after it turns back toward you, and tie at once. Shoot the guard from behind, outside its patrol, as it walks over its plate.',
   ],
 };
 

@@ -33,7 +33,7 @@ export const DAILY_012: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/pendulum-gallery.jpg',
   width: 1920,
   maxClones: 2,
-  parAttempts: 12,
+  parAttempts: 10,
   parTimeMs: 11000,
   parMoves: 26,
   echoVault: false,
@@ -106,8 +106,8 @@ export const DAILY_012: LevelDef = {
   },
   hints: [
     'All six bullseyes must burn as you walk into the gate. Each burns 4 s.',
-    'T1 and T2 hold the bridges, and they must burn again at the gate: light each twice.',
-    'Your echoes stay behind for the late lights. You light T5 and T6 on the way.',
+    'The bullseyes over the two bridges hold them up, and must burn again at the gate: light each twice.',
+    'Your echoes stay behind for the late lights. You light the two by the exit on the way.',
   ],
 };
 

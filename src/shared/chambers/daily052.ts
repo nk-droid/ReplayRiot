@@ -97,7 +97,7 @@ export const DAILY_052: LevelDef = {
   echoVault: false,
   corruption: true,
   quiver: { stun: 0, resonance: 2 },
-  chain: { tier: 2 },
+  chain: { tier: 2, showArc: true },
   spawn: spawnOn(300, 360),
   platforms: [
     block('lc-quay-w', 25, 360, WEST - 25),

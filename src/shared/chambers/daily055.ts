@@ -99,7 +99,7 @@ export const DAILY_055: LevelDef = {
   echoVault: false,
   corruption: true,
   quiver: { stun: 5, resonance: 2, anchor: 2, heavy: 2 },
-  chain: { tier: 3, bind: true, quickRelease: true },
+  chain: { tier: 3, bind: true, quickRelease: true, showArc: true },
   spawn: spawnOn(80, QUAY),
   platforms: [
     block('tc-wall-w', 0, 0, 25),
@@ -230,7 +230,7 @@ export const DAILY_055: LevelDef = {
   hints: [
     'The tide is live and it never stops. Every floor floods on its own clock: the jetty first.',
     'The hound is braced: only an arrow that has flown the length of the jetty throws it. Whoever makes that shot stays behind.',
-    'Only someone down in the winch pit can raise the sea-gate, and nobody climbs out. Tie the chain to the post: a held chain lets go when its holder drowns.',
+    'Only someone down in the winch pit can raise the sea gate, and nobody climbs out. Tie the chain to the post: a held chain lets go when its holder drowns.',
   ],
 };
 

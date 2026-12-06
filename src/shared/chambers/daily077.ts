@@ -125,6 +125,7 @@ export const DAILY_077: LevelDef = {
     tier: 3,
     ratchet: true,
     tempered: true,
+    showArc: true,
     bind: true,
     quickRelease: true,
   },
@@ -153,7 +154,9 @@ export const DAILY_077: LevelDef = {
     block('fb-deck', 1960, DECK, 320, 20),
     { ...block('fb-chw', 2460, 0, 20, 340), material: 'metal' },
     { ...block('fb-post', 2570, 320, 30, 160), material: 'wood' },
-    { ...block('fb-roof', 2600, 0, 280, ROOF), material: 'metal' },
+    { ...block('fb-roof', 2600, 0, 140, ROOF), material: 'metal' },
+    // Past the portcullis the roof steps up, clear of the door's arch.
+    { ...block('fb-roof-e', 2740, 0, 140, ROOF - 56), material: 'metal' },
     { ...block('fb-es', 2720, SLOT, 160), material: 'metal' },
     {
       id: 'eg',
@@ -254,9 +257,9 @@ export const DAILY_077: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'Tug the ice block out of its nook from the stone strip: ice stops dead on stone, right on P1.',
+    'Tug the ice block out of its nook from the stone strip: ice stops dead on stone, right on the cyan plate.',
     'The hound shrugs off arrows. A level shot at the long bloom snaps it shut under the hound (not over its bud).',
-    'Two chains from the braced terrace topple the rook onto PH. The door stays up 3 s.',
+    'Two chains from the braced terrace topple the rook onto the amber plate. The door stays up 3 s.',
     'Anchor the post, hook it from the 165 mark and walk into the draft: you hang at the doorway. Go when the rook is down and the bridge is open.',
   ],
 };

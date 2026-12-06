@@ -158,6 +158,7 @@ export const DAILY_070: LevelDef = {
     tier: 3,
     ratchet: true,
     tempered: true,
+    showArc: true,
     bind: true,
     quickRelease: true,
   },
@@ -308,7 +309,7 @@ export const DAILY_070: LevelDef = {
   hints: [
     'Glass sorts the guests: you walk the amber floor, your echoes hop the cyan stones above it.',
     'An echo that lingers in the cyan arch walks in the mirror from then on. Write the rest backwards.',
-    'The gallery ring lights only while the beam, P2 and P3 all hold. Range carries through it: shoot from the lip.',
+    'The gallery ring lights only while the beam, the amber plate and the high cyan plate all hold. Range carries through it: shoot from the lip.',
   ],
 };
 

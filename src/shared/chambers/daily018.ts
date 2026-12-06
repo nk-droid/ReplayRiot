@@ -133,10 +133,10 @@ export const DAILY_018: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'Hook the live node from S1 at 45°, then tie at the socket.',
+    'From the first socket, hook the live node at 45°, then tie off at the socket.',
     'Bolts snap on the stone weight. An arrow cuts its rope.',
     'A bolt charges a chain for 2 s. Cross the lane close together.',
-    'Wait at the gate. Go as S2 lights.',
+    'Wait at the gate. Go as the middle socket lights.',
   ],
 };
 

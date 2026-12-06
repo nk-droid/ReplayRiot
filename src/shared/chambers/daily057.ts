@@ -99,7 +99,7 @@ export const DAILY_057: LevelDef = {
   width: 1920,
   maxClones: 1,
   sealedSlots: 1,
-  parAttempts: 10,
+  parAttempts: 5,
   parTimeMs: 12000,
   parMoves: 18,
   echoVault: false,

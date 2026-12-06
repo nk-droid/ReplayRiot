@@ -12,10 +12,11 @@ const FLOOR = 420;
  * too, carries one Stun Arrow that never comes back (`recover: false`) and
  * a Chain II. The route asks for three jobs before you pass (P1 holds G1
  * up, the drawbridge's rope, P2 holds G2 up) and one as you pass (the bat
- * in the tunnel). A crate on a shelf can stand in on P1. Any relay that
- * `ghostDoesUsefulWork` accepts did at least one of the three (it holds a
- * plate when it's done, or it cut the rope), and in each case below what's
- * left fits your echo, your two arrows and the crate.
+ * in the tunnel). A crate on a shelf can stand in on P1. The relay guard
+ * is `relayJob`: P1 lit before 20 s. Every job starts there (G1 is the only
+ * way on), so any relay that took one passes, and in each case below what's
+ * left fits your echo, your two arrows and the crate. One that only steps
+ * on P1 and leaves passes too, and leaves your echo all three (tested).
  *
  * With the bot relay (the solution's first clone, the doc's fallback):
  * - The relay walks onto P1 (0.85 s) and stays there: G1 is up for good.
@@ -84,14 +85,15 @@ export const DAILY_062: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/clockmakers-workshop.jpg',
   width: 1920,
   maxClones: 2,
-  parAttempts: 15,
+  parAttempts: 10,
   parTimeMs: 10000,
   parMoves: 16,
   echoVault: false,
   corruption: true,
   relay: true,
+  relayJob: { event: 'switch-on:p1', beforeTick: 1200 },
   quiver: { stun: 1, resonance: 0, recover: false },
-  chain: { tier: 2 },
+  chain: { tier: 2, showArc: true },
   spawn: spawnOn(80, FLOOR),
   platforms: [
     block('rs-wall-w', 0, 0, 25),
@@ -196,9 +198,9 @@ export const DAILY_062: LevelDef = {
   },
   hints: [
     'Watch the stranger first. Which plate is lit, and is the rope still up?',
-    "Two arrows are yours, your echo's and your own. The rope takes one if it's up; the bat always takes one.",
+    'Two arrows are yours, your echo’s and your own. The rope takes one if it’s up; the bat always takes one.',
     'Any jump in the tunnel draws the bat. Stun it on its westward swing, then hop the sill.',
-    'The crate can hold P1. Hook it 45° from just east of the plate and let go as it tips.',
+    'The crate can hold the amber plate. Hook it 45° from just east of the plate and let go as it tips.',
   ],
 };
 

@@ -86,7 +86,7 @@ export const DAILY_N02: LevelDef = {
     'Walking east knocks a lever off. Walking west knocks it back on.',
     'The last one through decides, and you only walk east.',
     'Echo 1 waits in the first bay, walks home through the lever, then comes back.',
-    'Echo 2 must be in the bay before echo 1 walks home.',
+    'Your second echo needs a way past the first door too. When is it open?',
   ],
 };
 

@@ -71,7 +71,7 @@ export const DAILY_N05: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/hall-of-mirrors.jpg',
   width: 960,
   height: 540,
-  maxClones: 2,
+  maxClones: 1,
   parAttempts: 5,
   parTimeMs: 6000,
   parMoves: 6,
@@ -108,7 +108,7 @@ export const DAILY_N05: LevelDef = {
     'Follow the beam with your eye: one emitter, two mirrors, one beam.',
     'An echo that walks into a beam darkens every fold of it for 2 s.',
     'The glass bridge holds only you. Your echo shorts the beam from home.',
-    'Have your echo wait, then step back into the light as you reach the door.',
+    'Two seconds of dark is short. Your echo has to pick its moment.',
   ],
 };
 

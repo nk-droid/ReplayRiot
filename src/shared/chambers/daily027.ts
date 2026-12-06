@@ -145,7 +145,7 @@ export const DAILY_027: LevelDef = {
   },
   hints: [
     'No bow: hook a bat level as it dips to hand height, and reel it over the spikes at your feet.',
-    'From the floor beside post K, hook the live node and tie off: the line stuns any hound that walks into it.',
+    'From the floor beside the post, hook the live node and tie off: the line stuns any hound that walks into it.',
     'Finish from the raised apron: the hook flies over the node to a stunned hound. Reel it off the lip into the pit.',
     'The kennel door needs both hounds dead and two bodies on the apron latch.',
   ],

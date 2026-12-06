@@ -43,10 +43,14 @@ import { block, ledge, spawnOn } from './build';
  * - Pit 3 is 280 px (x 2080–2360; doc 240): a running jump crosses 240.
  * - The doc's feral is eaten by the sentinel (an echo death). Here it holds
  *   the feral-only plate PF under U instead, and the exit needs PX and PF.
- *   The sentinel guards the exit under a lintel (posts x 2790–2810), out of
- *   the feral's way: it costs the runner a Stun Arrow.
+ *   The sentinel guards the exit lane under a lintel (posts x 2790–2810),
+ *   out of the feral's way: it costs the runner a Stun Arrow.
+ * - The lintel (x 2770–2846, down to y 396) only roofs the sentinel's post,
+ *   and the chamber runs on to 2960 so the door stands clear of it, past
+ *   the post (doc: 2880 wide, the door under the lintel). Raised clear of
+ *   the door's arch, the lintel let half of all jumps clear the sentinel.
  * - U is x 2580–2720 (doc 2680–2800), PX x 2520–2560 (doc 2560–2600), the
- *   exit x 2826 (doc 2820), Fc x 2400–2480 (doc 2440–2520); the mote's loop
+ *   exit x 2904 (doc 2820), Fc x 2400–2480 (doc 2440–2520); the mote's loop
  *   is the doc's (centre 2580, 410, r 30), phased so echo 2 stalls on PX.
  */
 export const DAILY_025: LevelDef = {
@@ -56,9 +60,9 @@ export const DAILY_025: LevelDef = {
   subtitle: 'Eight beasts, three arrows. Each has one right answer.',
   bgKey: 'bg-clockmakers-workshop',
   bgAssetUrl: 'assets/backgrounds/clockmakers-workshop.jpg',
-  width: 2880,
+  width: 2960,
   maxClones: 2,
-  parAttempts: 15,
+  parAttempts: 25,
   parTimeMs: 55000,
   parMoves: 60,
   echoVault: false,
@@ -93,11 +97,11 @@ export const DAILY_025: LevelDef = {
       controlledBySwitchId: 'tb',
       behavior: 'extend',
     },
-    block('f-far', 2360, 440, 520),
+    block('f-far', 2360, 440, 600),
     // Perch U over the feral pen; wall W; the lintel over the exit lane.
     block('perch-u', 2580, 320, 140, 20),
     block('wall-w', 2640, 340, 80, 100),
-    block('lintel', 2770, 0, 110, 396),
+    block('lintel', 2770, 0, 76, 396),
   ],
   switches: [
     {
@@ -110,7 +114,7 @@ export const DAILY_025: LevelDef = {
       wirePoints: [
         { x: 2540, y: 440 },
         { x: 2540, y: 280 },
-        { x: 2826, y: 280 },
+        { x: 2904, y: 280 },
       ],
     },
     {
@@ -125,7 +129,7 @@ export const DAILY_025: LevelDef = {
       wirePoints: [
         { x: 2620, y: 440 },
         { x: 2620, y: 290 },
-        { x: 2826, y: 290 },
+        { x: 2904, y: 290 },
       ],
     },
   ],
@@ -174,7 +178,7 @@ export const DAILY_025: LevelDef = {
     },
   ],
   exit: {
-    x: 2826,
+    x: 2904,
     y: 440,
     width: 68,
     height: 86,
@@ -183,9 +187,9 @@ export const DAILY_025: LevelDef = {
   },
   hints: [
     'Ride the mite over the spikes. A stunned bat is gone for 4 s.',
-    'Bait the hound from the stair, then call it off its ledge from perch Q. Vault the rook while its mace is up.',
+    'Bait the hound from the stair, then call it off its ledge from the perch over the rook. Vault the rook while its mace is up.',
     'The turret’s tail ring faces away from whoever it watches: hook it from the post while it watches someone else.',
-    'Let the mote stall an echo on the door plate. Wait at the far end of perch U: the feral pins itself on its plate.',
+    'Let the mote stall an echo on the door plate. Wait at the far end of the perch above the plates: the feral pins itself on its plate.',
   ],
 };
 
@@ -295,6 +299,6 @@ export const DAILY_025_SOLUTION: LevelSolutionScript = {
     { kind: 'runTo', x: 2742 },
     { kind: 'face', dir: 1 },
     { kind: 'fire' },
-    { kind: 'runTo', x: 2826 },
+    { kind: 'runTo', x: 2904 },
   ],
 };

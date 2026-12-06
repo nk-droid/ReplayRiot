@@ -37,14 +37,16 @@ export const DAILY_014: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/starlight-observatory.jpg',
   width: 2880,
   maxClones: 2,
-  parAttempts: 20,
+  parAttempts: 25,
   parTimeMs: 32000,
   parMoves: 44,
   echoVault: false,
   quiver: { stun: 1, resonance: 0, recover: false },
   spawn: spawnOn(520, 440),
   platforms: [
-    block('ceiling', 0, 0, 2880, 40),
+    // The ceiling opens over the exit door: its arch reaches above the shelf.
+    block('ceiling', 0, 0, 2720, 40),
+    block('ceiling-e', 2840, 0, 40, 40),
     // Screen 1: the Rung Court. The kerbs keep M1 to centres 120–360.
     block('wall-w', 0, 40, 40, 500),
     block('floor1', 40, 440, 840),

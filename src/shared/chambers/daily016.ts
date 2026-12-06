@@ -171,10 +171,10 @@ export const DAILY_016: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'Reel a weight from an iron step and it stops level with your hand. The step’s number is how far its door rises.',
-    'Windows sit 80, 120 and 40 below the corridor floor.',
+    'Reel a weight from an iron step and it stops level with your hand. The lower the step, the higher its door rises.',
+    'The windows sit two, three and one steps below the corridor floor.',
     'Only one step has a post. Tie off there and walk away.',
-    'Cut W1’s lashing first.',
+    'Cut the west weight’s lashing first.',
   ],
 };
 

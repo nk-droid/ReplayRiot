@@ -88,8 +88,10 @@ const blade = (
  * - Pits R and D are 260 px (doc 200 and 120): a running jump from the lip
  *   clears up to ~245. D's bridge is as long, so its rope matters; R's ring
  *   is at (1300, 300) and a pumped haul lands 8 px past the lip.
- * - Rift-touched corruption is left off (no fields): snags would let a
- *   stalled echo brake a hazard.
+ * - Rift-touched like the rest of the Clockwork Gauntlet (no fields):
+ *   paradox snags are live. A snagged echo stalls into stone, a brake
+ *   like a statue, so it still costs an echo; the route below verifies
+ *   with snags on.
  * - 4220 px wide (doc 3840): passages need room.
  * - Missing: blade arcs and beat markers, the red under-0.4 s flash, the
  *   cut spark on K7, and the Lull Feather reward.
@@ -103,10 +105,11 @@ export const DAILY_038: LevelDef = {
   bgAssetUrl: 'assets/backgrounds/pendulum-gallery.jpg',
   width: 4220,
   maxClones: 2,
-  parAttempts: 10,
+  parAttempts: 15,
   parTimeMs: 40000,
   parMoves: 50,
   echoVault: false,
+  corruption: true,
   quiver: { stun: 4, resonance: 0 },
   chain: { tier: 1, showArc: true },
   spawn: spawnOn(62, FLOOR),
@@ -315,7 +318,7 @@ export const DAILY_038: LevelDef = {
     'Two hazards in each half can’t be run live. Crystal sits exactly where a statue brakes them.',
     'Die on the crystal between passes, or the blade cuts you first and no statue forms.',
     'A crusher jams on a statue beneath it. The rope on the drawbridge takes a level arrow.',
-    'Don’t hook the ring over K7: the hammer cuts chains. Jump that pit.',
+    'Don’t hook the ring under the hammer: it cuts chains. Jump that pit.',
   ],
 };
 

@@ -117,7 +117,7 @@ export const DAILY_N07: LevelDef = {
     'The bridge stands only while the lens over the door is dark. The door opens only while it is lit.',
     'A dark beat is 1 s and an echo’s short is 2 s. The walk across takes longer than either.',
     'An echo already standing in the beam’s path shatters the instant it comes back: the dark beat and the short run together.',
-    'Walk your echo into the fuse column as the beam goes dark, and step onto the bridge as it rises.',
+    'Count from a dark beat: when does the bridge rise, and where must your echo already stand?',
   ],
 };
 
