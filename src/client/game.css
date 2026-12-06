@@ -3920,93 +3920,6 @@ button {
   line-height: 1.45;
 }
 
-.rr-car-mech {
-  --mech: #c8b6ff;
-  position: relative;
-  flex-shrink: 0;
-  width: 22px;
-  height: 22px;
-  border-radius: 7px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--mech);
-  background: color-mix(in srgb, var(--mech) 12%, rgba(8, 4, 22, 0.6));
-  border: 1px solid color-mix(in srgb, var(--mech) 45%, transparent);
-}
-
-.rr-car-mech .rr-svg-icon {
-  width: 13px;
-  height: 13px;
-}
-
-.rr-car-mech b {
-  position: absolute;
-  right: -5px;
-  bottom: -5px;
-  min-width: 13px;
-  height: 13px;
-  padding: 0 3px;
-  border-radius: 7px;
-  background: #0b0719;
-  border: 1px solid var(--mech);
-  color: #ffffff;
-  font-size: 8.5px;
-  font-weight: 900;
-  line-height: 11px;
-}
-
-.rr-car-mech.m-switch {
-  --mech: #ffbe0b;
-}
-
-.rr-car-mech.m-laser {
-  --mech: #ff4d79;
-}
-
-.rr-car-mech.m-bridge {
-  --mech: #00f5d4;
-}
-
-.rr-car-mech.m-crate {
-  --mech: #e8a96a;
-}
-
-.rr-car-mech.m-spike {
-  --mech: #c77dff;
-}
-
-.rr-car-mech.m-sentinel {
-  --mech: #ff7a45;
-}
-
-.rr-car-mech.m-key {
-  --mech: #ffd166;
-}
-
-.rr-car-mech.m-heavy {
-  --mech: #ff2a85;
-}
-
-.rr-car-mech.m-pulse {
-  --mech: #ff9a6b;
-}
-
-.rr-car-mech.m-crumble {
-  --mech: #ffa45c;
-}
-.rr-car-mech.m-glass {
-  --mech: #9ff3ea;
-}
-
-.rr-car-mech.m-tripwire {
-  --mech: #ff8a3d;
-}
-
-.rr-car-mech.m-drawbridge {
-  --mech: #d9a441;
-}
-
 .rr-runner-slot.fate-shot {
   background: rgba(255, 138, 61, 0.16);
   border: 1.5px dashed #ff8a3d;
@@ -4562,10 +4475,6 @@ button {
 
 .rr-car-card.boss .rr-car-thumb {
   box-shadow: inset 0 -50px 60px -30px rgba(255, 40, 90, 0.45);
-}
-
-.rr-car-mech.m-boss {
-  --mech: #ff6f8c;
 }
 
 .rr-context-box.boss {
