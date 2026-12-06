@@ -38,7 +38,6 @@ export const STAGE_008: LevelDef = {
   maxClones: 2,
   parAttempts: 9,
   parTimeMs: 24000,
-  parMoves: 30,
   rewardSkinId: 'clockwork-automaton',
   echoVault: false,
   teaches: [],

@@ -27,7 +27,6 @@ export const THE_LAST_ECHO_CHAMBER: LevelDef = {
   maxClones: 2,
   parAttempts: 13,
   parTimeMs: 50000,
-  parMoves: 95,
   rewardRelicId: 'sovereign-crown',
   rewardSkinId: 'crowned-sovereign',
   teaches: ['counterfeit', 'undertow', 'purifying-echo'],
@@ -217,7 +216,6 @@ export const THE_LONG_WAY_ROUND: LevelDef = {
   maxClones: 2,
   parAttempts: 14,
   parTimeMs: 90000,
-  parMoves: 150,
   // Echo glass and haste fields are stages 127 and 129's lessons.
   teaches: ['rift-wake', 'lift'],
   // No paradox snags (`corruption` unset): the runs that fall onto the echo

@@ -24,7 +24,7 @@ const wire = (plateX: number, plateY: number, depth: number) => [
 ];
 
 /**
- * Daily 57 · Single Echo (plans/daily/challenges/daily_057.md), Week 9 day 1.
+ * daily-057 · Single Echo (plans/daily/challenges/daily_057.md), Week 9 day 1.
  * The weighing room's gate opens while the shelf plate PS (one body) and
  * the heavy plate P2 (two) are both held, and slot 2 is sealed: you have
  * one echo. The other two bodies aren't echoes. A brass counterweight hangs
@@ -101,7 +101,6 @@ export const DAILY_057: LevelDef = {
   sealedSlots: 1,
   parAttempts: 5,
   parTimeMs: 12000,
-  parMoves: 18,
   echoVault: false,
   corruption: true,
   quiver: { stun: 3, resonance: 0 },

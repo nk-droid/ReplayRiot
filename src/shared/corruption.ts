@@ -607,7 +607,7 @@ export const turnMirrored = (ghost: ActorState): void => {
 };
 
 /**
- * A reflection glyph (daily 31, `corrupted_clones.md` §8.4): a faint cyan
+ * A reflection glyph (daily-031, `corrupted_clones.md` §8.4): a faint cyan
  * mark in the hall you walk, at the mirrored spot of something only the
  * other hall has. `pit`: a pit outline in the floor top `y` (x … x +
  * width). `beam`: a beam line at x from `y` up `height` px, lit while

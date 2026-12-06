@@ -3,7 +3,7 @@ import type { LevelSolutionScript } from '../presets';
 import { block, spawnOn } from './build';
 
 /**
- * Daily 20 · Tension (plans/daily/challenges/daily_020.md), Week 3 day 6.
+ * daily-020 · Tension (plans/daily/challenges/daily_020.md), Week 3 day 6.
  * Two carts cross two pits; a crusher slams over the second. Every chain
  * hold here is a red countdown against something the engine moves.
  *
@@ -48,7 +48,6 @@ export const DAILY_020: LevelDef = {
   maxClones: 2,
   parAttempts: 15,
   parTimeMs: 21500,
-  parMoves: 24,
   echoVault: false,
   quiver: { stun: 4, resonance: 0 },
   chain: { tier: 1, showArc: true },

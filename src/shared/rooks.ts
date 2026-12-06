@@ -105,19 +105,19 @@ export type RookDef = {
   /** Plate bodies while it lies (default 2). */
   plateWeight?: number;
   /**
-   * Daily 23: back-stuns wear thin, as a sentinel's do. One landing while
+   * daily-023: back-stuns wear thin, as a sentinel's do. One landing while
    * it is stunned or within 2 s of its last wake lasts 30 ticks; a third
    * in that chain is shrugged off (`rook-wary`). Unset: every one 60.
    */
   wary?: boolean;
   /**
-   * Daily 23: it shoves a wooden crate ahead of it (and off a floor's
+   * daily-023: it shoves a wooden crate ahead of it (and off a floor's
    * edge) instead of turning at it (`enemies.md` §5). A crate that can't
    * move (a wall, a crate, a body beyond it) still turns it.
    */
   pushesCrates?: boolean;
   /**
-   * Daily 77: it always stands when its time is up, pulled or not (no
+   * daily-077: it always stands when its time is up, pulled or not (no
    * re-topple at once), and no pull tips it for this many ticks after, so
    * chains held through its fall can't keep it down. Unset: the stage 105
    * rule (still pulled as it would stand, it's down again at once).
@@ -158,9 +158,9 @@ export type RookState = {
   falls: number;
   /** The tick of its last blow (the client's flash). */
   struckTick: number;
-  /** Daily 77: the tick it last stood up (only with `riseGuardTicks`). */
+  /** daily-077: the tick it last stood up (only with `riseGuardTicks`). */
   roseAt?: number;
-  /** Daily 76: toppled on ice, its skate speed (px/s; `skating.ts`). */
+  /** daily-076: toppled on ice, its skate speed (px/s; `skating.ts`). */
   slideVx?: number;
 };
 
@@ -489,7 +489,7 @@ const turn = (r: RookState): void => {
 };
 
 /**
- * Daily 23 (`pushesCrates`): a resting wooden crate its face meets moves
+ * daily-023 (`pushesCrates`): a resting wooden crate its face meets moves
  * one step ahead of it, unless stone, another crate or a body is in the
  * way. Past a floor's edge it falls on its own (the crate step).
  */
@@ -543,7 +543,7 @@ const chainsHolding = (
   const R1 = { x: R0.x + (nx - r.x), y: R0.y };
   const out: ChainState[] = [];
   for (const c of chainsOn(state, r.id)) {
-    // Daily 72: a bind to a thing no heavier than it is a tow, not a hold.
+    // daily-072: a bind to a thing no heavier than it is a tow, not a hold.
     if (enemyTowsBind(state, c, ROOK_WEIGHT)) continue;
     const H = holderPoint(state, c);
     if (!H) continue;
@@ -640,7 +640,7 @@ const topple = (
     if (!a.alive && a.fate !== 'petrified') continue;
     if (inside(a, block)) pushOut(a, block);
   }
-  // Daily 76: on ice it skates off toward the pull (`skating.ts`).
+  // daily-076: on ice it skates off toward the pull (`skating.ts`).
   startRookSkate(state, r, platforms);
 };
 
@@ -695,7 +695,7 @@ export const stepRooks = (state: SimulationState, ctx: RookContext): void => {
   for (const r of state.rooks ?? []) {
     const def = findDef(state.level, r.id);
     if (!def) continue;
-    // Daily 77: a guarded rook stands when its time is up and shrugs off
+    // daily-077: a guarded rook stands when its time is up and shrugs off
     // pulls for `riseGuardTicks` after.
     const guard = def.riseGuardTicks;
     const guarded =
@@ -705,7 +705,7 @@ export const stepRooks = (state: SimulationState, ctx: RookContext): void => {
     r.pull = 0;
     r.pullFront = 0;
     if (r.mode === 'down') {
-      // Daily 76: toppled on ice, it skates toward the pull (`skating.ts`).
+      // daily-076: toppled on ice, it skates toward the pull (`skating.ts`).
       if (r.slideVx) stepRookSkate(state, r, ctx.platforms);
       r.ticks -= 1;
       if (r.ticks > 0) continue;
@@ -716,7 +716,7 @@ export const stepRooks = (state: SimulationState, ctx: RookContext): void => {
         state.events.push(`rook-retopple:${r.id}`);
         continue;
       }
-      // Daily 76: pinned under stone it has no room to stand: it lies on.
+      // daily-076: pinned under stone it has no room to stand: it lies on.
       if (!rookRoomToStand(state, r, ctx.platforms)) {
         r.ticks = def.downTicks ?? ROOK_DOWN_TICKS;
         continue;
@@ -786,7 +786,7 @@ export const rookLoad = (state: SimulationState, sw: SwitchDef): number => {
   if (!state.rooks || sw.enemyWeight === 'none' || sw.enemyWeight === 'fed') {
     return 0;
   }
-  // Daily 63: a 'tethered' plate takes only tied enemies; a lying rook isn't.
+  // daily-063: a 'tethered' plate takes only tied enemies; a lying rook isn't.
   if (sw.enemyWeight === 'tethered') return 0;
   let load = 0;
   for (const r of state.rooks) {
@@ -823,7 +823,7 @@ export const rookShotHit = (
     if (x <= lo || x >= hi || y <= b.y || y >= b.y + b.h) continue;
     if (r.mode !== 'down' && shot.vx * r.facing > 0) {
       if (findDef(state.level, r.id)?.wary) {
-        // Daily 23: a stun in a row is half as long; a third is shrugged off.
+        // daily-023: a stun in a row is half as long; a third is shrugged off.
         const near =
           r.stunTicks > 0 || state.tick - r.wokeAt <= ROOK_WARY_TICKS;
         r.stunChain = near ? r.stunChain + 1 : 0;

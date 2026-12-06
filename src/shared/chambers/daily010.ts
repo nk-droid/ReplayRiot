@@ -3,7 +3,7 @@ import type { LevelSolutionScript } from '../presets';
 import { block, ledge, spawnOn } from './build';
 
 /**
- * Daily 10 · Batfall Staircase (plans/daily/challenges/daily_010.md). A
+ * daily-010 · Batfall Staircase (plans/daily/challenges/daily_010.md). A
  * tall bell shaft: five iron brackets, each 120 px over the last (out of
  * reach), and a chime bat flying a sine band over each. A stunned bat drops
  * straight down onto the bracket under it and lies there as a 20 px step
@@ -26,7 +26,6 @@ export const DAILY_010: LevelDef = {
   maxClones: 2,
   parAttempts: 10,
   parTimeMs: 19000,
-  parMoves: 30,
   echoVault: false,
   spawn: spawnOn(100, 1040),
   // Two arrows each and no recovery: five bats need both echoes' volleys.

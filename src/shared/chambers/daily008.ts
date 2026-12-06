@@ -3,7 +3,7 @@ import type { LevelSolutionScript } from '../presets';
 import { block, ledge, spawnOn } from './build';
 
 /**
- * Daily 8 · Thread the Needle (plans/daily/challenges/daily_008.md). A
+ * daily-008 · Thread the Needle (plans/daily/challenges/daily_008.md). A
  * 4 s timer bullseye on the east wall behind two orbiting gear slabs; five
  * gates on the gallery answer it (sun open while it burns, moon while it
  * sleeps), so it must be lit three separate times. Echo 1 fires a led 45°
@@ -27,7 +27,6 @@ export const DAILY_008: LevelDef = {
   maxClones: 2,
   parAttempts: 5,
   parTimeMs: 18000,
-  parMoves: 24,
   echoVault: false,
   quiver: { stun: 1, resonance: 0 },
   spawn: spawnOn(200, 480),

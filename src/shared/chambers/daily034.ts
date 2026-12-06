@@ -3,7 +3,7 @@ import type { LevelSolutionScript } from '../presets';
 import { block, ledge, spawnOn } from './build';
 
 /**
- * Daily 34 · Contagion (plans/daily/challenges/daily_034.md), Week 5 day 6.
+ * daily-034 · Contagion (plans/daily/challenges/daily_034.md), Week 5 day 6.
  * The gallery needs laser LX off (floor plate PF held) and gate GK open
  * (plate PK held, on perch K over PF). PF and the scale HP weigh only
  * ferals; PK sits 120 px up, out of a feral's leap, so it wants a healthy
@@ -60,7 +60,6 @@ export const DAILY_034: LevelDef = {
   maxClones: 2,
   parAttempts: 10,
   parTimeMs: 24000,
-  parMoves: 26,
   echoVault: false,
   corruption: true,
   quiver: { stun: 4, resonance: 2 },

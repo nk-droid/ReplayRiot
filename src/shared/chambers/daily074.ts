@@ -79,7 +79,7 @@ const CV4_X = 5260;
 const CV4_W = 180;
 
 /**
- * Daily 74 · Avalanche (plans/daily/challenges/daily_074.md), Week 11
+ * daily-074 · Avalanche (plans/daily/challenges/daily_074.md), Week 11
  * day 4. Three beacon segments, one boulder each, and each time the
  * boulder's stop is what you need: a block you park stops it dead and flies
  * on with its speed (the doc's proposed cradle, already in `boulders.ts` /
@@ -150,7 +150,6 @@ export const DAILY_074: LevelDef = {
   maxClones: 1,
   parAttempts: 25,
   parTimeMs: 44000,
-  parMoves: 70,
   echoVault: false,
   corruption: true,
   quiver: { stun: 5, resonance: 2, anchor: 2, heavy: 2 },

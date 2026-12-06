@@ -70,7 +70,7 @@ const pane = (
 });
 
 /**
- * Daily 70 · Hall of Glass (plans/daily/challenges/daily_070.md), Week 10
+ * daily-070 · Hall of Glass (plans/daily/challenges/daily_070.md), Week 10
  * day 7, the capstone. Every glass of the week at once: echo glass and now
  * glass, a cracking pane, a prism and its receiver, mirrors, two portal
  * pairs and the Mirror strain. The gallery ring π is switch-gated
@@ -150,7 +150,6 @@ export const DAILY_070: LevelDef = {
   maxClones: 2,
   parAttempts: 25,
   parTimeMs: 24000,
-  parMoves: 60,
   echoVault: false,
   corruption: true,
   quiver: { stun: 5, resonance: 2, anchor: 2, heavy: 2 },

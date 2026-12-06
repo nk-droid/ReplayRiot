@@ -59,7 +59,6 @@ export const STAGE_119: LevelDef = {
   maxClones: 2,
   parAttempts: 6,
   parTimeMs: 24000,
-  parMoves: 28,
   teaches: ['bloom-platform'],
   echoVault: true,
   corruption: true,

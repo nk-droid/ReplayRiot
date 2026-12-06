@@ -3,7 +3,7 @@ import type { LevelSolutionScript } from '../presets';
 import { block, ledge, spawnOn } from './build';
 
 /**
- * Daily 9 · Rope Trick (plans/daily/challenges/daily_009.md). Two echoes,
+ * daily-009 · Rope Trick (plans/daily/challenges/daily_009.md). Two echoes,
  * a bow with two arrows, no racks.
  *
  * The yard: echo 1 cuts the drawbridge rope with a 45° shot through the
@@ -33,7 +33,6 @@ export const DAILY_009: LevelDef = {
   maxClones: 2,
   parAttempts: 10,
   parTimeMs: 24000,
-  parMoves: 40,
   echoVault: false,
   quiver: { stun: 2, resonance: 0 },
   spawn: spawnOn(80, 400),

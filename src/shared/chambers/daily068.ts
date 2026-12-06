@@ -76,7 +76,7 @@ const mirror = (
 ): MirrorDef => ({ id, x: cx - 20, y: cy - 20, angle });
 
 /**
- * Daily 68 · Kaleidoscope (plans/daily/challenges/daily_068.md), Week 10
+ * daily-068 · Kaleidoscope (plans/daily/challenges/daily_068.md), Week 10
  * day 5. One red ray, folded by seven brass mirrors and two prisms, crosses
  * the walkway five times (C1–C5). The walkway is now glass wherever an echo
  * could step onto it, so echoes live in the crystal gallery below, where no
@@ -158,7 +158,6 @@ export const DAILY_068: LevelDef = {
   maxClones: 2,
   parAttempts: 10,
   parTimeMs: 22000,
-  parMoves: 30,
   echoVault: false,
   corruption: true,
   quiver: { stun: 5, resonance: 2, anchor: 2, heavy: 2 },

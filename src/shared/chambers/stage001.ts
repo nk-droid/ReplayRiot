@@ -20,7 +20,6 @@ export const STAGE_001: LevelDef = {
   maxClones: 1,
   parAttempts: 2,
   parTimeMs: 10000,
-  parMoves: 8,
   rewardRelicId: 'echo-hourglass',
   goldFragment: { x: 420, y: 264 },
   echoVault: false,

@@ -52,7 +52,6 @@ export const STAGE_082: LevelDef = {
   maxClones: 2,
   parAttempts: 2,
   parTimeMs: 17000,
-  parMoves: 22,
   echoVault: true,
   corruption: true,
   teaches: ['water-current'],

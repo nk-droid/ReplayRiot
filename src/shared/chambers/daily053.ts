@@ -106,7 +106,7 @@ const P1_X = 4260;
 const P2_X = 4600;
 
 /**
- * Daily 53 · Salvage (plans/daily/challenges/daily_053.md), Week 8 day 4.
+ * daily-053 · Salvage (plans/daily/challenges/daily_053.md), Week 8 day 4.
  * A clipper wrecked across a sandbar, in three beacon segments, each with
  * its own water on the segment clock: low water that is a road, then a
  * flood that doesn't go back down. Every echo job leaves behind something
@@ -187,7 +187,6 @@ export const DAILY_053: LevelDef = {
   maxClones: 2,
   parAttempts: 25,
   parTimeMs: 31000,
-  parMoves: 45,
   echoVault: false,
   corruption: true,
   quiver: { stun: 5, resonance: 2, anchor: 2, heavy: 2 },

@@ -87,14 +87,14 @@ export type SluiceDef = {
    */
   requiresKey?: { x: number; y: number; segments?: number[] };
   /**
-   * Daily 56: a coupling sluice between two volumes. Open, it drives its
+   * daily-056: a coupling sluice between two volumes. Open, it drives its
    * water toward this volume's live surface (at its rate), so its water
    * follows that one's tide; shut, its water keeps whatever level it has.
    * `levels` then only sets the gauge's range.
    */
   couples?: string;
   /**
-   * Daily 56: only a chain held in a hand keeps the ring pulled. A tie or
+   * daily-056: only a chain held in a hand keeps the ring pulled. A tie or
    * a bind on it doesn't: the ring slides home and the sluice shuts.
    */
   heldOnly?: boolean;
@@ -230,7 +230,7 @@ export const sluiceRings = (
 export const sluiceTargetY = (state: SimulationState, id: string): number => {
   const def = sluiceDef(state, id);
   if (!def) return 0;
-  // Daily 56: an open coupling sluice heads for the other volume's surface;
+  // daily-056: an open coupling sluice heads for the other volume's surface;
   // a shut one holds its own.
   if (def.couples !== undefined) {
     const id2 = sluiceOpen(state, id) ? def.couples : def.waterId;
@@ -387,7 +387,7 @@ export const stepSluices = (state: SimulationState): void => {
       // Padlocked: shut whatever drives it.
       open = false;
     } else if (def.handle) {
-      // Daily 56: a hand-held sluice ignores ties and binds on its ring.
+      // daily-056: a hand-held sluice ignores ties and binds on its ring.
       const chains = chainsOn(state, def.id).filter(
         (c) => !def.heldOnly || c.phase === 'attached'
       );
@@ -412,7 +412,7 @@ export const stepSluices = (state: SimulationState): void => {
       state.events.push(`sluice-${open ? 'open' : 'shut'}:${def.id}`);
     }
     state.activeSwitches[def.id] = open;
-    // Daily 56: a coupling sluice: open, follow the other volume; shut, hold.
+    // daily-056: a coupling sluice: open, follow the other volume; shut, hold.
     if (def.couples !== undefined) {
       const source = waterSurfaceY(state, def.couples);
       if (open && source !== null) {

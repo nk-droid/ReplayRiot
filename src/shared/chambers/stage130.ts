@@ -72,7 +72,6 @@ export const STAGE_130: LevelDef = {
   maxClones: 2,
   parAttempts: 4,
   parTimeMs: 24000,
-  parMoves: 26,
   teaches: ['drifting-rift-field'],
   echoVault: true,
   corruption: true,

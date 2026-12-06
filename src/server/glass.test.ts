@@ -48,7 +48,6 @@ const lab = (patch: Partial<LevelDef> = {}, trenchY = 500): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1,
-  parMoves: 1,
   spawn: { x: 346, y: 382 },
   platforms: [
     { id: 'left', x: 0, y: 420, width: 300, height: 120, style: 'stone' },

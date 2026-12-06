@@ -814,7 +814,7 @@ export const stepBats = (
   for (const b of bats) {
     const def = defs.find((d) => d.id === b.id);
     if (!def || b.destroyed) continue;
-    // Reeled into spikes (daily 27): a Light enemy a reel drags onto a strip
+    // Reeled into spikes (daily-027): a Light enemy a reel drags onto a strip
     // is destroyed, as a reeled mite is (`enemyChain.ts`).
     const spike = b.dragged ? batSpikeHit(b, level.spikes) : null;
     if (spike) {

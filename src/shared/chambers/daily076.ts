@@ -37,7 +37,7 @@ const hold = (dir: -1 | 1, ticks: number): WaypointAction => ({
 });
 
 /**
- * Daily 76 · Frozen Menagerie (plans/daily/challenges/daily_076.md), Week 11
+ * daily-076 · Frozen Menagerie (plans/daily/challenges/daily_076.md), Week 11
  * day 6. Enemies on ice skate until something stops them
  * (`skatingEnemies`, new: `skating.ts`), so each beast is delivered by the
  * stop it meets: H1 by a pit edge, the iron rook by a body, H2 by an iron
@@ -122,7 +122,6 @@ export const DAILY_076: LevelDef = {
   maxClones: 2,
   parAttempts: 15,
   parTimeMs: 20000,
-  parMoves: 40,
   echoVault: false,
   corruption: true,
   skatingEnemies: true,

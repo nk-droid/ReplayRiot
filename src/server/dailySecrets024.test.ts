@@ -21,7 +21,7 @@ import {
 import { turretRingPoint } from '../shared/turrets';
 
 /**
- * Daily 24 · Turret Puppetry: the bracket-turret hooks in `turrets.ts`
+ * daily-024 · Turret Puppetry: the bracket-turret hooks in `turrets.ts`
  * (`tailRing`, `freeSwivel`, bolts cutting drawbridge ropes) and the
  * chamber's own guarantees (no echo dies, the three hourglasses stay lit,
  * the decoy posts miss, no bow arrow threads a port, pit 1 can't be

@@ -15,7 +15,7 @@ const portcullis = (id: string, x: number, plate: string): PlatformDef => ({
 });
 
 /**
- * Daily 4 · Heavy Hearts (plans/daily/challenges/daily_004.md). Three heavy
+ * daily-004 · Heavy Hearts (plans/daily/challenges/daily_004.md). Three heavy
  * plates under a gallery, one of them under spikes, each lifting a
  * portcullis on the gallery above (G1 on its west lip). Echo 1 is your
  * step up, then holds H_b with echo 2, then pushes the crate into the
@@ -33,7 +33,6 @@ export const DAILY_004: LevelDef = {
   maxClones: 2,
   parAttempts: 5,
   parTimeMs: 13500,
-  parMoves: 16,
   echoVault: false,
   spawn: spawnOn(60, 460),
   platforms: [

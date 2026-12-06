@@ -45,7 +45,6 @@ export const STAGE_022: LevelDef = {
   maxClones: 2,
   parAttempts: 3,
   parTimeMs: 12000,
-  parMoves: 18,
   echoVault: false,
   teaches: ['pulse-laser', 'glass'],
   spawn: spawnOn(60, 420),

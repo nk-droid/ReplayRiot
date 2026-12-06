@@ -17,7 +17,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 72 · Bound Together: no secrets (the doc places no gold). These
+ * daily-072 · Bound Together: no secrets (the doc places no gold). These
  * checks pin the design: the mite tows the barrel, the belt tows C1, the
  * rook tows the IB1 ← IB2 train, and all three chains are busy at once.
  * Then the cheese routes found in the build stay closed: one echo with the

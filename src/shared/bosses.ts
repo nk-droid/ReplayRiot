@@ -882,21 +882,6 @@ export type WorldRewindPower = {
     woodStepPx: number;
     woodTicks: number;
   };
-  /**
-   * Daily 45: several rewinds per cycle, each `atOffset` ticks after the
-   * cycle's start with its own look-back and exposure (else one rewind at
-   * the start: `rewindTicks` back, `exposeTicks` open). A `lash` rewind
-   * marks the actor nearest `lashFrom` at the snap; as its exposure ends
-   * the Wraith's hands strike it (`wraith.ts`).
-   */
-  rewinds?: Array<{
-    atOffset: number;
-    lookBack: number;
-    exposeTicks: number;
-    lash?: boolean;
-  }>;
-  /** Where the lash measures "nearest" from (its scream-mask). */
-  lashFrom?: { x: number; y: number };
 };
 
 export type CloneFreezePower = {
@@ -968,12 +953,6 @@ export type BossPlacement = {
   height: number;
   /** Mirror the art so the boss faces left (the sheets face right). */
   faceLeft?: boolean;
-  /**
-   * Daily 49: a second warden's afterimage keeps its old beat behind the
-   * boss, freezing every clone on its own `clone-freeze` schedule (the boss
-   * runs its own power as well).
-   */
-  afterimage?: CloneFreezePower;
 };
 
 /**
@@ -1901,19 +1880,6 @@ export const clonesFrozenAt = (
   tick: number
 ): boolean => {
   if (!placement) return false;
-  if (placement.afterimage && afterimageFreezes(placement.afterimage, tick)) {
-    return true;
-  }
   const phase = bossPhaseAt(placement, tick).kind;
   return phase === 'opening' || phase === 'stop';
-};
-
-/** Daily 49: an afterimage's opening hold or one of its time-stops. */
-export const afterimageFreezes = (
-  p: CloneFreezePower,
-  tick: number
-): boolean => {
-  if (tick < p.openingHoldTicks) return true;
-  const cycle = (tick - p.openingHoldTicks) % p.pulseEveryTicks;
-  return cycle >= p.pulseEveryTicks - p.pulseHoldTicks;
 };

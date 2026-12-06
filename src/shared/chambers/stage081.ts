@@ -52,7 +52,6 @@ export const STAGE_081: LevelDef = {
   maxClones: 1,
   parAttempts: 2,
   parTimeMs: 10000,
-  parMoves: 16,
   echoVault: true,
   corruption: true,
   teaches: ['water', 'tide', 'buoyancy', 'chain-ii-strength'],

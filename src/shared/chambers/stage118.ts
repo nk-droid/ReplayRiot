@@ -59,7 +59,6 @@ export const STAGE_118: LevelDef = {
   maxClones: 2,
   parAttempts: 12,
   parTimeMs: 30000,
-  parMoves: 55,
   echoVault: true,
   corruption: true,
   teaches: ['stutter', 'hymn-order', 'hymn-staff'],

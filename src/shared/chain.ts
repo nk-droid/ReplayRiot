@@ -220,13 +220,13 @@ export type ChainKitDef = {
   /** Quick-Release (stage 126's grant): hold CHAIN 0.5 s to recall a tie. */
   quickRelease?: boolean;
   /**
-   * Daily 60: only the runner carries the chain. Echoes have none, so a
+   * daily-060: only the runner carries the chain. Echoes have none, so a
    * CHAIN press an echo replays throws nothing (`chain-dry`); beside a
    * tied knot it still unties it, as anyone's press would.
    */
   runnerOnly?: boolean;
   /**
-   * Daily 72: a walking enemy tows a bound thing of its own class or
+   * daily-072: a walking enemy tows a bound thing of its own class or
    * lighter (a mite, Light; a rook, Heavy) instead of straining at the
    * bind: it walks on, and the link drags the other end (`bind.ts`).
    */
@@ -264,23 +264,6 @@ export type ChainPostDef = {
   x: number;
   y: number;
   bracket?: boolean;
-  /**
-   * Daily 80: a post lock. A knot holds here only while this circuit (a
-   * lever's id: on while armed right) is on. While it's off a tie clanks
-   * and slips (the chain comes home), and a knot already here slips at once.
-   */
-  lockedBy?: string;
-};
-
-/** Daily 80: whether a post's lock is shut now (`ChainPostDef.lockedBy`). */
-export const postLocked = (
-  state: SimulationState,
-  post: ChainPostDef
-): boolean => {
-  if (!post.lockedBy) return false;
-  // A lever reads its own state (Counterlever flips it after the circuits).
-  const lever = state.levers[post.lockedBy];
-  return lever ? lever.state !== 'right' : !state.activeSwitches[post.lockedBy];
 };
 
 /** A riveted brace plate: anyone standing on it is never hauled or dragged. */
@@ -335,7 +318,7 @@ export type CounterweightDef = {
    */
   return?: 'springDrum';
   /**
-   * Daily 85 (a track weight only): a held chain on it slips out of its
+   * daily-085 (a track weight only): a held chain on it slips out of its
    * holder's hand (`chain-slipped`) once the holder is farther off sideways
    * than the chain is long, where no point of the track is in reach (the
    * weight would otherwise stay put). Ties and binds hold as ever.
@@ -1313,16 +1296,6 @@ const tapHeldChain = (
   const h = chainHand(actor);
   const tie = tiePointNear(state, h, c.target);
   const tp = c.target ? chainTargetPoint(state, c.target) : null;
-  // Daily 80: a locked post won't take the knot; the chain comes home.
-  const post =
-    tie?.kind === 'post'
-      ? state.level.posts?.find((p) => p.id === tie.id)
-      : undefined;
-  if (tie && tp && post && postLocked(state, post)) {
-    startRetract(w, c, false);
-    state.events.push(`chain-slipped:${c.owner}:${post.id}`);
-    return;
-  }
   if (tie && tp) {
     c.tie = tie;
     c.phase = 'tied';
@@ -1478,7 +1451,7 @@ export const chainStepActor = (
   const falling = !press && o.prevPress;
   o.prevPress = press;
   let held = heldChain(state, actor);
-  // Daily 60: a runner-only kit. An echo has no chain to throw.
+  // daily-060: a runner-only kit. An echo has no chain to throw.
   const chainless = actor.isGhost && state.level.chain?.runnerOnly === true;
 
   if (rising) {
@@ -1813,7 +1786,7 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
       const b = at(t);
       const bx = Math.max(crate.x, Math.min(crate.x + crate.size, b.x));
       const by = Math.max(crate.y, Math.min(crate.y + crate.size, b.y));
-      // Daily 71: a glazed ice block skids the hook off like crystal.
+      // daily-071: a glazed ice block skids the hook off like crystal.
       if (isGlazedIceBlock(level, crate.id)) {
         consider(t, null, { x: bx, y: by }, true);
         continue;
@@ -1851,7 +1824,7 @@ const stepHooks = (state: SimulationState, ctx: ChainContext): void => {
     }
     // Chime bats: within 18 px of the centre, in any mode (`bats.ts`).
     for (const b of state.bats) {
-      // Daily 59: a hook-proof bat is no chain target (`BatDef.hookProof`).
+      // daily-059: a hook-proof bat is no chain target (`BatDef.hookProof`).
       if (level.bats?.some((d) => d.id === b.id && d.hookProof)) continue;
       const q = batChainPoint(state.bats, b.id);
       if (!q) continue;
@@ -2488,7 +2461,7 @@ const stepMiteChains = (state: SimulationState): void => {
     for (const c of w.chains) {
       if ((c.phase !== 'attached' && c.phase !== 'tied') || !c.target) continue;
       if (c.target.kind !== 'mite' || c.target.id !== m.id) continue;
-      // Daily 72: a mite towing a Light bind end isn't leashed by it.
+      // daily-072: a mite towing a Light bind end isn't leashed by it.
       if (enemyTowsBind(state, c, LIGHT)) continue;
       const H = chainHolderPoint(state, c);
       if (!H) continue;
@@ -2518,7 +2491,7 @@ const stepMiteChains = (state: SimulationState): void => {
     if (c.phase !== 'tied' || !c.target) continue;
     const free = enemyEscapeTicks(state, c.target);
     if (free === Infinity) continue;
-    // Daily 72: a towing mite isn't held, so it never chews.
+    // daily-072: a towing mite isn't held, so it never chews.
     if (c.target.kind === 'mite' && enemyTowsBind(state, c, LIGHT)) continue;
     // A feral's 3 s starts when it first strains taut (`feralTether.ts`).
     if (!escapeClockRuns(state, c)) continue;
@@ -2880,16 +2853,7 @@ export const stepChains = (state: SimulationState, ctx: ChainContext): void => {
       startRetract(w, c, false);
     }
   }
-  // Daily 80: a knot at a post whose lock just shut slips at once.
-  for (const c of w.chains) {
-    const tie = c.phase === 'tied' && c.tie?.kind === 'post' ? c.tie : null;
-    const post = tie && state.level.posts?.find((p) => p.id === tie.id);
-    if (post && postLocked(state, post)) {
-      startRetract(w, c, false);
-      state.events.push(`chain-slipped:${c.owner}:${post.id}`);
-    }
-  }
-  // Daily 85: a held chain on a slipping weight lets go out of reach.
+  // daily-085: a held chain on a slipping weight lets go out of reach.
   for (const c of w.chains) {
     if (c.phase !== 'attached' || c.target?.kind !== 'weight') continue;
     const id = c.target.id;

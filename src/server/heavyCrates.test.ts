@@ -41,7 +41,6 @@ const lab = (patch: Partial<LevelDef> = {}): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1,
-  parMoves: 1,
   // Turning west (one tick of LEFT) brings you to x 600.
   spawn: { x: 600 + 235 / 60, y: 462 },
   platforms: [

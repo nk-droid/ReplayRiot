@@ -59,7 +59,6 @@ export const STAGE_062: LevelDef = {
   maxClones: 2,
   parAttempts: 6,
   parTimeMs: 27000,
-  parMoves: 34,
   echoVault: true,
   corruption: true,
   teaches: ['hunts-echoes', 'rift-puddle', 'lamplight-burn', 'ankle-pin'],

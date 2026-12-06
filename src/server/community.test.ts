@@ -357,7 +357,7 @@ void describe('Player-made chamber editor', () => {
 
 void describe('Daily Relay Chain', () => {
   void it('rotates deterministically through chambers with room for a relay clone', () => {
-    // Daily 57: only relay days need the room (Week 9 seals slots).
+    // daily-057: only relay days need the room (Week 9 seals slots).
     for (const lvl of getDailyEligibleLevels().filter(dailyUsesRelay)) {
       assert.ok(
         lvl.maxClones >= 2,
@@ -571,7 +571,7 @@ void describe('First 30 seconds tutorial', () => {
 
 void describe('Untrusted input guards', () => {
   void it('rejects bad ghost runs and strips markup from text', () => {
-    // Daily 58: fire, swap and chain are real input bits; past them is junk.
+    // daily-058: fire, swap and chain are real input bits; past them is junk.
     assert.equal(parseGhostRun({ inputs: [1, 2, 64] }, 100), null);
     assert.ok(parseGhostRun({ inputs: [8, 16, 32, 63] }, 100));
     assert.equal(parseGhostRun({ inputs: 'nope' }, 100), null);

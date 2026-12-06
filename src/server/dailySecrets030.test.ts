@@ -14,7 +14,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 30 · Metronome: no secrets (the doc places no gold). These checks
+ * daily-030 · Metronome: no secrets (the doc places no gold). These checks
  * pin the design instead: both metronomes are Loop echoes pacing their loop
  * plates with zero drift, and the cheese routes found in the build stay
  * closed (two clean echoes timing their steps, one echo walking P2 then P3,

@@ -18,7 +18,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 60's runner-only kit (`ChainKitDef.runnerOnly`): only the live
+ * daily-060's runner-only kit (`ChainKitDef.runnerOnly`): only the live
  * runner carries the Gaol Chain. A recording is made by the live runner,
  * chain and all; replayed as an echo, its CHAIN presses throw nothing
  * (`chain-dry`), except that a press beside a tied knot still unties it.
@@ -35,7 +35,6 @@ const lab = (runnerOnly: boolean): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1,
-  parMoves: 1,
   spawn: { x: 100, y: 462 },
   platforms: [
     { id: 'floor', x: 0, y: 500, width: 960, height: 40, style: 'stone' },

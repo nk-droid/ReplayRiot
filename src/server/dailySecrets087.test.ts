@@ -14,7 +14,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 87 · Haste and Static: no secrets (the doc places no gold). These
+ * daily-087 · Haste and Static: no secrets (the doc places no gold). These
  * checks pin the design (echo 1 meets the static head-on and stays clean,
  * echo 2 lights HF-B 25 ticks after echo 1 enters it, echo 1 snags in
  * mid-fall over the pit and you cross on it before the lamp wakes it) and

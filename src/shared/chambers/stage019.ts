@@ -22,7 +22,6 @@ export const STAGE_019: LevelDef = {
   maxClones: 1,
   parAttempts: 2,
   parTimeMs: 14000,
-  parMoves: 12,
   echoVault: false,
   teaches: [],
   spawn: spawnOn(60, 340),

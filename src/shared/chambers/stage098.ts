@@ -54,7 +54,6 @@ export const STAGE_098: LevelDef = {
   maxClones: 2,
   parAttempts: 3,
   parTimeMs: 17000,
-  parMoves: 30,
   teaches: ['winch-post'],
   echoVault: true,
   corruption: true,

@@ -3,7 +3,7 @@ import type { LevelSolutionScript } from '../presets';
 import { block, ledge, spawnOn } from './build';
 
 /**
- * Daily 7 · Final Exam (plans/daily/challenges/daily_007.md), the Week 1
+ * daily-007 · Final Exam (plans/daily/challenges/daily_007.md), the Week 1
  * capstone. A two-echo tower reaches the key shelf; the tower walks on as a
  * carrier to the step spot, where echo 2 crumbles shelf C and drops the
  * crate onto heavy plate H. Echo 1 is fed to S on H, and the dozing S is
@@ -34,7 +34,6 @@ export const DAILY_007: LevelDef = {
   maxClones: 2,
   parAttempts: 10,
   parTimeMs: 18500,
-  parMoves: 18,
   echoVault: false,
   spawn: spawnOn(60, 460),
   platforms: [

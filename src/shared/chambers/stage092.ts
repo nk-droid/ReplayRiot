@@ -108,7 +108,6 @@ export const STAGE_092: LevelDef = {
   maxClones: 2,
   parAttempts: 7,
   parTimeMs: 27000,
-  parMoves: 40,
   echoVault: true,
   corruption: true,
   teaches: ['rising-water-escape'],

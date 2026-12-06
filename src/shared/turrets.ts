@@ -55,11 +55,11 @@ export type TurretDef = {
   /** Its tail ring takes a chain (default true). */
   ring?: boolean;
   /**
-   * A tail ring fixed on its bracket (daily 24): it stays at this point
+   * A tail ring fixed on its bracket (daily-024): it stays at this point
    * whatever the aim, stunned too. Default: it rides opposite the muzzle.
    */
   tailRing?: Point;
-  /** Tied, it locks at any angle: no mount clamp (daily 24). */
+  /** Tied, it locks at any angle: no mount clamp (daily-024). */
   freeSwivel?: boolean;
 };
 

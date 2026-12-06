@@ -23,7 +23,6 @@ export const STAGE_017: LevelDef = {
   maxClones: 1,
   parAttempts: 2,
   parTimeMs: 12000,
-  parMoves: 14,
   echoVault: false,
   teaches: ['tripwire'],
   spawn: spawnOn(60, 420),

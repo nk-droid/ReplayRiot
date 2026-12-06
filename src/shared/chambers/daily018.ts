@@ -6,7 +6,7 @@ import { block, spawnOn } from './build';
 const LANE = 341;
 
 /**
- * Daily 18 · Chained Lightning (plans/daily/challenges/daily_018.md). Three
+ * daily-018 · Chained Lightning (plans/daily/challenges/daily_018.md). Three
  * circuits, three chains. S1 bridges the live node N1 for good (gate G1).
  * S2 and S3 feed the exit portcullis Gx together, and each is live only for
  * 2 s after a cannon bolt crosses its chain. Only the inner posts (P2e,
@@ -51,7 +51,6 @@ export const DAILY_018: LevelDef = {
   maxClones: 2,
   parAttempts: 5,
   parTimeMs: 11500,
-  parMoves: 14,
   echoVault: false,
   quiver: { stun: 4, resonance: 0 },
   chain: { tier: 1, showArc: true },

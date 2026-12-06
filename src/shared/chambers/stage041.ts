@@ -65,7 +65,6 @@ export const STAGE_041: LevelDef = {
   maxClones: 2,
   parAttempts: 8,
   parTimeMs: 22000,
-  parMoves: 30,
   echoVault: false,
   teaches: ['enemy-tether', 'escape-timer'],
   quiver: { stun: 4, resonance: 0 },

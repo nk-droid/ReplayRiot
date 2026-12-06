@@ -77,16 +77,7 @@ export type MagnetField = {
   body?: Box | null;
   /** A hovering magnet: attracted crates stop under it, at this x. */
   hover?: boolean;
-  /**
-   * Daily 48's half-field: it reaches only this side of `x` (−1 west, 1
-   * east). Crates, chain ends and arrows on the other side are left alone.
-   */
-  side?: -1 | 1;
 };
-
-/** Whether a point's x is on the field's side (always, for a whole field). */
-const onSide = (field: Pick<MagnetField, 'x' | 'side'>, x: number): boolean =>
-  field.side === undefined || (x - field.x) * field.side > 0;
 
 /** Each iron crate's slide (px/s, + east). */
 export type MagnetCrates = Record<string, number>;
@@ -126,11 +117,9 @@ export const crateTiedDown = (state: SimulationState, id: string): boolean =>
 
 /** Whether a crate's centre is inside the field (in x). */
 export const crateInField = (
-  field: Pick<MagnetField, 'x' | 'fieldPx' | 'side'>,
+  field: Pick<MagnetField, 'x' | 'fieldPx'>,
   crate: { x: number; size: number }
-): boolean =>
-  Math.abs(crate.x + crate.size / 2 - field.x) <= field.fieldPx &&
-  onSide(field, crate.x + crate.size / 2);
+): boolean => Math.abs(crate.x + crate.size / 2 - field.x) <= field.fieldPx;
 
 /**
  * Pulls, flings and slides the field's iron crates one tick. Returns the
@@ -152,8 +141,6 @@ export const stepMagnetCrates = (
       delete vx[crate.id];
       continue;
     }
-    // A half-field moves only its own side's crates (the other half's call does the rest).
-    if (!onSide(field, crate.x + crate.size / 2)) continue;
     const before = vx[crate.id] ?? 0;
     let v = before;
     const s = crate.size;
@@ -264,7 +251,7 @@ export const stepMagnetCrates = (
 
 /** Whether a point is in the field (in x). */
 const inField = (field: MagnetField, p: Point | null): boolean =>
-  p !== null && Math.abs(p.x - field.x) <= field.fieldPx && onSide(field, p.x);
+  p !== null && Math.abs(p.x - field.x) <= field.fieldPx;
 
 /**
  * A pulse tears every untied chain with an end in the field: a flying hook
@@ -310,7 +297,7 @@ export const magnetSteer = (
   field: MagnetField,
   shot: ShotState
 ): 'steered' | 'flung' | null => {
-  if (field.polarity === 'neutral' || !onSide(field, shot.x)) return null;
+  if (field.polarity === 'neutral') return null;
   const dx = field.pole.x - shot.x;
   const dy = field.pole.y - shot.y;
   const d = len(dx, dy);

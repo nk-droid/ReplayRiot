@@ -19,7 +19,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 41 · The Gauntlet Clock: no secrets (the doc places no gold). These
+ * daily-041 · The Gauntlet Clock: no secrets (the doc places no gold). These
  * checks pin the pendulum shaft's purify-then-shoot (every hoppable frozen
  * echo covers the line from CL3, and TBH's timer outlasts only a shot from
  * CL3) and keep the closed routes closed: an echo lighting TBH as it falls,

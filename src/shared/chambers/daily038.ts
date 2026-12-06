@@ -34,7 +34,7 @@ const blade = (
 });
 
 /**
- * Daily 38 · Pendulum Run (plans/daily/challenges/daily_038.md), Week 6
+ * daily-038 · Pendulum Run (plans/daily/challenges/daily_038.md), Week 6
  * day 3. Two beacon segments of blades and hammers, two statues each, and
  * a statue is the only brake. Each segment has two hazards no live timing
  * gets through and spike patches only where a statue brakes them; the rest
@@ -105,7 +105,6 @@ export const DAILY_038: LevelDef = {
   maxClones: 2,
   parAttempts: 15,
   parTimeMs: 40000,
-  parMoves: 50,
   echoVault: false,
   quiver: { stun: 4, resonance: 0 },
   chain: { tier: 1, showArc: true },

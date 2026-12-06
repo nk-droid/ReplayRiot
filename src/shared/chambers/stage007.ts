@@ -31,7 +31,6 @@ export const STAGE_007: LevelDef = {
   maxClones: 2,
   parAttempts: 4,
   parTimeMs: 15000,
-  parMoves: 15,
   echoVault: false,
   teaches: ['crumble'],
   spawn: spawnOn(80, 340),

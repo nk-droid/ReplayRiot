@@ -16,7 +16,7 @@ import {
 import { riseTickAt } from '../shared/water';
 
 /**
- * Daily 55 · Tidal Clock places no gold or other secret. These checks pin
+ * daily-055 · Tidal Clock places no gold or other secret. These checks pin
  * the tide's timetable and the intended run (the road crew's long shot, the
  * pathfinder's rings and tied winch), and the shortcuts found in the build
  * stay closed: one echo throwing the hound point-blank (the doc's hound),

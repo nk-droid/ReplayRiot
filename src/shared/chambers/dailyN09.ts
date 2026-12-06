@@ -27,7 +27,7 @@ const CLIFF = 220;
  * - You wait on the bank as the basin fills, swim across and climb out
  *   onto the cliff under the open gate.
  *
- * Echo glass (solid for echoes only) lies over P-bed, as in daily 15:
+ * Echo glass (solid for echoes only) lies over P-bed, as in daily-015:
  * otherwise an echo standing on the plate opens the gate and a second one
  * on the ring floods the basin with no crate at all. You and crates pass
  * it. The chain is also what draws the iron crate as iron
@@ -44,7 +44,6 @@ export const DAILY_N09: LevelDef = {
   maxClones: 1,
   parAttempts: 5,
   parTimeMs: 10000,
-  parMoves: 12,
   echoVault: false,
   chain: { tier: 1, showArc: true },
   spawn: spawnOn(150, BANK),

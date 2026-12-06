@@ -1,19 +1,12 @@
 import * as Phaser from 'phaser';
 import { bossPhaseAt, type BossPlacement } from '../../shared/bosses';
 import {
-  CAGE_RADIUS,
-  FACE_RADIUS,
-  cageBeatOf,
-  cageBrokenAt,
-  cageOpen,
-  faceOpen,
   isFreezeMark,
   lagwardenPhase,
   lagwardenPhaseLevel,
   leverFlipped,
   sealHeld,
   sealLive,
-  timeStopCycle,
   type LagwardenPhaseDef,
 } from '../../shared/lagwarden';
 import type { LevelDef, LeverDef, SwitchDef } from '../../shared/levels';
@@ -92,8 +85,6 @@ export class LagwardenStage {
   private sparks: Spark[] = [];
   private rings: Ring[] = [];
   private labels: Phaser.GameObjects.Text[] = [];
-  /** Daily 44: each caged lantern's beat number, by cage id. */
-  private cageDials = new Map<string, Phaser.GameObjects.Text>();
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -136,22 +127,6 @@ export class LagwardenStage {
       .setBlendMode(Phaser.BlendModes.ADD);
     // The last phase: he rises enraged and stays that way.
     if (this.isFinal()) boss?.enrage();
-    // Daily 44: a numbered dial beside each caged lantern (its beat).
-    for (const cage of this.phase?.cages ?? []) {
-      const dial = scene.add
-        .text(cage.x + CAGE_RADIUS + 10, cage.y, String(cage.beat), {
-          fontFamily: 'Inter, system-ui, sans-serif',
-          fontSize: '13px',
-          fontStyle: '900',
-          color: '#0b0719',
-          backgroundColor: '#8a789f',
-          padding: { x: 5, y: 1 },
-        })
-        .setOrigin(0, 0.5)
-        .setDepth(13.6)
-        .setResolution(2);
-      this.cageDials.set(cage.id, dial);
-    }
   }
 
   private isFinal(): boolean {
@@ -225,22 +200,6 @@ export class LagwardenStage {
             this.burst(lv.x, lv.y - 24, 18, ICE, 170);
         }
         break;
-      case 'lagwarden-cage': {
-        // Daily 44: a lantern shatters in its open cage.
-        const cage = this.phase?.cages?.find((c) => c.id === a);
-        if (!cage) break;
-        soundManager.playBossHit();
-        this.burst(cage.x, cage.y, 18, GOLD, 170);
-        this.rings.push({ x: cage.x, y: cage.y, age: 0, color: GOLD });
-        break;
-      }
-      case 'lagwarden-face': {
-        const face = this.phase?.face;
-        if (!face) break;
-        this.burst(face.x, face.y, 24, GOLD, 200);
-        this.rings.push({ x: face.x, y: face.y, age: 0, color: GOLD });
-        break;
-      }
       case 'lever-reset': {
         const lv = this.levers.find((l) => l.id === a);
         if (!lv) break;
@@ -291,7 +250,6 @@ export class LagwardenStage {
     this.fireTickEvents(sim);
 
     this.drawSealChains(sim, dtSec);
-    this.drawCages(sim);
     this.drawLeverReset(sim);
     this.drawTransition();
     this.drawRings(dtSec);
@@ -393,78 +351,6 @@ export class LagwardenStage {
         this.burst(p.x, p.y, 1, EMBER, 60);
       }
     }
-  }
-
-  /**
-   * Daily 44: the caged lanterns on his chains and his watch-face. A cage
-   * is armoured white with its bars across in the calm, and swings open
-   * gold through its own time-stops (its dial lights through the wind-up
-   * before). A broken one hangs as an empty hoop. The face's crystal is
-   * white until a stop begins with all four dark, then gold.
-   */
-  private drawCages(sim: SimulationState): void {
-    const phase = this.phase;
-    const lw = sim.lagwarden;
-    if (!phase?.cages || !lw) return;
-    const g = this.props;
-    const glow = this.light;
-    const now = bossPhaseAt(this.placement, sim.tick);
-    const next = timeStopCycle(this.placement, sim.tick) + 1;
-    const twinkle = Math.sin(this.clock * 12);
-    for (const cage of phase.cages) {
-      const broken = cageBrokenAt(lw, cage.id) >= 0;
-      const open = !broken && cageOpen(sim, phase, cage);
-      const cued =
-        !broken && now.kind === 'windup' && cageBeatOf(phase, cage, next);
-      const dial = this.cageDials.get(cage.id);
-      if (dial) {
-        dial.setVisible(!broken && this.defeatT < 0);
-        dial.setBackgroundColor(
-          open ? '#ffd166' : cued ? '#ffe9c2' : '#8a789f'
-        );
-      }
-      // The chain it hangs from, down from the roof.
-      for (let y = 6; y < cage.y - CAGE_RADIUS - 2; y += 9) {
-        g.lineStyle(1.6, broken ? 0x5a4a6e : LINK, 0.85);
-        g.strokeCircle(cage.x, y, 3);
-      }
-      if (broken) {
-        g.lineStyle(2, 0x5a4a6e, 0.9);
-        g.strokeCircle(cage.x, cage.y, CAGE_RADIUS - 3);
-        continue;
-      }
-      glow.fillStyle(open ? GOLD : 0xfff0d0, open ? 0.5 : 0.16);
-      glow.fillCircle(
-        cage.x,
-        cage.y,
-        open ? CAGE_RADIUS + 6 + twinkle * 2 : CAGE_RADIUS - 6
-      );
-      g.fillStyle(IRON_DARK, 0.55);
-      g.fillCircle(cage.x, cage.y, CAGE_RADIUS);
-      g.fillStyle(open ? GOLD : 0xfff0d0, open ? 0.95 : 0.5);
-      g.fillCircle(cage.x, cage.y, 5);
-      g.lineStyle(2.4, open ? GOLD : 0xeef2ff, 0.95);
-      g.strokeCircle(cage.x, cage.y, CAGE_RADIUS);
-      if (!open) {
-        // Bars across the lantern: an arrow snaps on them.
-        g.lineStyle(2, 0xeef2ff, 0.9);
-        for (const dx of [-8, 0, 8]) {
-          const h = Math.sqrt(CAGE_RADIUS * CAGE_RADIUS - dx * dx);
-          g.lineBetween(cage.x + dx, cage.y - h, cage.x + dx, cage.y + h);
-        }
-      }
-    }
-    const face = phase.face;
-    if (!face || this.defeatT >= 0) return;
-    const exposed = faceOpen(sim, phase);
-    glow.fillStyle(exposed ? GOLD : 0xeef2ff, exposed ? 0.45 : 0.12);
-    glow.fillCircle(
-      face.x,
-      face.y,
-      FACE_RADIUS + (exposed ? 6 + twinkle * 3 : 2)
-    );
-    g.lineStyle(2.6, exposed ? GOLD : 0xeef2ff, 0.95);
-    g.strokeCircle(face.x, face.y, FACE_RADIUS);
   }
 
   /**
@@ -661,8 +547,6 @@ export class LagwardenStage {
       label.destroy();
     }
     this.labels = [];
-    for (const dial of this.cageDials.values()) dial.destroy();
-    this.cageDials.clear();
     this.chains.destroy();
     this.props.destroy();
     this.light.destroy();

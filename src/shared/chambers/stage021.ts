@@ -25,7 +25,6 @@ export const STAGE_021: LevelDef = {
   maxClones: 2,
   parAttempts: 3,
   parTimeMs: 27000,
-  parMoves: 20,
   rewardRelicId: 'astral-compass',
   echoVault: false,
   teaches: [],

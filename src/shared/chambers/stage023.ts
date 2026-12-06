@@ -49,7 +49,6 @@ export const STAGE_023: LevelDef = {
   maxClones: 2,
   parAttempts: 9,
   parTimeMs: 50000,
-  parMoves: 40,
   rewardUpgradeId: 'meridian-bow',
   echoVault: false,
   teaches: [],

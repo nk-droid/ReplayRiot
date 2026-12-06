@@ -47,7 +47,7 @@ const race = (x: number, width = 320): CurrentDef => ({
 });
 
 /**
- * Daily 54 · Anchor Points (plans/daily/challenges/daily_054.md), Week 8
+ * daily-054 · Anchor Points (plans/daily/challenges/daily_054.md), Week 8
  * day 5. Five gaps under a smooth stone arch with no rings in it, and a
  * wooden lamp-post over the exit landing, 140 px above the last pylon:
  * six anchor points, and every actor carries two Anchor Arrows. So the
@@ -124,7 +124,6 @@ export const DAILY_054: LevelDef = {
   maxClones: 2,
   parAttempts: 10,
   parTimeMs: 19000,
-  parMoves: 30,
   echoVault: false,
   corruption: true,
   quiver: { stun: 5, resonance: 2, anchor: 2, heavy: 2 },

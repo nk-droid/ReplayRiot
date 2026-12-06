@@ -42,7 +42,7 @@ const leaf = (
 });
 
 /**
- * Daily 86 · Two Echoes, Six Jobs (plans/daily/challenges/daily_086.md),
+ * daily-086 · Two Echoes, Six Jobs (plans/daily/challenges/daily_086.md),
  * Week 13 day 2. The two echoes owe each other: the duct echo leaves
  * through G2, which only the east echo's T2 opens; the east echo crosses
  * the chasm on bridge X, which only the duct echo's T1 raises; and the
@@ -127,7 +127,6 @@ export const DAILY_086: LevelDef = {
   maxClones: 2,
   parAttempts: 25,
   parTimeMs: 21000,
-  parMoves: 70,
   echoVault: false,
   corruption: true,
   recordedLineups: true,

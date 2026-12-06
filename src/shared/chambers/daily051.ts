@@ -3,7 +3,7 @@ import type { LevelSolutionScript, WaypointAction } from '../presets';
 import { block, spawnOn } from './build';
 
 /**
- * Daily 51 · Flood Control (plans/daily/challenges/daily_051.md), Week 8
+ * daily-051 · Flood Control (plans/daily/challenges/daily_051.md), Week 8
  * day 2. Four rooms of a pump house, and both doors between them are
  * pressure locks (`LevelDef.pressureLocks`, `water.ts`): D1 (SW/SE) and D2
  * (NW/NE) open only while the water on both sides is within 4 px. SE starts
@@ -68,7 +68,6 @@ export const DAILY_051: LevelDef = {
   maxClones: 2,
   parAttempts: 10,
   parTimeMs: 16000,
-  parMoves: 22,
   echoVault: false,
   corruption: true,
   quiver: { stun: 4, resonance: 2 },

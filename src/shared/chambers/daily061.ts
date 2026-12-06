@@ -43,7 +43,7 @@ const crusher = (id: string, x: number): CrusherDef => ({
 });
 
 /**
- * Daily 61 · Bare Hands (plans/daily/challenges/daily_061.md), Week 9 day 5.
+ * daily-061 · Bare Hands (plans/daily/challenges/daily_061.md), Week 9 day 5.
  * No bow and no chain (the chamber hands out neither): every hazard is
  * beaten by something it does itself. L1 has no plate, so only an echo's
  * death stops it (2 s). The grid's plate P2 lies on S2's shelf, and S2
@@ -109,7 +109,6 @@ export const DAILY_061: LevelDef = {
   maxClones: 2,
   parAttempts: 10,
   parTimeMs: 14000,
-  parMoves: 22,
   echoVault: false,
   corruption: true,
   spawn: spawnOn(80, FLOOR),

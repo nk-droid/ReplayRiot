@@ -270,8 +270,6 @@ export type WaypointAction =
       kind: 'fire';
       up?: boolean;
       arrow?: 'stun' | 'resonance' | 'anchor' | 'heavy';
-      /** Daily 89: hold FIRE this long before letting go (45° from 15). */
-      holdTicks?: number;
     }
   /**
    * Run toward centre x and, on ice, let go in time to slide to a stop
@@ -901,7 +899,7 @@ const executeWaypointActions = (
         if (!advanceSim(sim, INPUT_SWAP, stopOnEscape)) return;
         if (!advanceSim(sim, INPUT_NONE, stopOnEscape)) return;
       }
-      const hold = action.holdTicks ?? (action.up ? 16 : 1);
+      const hold = action.up ? 16 : 1;
       for (let i = 0; i < hold; i += 1) {
         if (!advanceSim(sim, INPUT_FIRE, stopOnEscape)) return;
       }
@@ -1362,7 +1360,7 @@ const solveSegments = (
       },
       s,
       carriedCrates,
-      // Daily 88: a persistent sky starts where the last phase ended.
+      // daily-088: a persistent sky starts where the last phase ended.
       level.eclipse?.persistAcrossBeacons ? ticks : 0
     );
     carriedCrates = part.carriedCrates ?? [];
@@ -1436,7 +1434,7 @@ export const solveLevelWithScript = (
     if (cloneSpec.roleLabel) {
       ghost.roleLabel = cloneSpec.roleLabel;
     }
-    // Daily 86: a full set of slots pushes its oldest echo out, as the
+    // daily-086: a full set of slots pushes its oldest echo out, as the
     // game does (`GameController.addRecordedGhostAndContinue`).
     const full = level.recordedLineups && ghostRuns.length >= level.maxClones;
     ghostRuns = full ? [...ghostRuns.slice(1), ghost] : [...ghostRuns, ghost];

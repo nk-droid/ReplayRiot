@@ -21,7 +21,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 57 · Single Echo places no gold or other secret. These checks pin
+ * daily-057 · Single Echo places no gold or other secret. These checks pin
  * the three-body lock opened with one echo (the echo on the shelf plate, the
  * tied counterweight and the stunned mite on the heavy plate) and the
  * shortcuts found in the build stay closed: waiting at the gate for the

@@ -54,7 +54,6 @@ export const STAGE_056: LevelDef = {
   maxClones: 2,
   parAttempts: 4,
   parTimeMs: 11000,
-  parMoves: 12,
   echoVault: false,
   quiver: { stun: 4, resonance: 0 },
   chain: { tier: 1, ratchet: true },

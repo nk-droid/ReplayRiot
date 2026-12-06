@@ -27,7 +27,7 @@ const G2_X = 1700;
 const G2_BOTTOM = 580;
 
 /**
- * Daily 21 · The Gaol Yard (plans/daily/challenges/daily_021.md), Week 3
+ * daily-021 · The Gaol Yard (plans/daily/challenges/daily_021.md), Week 3
  * day 7, the Links of Iron capstone. Three presses police every chain job.
  *
  * - Screen 1: echo 1 and echo 2 stand on the brace and, as X1 lifts, hook
@@ -84,7 +84,6 @@ export const DAILY_021: LevelDef = {
   maxClones: 2,
   parAttempts: 15,
   parTimeMs: 21000,
-  parMoves: 30,
   echoVault: false,
   quiver: { stun: 4, resonance: 0 },
   chain: { tier: 1, showArc: true },

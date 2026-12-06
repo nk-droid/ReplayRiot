@@ -10,11 +10,10 @@ import {
   jestersPower,
   jestersRopeTurn,
   jestersRopeZone,
-  jestersShuffleTarget,
   type JestersPhaseDef,
   type JestersState,
 } from '../../shared/jesters';
-import { crateRope, type LevelDef, type Point } from '../../shared/levels';
+import type { LevelDef, Point } from '../../shared/levels';
 import {
   ACTOR_HEIGHT,
   ACTOR_WIDTH,
@@ -220,17 +219,6 @@ export class JestersStage {
     switch (kind) {
       case 'jesters-swap': {
         soundManager.playClockTick();
-        // Daily 82: the three-way shuffle: all three bodies spin.
-        if (parts[1] === 'shuffle') {
-          for (const jb of g.jesters) this.spiral(jb.x, jb.y - 70);
-          const a = sim.ghosts[Number(parts[2])];
-          if (a) {
-            const c = this.centreOf(a);
-            this.spiral(c.x, c.y);
-            this.floatLabel('SHUFFLED', c.x, a.y - 14, '#ffd166');
-          }
-          break;
-        }
         if (parts[1] === 'twin') {
           for (const jb of g.jesters) this.spiral(jb.x, jb.y - 70);
         } else {
@@ -260,33 +248,6 @@ export class JestersStage {
       }
       case 'jesters-toss':
         soundManager.playBell();
-        break;
-      // Daily 82: Tick picks the nearest echo (or none: a twin swap).
-      case 'jesters-shuffle': {
-        const p = head(0);
-        this.floatLabel(
-          parts[1] === 'twin' ? 'NO ECHO · TWIN SWAP' : 'TICK PICKS AN ECHO',
-          p.x,
-          p.y,
-          '#38e0ff'
-        );
-        break;
-      }
-      // Daily 82: one archer can't pair its own hits.
-      case 'jesters-solo': {
-        const p = head(g.pending?.j ?? 0);
-        soundManager.playBossLaugh();
-        this.floatLabel('TWO ARCHERS!', p.x, p.y, '#ffd166');
-        break;
-      }
-      // Daily 82: the knot cut; an arrow glancing off the gilt sheath.
-      case 'jesters-knot': {
-        const k = this.knot();
-        if (k) this.burst(k.x, k.y, 16, GOLD, 200);
-        break;
-      }
-      case 'jesters-gilt':
-        soundManager.playArrowSnap();
         break;
       case 'jesters-chime': {
         const x = Number(parts[1]);
@@ -403,7 +364,6 @@ export class JestersStage {
       this.drawMasks(g, def, power);
       this.drawAnkles(g, def, power);
       this.drawSwapArc(g, def);
-      this.drawShuffle(sim, g, def);
       this.drawTrade(sim, g, power);
       this.drawTraded(sim, g, power);
       this.drawWrapped(sim, g);
@@ -459,9 +419,6 @@ export class JestersStage {
         this.back.fillRect(x, y - 1, 8, 2);
       }
     }
-    // Daily 82: box R's iron railings and the chandelier's gilt rope.
-    this.drawRailings(def);
-    this.drawGilt(sim, def);
     // The chandelier: drawn over its crate while it hangs, falls, lies.
     const id = def?.chandelier;
     const crate = id ? sim.crates.find((c) => c.id === id) : null;
@@ -495,164 +452,6 @@ export class JestersStage {
         this.light.fillStyle(ICE, 0.12 + 0.1 * glint);
         this.light.fillCircle(x0 + s / 2, y0 + s * 0.5, s * 0.6);
       }
-    }
-  }
-
-  /** Daily 82: platforms drawn as iron railings (bars, rails, finials). */
-  private drawRailings(def: JestersPhaseDef | null): void {
-    for (const id of def?.railing ?? []) {
-      const p = this.level.platforms.find((q) => q.id === id);
-      if (!p) continue;
-      this.fx.fillStyle(INDIGO, 0.55);
-      this.fx.fillRect(p.x, p.y, p.width, p.height);
-      this.fx.lineStyle(3, IRON, 1);
-      const bars = Math.max(2, Math.round(p.width / 5));
-      for (let b = 0; b < bars; b += 1) {
-        const bx = p.x + 1 + ((p.width - 2) * b) / Math.max(1, bars - 1);
-        this.fx.lineBetween(bx, p.y + 4, bx, p.y + p.height);
-        this.fx.fillStyle(BRASS_LIGHT, 1);
-        this.fx.fillTriangle(bx - 3, p.y + 5, bx + 3, p.y + 5, bx, p.y - 3);
-      }
-      this.fx.lineStyle(2, IRON_DARK, 1);
-      for (let y = p.y + 18; y < p.y + p.height; y += 36) {
-        this.fx.lineBetween(p.x - 2, y, p.x + p.width + 2, y);
-      }
-    }
-  }
-
-  /** Daily 82: the centre of the chandelier rope's knot, if it has one. */
-  private knot(): Point | null {
-    const k = this.level.jesters?.find((d) => d.knot)?.knot;
-    return k ? { x: k.x + k.w / 2, y: k.y + k.h / 2 } : null;
-  }
-
-  /** Daily 82: the gilt sheath over the chandelier's rope, and its bare knot. */
-  private drawGilt(sim: SimulationState, def: JestersPhaseDef | null): void {
-    const knot = def?.knot;
-    const crate = def?.chandelier
-      ? sim.crates.find((c) => c.id === def.chandelier)
-      : null;
-    const cdef = crate
-      ? this.level.crates.find((c) => c.id === crate.id)
-      : undefined;
-    if (!knot || !crate?.hung || !cdef) return;
-    const rope = crateRope(cdef, crate);
-    if (!rope) return;
-    const glint = 0.5 + 0.5 * Math.sin(this.clock * 2.2);
-    this.fx.lineStyle(5, BRASS, 1);
-    for (let k = 1; k < rope.length; k += 1) {
-      this.fx.lineBetween(
-        rope[k - 1]!.x,
-        rope[k - 1]!.y,
-        rope[k]!.x,
-        rope[k]!.y
-      );
-    }
-    this.fx.lineStyle(2, GOLD, 0.6 + 0.4 * glint);
-    for (let k = 1; k < rope.length; k += 1) {
-      this.fx.lineBetween(
-        rope[k - 1]!.x,
-        rope[k - 1]!.y,
-        rope[k]!.x,
-        rope[k]!.y
-      );
-    }
-    // The bare knot on its iron cleat: the only place an arrow cuts.
-    const cx = knot.x + knot.w / 2;
-    const cy = knot.y + knot.h / 2;
-    this.fx.fillStyle(IRON_DARK, 1);
-    this.fx.fillRect(knot.x, cy + 4, knot.w, 5);
-    this.fx.fillStyle(0xc9a66b, 1);
-    this.fx.fillCircle(cx, cy, 5);
-    this.light.fillStyle(CRIMSON, 0.12 + 0.12 * glint);
-    this.light.fillCircle(cx, cy, 10);
-  }
-
-  /**
-   * Daily 82: who the shuffle will take. While they juggle a dashed ring
-   * marks the echo nearest Tick; in the telegraph three juggling pins arc
-   * to their destinations (Tick → the echo's spot, Tock → Tick's, the echo
-   * → Tock's) with a marker on each.
-   */
-  private drawShuffle(
-    sim: SimulationState,
-    g: JestersState,
-    def: JestersPhaseDef
-  ): void {
-    if (def.act !== 'shuffle' || g.mode !== 'act') return;
-    const [tick, tock] = g.jesters;
-    const s = g.shuffle;
-    if (!s) {
-      const { c } = jestersCycle(g, def);
-      if (c < 108 || c >= 150) return;
-      const i = jestersShuffleTarget(sim);
-      const a = i === null ? null : sim.ghosts[i];
-      if (!a) return;
-      const p = this.centreOf(a);
-      for (let k = 0; k < 8; k += 1) {
-        const a0 = this.clock * 1.5 + (k * Math.PI) / 4;
-        this.front.lineStyle(2, CYAN, 0.75);
-        this.front.beginPath();
-        this.front.arc(p.x, p.y, 24, a0, a0 + 0.4);
-        this.front.strokePath();
-      }
-      return;
-    }
-    const a = s.target === null ? null : sim.ghosts[s.target];
-    if (!a) return;
-    const e = { x: a.x + ACTOR_WIDTH / 2, y: a.y + ACTOR_HEIGHT };
-    const legs: Array<{ from: Point; to: Point; color: number }> = [
-      { from: { x: tick.x, y: tick.y - 90 }, to: e, color: CYAN },
-      {
-        from: { x: tock.x, y: tock.y - 90 },
-        to: { x: tick.x, y: tick.y },
-        color: MAGENTA,
-      },
-      {
-        from: { x: e.x, y: e.y - 30 },
-        to: { x: tock.x, y: tock.y },
-        color: GOLD,
-      },
-    ];
-    const t = Math.min(1, (g.clock - s.at) / Math.max(1, s.swapAt - s.at));
-    for (const leg of legs) {
-      const mx = (leg.from.x + leg.to.x) / 2;
-      const my = Math.min(leg.from.y, leg.to.y) - 80;
-      const at = (u: number): Point => ({
-        x:
-          (1 - u) * (1 - u) * leg.from.x +
-          2 * (1 - u) * u * mx +
-          u * u * leg.to.x,
-        y:
-          (1 - u) * (1 - u) * leg.from.y +
-          2 * (1 - u) * u * my +
-          u * u * leg.to.y,
-      });
-      // The dotted arc, then the pin riding it.
-      for (let i = 0; i < 20; i += 2) {
-        const p0 = at(i / 20);
-        const p1 = at((i + 1) / 20);
-        this.light.lineStyle(2, leg.color, 0.55);
-        this.light.lineBetween(p0.x, p0.y, p1.x, p1.y);
-      }
-      const pin = at(t);
-      const spin = this.clock * 9;
-      this.fx.lineStyle(4, WHITE, 1);
-      this.fx.lineBetween(
-        pin.x - Math.cos(spin) * 7,
-        pin.y - Math.sin(spin) * 7,
-        pin.x + Math.cos(spin) * 7,
-        pin.y + Math.sin(spin) * 7
-      );
-      this.fx.fillStyle(leg.color, 1);
-      this.fx.fillCircle(
-        pin.x + Math.cos(spin) * 7,
-        pin.y + Math.sin(spin) * 7,
-        3
-      );
-      // Where it lands.
-      this.front.lineStyle(2, leg.color, 0.9);
-      this.front.strokeEllipse(leg.to.x, leg.to.y - 2, 40, 10);
     }
   }
 
@@ -719,8 +518,6 @@ export class JestersStage {
     if (g.clock < jb.bowUntil) return FRAME.bow;
     if (g.clock < jb.laughUntil) return FRAME.laugh;
     if (g.trade?.jester === j) return FRAME.point;
-    // Daily 82: Tick points at the echo the shuffle will take.
-    if (j === 0 && g.shuffle && g.shuffle.target !== null) return FRAME.point;
     if (jestersHookable(g, def)) return FRAME.pull;
     if (jestersRopeTurn(g, def) !== null) return FRAME.pull;
     const toss = g.balls.find((b) => b.from === j);
@@ -892,8 +689,6 @@ export class JestersStage {
   /** The twin swap's telegraph: a cyan → magenta arc between them. */
   private drawSwapArc(g: JestersState, def: JestersPhaseDef): void {
     if (def.act === 'switcheroo' || !jestersHookable(g, def)) return;
-    // Daily 82: a shuffle draws its pins; the arc only for a twin swap.
-    if (def.act === 'shuffle' && g.shuffle?.target !== null) return;
     const { c } = jestersCycle(g, def);
     // The rope's wind-up offers ankles too; the arc is the swap's.
     if (def.act === 'rope' && c < 36) return;

@@ -54,7 +54,6 @@ const lab = (patch: Partial<LevelDef> = {}, spawnX = 60): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1,
-  parMoves: 1,
   spawn: { x: spawnX, y: 382 },
   platforms: [stone('floor', 0, 420, 1920)],
   switches: [],
@@ -601,7 +600,7 @@ void describe('Gear hounds', () => {
     }
   });
 
-  // Daily 55: the braced hound (`HoundDef.minFlight`).
+  // daily-055: the braced hound (`HoundDef.minFlight`).
   void it('a braced hound shrugs off a close Stun or Heavy Arrow; a long one stuns or throws it', () => {
     const braced = (spawnX: number): LevelDef =>
       lab(

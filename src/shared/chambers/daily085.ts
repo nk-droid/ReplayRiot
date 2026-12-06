@@ -33,7 +33,7 @@ const crusher = (id: string, x: number, offset: number): CrusherDef => ({
 });
 
 /**
- * Daily 85 · Rift Relay (plans/daily/challenges/daily_085.md), Week 13 day
+ * daily-085 · Rift Relay (plans/daily/challenges/daily_085.md), Week 13 day
  * 1. A relay daily (`relay: true`): slot 1 is today's community relay ghost
  * and you record slot 2 only. Every relay the guard accepts stands on plate
  * PA in the notch at the Riser's foot and never moves again: it is the
@@ -106,7 +106,6 @@ export const DAILY_085: LevelDef = {
   maxClones: 2,
   parAttempts: 25,
   parTimeMs: 20500,
-  parMoves: 60,
   echoVault: false,
   corruption: true,
   relay: true,

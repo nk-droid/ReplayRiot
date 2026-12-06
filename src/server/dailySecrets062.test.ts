@@ -28,7 +28,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 62 · Relay of Strangers places no gold or other secret. These
+ * daily-062 · Relay of Strangers places no gold or other secret. These
  * checks pin the relay day: the bot relay's run, a solvable remainder for
  * each job a relay can take (P1, the rope, P2, P1 late, a step on P1), the
  * relay guard (P1 lit before 20 s), the two-arrow budget, and the ways

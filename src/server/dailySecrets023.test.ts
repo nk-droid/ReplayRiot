@@ -17,7 +17,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 23 · Rook Toppler, and the two rook rules it turns on (`rooks.ts`):
+ * daily-023 · Rook Toppler, and the two rook rules it turns on (`rooks.ts`):
  * `wary` back-stuns and `pushesCrates`. No secrets in this daily (the doc
  * places no gold), so this file proves the solution and its echo jobs.
  */
@@ -34,7 +34,6 @@ const lab = (rook: RookDef, patch: Partial<LevelDef> = {}): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1,
-  parMoves: 1,
   spawn: { x: 100, y: 462 },
   platforms: [
     { id: 'floor', x: 0, y: 500, width: 1400, height: 40, style: 'stone' },

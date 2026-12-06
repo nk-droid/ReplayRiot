@@ -73,7 +73,7 @@ const plate = (
 ): SwitchDef => ({ id, x, y: GALLERY, width: 40, color, label, wirePoints });
 
 /**
- * Daily 19 · Mite Rodeo (plans/daily/challenges/daily_019.md). Three tick
+ * daily-019 · Mite Rodeo (plans/daily/challenges/daily_019.md). Three tick
  * mites patrol three galleries. Hook a mite on its plate while it walks away
  * from the post and tie at once: it strains there until it chews free 6 s
  * after the tie. PC lifts G1, PB lifts G2, and G3 has three decks, one per
@@ -118,7 +118,6 @@ export const DAILY_019: LevelDef = {
   maxClones: 2,
   parAttempts: 5,
   parTimeMs: 15500,
-  parMoves: 14,
   echoVault: false,
   chain: { tier: 1, showArc: true },
   spawn: spawnOn(60, 460),

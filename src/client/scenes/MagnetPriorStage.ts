@@ -10,7 +10,6 @@ import {
   NAIL_DIRS,
   magnetNailPath,
   magnetPriorChest,
-  magnetHalfPolarity,
   magnetPriorExposed,
   magnetPriorField,
   magnetPriorKeeper,
@@ -305,13 +304,8 @@ export class MagnetPriorStage {
           nails: 'HIS NAILS',
         };
         const def = magnetPriorPhase(sim.level, m.phase);
-        const text = def?.halves
-          ? a === 'nails'
-            ? 'HIS HALO HOLDS — CRATES FIRST'
-            : a === 'closed'
-              ? 'FROM A HALF HE BREATHES IN'
-              : undefined
-          : a === 'closed' && def?.exposed === 'grounded'
+        const text =
+          a === 'closed' && def?.exposed === 'grounded'
             ? 'GROUND HIM FIRST'
             : a === 'staggered' && def?.phaseBreak !== 'coordinated'
               ? 'STAGGERED'
@@ -346,44 +340,6 @@ export class MagnetPriorStage {
         break;
       case 'magnet-arcing':
         soundManager.playSwitchOn();
-        break;
-      // Daily 48's halves: the cap, the pylon, the halo.
-      case 'magnet-draw-lost':
-        soundManager.playArrowSnap();
-        this.floatLabel(
-          `${a === 'W' ? 'WEST' : 'EAST'} PULL LOST — NOBODY ON THE CAP`,
-          m.x,
-          300,
-          '#c9c7d6'
-        );
-        break;
-      case 'magnet-home': {
-        const crate = sim.crates.find((x) => x.id === a);
-        soundManager.playDrawbridgeSlam();
-        this.scene.cameras.main.shake(220, 0.006);
-        if (crate) {
-          this.burst(crate.x + crate.size / 2, crate.y + 20, 16, GOLD, 200);
-        }
-        this.floatLabel('IN THE PYLON — 2 SEALS', m.x, 300, '#ffd166');
-        break;
-      }
-      case 'magnet-out':
-        soundManager.playRopeSnap();
-        this.floatLabel('THROWN OUT — SEALS BACK', m.x, 300, '#ff7a5a');
-        break;
-      case 'magnet-cracked':
-        soundManager.playBossHit();
-        soundManager.playPortalUnlock();
-        this.hitT = 0.6;
-        this.scene.cameras.main.shake(380, 0.01);
-        this.dropNails(m, power, 16);
-        this.rings.push({ ...key, age: 0, color: GOLD, radius: 200 });
-        this.floatLabel(
-          'HALO CRACKED — HIT HIS GEM',
-          key.x,
-          key.y + 70,
-          '#ffd166'
-        );
         break;
       case 'magnet-grounded':
         soundManager.playPortalUnlock();
@@ -457,7 +413,6 @@ export class MagnetPriorStage {
     if (live) {
       this.drawFieldEdge(sim, m, def, power);
       this.drawBreath(sim, m, def, power);
-      if (def.halves) this.drawHalves(sim, m, def);
     }
     this.drawPrior(sim, m, def, power);
     if (this.defeatT < 0) {
@@ -734,78 +689,6 @@ export class MagnetPriorStage {
     }
   }
 
-  /**
-   * Daily 48's halves: each half's floor tinted by its pulse (blue pull,
-   * red throw, grey when a pull is lost for want of a body on the cap) and
-   * warmed before its next one, the seam under him, the copper cap lit
-   * while it carries a pull, and crates in the pylon rimmed gold.
-   */
-  private drawHalves(
-    sim: SimulationState,
-    m: MagnetPriorState,
-    def: MagnetPhaseDef
-  ): void {
-    const h = def.halves;
-    const hs = m.halves;
-    if (!h || !hs) return;
-    const floor = 420;
-    const width = this.level.width ?? 1920;
-    const tell = magnetTelegraph(sim);
-    const band = (side: -1 | 1, color: number, alpha: number): void => {
-      const x0 = side < 0 ? 25 : m.x;
-      const x1 = side < 0 ? m.x : width - 25;
-      this.back.fillStyle(color, alpha);
-      this.back.fillRect(x0, floor - 46, x1 - x0, 46);
-      this.light.fillStyle(color, alpha * 0.5);
-      this.light.fillRect(x0, floor - 4, x1 - x0, 4);
-    };
-    const halves = [
-      [-1, hs.west],
-      [1, hs.east],
-    ] as const;
-    for (const [side, half] of halves) {
-      if (half.scheduled === 'attract') {
-        band(side, half.drawn ? ATTRACT : IRON, half.drawn ? 0.16 : 0.1);
-      } else if (half.scheduled === 'repel') {
-        band(side, REPEL, 0.16);
-      } else if (tell?.side === side) {
-        band(
-          side,
-          tell.polarity === 'attract' ? ATTRACT : REPEL,
-          0.04 + 0.1 * tell.progress
-        );
-      }
-    }
-    // The seam between the halves, under him.
-    this.dashedLine(this.back, m.x, floor - 2, m.x, floor - 60, COPPER, 0.5);
-    // The copper cap: lit while a body stands on it, bright while it draws.
-    const cap = h.capSwitch
-      ? sim.level.switches.find((s) => s.id === h.capSwitch)
-      : undefined;
-    if (cap) {
-      const held = Boolean(sim.activeSwitches[cap.id]);
-      const drawing =
-        (hs.west.scheduled === 'attract' && hs.west.drawn) ||
-        (hs.east.scheduled === 'attract' && hs.east.drawn);
-      const pulse = 0.5 + 0.5 * Math.sin(this.clock * 8);
-      this.light.fillStyle(
-        drawing ? ATTRACT : COPPER,
-        held ? (drawing ? 0.35 + 0.25 * pulse : 0.25) : 0.08
-      );
-      this.light.fillRect(cap.x - 4, cap.y - 6, cap.width + 8, 8);
-    }
-    for (const crate of sim.crates) {
-      if (!hs.home[crate.id]) continue;
-      this.front.lineStyle(3, GOLD, 0.6 + 0.3 * Math.sin(this.clock * 6));
-      this.front.strokeRect(
-        crate.x - 3,
-        crate.y - 3,
-        crate.size + 6,
-        crate.size + 6
-      );
-    }
-  }
-
   /** His orbiting nails: a shield, clinging in the attract, fallen when he's down. */
   private drawOrbit(
     sim: SimulationState,
@@ -905,8 +788,7 @@ export class MagnetPriorStage {
         this.front.lineStyle(2, GOLD, 0.8);
         this.front.strokeRect(crate.x - 2, crate.y - 2, s + 4, s + 4);
       }
-      // Daily 48: only its own half's pulse reaches it.
-      const pol = magnetHalfPolarity(m, cx < m.x ? -1 : 1);
+      const pol = m.polarity;
       if (tied && pol !== 'neutral') {
         // Straining against its tie: a little shiver of light.
         this.light.fillStyle(pol === 'attract' ? ATTRACT : REPEL, 0.18);

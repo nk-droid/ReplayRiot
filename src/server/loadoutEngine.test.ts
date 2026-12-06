@@ -30,7 +30,6 @@ const lab = (patch: Partial<LevelDef> = {}): LevelDef => ({
   maxClones: 3,
   parAttempts: 1,
   parTimeMs: 1,
-  parMoves: 1,
   rewardRelicId: 'echo-hourglass',
   spawn: { x: 100, y: 462 },
   platforms: [

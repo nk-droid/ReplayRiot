@@ -72,7 +72,6 @@ export const STAGE_058: LevelDef = {
   maxClones: 2,
   parAttempts: 9,
   parTimeMs: 50000,
-  parMoves: 48,
   // No skin: the doc's cyber-cat is a starter skin every player owns.
   rewardRelicId: 'time-shard',
   echoVault: false,

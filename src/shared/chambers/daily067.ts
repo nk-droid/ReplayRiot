@@ -15,7 +15,7 @@ const tread = (id: string, x: number, y: number): PlatformDef => ({
 });
 
 /**
- * Daily 67 · Looking-Glass Ferals (plans/daily/challenges/daily_067.md),
+ * daily-067 · Looking-Glass Ferals (plans/daily/challenges/daily_067.md),
  * Week 10 "Hall of Glass" day 4. Two ballrooms back to back, mirror-
  * symmetric about x 960, split under the spawn dais by a pane of echo
  * glass EP that you walk through and no echo (feral or not) crosses: the
@@ -89,7 +89,6 @@ export const DAILY_067: LevelDef = {
   maxClones: 2,
   parAttempts: 15,
   parTimeMs: 25000,
-  parMoves: 70,
   echoVault: false,
   corruption: true,
   quiver: { stun: 5, resonance: 2, anchor: 2, heavy: 2 },

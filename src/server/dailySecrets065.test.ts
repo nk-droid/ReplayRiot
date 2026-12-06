@@ -26,7 +26,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 65 · Prism Lock: no secrets (the doc places no gold). These checks
+ * daily-065 · Prism Lock: no secrets (the doc places no gold). These checks
  * pin the design (the order of turns, the fuse's blackout, the key last)
  * and keep the cheese routes found in the build closed: the doc's floor
  * lamp (one arrow into P1 opened the shaft), one echo keying P1 and then

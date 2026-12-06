@@ -4,7 +4,7 @@ import type { LevelSolutionScript } from '../presets';
 import { block, spawnOn } from './build';
 
 /**
- * Daily 27 · No Arrows Left (plans/daily/challenges/daily_027.md), Week 4
+ * daily-027 · No Arrows Left (plans/daily/challenges/daily_027.md), Week 4
  * day 6 (RC). No bow: echoes and Chain II with the Ratchet. Two swooping
  * chime bats guard the chasms of screen 1; two gear hounds patrol the
  * kennel of screen 2 behind a spike pit. The kennel door opens once both
@@ -62,7 +62,6 @@ export const DAILY_027: LevelDef = {
   maxClones: 2,
   parAttempts: 15,
   parTimeMs: 27000,
-  parMoves: 30,
   echoVault: false,
   chain: { tier: 2, ratchet: true, showArc: true },
   spawn: spawnOn(66, 440),

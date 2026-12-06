@@ -1,17 +1,13 @@
 import * as Phaser from 'phaser';
 import {
   AFTERIMAGE,
-  COPY_DUEL,
   COPYCAT,
   COPYCAT_HATCHES,
-  duelFaceOpen,
-  duelFacePoint,
   hatchOpen,
   hatchWire,
   MIRROR_AXIS,
   MIRROR_FENCE,
   PLATE_B,
-  type CopycatDuelDef,
   type CopycatHatch,
   type CopycatState,
 } from '../../shared/copycat';
@@ -139,20 +135,15 @@ export class CopycatStage {
   private sparks: Spark[] = [];
   private waves: Wave[] = [];
   private labels: Phaser.GameObjects.Text[] = [];
-  /** Daily 43's copy-thread duel (null: stage 8). */
-  private readonly duel: CopycatDuelDef | null;
-  /** Its drawn height, and its pedestal (where it stands and reassembles). */
-  private readonly figure: number;
-  private readonly homeX: number;
+  /** Its drawn height, and its cog (where it stands and climbs out). */
+  private readonly figure = COPYCAT_HEIGHT;
+  private readonly homeX = COPYCAT.cogX;
 
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly level: LevelDef,
     private readonly labelScale: () => number
   ) {
-    this.duel = level.copycatDuel ?? null;
-    this.figure = this.duel ? COPY_DUEL.height : COPYCAT_HEIGHT;
-    this.homeX = this.duel ? this.duel.home.x : COPYCAT.cogX;
     this.seenX = this.homeX;
     this.defeatX = this.homeX;
     this.pits = scene.add.graphics().setDepth(9.4);
@@ -333,7 +324,6 @@ export class CopycatStage {
         break;
       }
       case 'copycat-emerge':
-      case 'copycat-reassemble':
         soundManager.playCloneRelease();
         this.burst(this.homeX, COPYCAT.floorY, 14, BRASS, 120);
         break;
@@ -343,39 +333,6 @@ export class CopycatStage {
         this.defeatX = cc?.x ?? MIRROR_AXIS;
         this.scene.cameras.main.shake(420, 0.008);
         this.burst(this.homeX, COPYCAT.floorY - 20, 30, BRASS, 220);
-        break;
-      // Daily 43: the thread jumps and its mirror face swings open.
-      case 'copycat-rethread':
-        soundManager.playTimeStop();
-        if (cc) {
-          const face = duelFacePoint(cc);
-          this.burst(face.x, face.y, 12, GOLD, 120);
-          this.floatLabelAt('FACE OPEN', face.x, face.y - 34, '#ffd166');
-        }
-        break;
-      case 'copycat-face-hit':
-        soundManager.playBossHit();
-        this.hitT = 0.45;
-        if (cc) {
-          const face = duelFacePoint(cc);
-          this.burst(face.x, face.y, 24, GOLD, 200);
-          this.floatLabelAt('MIRROR CRACKED', face.x, face.y - 34, '#ffd166');
-        }
-        break;
-      case 'copycat-bolt':
-        soundManager.playArrowStick();
-        this.burst(Number(a), Number(b), 8, BRASS_LIGHT, 90);
-        break;
-      case 'bolt-snap':
-        this.burst(Number(a), Number(b), 8, BRASS, 80);
-        break;
-      case 'copycat-cold-again':
-        this.floatLabelAt(
-          'COLD FURNACE',
-          cc?.x ?? this.homeX,
-          COPYCAT.floorY - 40,
-          '#ff9a6b'
-        );
         break;
       case 'phase-cleared':
         // Phase 2's break: the Mirror Fence sinks into its plinth.
@@ -404,24 +361,15 @@ export class CopycatStage {
     if (!cc) return;
     this.fireTickEvents(sim, cc);
 
-    if (this.duel) {
-      // Daily 43: its furnace, its open face and its mirrored bolts.
-      this.drawFurnace(sim, cc, this.duel);
-    } else {
-      this.drawPits();
-      this.drawWires(sim, cc);
-      this.drawHatches(sim, cc);
-      this.drawFence(sim, cc);
-      this.drawPlateCap(cc);
-    }
+    this.drawPits();
+    this.drawWires(sim, cc);
+    this.drawHatches(sim, cc);
+    this.drawFence(sim, cc);
+    this.drawPlateCap(cc);
     this.drawCog(sim, cc);
     this.drawAutomaton(sim, cc);
     this.drawAfterimage(sim, cc);
     this.drawThread(sim, cc);
-    if (this.duel) {
-      this.drawFace(sim, cc);
-      this.drawBolts(cc);
-    }
     this.drawWaves(dtSec);
     this.drawSparks(dtSec);
 
@@ -758,9 +706,7 @@ export class CopycatStage {
       frame = FRAME.hit;
       alpha = Math.max(0, 1 - (cc.y - COPYCAT.floorY) / 110);
     } else if (cc.mode === 'emerging') {
-      const p =
-        (sim.tick - cc.emergedAt) /
-        (this.duel ? COPY_DUEL.reassembleTicks : COPYCAT.emergeTicks);
+      const p = (sim.tick - cc.emergedAt) / COPYCAT.emergeTicks;
       frame = p < 0.6 ? FRAME.emerge : FRAME.rise;
       alpha = Math.min(1, 0.3 + p);
     } else if (this.hitT > 0) {
@@ -961,8 +907,6 @@ export class CopycatStage {
     if (sim.status !== 'running') return;
     if (cc.mode !== 'active' && cc.mode !== 'emerging') return;
     if (this.entranceT >= 0 || this.awaitingEntrance) return;
-    // Daily 43: mid-jump the thread is loose (its face is open instead).
-    if (this.duel && duelFaceOpen(sim, cc)) return;
     const leader: ActorState | undefined =
       cc.leader === -1 ? sim.player : sim.ghosts[cc.leader];
     if (!leader?.alive) return;
@@ -982,9 +926,7 @@ export class CopycatStage {
       x: from.x + (to.x - from.x) * t,
       y: from.y + (to.y - from.y) * t + Math.sin(t * Math.PI) * sag,
     });
-    // Daily 43's thread is brass; stage 8's magenta.
-    const threadColor = this.duel ? BRASS_LIGHT : MAGENTA;
-    g.lineStyle(1.4, threadColor, cc.mode === 'emerging' ? 0.25 : 0.55);
+    g.lineStyle(1.4, MAGENTA, cc.mode === 'emerging' ? 0.25 : 0.55);
     g.beginPath();
     const steps = 18;
     for (let i = 0; i <= steps; i += 1) {
@@ -998,7 +940,7 @@ export class CopycatStage {
     for (let i = 0; i < beads; i += 1) {
       const t = 1 - ((i / beads + this.clock * 0.35) % 1);
       const p = at(t);
-      g.fillStyle(threadColor, 0.85);
+      g.fillStyle(MAGENTA, 0.85);
       g.fillTriangle(p.x, p.y - 4, p.x + 3, p.y, p.x - 3, p.y);
       g.fillTriangle(p.x - 3, p.y, p.x + 3, p.y, p.x, p.y + 4);
     }
@@ -1016,84 +958,6 @@ export class CopycatStage {
         leader.y + ACTOR_HEIGHT - 2,
         to.x,
         COPYCAT.floorY - 2
-      );
-    }
-  }
-
-  /**
-   * Daily 43: the furnace under its crumble lid. Its coals glow dull red
-   * while cold, white-orange while lit (its face broken and the bellows
-   * held, after its first fall).
-   */
-  private drawFurnace(
-    sim: SimulationState,
-    cc: CopycatState,
-    duel: CopycatDuelDef
-  ): void {
-    const lid = this.level.platforms.find((p) => p.id === duel.lidId);
-    if (!lid) return;
-    const d = cc.duel;
-    const lit =
-      Boolean(d?.coldTaken && d.faceBroken) &&
-      Boolean(sim.activeSwitches[duel.bellowsId]);
-    const g = this.pits;
-    const top = lid.y + lid.height;
-    g.fillStyle(0x07040d, 1);
-    g.fillRect(lid.x, top, lid.width, 540 - top);
-    const flicker = 0.75 + 0.25 * Math.sin(this.clock * (lit ? 11 : 3));
-    const coal = lit ? 0xffb347 : 0x8a2a1c;
-    for (let i = 0; i < 4; i += 1) {
-      const k = 1 - i * 0.22;
-      g.fillStyle(
-        i === 0 && lit ? 0xfff1d0 : coal,
-        (lit ? 0.5 : 0.28) * k * flicker
-      );
-      g.fillEllipse(lid.x + lid.width / 2, 540 - 6, lid.width * k, 40 * k);
-    }
-    if (lit) {
-      this.light.fillStyle(0xffb347, 0.12 * flicker);
-      this.light.fillRect(lid.x, top, lid.width, 540 - top);
-    }
-  }
-
-  /** Daily 43: its open mirror face, a gold rim that drains as it closes. */
-  private drawFace(sim: SimulationState, cc: CopycatState): void {
-    if (!duelFaceOpen(sim, cc) || !cc.duel) return;
-    const face = duelFacePoint(cc);
-    const left = Math.max(0, cc.duel.rethreadUntil - sim.tick);
-    const frac = left / COPY_DUEL.rethreadTicks;
-    const r = COPY_DUEL.face.r;
-    const pulse = 0.6 + 0.4 * Math.sin(this.clock * 12);
-    this.light.fillStyle(GOLD, 0.25 * pulse);
-    this.light.fillCircle(face.x, face.y, r);
-    this.light.lineStyle(3, GOLD, 0.9);
-    this.light.beginPath();
-    this.light.arc(
-      face.x,
-      face.y,
-      r + 3,
-      -Math.PI / 2,
-      -Math.PI / 2 + frac * Math.PI * 2,
-      false
-    );
-    this.light.strokePath();
-  }
-
-  /** Daily 43: its mirrored bolts, brass darts flying back at the shooter. */
-  private drawBolts(cc: CopycatState): void {
-    const g = this.front;
-    for (const bolt of cc.duel?.bolts ?? []) {
-      const dir = Math.sign(bolt.vx) || 1;
-      g.lineStyle(3, BRASS_LIGHT, 0.95);
-      g.lineBetween(bolt.x - dir * 18, bolt.y, bolt.x, bolt.y);
-      g.fillStyle(GOLD, 1);
-      g.fillTriangle(
-        bolt.x + dir * 6,
-        bolt.y,
-        bolt.x,
-        bolt.y - 4,
-        bolt.x,
-        bolt.y + 4
       );
     }
   }

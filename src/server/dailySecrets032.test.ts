@@ -14,7 +14,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 32 · Feral Escort: no secrets (the doc places no gold). These
+ * daily-032 · Feral Escort: no secrets (the doc places no gold). These
  * checks pin the design instead: the feral is the key and you are its
  * leash, every danger on the way is timed for two bodies, and the cheese
  * found in the build stays closed (a clean echo standing on the plain

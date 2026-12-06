@@ -19,7 +19,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 52 · Live Current places no gold or other secret. These checks pin
+ * daily-052 · Live Current places no gold or other secret. These checks pin
  * the circuit (three links, each relay passing on only what it is fed), the
  * order (both hounds fried in the live canal, then the last link), and the
  * shortcuts found in the build stay closed: tying early and swimming past
@@ -343,7 +343,6 @@ const lab = (killsMedium: boolean, cut: boolean): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1,
-  parMoves: 1,
   spawn: { x: 580, y: 362 },
   platforms: [
     { id: 'west', x: 0, y: 400, width: 400, height: 140, style: 'stone' },

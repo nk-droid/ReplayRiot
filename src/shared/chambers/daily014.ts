@@ -3,7 +3,7 @@ import type { LevelSolutionScript, WaypointAction } from '../presets';
 import { block, ledge, spawnOn } from './build';
 
 /**
- * Daily 14 · Gargoyle Court (plans/daily/challenges/daily_014.md), the
+ * daily-014 · Gargoyle Court (plans/daily/challenges/daily_014.md), the
  * Volley capstone. Three courts, and every gargoyle arrow does a job.
  *
  * - Rung Court: mite M1 walks into W1 every 161 ticks, and G1–G3's arrows
@@ -39,7 +39,6 @@ export const DAILY_014: LevelDef = {
   maxClones: 2,
   parAttempts: 25,
   parTimeMs: 32000,
-  parMoves: 44,
   echoVault: false,
   quiver: { stun: 1, resonance: 0, recover: false },
   spawn: spawnOn(520, 440),

@@ -7,7 +7,6 @@ import {
   chainLive,
   chainPlatforms,
   postKnot,
-  postLocked,
   recallProgress,
   type ChainState,
 } from '../../shared/chain';
@@ -413,7 +412,6 @@ export class ChainRenderer {
     this.drawCrushers(sim, g);
     this.drawIronCrates(sim, f);
     this.drawReach(sim, f);
-    this.drawPostLocks(sim, f);
     this.drawCollars(sim, f);
     this.drawChains(sim, f);
     this.drawSwingGuide(sim, f);
@@ -645,7 +643,7 @@ export class ChainRenderer {
         g.lineStyle(3, IRON_DARK, 1);
         g.lineBetween(n.x, n.y, n.lug.x, n.lug.y);
       }
-      // Daily 52: a node cut by a socket or plate (`cutBySwitchIds`) is dark.
+      // daily-052: a node cut by a socket or plate (`cutBySwitchIds`) is dark.
       const live = arcNodeLive(sim, n.id);
       if (!live) continue;
       const r = nodeBodyRadius(n);
@@ -862,32 +860,6 @@ export class ChainRenderer {
     f.beginPath();
     f.arc(target.x, target.y, ch?.length ?? 80, Math.PI * 0.28, Math.PI * 0.72);
     f.strokePath();
-  }
-
-  /**
-   * Daily 80: a post lock. A padlock hangs on the knot: shut and red while
-   * its lever is off (a tie slips), open and brass while it's on.
-   */
-  private drawPostLocks(
-    sim: SimulationState,
-    f: Phaser.GameObjects.Graphics
-  ): void {
-    for (const post of this.level.posts ?? []) {
-      if (!post.lockedBy) continue;
-      const k = postKnot(post);
-      const shut = postLocked(sim, post);
-      const x = k.x + 10;
-      const y = k.y - 18;
-      const col = shut ? 0xff4d5e : BRASS;
-      f.lineStyle(2, col, 0.95);
-      f.beginPath();
-      f.arc(x, y - 1, 4, Math.PI, shut ? 0 : -Math.PI * 0.25);
-      f.strokePath();
-      f.fillStyle(col, 0.95);
-      f.fillRect(x - 5, y, 10, 8);
-      f.fillStyle(0x1c1640, 0.9);
-      f.fillRect(x - 1, y + 2, 2, 4);
-    }
   }
 
   /** Hookables within reach of the live runner pulse a cyan glint. */

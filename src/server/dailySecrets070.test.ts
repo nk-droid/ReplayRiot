@@ -17,7 +17,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 70 · Hall of Glass: no secrets (the doc places no gold). These
+ * daily-070 · Hall of Glass: no secrets (the doc places no gold). These
  * checks pin the capstone instead: one recording does two jobs (P1 as
  * written, P3 written backwards through the Mirror and ρ), the gallery
  * ring π lights only with the beam, P2 and P3, and the range carries

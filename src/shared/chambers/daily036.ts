@@ -113,7 +113,7 @@ const B2 = barricade('b2', 3280, HIGH, G2 + 20);
 const B3 = barricade('b3', 4560, HIGH, G2 + 20);
 
 /**
- * Daily 36 · Collapse (plans/daily/challenges/daily_036.md), Week 6 day 1.
+ * daily-036 · Collapse (plans/daily/challenges/daily_036.md), Week 6 day 1.
  * The Starlight Observatory is crumbling. Every floor tile falls 0.5 s after
  * anyone lands on it and grows back 5 s later. Each segment ends in a
  * barricade of the same stone, crowned with thorns under a lintel: an echo
@@ -174,7 +174,6 @@ export const DAILY_036: LevelDef = {
   maxClones: 2,
   parAttempts: 15,
   parTimeMs: 72000,
-  parMoves: 60,
   echoVault: false,
   corruption: true,
   quiver: { stun: 3, resonance: 0 },

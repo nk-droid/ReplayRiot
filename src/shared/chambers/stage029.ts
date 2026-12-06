@@ -116,7 +116,6 @@ export const STAGE_029: LevelDef = {
   vaultUnlock: { region: 2, goldFragments: 2 },
   parAttempts: 8,
   parTimeMs: 70000,
-  parMoves: 90,
   echoVault: false,
   teaches: [],
   quiver: { stun: 3, resonance: 0 },

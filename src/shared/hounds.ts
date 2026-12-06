@@ -66,14 +66,14 @@ export type HoundDef = {
   /** The way it faces at the start (default −1, west, like a sentinel). */
   dir?: 1 | -1;
   /**
-   * Daily 55: a braced hound. A Stun or Heavy Arrow that meets it before
+   * daily-055: a braced hound. A Stun or Heavy Arrow that meets it before
    * flying this far (px) glances off its plating and snaps (`houndGlances`):
    * only a long shot stuns or throws it. Unset: any arrow does.
    */
   minFlight?: number;
 };
 
-/** Daily 55: a braced hound shrugs off an arrow that flew only `travelled` px. */
+/** daily-055: a braced hound shrugs off an arrow that flew only `travelled` px. */
 export const houndGlances = (
   level: LevelDef,
   id: string,
@@ -463,7 +463,7 @@ const charge = (
       state.events.push(`hound-off-edge:${sen.id}`);
     }
   }
-  // Daily 76: on ice the charge doesn't run down (`skating.ts`).
+  // daily-076: on ice the charge doesn't run down (`skating.ts`).
   if (houndSkates(state, sen, platforms) && !h.leashed) return;
   h.ticks -= 1;
   if (h.ticks <= 0) {

@@ -20,7 +20,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 70: switch-gated portal rings (`PortalDef.requiredSwitchIds`). A
+ * daily-070: switch-gated portal rings (`PortalDef.requiredSwitchIds`). A
  * gated pair is dark, and carries nothing, until every circuit it names is
  * on; ungated pairs are as before.
  */
@@ -45,7 +45,6 @@ const room = (portal: PortalDef = GATED): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1000,
-  parMoves: 1,
   width: 1200,
   spawn: { x: 150, y: FLOOR - ACTOR_HEIGHT },
   platforms: [

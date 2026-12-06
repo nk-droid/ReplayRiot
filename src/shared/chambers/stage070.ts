@@ -51,7 +51,6 @@ export const STAGE_070: LevelDef = {
   maxClones: 2,
   parAttempts: 5,
   parTimeMs: 16000,
-  parMoves: 24,
   // No paradox snags (`corruption` unset): the bath is the only field (the
   // doc's one labelled corruption at a time), and no echo on the route
   // drifts off its recording.

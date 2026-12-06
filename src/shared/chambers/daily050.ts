@@ -23,7 +23,7 @@ const wire = (fromX: number, fromY: number, railY: number) => [
 ];
 
 /**
- * Daily 50 · Buoyancy (plans/daily/challenges/daily_050.md), Week 8 day 1.
+ * daily-050 · Buoyancy (plans/daily/challenges/daily_050.md), Week 8 day 1.
  * A flooded counting-hall whose tide steps between three held levels
  * (`TideDef.steps`): LOW 460 for 7 s, MID 340 for 2 s, HIGH 220 for 4 s,
  * MID again, 2 s moves between (a 23 s cycle). Each level opens one door:
@@ -86,7 +86,6 @@ export const DAILY_050: LevelDef = {
   maxClones: 2,
   parAttempts: 5,
   parTimeMs: 15000,
-  parMoves: 24,
   echoVault: false,
   corruption: true,
   quiver: { stun: 4, resonance: 2 },

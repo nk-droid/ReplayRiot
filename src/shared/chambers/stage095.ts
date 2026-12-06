@@ -72,7 +72,6 @@ export const STAGE_095: LevelDef = {
   maxClones: 2,
   parAttempts: 10,
   parTimeMs: 46000,
-  parMoves: 44,
   echoVault: true,
   corruption: true,
   teaches: ['item-theft'],

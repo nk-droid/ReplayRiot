@@ -56,7 +56,6 @@ export const STAGE_036: LevelDef = {
   maxClones: 2,
   parAttempts: 8,
   parTimeMs: 48000,
-  parMoves: 34,
   echoVault: false,
   rewardRelicId: 'starlight-lens',
   rewardUpgradeId: 'quiver-4',

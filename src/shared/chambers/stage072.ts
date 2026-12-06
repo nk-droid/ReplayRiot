@@ -74,7 +74,6 @@ export const STAGE_072: LevelDef = {
   maxClones: 2,
   parAttempts: 4,
   parTimeMs: 14000,
-  parMoves: 24,
   echoVault: true,
   teaches: ['resonance-arrow'],
   rewardUpgradeId: 'resonance-arrow',

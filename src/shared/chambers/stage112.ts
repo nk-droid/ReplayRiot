@@ -62,7 +62,6 @@ export const STAGE_112: LevelDef = {
   maxClones: 2,
   parAttempts: 6,
   parTimeMs: 26000,
-  parMoves: 26,
   teaches: ['chain-bind'],
   echoVault: true,
   corruption: true,

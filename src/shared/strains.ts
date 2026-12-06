@@ -53,7 +53,7 @@ export const snagsLive = (level: LevelDef): boolean =>
 export type RecordPath = (prior: GhostRun[], run: GhostRun) => Float64Array;
 
 /**
- * Daily 86: the echoes echo i is re-recorded behind. In a chamber with
+ * daily-086: the echoes echo i is re-recorded behind. In a chamber with
  * `LevelDef.recordedLineups`, the line-up it was recorded with (no more
  * than the chamber's slots); otherwise, or with none given, the slots
  * before it.
@@ -83,7 +83,7 @@ const bare = (run: GhostRun): GhostRun => ({
 });
 
 /**
- * Daily 86: the line-up a new recording keeps (`GhostRun.recordedWith`):
+ * daily-086: the line-up a new recording keeps (`GhostRun.recordedWith`):
  * the echoes replaying now, each with its own line-up one level deep and
  * no keyframes (paths are re-simulated from inputs, never read from them).
  */
@@ -96,7 +96,7 @@ export const recordedLineup = (ghostRuns: readonly GhostRun[]): GhostRun[] =>
 /**
  * The snag state, with every echo's path derived from its inputs in slot
  * order: echo i is re-recorded with echoes 0 … i − 1 present, exactly as
- * the game records it (daily 86: or behind its recorded line-up). Only
+ * the game records it (daily-086: or behind its recorded line-up). Only
  * chambers with snags pay for this.
  */
 export const createSnagState = (

@@ -3,7 +3,7 @@ import type { LevelSolutionScript } from '../presets';
 import { block, ledge, spawnOn } from './build';
 
 /**
- * Daily 13 · One Arrow (plans/daily/challenges/daily_013.md). Every actor
+ * daily-013 · One Arrow (plans/daily/challenges/daily_013.md). Every actor
  * has one arrow and three things to shoot, so the first two shots must
  * come home: the moat rope (the arrow flies on to the far bank), a
  * sentinel (it drops at the sleeper's feet). Only the last may be lost: a
@@ -45,7 +45,6 @@ export const DAILY_013: LevelDef = {
   maxClones: 2,
   parAttempts: 15,
   parTimeMs: 22000,
-  parMoves: 34,
   echoVault: false,
   quiver: { stun: 1, resonance: 0 },
   spawn: spawnOn(80, 440),

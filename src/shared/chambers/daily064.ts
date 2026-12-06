@@ -35,7 +35,7 @@ const pane = (
 ): PlatformDef => ({ ...block(id, x, y, width, height), skin: 'glass-case' });
 
 /**
- * Daily 64 · Bank Shot (plans/daily/challenges/daily_064.md), Week 10
+ * daily-064 · Bank Shot (plans/daily/challenges/daily_064.md), Week 10
  * "Hall of Glass" day 1. Six bullseyes in a ballroom of mirrors, none in
  * sight from anywhere you can stand: trace each one's light back out
  * through the folds to a height someone can shoot from. Arrows leave at
@@ -66,7 +66,7 @@ const pane = (
  *   lights at 356, T5 at 362, and you're out at 362 (6.0 s).
  *
  * Changes from the doc:
- * - T5 and T6 burn 60 ticks instead of latching (daily 12's rule: the door
+ * - T5 and T6 burn 60 ticks instead of latching (daily-012's rule: the door
  *   opens while all six burn). With latches one echo fired both slit shots
  *   and was your pedestal too (tested: 405 ticks), and you could take them
  *   live. Now they must land within a second of each other while you wait
@@ -121,7 +121,6 @@ export const DAILY_064: LevelDef = {
   maxClones: 2,
   parAttempts: 10,
   parTimeMs: 9000,
-  parMoves: 40,
   echoVault: false,
   corruption: true,
   quiver: { stun: 5, resonance: 2, anchor: 2, heavy: 2 },

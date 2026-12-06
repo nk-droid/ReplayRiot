@@ -52,7 +52,7 @@ const plate = (id: string, x: number, y: number, label: string): SwitchDef => ({
 });
 
 /**
- * Daily 71 · Slide Rule (plans/daily/challenges/daily_071.md), Week 11 day
+ * daily-071 · Slide Rule (plans/daily/challenges/daily_071.md), Week 11 day
  * 1. A measuring room of ice: four blocks, four gauge plates, and no block
  * ever stops on a plate by itself. Each needs a wall one block past it at
  * the moment it arrives, and the walls are bodies. Whoever stops a block in
@@ -114,7 +114,6 @@ export const DAILY_071: LevelDef = {
   maxClones: 2,
   parAttempts: 10,
   parTimeMs: 24000,
-  parMoves: 38,
   echoVault: false,
   corruption: true,
   quiver: { stun: 5, resonance: 2, anchor: 2, heavy: 2 },

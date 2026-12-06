@@ -212,7 +212,7 @@ const floorUnder = (
   );
 };
 
-/** Takes a sentinel out of play (daily 52: also fried in live water). */
+/** Takes a sentinel out of play (daily-052: also fried in live water). */
 export const removeSentinel = (
   state: SimulationState,
   sen: SentinelState,
@@ -462,8 +462,8 @@ export const sentinelOverPlate = (sen: SentinelState, sw: SwitchDef): boolean =>
  * - a sentinel or hound over it while asleep (dozing or stunned) or tethered;
  * - a tick mite on it: any mite, or with `enemyWeight: 'restrained'` only a
  *   stunned or tethered one (a patrolling mite just walks over it).
- * With `enemyWeight: 'none'` no enemy weighs it; with `'tethered'` (daily
- * 63) only one a tied chain holds.
+ * With `enemyWeight: 'none'` no enemy weighs it; with `'tethered'` (daily-063)
+ * only one a tied chain holds.
  */
 export const enemyLoad = (state: SimulationState, sw: SwitchDef): number => {
   const rule = sw.enemyWeight;
@@ -471,7 +471,7 @@ export const enemyLoad = (state: SimulationState, sw: SwitchDef): number => {
   let load = 0;
   for (const sen of state.sentinels) {
     if (sentinelOffLane(sen) || !sentinelOverPlate(sen, sw)) continue;
-    // Daily 63: a 'tethered' plate takes only an enemy a tied chain holds.
+    // daily-063: a 'tethered' plate takes only an enemy a tied chain holds.
     if (rule === 'tethered' && !enemyTethered(state, 'sentinel', sen.id)) {
       continue;
     }
@@ -488,7 +488,7 @@ export const enemyLoad = (state: SimulationState, sw: SwitchDef): number => {
     ) {
       continue;
     }
-    // Daily 63: stunned or walking, a mite on a 'tethered' plate is no body.
+    // daily-063: stunned or walking, a mite on a 'tethered' plate is no body.
     if (rule === 'tethered' && !enemyTethered(state, 'mite', m.id)) continue;
     load += 1;
   }

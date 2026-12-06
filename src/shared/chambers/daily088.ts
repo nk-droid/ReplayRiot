@@ -115,7 +115,7 @@ const portcullis = (
 });
 
 /**
- * Daily 88 · The Long Night (plans/daily/challenges/daily_088.md), Week 13
+ * daily-088 · The Long Night (plans/daily/challenges/daily_088.md), Week 13
  * day 4. Eight screens, three Sundial Beacons, one eclipse (1200 ticks, the
  * last 480 dark, offset 300: dark at chamber ticks 420–899, 1620–2099,
  * 2820–3299). Beacons clear your echoes and restart every machine, but not
@@ -201,7 +201,6 @@ export const DAILY_088: LevelDef = {
   maxClones: 2,
   parAttempts: 25,
   parTimeMs: 69000,
-  parMoves: 140,
   echoVault: false,
   corruption: true,
   quiver: { stun: 5, resonance: 2, anchor: 2, heavy: 2 },

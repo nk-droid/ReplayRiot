@@ -26,7 +26,6 @@ export const STAGE_015: LevelDef = {
   vaultUnlock: { region: 1, goldFragments: 4 },
   parAttempts: 6,
   parTimeMs: 8000,
-  parMoves: 9,
   echoVault: false,
   teaches: [],
   spawn: spawnOn(60, 420),

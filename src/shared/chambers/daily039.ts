@@ -48,7 +48,7 @@ const slowBeam = (
 ) => beam(id, x, y1, y2, 300, 60, offset);
 
 /**
- * Daily 39 · Long Haul (plans/daily/challenges/daily_039.md), Week 6 day 4.
+ * daily-039 · Long Haul (plans/daily/challenges/daily_039.md), Week 6 day 4.
  * Eight screens, four beacon segments, four sundials (`SegmentDef
  * .budgetTicks`): reach each beacon, and the exit, inside its segment's
  * budget (18, 16, 14 and 15 s) or the sand runs out and the run fails. Each
@@ -89,7 +89,7 @@ const slowBeam = (
  *   and climbs 24 px/s (doc 30, on a switch).
  * - Segment 1's tunnel is 76 px tall (doc 100) so SA can't be hurdled; PA
  *   is on the tunnel floor before GA (doc: a side alcove).
- * - Segment 2 is daily 17's pit A (pier, lips and rings shifted 2000 px
+ * - Segment 2 is daily-017's pit A (pier, lips and rings shifted 2000 px
  *   east and 40 px down), tuned for Chain II's Ratchet. The doc's R2 is
  *   386 px from the lip, past a 280 px throw, so echo 1 hooks it off R1;
  *   you swing on echo 1's body rather than standing on it (doc: hung
@@ -119,7 +119,6 @@ export const DAILY_039: LevelDef = {
   maxClones: 2,
   parAttempts: 25,
   parTimeMs: 63000,
-  parMoves: 70,
   echoVault: false,
   corruption: true,
   quiver: { stun: 0, resonance: 4 },

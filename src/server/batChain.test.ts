@@ -72,7 +72,6 @@ const lab = (patch: Partial<LevelDef> = {}): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1,
-  parMoves: 1,
   spawn: { x: 100, y: 462 },
   platforms: [FLOOR],
   switches: [],
@@ -151,7 +150,7 @@ void describe('chime bats on the chain: the hook', () => {
     assert.ok(events.includes('chain-short:-1'));
   });
 
-  // Daily 59: a hook-proof bat (`BatDef.hookProof`) is no chain target.
+  // daily-059: a hook-proof bat (`BatDef.hookProof`) is no chain target.
   void it('flies through a hook-proof bat on its line', () => {
     const level = lab({ bats: [{ ...BAT, hookProof: true }] });
     const sim = createInitialSimulation(level, [], 'hooded-runner');

@@ -15,7 +15,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 21 (The Gaol Yard) has no secrets (no gold in the Rift). These are
+ * daily-021 (The Gaol Yard) has no secrets (no gold in the Rift). These are
  * the doc's solvability checks and the fewer-echo holes the build closes.
  */
 const SOL = DAILY_021_SOLUTION;

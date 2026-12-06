@@ -73,7 +73,7 @@ export type CrusherDef = {
    */
   triggerSwitchId?: string;
   /**
-   * Daily 85: while it slams (a jammed slam doesn't happen), its block
+   * daily-085: while it slams (a jammed slam doesn't happen), its block
    * fills the column and snaps any arrow flying through it (`arrow-snap`).
    */
   snapsArrows?: boolean;
@@ -158,7 +158,7 @@ export const crusherBox = (def: CrusherDef): Box => ({
   h: def.bottomY - def.topY,
 });
 
-/** Daily 85: whether a slamming `snapsArrows` crusher takes an arrow at (x, y). */
+/** daily-085: whether a slamming `snapsArrows` crusher takes an arrow at (x, y). */
 export const crusherSnapsShot = (
   state: SimulationState,
   x: number,

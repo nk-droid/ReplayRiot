@@ -1221,7 +1221,7 @@ export class GameUI {
   private timerEl: HTMLElement;
   /** Stage 85: key parts held / needed (`keyParts.ts`). */
   private keyPartsEl: HTMLElement;
-  /** Daily 39: the sand left in this segment's budget (timed beacons). */
+  /** daily-039: the sand left in this segment's budget (timed beacons). */
   private sundialEl!: HTMLElement;
   /** Stage 145: each actor's one arrow under a quiver cap (`quiverCap.ts`). */
   private quiverSlateEl: HTMLElement;
@@ -2010,7 +2010,7 @@ export class GameUI {
           : ghost
           ? SVG_ICONS.ghost
           : SVG_ICONS.runner;
-      // Daily 60: a runner-only chain. Each echo slot wears a greyed-out,
+      // daily-060: a runner-only chain. Each echo slot wears a greyed-out,
       // crossed chain chip: echoes carry none (`ChainKitDef.runnerOnly`).
       if (lvl.chain?.runnerOnly) {
         slot.classList.add('nochain');
@@ -2022,7 +2022,7 @@ export class GameUI {
       }
       this.clonePillsEl.appendChild(slot);
     }
-    // Daily 57: Week 9's sealed sockets, brass with a lock (no echo turns).
+    // daily-057: Week 9's sealed sockets, brass with a lock (no echo turns).
     for (let i = 0; i < (lvl.sealedSlots ?? 0); i += 1) {
       const sealed = document.createElement('div');
       sealed.className = 'rr-runner-slot sealed';
@@ -2030,7 +2030,7 @@ export class GameUI {
       sealed.innerHTML = SVG_ICONS.lock;
       this.clonePillsEl.appendChild(sealed);
     }
-    // Daily 58: no echo slots at all, so Record has nothing to record into.
+    // daily-058: no echo slots at all, so Record has nothing to record into.
     this.recordCloneBtnEl.classList.toggle(
       'sealed',
       gameController.echoesSealed()
@@ -3177,7 +3177,7 @@ export class GameUI {
     gameController.pausedForModal = true;
     this.beginModal();
 
-    // Daily 58: no echo slots, so a failed run saves nothing: just retry.
+    // daily-058: no echo slots, so a failed run saves nothing: just retry.
     if (gameController.echoesSealed()) {
       this.fillSealedRunFailedCard(summary);
       return;
@@ -3274,7 +3274,7 @@ export class GameUI {
     this.modalContainer.appendChild(card);
   }
 
-  /** Daily 58: the failed-run card of a chamber with no echoes (no clone to keep). */
+  /** daily-058: the failed-run card of a chamber with no echoes (no clone to keep). */
   private fillSealedRunFailedCard(summary: AttemptSummary): void {
     const card = document.createElement('div');
     card.className = 'rr-modal-card fail-card';

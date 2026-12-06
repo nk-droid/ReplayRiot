@@ -29,7 +29,7 @@ import type {
  *   by `PlatformDef.material`, default stone; glass style is glass, a
  *   portcullis is metal) and wooden panels (a ring, not a step). Moving
  *   decks, lifts, stalled echoes, breakable walls and the like snap it.
- * - Daily 53: an ironwood panel (`PanelDef.minFlight`) takes an Anchor
+ * - daily-053: an ironwood panel (`PanelDef.minFlight`) takes an Anchor
  *   only from a long shot, like any arrow; a close one snaps.
  *
  * Pure state, stepped once a tick with + − × ÷ only, so the server replays
@@ -209,7 +209,7 @@ export const anchorPanelHit = (
     inside(pn, shot.x, shot.y)
   );
   if (!panel) return false;
-  // Daily 53: ironwood (`PanelDef.minFlight`) takes an anchor only from a
+  // daily-053: ironwood (`PanelDef.minFlight`) takes an anchor only from a
   // long shot too; a close one falls through to the ironwood snap.
   if (panel.minFlight !== undefined && shot.travelled < panel.minFlight) {
     return false;

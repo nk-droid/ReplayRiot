@@ -54,7 +54,6 @@ export const STAGE_037: LevelDef = {
   maxClones: 2,
   parAttempts: 4,
   parTimeMs: 33000,
-  parMoves: 30,
   echoVault: false,
   rewardUpgradeId: 'gaol-chain',
   teaches: ['conveyor', 'crusher', 'chain-acquired'],

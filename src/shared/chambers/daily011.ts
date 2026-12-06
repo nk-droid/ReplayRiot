@@ -3,7 +3,7 @@ import type { LevelSolutionScript } from '../presets';
 import { block, ledge, spawnOn } from './build';
 
 /**
- * Daily 11 · Ladder of Arrows (plans/daily/challenges/daily_011.md). A
+ * daily-011 · Ladder of Arrows (plans/daily/challenges/daily_011.md). A
  * 1×2 chimney: four oak boards up the west wall over a narrow foot, the
  * roof shelf and its exit above. Arrows stuck in the boards are rungs for
  * 3 s. The foot plate lifts the stone shutter in the hall and the stone leaf
@@ -39,7 +39,6 @@ export const DAILY_011: LevelDef = {
   maxClones: 2,
   parAttempts: 5,
   parTimeMs: 15000,
-  parMoves: 20,
   echoVault: false,
   quiver: { stun: 2, resonance: 0 },
   spawn: spawnOn(480, 1040),

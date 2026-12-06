@@ -46,7 +46,6 @@ const room = (extra: Partial<LevelDef> = {}): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1000,
-  parMoves: 1,
   width: 1200,
   spawn: { x: SPAWN_X, y: FLOOR - ACTOR_HEIGHT },
   platforms: [
@@ -312,7 +311,7 @@ void describe('portal rings: arrows and chains', () => {
   });
 });
 
-// Daily 66: sliding rings and arrow-gauge pairs.
+// daily-066: sliding rings and arrow-gauge pairs.
 void describe('portal rings: sliding and arrow-gauge (daily 66)', () => {
   /** You shoot from x 74 at hand height (y 401) on tick `at`. */
   const shootAt = (level: LevelDef, at: number): SimulationState => {

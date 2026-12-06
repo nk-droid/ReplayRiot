@@ -1,13 +1,9 @@
 import * as Phaser from 'phaser';
 import type { Loadout } from '../../shared/api';
-import {
-  afterimageFreezes,
-  type RecordingDrainPower,
-} from '../../shared/bosses';
+import type { RecordingDrainPower } from '../../shared/bosses';
 import {
   leechBinds,
   leechBloated,
-  leechGorged,
   leechMuzzleOpen,
   leechPhase,
   leechPower,
@@ -17,7 +13,6 @@ import {
   leechSandLeft,
   leechStaggered,
   leechTetherLeft,
-  leechWaves,
   type LeechPhaseDef,
   type LeechState,
 } from '../../shared/hourglassLeech';
@@ -227,57 +222,12 @@ export class HourglassLeechStage {
         soundManager.playTimeStop();
         this.rings.push({ ...def.mouth, age: 0, color: VIOLET, radius: 220 });
         this.floatLabel(
-          def.banquet
-            ? `BITE — ${a ?? '0'}/${def.banquet.gorgeDrinks} MEALS`
-            : `DRINK — ${a ?? '0'} SECOND${a === '1' ? '' : 'S'}`,
+          `DRINK — ${a ?? '0'} SECOND${a === '1' ? '' : 'S'}`,
           def.mouth.x,
           def.mouth.y - 50,
           '#b98cff'
         );
         break;
-      // Daily 49: each echo it bit skips 2 s; the sac gorges, or it doesn't.
-      case 'leech-bite': {
-        const ghost = sim.ghosts[Number(a)];
-        if (!ghost) break;
-        const x = ghost.x + ACTOR_WIDTH / 2;
-        this.rings.push({
-          x,
-          y: ghost.y + 19,
-          age: 0,
-          color: VIOLET,
-          radius: 40,
-        });
-        this.floatLabel('−2 s', x, ghost.y - 16, '#b98cff');
-        break;
-      }
-      case 'leech-gorge':
-        this.rings.push({ ...def.sac, age: 0, color: GOLD_HOT, radius: 70 });
-        break;
-      case 'leech-hungry':
-        this.floatLabel(
-          `NOT ENOUGH — ${a ?? '0'}/${def.banquet?.gorgeDrinks ?? 2}`,
-          def.sac.x,
-          def.sac.y - 40,
-          '#d98c9a'
-        );
-        break;
-      case 'leech-shackled': {
-        soundManager.playSwitchOn();
-        const ring = leechRingPoint(g, def, power);
-        this.rings.push({ ...ring, age: 0, color: BRASS, radius: 60 });
-        this.floatLabel('SHACKLED', ring.x, ring.y - 30, '#e3b85a');
-        break;
-      }
-      case 'clone-sanded': {
-        const ghost = sim.ghosts[Number(a)];
-        if (!ghost) break;
-        const x = ghost.x + ACTOR_WIDTH / 2;
-        this.heaps.push({ x, y: ghost.y + ACTOR_HEIGHT, age: 0 });
-        this.sand(x, ghost.y + ACTOR_HEIGHT / 2, 24);
-        soundManager.playCrumbleFall();
-        this.floatLabel('TAKEN BY THE SAND', x, ghost.y - 8, '#e3b85a');
-        break;
-      }
       case 'leech-bloat':
         this.rings.push({ ...def.sac, age: 0, color: GOLD_HOT, radius: 60 });
         break;
@@ -343,10 +293,7 @@ export class HourglassLeechStage {
           dry: 'IT HASN’T DRUNK YET',
           bound: 'YOUR CHAIN IS ON IT — A FREE HAND MUST SHOOT',
           rim: 'WHITE RIM',
-          back: 'ITS BACK — SHOOT THE SIDE IT FACES',
-          stranger: 'ONLY AN ECHO IT DRANK CAN BURST IT',
         };
-        if (a === 'shut' && def.banquet) say.shut = 'NOT GORGED';
         const text = a ? say[a] : undefined;
         if (text) this.floatLabel(text, def.sac.x, def.sac.y - 34, '#ffffff');
         break;
@@ -408,8 +355,6 @@ export class HourglassLeechStage {
     if (live) this.drawSac(g, def, power);
     if (live) this.drawSandBars(sim);
     if (live) this.drawBound(sim);
-    if (live && def.banquet) this.drawWaves(sim);
-    if (live && this.level.boss?.afterimage) this.drawAfterimage(sim, view);
     this.drawLurch(sim, g, view, dtSec);
     this.drawHeaps(dtSec);
 
@@ -473,7 +418,6 @@ export class HourglassLeechStage {
   private pickFrame(
     sim: SimulationState,
     g: LeechState,
-    def: LeechPhaseDef,
     power: RecordingDrainPower
   ): number {
     const t = sim.tick;
@@ -493,9 +437,6 @@ export class HourglassLeechStage {
     if (leechStaggered(g, power, this.loadout) || this.hitT > 0)
       return FRAME.spit;
     if (g.lurch > 0) return FRAME.drink;
-    if (def.banquet && leechGorged(g, def.banquet)) {
-      return FRAME.swollen[Math.floor(t / 6) % 2] ?? 6;
-    }
     if (g.mode === 'feeding') return FRAME.drink;
     if (g.mode === 'muzzled') {
       return Math.floor(t / 10) % 2 === 0 ? FRAME.writhe : FRAME.choke;
@@ -503,7 +444,7 @@ export class HourglassLeechStage {
     if (g.mode === 'telegraph') {
       return leechReach(g, power) < 1 ? FRAME.rear : FRAME.reach;
     }
-    if (!def.banquet && leechBloated(g)) {
+    if (leechBloated(g)) {
       return FRAME.swollen[Math.floor(t / 20) % 2] ?? 6;
     }
     if (this.tauntT > 0) return FRAME.spit;
@@ -530,9 +471,8 @@ export class HourglassLeechStage {
       if (!hidden) this.drawPlaceholder(def);
       return;
     }
-    this.showFrame(this.pickFrame(sim, g, def, power));
-    // Daily 49: it turns toward the side it faces for each gorge.
-    const flip = (def.banquet ? g.face : def.facing) < 0;
+    this.showFrame(this.pickFrame(sim, g, power));
+    const flip = def.facing < 0;
     const melt = this.defeatT >= 0 ? Math.min(60, this.defeatT * 40) : 0;
     this.sprite
       .setPosition(def.feet.x + shake, def.feet.y + melt)
@@ -547,9 +487,7 @@ export class HourglassLeechStage {
       alpha = Math.max(0.5, 1 - (this.defeatT - COLLAPSE_SEC - 1.6) / 2);
     }
     this.sprite.setAlpha(alpha);
-    const open = def.banquet
-      ? leechGorged(g, def.banquet)
-      : leechBloated(g) || leechMuzzleOpen(g, def);
+    const open = leechBloated(g) || leechMuzzleOpen(g, def);
     const color =
       this.hitT > 0
         ? WHITE
@@ -586,10 +524,10 @@ export class HourglassLeechStage {
     power: RecordingDrainPower
   ): void {
     const k = Math.min(1, (g.clock - g.modeAt) / power.telegraph);
-    // Daily 49: its bite drinks clean echoes only, never you.
-    const bodies: ActorState[] = def.banquet
-      ? sim.ghosts.filter((x) => x.alive && x.strain === 'none')
-      : [sim.player, ...sim.ghosts.filter((x) => x.alive)];
+    const bodies: ActorState[] = [
+      sim.player,
+      ...sim.ghosts.filter((x) => x.alive),
+    ];
     for (const a of bodies) {
       if (!a.alive) continue;
       const to = { x: a.x + ACTOR_WIDTH / 2, y: a.y + ACTOR_HEIGHT / 2 };
@@ -670,30 +608,6 @@ export class HourglassLeechStage {
   ): void {
     const r = power.sacRadius;
     const pulse = 0.5 + 0.5 * Math.sin(this.clock * 5);
-    if (def.banquet) {
-      // Daily 49: gold only while gorged; a dull red pulse while it's empty.
-      if (leechGorged(g, def.banquet)) {
-        this.light.fillStyle(GOLD_HOT, 0.3 + 0.2 * pulse);
-        this.light.fillCircle(def.sac.x, def.sac.y, r + 8);
-        this.front.lineStyle(3, GOLD_HOT, 1);
-        this.front.strokeCircle(def.sac.x, def.sac.y, r);
-      } else {
-        this.front.lineStyle(2, 0xa83a4a, 0.35 + 0.25 * pulse);
-        this.front.strokeCircle(def.sac.x, def.sac.y, r);
-      }
-      // The side it faces: a small chevron on the sac's front.
-      const fx = def.sac.x + g.face * (r + 8);
-      this.front.fillStyle(GOLD, 0.8);
-      this.front.fillTriangle(
-        fx,
-        def.sac.y,
-        fx - g.face * 8,
-        def.sac.y - 6,
-        fx - g.face * 8,
-        def.sac.y + 6
-      );
-      return;
-    }
     const open =
       (leechBloated(g) || leechMuzzleOpen(g, def)) &&
       !leechStaggered(g, power, this.loadout) &&
@@ -729,71 +643,6 @@ export class HourglassLeechStage {
       this.front.fillStyle(left > 0 ? GOLD : 0x8a8070, 1);
       this.front.fillRect(x, y, Math.max(1, w * left), 4);
     });
-  }
-
-  /** Daily 49: its sand waves, gold walls of grit running along the floor. */
-  private drawWaves(sim: SimulationState): void {
-    for (const w of leechWaves(sim)) {
-      this.front.fillStyle(GOLD, 0.75);
-      this.front.fillRect(w.x, w.y + 8, w.w, w.h - 8);
-      this.front.fillStyle(GOLD_HOT, 0.9);
-      const crest = Math.sin(this.clock * 18) * 3;
-      this.front.fillEllipse(w.x + w.w / 2, w.y + 8 + crest, w.w, 14);
-      if (Math.random() < 0.5) {
-        this.sparks.push({
-          x: w.x + Math.random() * w.w,
-          y: w.y + 6,
-          vx: (Math.random() - 0.5) * 60,
-          vy: -40 - Math.random() * 60,
-          age: 0,
-          life: 0.5,
-          size: 1.6,
-          color: GOLD,
-        });
-      }
-    }
-  }
-
-  /**
-   * Daily 49: the Lagwarden's afterimage, a faint clock face over the vault
-   * that keeps his beat; while it holds the echoes the vault tints blue.
-   */
-  private drawAfterimage(sim: SimulationState, view: ViewRect): void {
-    const p = this.level.boss?.afterimage;
-    if (!p) return;
-    const frozen = afterimageFreezes(p, sim.tick) && sim.ghosts.length > 0;
-    const cx = view.x + view.width / 2;
-    const cy = view.y + 90;
-    const r = 46;
-    this.back.lineStyle(3, 0x9fd3ff, frozen ? 0.55 : 0.2);
-    this.back.strokeCircle(cx, cy, r);
-    // One hand sweeps a turn per pulse; it stops while time is stopped.
-    const cycle =
-      sim.tick < p.openingHoldTicks
-        ? 0
-        : ((sim.tick - p.openingHoldTicks) % p.pulseEveryTicks) /
-          p.pulseEveryTicks;
-    const ang = -Math.PI / 2 + cycle * Math.PI * 2;
-    this.back.lineBetween(
-      cx,
-      cy,
-      cx + Math.cos(ang) * (r - 8),
-      cy + Math.sin(ang) * (r - 8)
-    );
-    if (frozen) {
-      this.tint.fillStyle(0x6fb6ff, 0.08);
-      this.tint.fillRect(view.x, view.y, view.width, view.height);
-      for (const ghost of sim.ghosts) {
-        if (!ghost.alive) continue;
-        this.light.lineStyle(2, 0x9fd3ff, 0.6);
-        this.light.strokeRect(
-          ghost.x - 3,
-          ghost.y - 3,
-          ACTOR_WIDTH + 6,
-          ACTOR_HEIGHT + 6
-        );
-      }
-    }
   }
 
   /** A brass padlock glyph over anyone whose chain is on its ring. */

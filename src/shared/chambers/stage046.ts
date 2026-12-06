@@ -48,7 +48,6 @@ export const STAGE_046: LevelDef = {
   maxClones: 2,
   parAttempts: 3,
   parTimeMs: 17000,
-  parMoves: 22,
   echoVault: false,
   teaches: ['arc-node', 'chain-socket', 'conduction'],
   quiver: { stun: 4, resonance: 0 },

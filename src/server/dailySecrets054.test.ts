@@ -15,7 +15,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 54 · Anchor Points places no gold or other secret. These checks pin
+ * daily-054 · Anchor Points places no gold or other secret. These checks pin
  * the ring relay (six Anchor rings, two from each actor, each ridden inside
  * its 6 s) and keep the shortcuts closed: one echo leaves you on P4 with an
  * empty quiver, nothing over the gaps but a ring takes a hook, the

@@ -63,7 +63,6 @@ export const STAGE_129: LevelDef = {
   maxClones: 2,
   parAttempts: 3,
   parTimeMs: 10000,
-  parMoves: 30,
   teaches: ['haste-field'],
   spawn: spawnOn(60, 420),
   echoVault: true,

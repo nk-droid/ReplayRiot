@@ -42,7 +42,7 @@ const pinPlate = (
 });
 
 /**
- * Daily 28 · Hunting Grounds (plans/daily/challenges/daily_028.md), Week 4
+ * daily-028 · Hunting Grounds (plans/daily/challenges/daily_028.md), Week 4
  * day 7, the Hunting Season capstone: a food chain in two beacon segments.
  * Every creature, used, hands you the next one; none is fought.
  *
@@ -89,12 +89,12 @@ const pinPlate = (
  *   ledge (980–1200) ends at a 20 px crack where the mite turns, and p-m is
  *   56 px wide (doc 40) centred on TM: a reeled mite stops 30 px from your
  *   hand, so the shortest leash is 30 px.
- * - T uses daily 24's bracket turret (`tailRing` + `freeSwivel`, D024's
+ * - T uses daily-024's bracket turret (`tailRing` + `freeSwivel`, D024's
  *   fields: the ring stays put while T aims or droops, and a tie locks at
  *   any angle). PT1 is at 1990, PT2 at 2100 and TB at (2254, 112) (doc
  *   2000 / 2060 / (2270, 122)): with the doc's numbers the PT1 line clipped
  *   TB's 40 px board too, so both posts lit it.
- * - Pins A and X are daily 22's bolted crates (CUP_API); a bolted crate is
+ * - Pins A and X are daily-022's bolted crates (CUP_API); a bolted crate is
  *   a Fixed chain point, so a hook thrown at X while falling into C2 made a
  *   swing out onto the exit platform (no rook needed). A beam laced across
  *   C2 just under BC stops that; nothing on the intended route goes there.
@@ -113,7 +113,6 @@ export const DAILY_028: LevelDef = {
   maxClones: 2,
   parAttempts: 25,
   parTimeMs: 52000,
-  parMoves: 70,
   echoVault: false,
   quiver: { stun: 4, resonance: 2 },
   chain: { tier: 2, ratchet: true, showArc: true },
@@ -244,7 +243,7 @@ export const DAILY_028: LevelDef = {
   ],
   spikes: [],
   crates: [
-    // The pins: bolted wooden crates seated in their cups (daily 22's
+    // The pins: bolted wooden crates seated in their cups (daily-022's
     // recipe): only a hound's charge breaks them.
     { id: 'pin-a', x: 600, y: 420, size: 40, fixed: true },
     { id: 'pin-x', x: 3040, y: 420, size: 40, fixed: true },

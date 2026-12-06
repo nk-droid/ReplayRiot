@@ -15,7 +15,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 33 · Snag Surgeon: no secrets (the doc places no gold). These
+ * daily-033 · Snag Surgeon: no secrets (the doc places no gold). These
  * checks pin the design instead: each echo seizes behind a crate a newer
  * actor wedged, is freed by its lamp and seizes again where its recording
  * turned back; the lamp's timing and the recording's turn both matter; and

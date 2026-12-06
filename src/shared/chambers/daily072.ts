@@ -44,7 +44,7 @@ const spikes = (id: string, x: number, end: number): SpikeStripDef => ({
 });
 
 /**
- * Daily 72 · Bound Together (plans/daily/challenges/daily_072.md), Week 11
+ * daily-072 · Bound Together (plans/daily/challenges/daily_072.md), Week 11
  * "Frost & Bloom" day 2. Four binds and three chains. A bind keeps its
  * maker's chain until it ends, and binds end two ways: a blast breaks the
  * link (the chain reforges 3 s later) or its owner recalls it
@@ -141,7 +141,6 @@ export const DAILY_072: LevelDef = {
   maxClones: 2,
   parAttempts: 15,
   parTimeMs: 33000,
-  parMoves: 45,
   echoVault: false,
   corruption: true,
   quiver: { stun: 5, resonance: 2 },

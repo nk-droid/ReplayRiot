@@ -21,7 +21,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 37 · Rising Sand: no secrets (the doc places no gold). These checks
+ * daily-037 · Rising Sand: no secrets (the doc places no gold). These checks
  * pin the design instead: the sump archer builds the P1 ladder and the sand
  * swallows it, echo 2 is your step to L3, and two statues are your steps to
  * L7 and L8. They also keep the cheeses found in the build closed: building

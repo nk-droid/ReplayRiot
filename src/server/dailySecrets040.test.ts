@@ -15,7 +15,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 40 · Boulder Chase: no secrets (the doc places no gold). These
+ * daily-040 · Boulder Chase: no secrets (the doc places no gold). These
  * checks pin the design: in each segment a statue stops the first boulder,
  * echo 2's brake stops the second, and the ways found in the build to
  * spend only one brake stay shut (an echo setting a boulder off early,

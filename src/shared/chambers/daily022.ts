@@ -4,7 +4,7 @@ import { gearHound } from '../hounds';
 import { block, spawnOn } from './build';
 
 /**
- * Daily 22 · Hound Bowling (plans/daily/challenges/daily_022.md), Week 4
+ * daily-022 · Hound Bowling (plans/daily/challenges/daily_022.md), Week 4
  * day 1. Three pins stand in plate pits; two gear hounds patrol the lanes
  * below the catwalk. A charge runs a fixed 300 px past where the hound
  * spotted you, and a tether is the only thing that cuts it short.
@@ -63,7 +63,6 @@ export const DAILY_022: LevelDef = {
   maxClones: 2,
   parAttempts: 10,
   parTimeMs: 26000,
-  parMoves: 30,
   echoVault: false,
   quiver: { stun: 4, resonance: 2 },
   chain: { tier: 2, ratchet: true, showArc: true },

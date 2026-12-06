@@ -53,7 +53,6 @@ export const STAGE_115: LevelDef = {
   maxClones: 2,
   parAttempts: 6,
   parTimeMs: 18000,
-  parMoves: 20,
   // No paradox snags (`corruption` unset): the feral field is the room's
   // corruption, and no echo on the route drifts off its recording (the
   // run plays the same with snags on).

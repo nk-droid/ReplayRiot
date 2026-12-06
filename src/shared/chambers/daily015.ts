@@ -3,7 +3,7 @@ import type { LevelSolutionScript } from '../presets';
 import { block, spawnOn } from './build';
 
 /**
- * Daily 15 · Tug of War (plans/daily/challenges/daily_015.md), Week 3 day 1.
+ * daily-015 · Tug of War (plans/daily/challenges/daily_015.md), Week 3 day 1.
  * One line of floor: an iron crate hangs over it, a one-tile plate lifts
  * the portcullis, and there's a brace plate on each side.
  *
@@ -40,7 +40,6 @@ export const DAILY_015: LevelDef = {
   maxClones: 2,
   parAttempts: 5,
   parTimeMs: 9000,
-  parMoves: 14,
   echoVault: false,
   quiver: { stun: 4, resonance: 0 },
   chain: { tier: 1, showArc: true },

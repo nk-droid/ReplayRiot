@@ -24,7 +24,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 42 · Clockwork Gauntlet: no secrets (the doc places no gold). These
+ * daily-042 · Clockwork Gauntlet: no secrets (the doc places no gold). These
  * checks pin the design: a statue brakes BX1 while you wait out the
  * melter's shadow; two statues brake what the Sand Hall won't let you time,
  * and the sand doesn't wait; the turnstile stops BX3, the bridge must be

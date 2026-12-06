@@ -15,10 +15,7 @@ import {
   abbotPower,
   abbotRimmed,
   abbotTideUp,
-  plantExposure,
-  plantTideY,
   type AbbotBasinDef,
-  type AbbotPlantsDef,
   type AbbotPhaseDef,
   type AbbotState,
 } from '../../shared/slowtideAbbot';
@@ -262,16 +259,6 @@ export class SlowtideAbbotStage {
         const at = this.lastHourglass ?? { x: g.x, y: head };
         if (a === 'rim') {
           this.floatLabel('WHITE RIM', at.x, at.y - 24, '#ffffff');
-        } else if (a === 'shut' && def.plants) {
-          // Daily 79: the Phase Break wants its sluices open.
-          this.floatLabel(
-            def.plants.sluices.length > 1
-              ? 'OPEN BOTH SLUICES FIRST'
-              : 'OPEN THE SLUICE FIRST',
-            at.x,
-            at.y - 24,
-            '#c9c4dc'
-          );
         } else if (a === 'shut') {
           this.floatLabel(
             'STAGGER HIM AT HIS UNDERTOW FIRST',
@@ -317,44 +304,7 @@ export class SlowtideAbbotStage {
         break;
       case 'abbot-seal':
         soundManager.playBossHit();
-        // Daily 79: the Phase Break of a rehearsal phase.
-        if (a === 'ebb' && def.plants) {
-          this.floatLabel(
-            def.plants.sluices.length > 1 ? 'LOW TIDE' : 'EBB',
-            g.x,
-            head,
-            '#9ff3ff'
-          );
-        }
         break;
-      // Daily 79: the staff raise, the plant and its terrace, the drag.
-      case 'abbot-plant-windup':
-        soundManager.playClockTick();
-        break;
-      case 'abbot-plant':
-        soundManager.playDrawbridgeSlam();
-        this.scene.cameras.main.shake(160, 0.004);
-        this.splash(g.x, basin.surfaceY, 18);
-        this.floatLabel(
-          '+1 TERRACE',
-          g.x,
-          Number(b ?? basin.surfaceY) - 12,
-          '#c9a6ff'
-        );
-        break;
-      case 'abbot-drag': {
-        soundManager.playRopeSnap();
-        const s = (sim.level.sluices ?? []).find((x) => x.id === a);
-        if (s?.handle) {
-          this.floatLabel(
-            'DRAGGED SHUT',
-            s.handle.x,
-            s.handle.y - 24,
-            '#e3b85a'
-          );
-        }
-        break;
-      }
       case 'abbot-disarmed':
         soundManager.playRopeSnap();
         this.burst(g.ring.x, g.ring.y, 16, BRASS, 180);
@@ -409,8 +359,6 @@ export class SlowtideAbbotStage {
     const live =
       sim.status === 'running' && !g.defeated && !g.broken && !this.hidden();
     this.drawTide(sim, g, def);
-    // Daily 79: the tide gauge on both pillars.
-    if (def.plants) this.drawGauge(sim, g, def.plants, live);
     if (live) this.drawTelegraph(g, basin, power);
     this.drawAbbot(sim, g, def, basin, power);
     if (live) {
@@ -425,84 +373,6 @@ export class SlowtideAbbotStage {
     }
     this.drawRings(dtSec);
     this.drawSparks(dtSec);
-  }
-
-  /** Daily 79: the staff is up: raised, struck, staggered or in his window. */
-  private plantRaised(g: AbbotState, p: AbbotPlantsDef): boolean {
-    return (
-      g.mode === 'windup' ||
-      g.mode === 'stagger' ||
-      plantExposure(g, p) ||
-      g.clock < g.windowUntil
-    );
-  }
-
-  private gaugeLabels: Phaser.GameObjects.Text[] = [];
-  private gaugePhase = -1;
-
-  /**
-   * Daily 79: the tide gauge carved into both pillars. A notch at every
-   * terrace the slowtide will reach, each labelled with its plant's time;
-   * the live surface as a violet bar; the next plant's notch pulsing.
-   */
-  private drawGauge(
-    sim: SimulationState,
-    g: AbbotState,
-    p: AbbotPlantsDef,
-    live: boolean
-  ): void {
-    const w = sim.level.width ?? 1920;
-    const pillars = [24, w - 46];
-    const top = plantTideY(p, p.strikes.length) - 20;
-    const bottom = p.tide.startY + 20;
-    if (this.gaugePhase !== g.phase) {
-      for (const l of this.gaugeLabels) l.destroy();
-      this.gaugeLabels = [];
-      this.gaugePhase = g.phase;
-      for (const px of pillars) {
-        p.strikes.forEach((at, k) => {
-          const label = this.scene.add
-            .text(
-              px + (px < w / 2 ? 28 : -6),
-              plantTideY(p, k + 1),
-              `${(at / 60).toFixed(0)}s`,
-              {
-                fontFamily: 'Inter, system-ui, sans-serif',
-                fontSize: '11px',
-                fontStyle: '800',
-                color: '#e3d3ff',
-              }
-            )
-            .setOrigin(px < w / 2 ? 0 : 1, 0.5)
-            .setDepth(22)
-            .setResolution(2);
-          this.gaugeLabels.push(label);
-        });
-      }
-    }
-    const surface = waterSurfaceY(sim, p.tide.waterId) ?? p.tide.startY;
-    const ps = g.plants;
-    const next = ps ? ps.struck : p.strikes.length;
-    const pulse = 0.5 + 0.5 * Math.sin(this.clock * 5);
-    for (const px of pillars) {
-      this.back.fillStyle(0x1c1530, 0.85);
-      this.back.fillRoundedRect(px, top, 22, bottom - top, 5);
-      this.back.lineStyle(1.5, BRASS, 0.9);
-      this.back.strokeRoundedRect(px, top, 22, bottom - top, 5);
-      // The live slowtide.
-      const fillTop = Math.max(top, Math.min(bottom, surface));
-      this.back.fillStyle(VIOLET, 0.55);
-      this.back.fillRect(px + 3, fillTop, 16, bottom - 3 - fillTop);
-      // A notch per plant: struck ones dim, the next one pulsing.
-      p.strikes.forEach((_, k) => {
-        const y = plantTideY(p, k + 1);
-        const isNext = live && k === next;
-        const color = k < next ? 0x8a7fb0 : isNext ? GOLD : BRASS;
-        this.front.lineStyle(isNext ? 2 + pulse : 2, color, 1);
-        this.front.lineBetween(px - 3, y, px + 25, y);
-      });
-    }
-    for (const l of this.gaugeLabels) l.setVisible(!this.hidden());
   }
 
   private hidden(): boolean {
@@ -582,13 +452,6 @@ export class SlowtideAbbotStage {
       return this.entranceT < 0.4 ? FRAME.emerge : FRAME.rise;
     }
     if (this.hitT > 0.35) return FRAME.hit;
-    // Daily 79: the staff raised (and the hourglass gold) or at rest.
-    if (def.plants) {
-      if (g.mode === 'recover') return t < 12 ? FRAME.cast : FRAME.charged;
-      if (this.plantRaised(g, def.plants)) return FRAME.windup;
-      const idle = FRAME.idle;
-      return idle[Math.floor(sim.tick / 16) % idle.length] ?? 0;
-    }
     if (this.tauntT > 0 && g.mode === 'stay') return FRAME.roar;
     switch (g.mode) {
       case 'emerge':
@@ -631,16 +494,7 @@ export class SlowtideAbbotStage {
       ahead: ART_HOURGLASS.ahead * this.scale,
       up: ART_HOURGLASS.up * this.scale,
     };
-    if (def.plants) {
-      // Daily 79: raised, the painted hourglass sits on the weak point.
-      const raised =
-        this.plantRaised(g, def.plants) || (g.mode === 'recover' && t >= 12);
-      if (raised) {
-        const hg = def.plants.hourglass;
-        x += (Math.abs(hg.x - g.x) - art.ahead) * f;
-        y -= basin.surfaceY - hg.y - art.up;
-      }
-    } else if (g.mode === 'windup' || g.mode === 'charged') {
+    if (g.mode === 'windup' || g.mode === 'charged') {
       // Lift him so the painted hourglass is the engine's weak point.
       x += (power.hourglass.windup.ahead - art.ahead) * f;
       y -= power.hourglass.windup.up - art.up;
@@ -754,16 +608,8 @@ export class SlowtideAbbotStage {
     const hg = abbotHourglass(g, def, power);
     this.lastHourglass = hg;
     if (!hg) return;
-    const r = def.plants?.hourglass.radius ?? power.hourglass.radius;
+    const r = power.hourglass.radius;
     const pulse = 0.5 + 0.5 * Math.sin(this.clock * 7);
-    // Daily 79: gold in a fresh exposure or an unspent window (even rimmed).
-    if (def.plants && abbotExposed(sim)) {
-      this.light.fillStyle(GOLD, 0.18 + 0.12 * pulse);
-      this.light.fillCircle(hg.x, hg.y, r + 4);
-      this.front.lineStyle(3, GOLD, 0.95);
-      this.front.strokeCircle(hg.x, hg.y, r + 2 * pulse);
-      return;
-    }
     if (abbotRimmed(g)) {
       this.front.lineStyle(2.5, WHITE, 0.85);
       this.front.strokeCircle(hg.x, hg.y, r);
@@ -991,8 +837,6 @@ export class SlowtideAbbotStage {
   }
 
   public destroy(): void {
-    for (const label of this.gaugeLabels) label.destroy();
-    this.gaugeLabels = [];
     for (const label of this.labels) {
       this.scene.tweens.killTweensOf(label);
       label.destroy();

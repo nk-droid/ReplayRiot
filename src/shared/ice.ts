@@ -65,13 +65,13 @@ export type IceBlockDef = {
    */
   encases?: string;
   /**
-   * Daily 71: rime-glazed. A chain hook skids off it like crystal (a bind's
+   * daily-071: rime-glazed. A chain hook skids off it like crystal (a bind's
    * second hook too), so it moves only when something pushes it.
    */
   glazed?: boolean;
 };
 
-/** Daily 71: whether this crate is a glazed ice block (hooks skid off). */
+/** daily-071: whether this crate is a glazed ice block (hooks skid off). */
 export const isGlazedIceBlock = (level: LevelDef, id: string): boolean =>
   (level.iceBlocks ?? []).some((b) => b.id === id && b.glazed === true);
 
@@ -660,7 +660,7 @@ const stepKnocks = (
     if (k.kind === 'sentinel') {
       const s = state.sentinels.find((x) => x.id === k.id);
       if (!s) return false;
-      // Daily 76: in a skating chamber it isn't held to its band.
+      // daily-076: in a skating chamber it isn't held to its band.
       if (levelSkates(state.level)) return skateKnock(state, s, k, platforms);
       const onIce = platforms.some(
         (p) =>

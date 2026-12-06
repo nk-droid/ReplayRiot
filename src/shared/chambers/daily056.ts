@@ -21,7 +21,7 @@ const SIPHON_X = 2000;
 const SIPHON_W = 620;
 
 /**
- * Daily 56 · The Drowned Engine (plans/daily/challenges/daily_056.md),
+ * daily-056 · The Drowned Engine (plans/daily/challenges/daily_056.md),
  * Week 8 day 7, the capstone. The harbor's stepped tide (LOW 460 for 4 s,
  * 2 s up, HIGH 300 for 6 s, 2 s down) reaches the engine pit only through
  * sluice S, a coupling sluice (`SluiceDef.couples`): while its ring is held
@@ -101,7 +101,6 @@ export const DAILY_056: LevelDef = {
   maxClones: 2,
   parAttempts: 25,
   parTimeMs: 13000,
-  parMoves: 20,
   echoVault: false,
   corruption: true,
   quiver: { stun: 5, resonance: 2, anchor: 2, heavy: 2 },

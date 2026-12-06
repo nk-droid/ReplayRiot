@@ -25,7 +25,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 53 · Salvage places no gold or other secret. These checks pin the
+ * daily-053 · Salvage places no gold or other secret. These checks pin the
  * three segments (the fed sentinel and the winch hold the sea door; the
  * iron crate holds the hatch through the live flood while you ride the
  * raft up with the key; two crow's-nest echoes ring the stern's ironwood)
@@ -33,7 +33,7 @@ import {
  * your own Heavy and Stun Arrows, a stun on the ballast plate, one echo for
  * both hold jobs (either way), you pulling the raft or reeling the crate,
  * an echo carrying the key, an echo on the hatch plate, your own anchors
- * on the stern, and jumping or swinging the stern's gaps. The Daily 53
+ * on the stern, and jumping or swinging the stern's gaps. The daily-053
  * engine pieces get a check each: water live from a cable tip
  * (`WaterDef.liveFromY`), ironwood taking only a long Anchor, and the key
  * carried across its beacon (`KeyDef.carried`).

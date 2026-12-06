@@ -51,7 +51,6 @@ export const STAGE_025: LevelDef = {
   maxClones: 2,
   parAttempts: 3,
   parTimeMs: 9000,
-  parMoves: 22,
   echoVault: false,
   // Arrow steps are stage 18's lesson; the twist here (your own arrows
   // make them) has no lesson card of its own.

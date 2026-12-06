@@ -46,7 +46,6 @@ export const STAGE_063: LevelDef = {
   maxClones: 2,
   parAttempts: 4,
   parTimeMs: 15000,
-  parMoves: 26,
   echoVault: true,
   corruption: true,
   teaches: ['strain-loop'],

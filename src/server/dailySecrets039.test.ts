@@ -14,7 +14,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 39 · Long Haul: four segments, four sundials. No secrets (the doc
+ * daily-039 · Long Haul: four segments, four sundials. No secrets (the doc
  * places no gold). These checks pin the timed-beacon rule and the design:
  * each segment's slow road reaches its beacon only after the sand runs out
  * (and would make it without the clock), and the shortcuts found while
@@ -66,7 +66,6 @@ const lab = (budgetTicks: number | undefined, beacon = true): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1,
-  parMoves: 1,
   spawn: { x: 86, y: 402 },
   segments: [
     {

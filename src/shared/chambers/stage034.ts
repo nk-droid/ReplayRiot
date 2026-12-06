@@ -60,7 +60,6 @@ export const STAGE_034: LevelDef = {
   maxClones: 2,
   parAttempts: 3,
   parTimeMs: 25000,
-  parMoves: 20,
   echoVault: false,
   teaches: ['clock-hand'],
   quiver: { stun: 2, resonance: 0, recover: false },

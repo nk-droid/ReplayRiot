@@ -26,7 +26,7 @@ import {
 } from '../shared/water';
 
 /**
- * Daily 56's engine pieces (`plans/daily/challenges/daily_056.md`): the
+ * daily-056's engine pieces (`plans/daily/challenges/daily_056.md`): the
  * coupling sluice (`SluiceDef.couples`), the hand-held sluice
  * (`SluiceDef.heldOnly`), the flywheel (`flywheels.ts`), the current that
  * turns with a circuit (`CurrentDef.vxWhile`) and electric water that is
@@ -93,7 +93,6 @@ const lab = (patch: Partial<LevelDef> = {}): LevelDef => ({
   maxClones: 2,
   parAttempts: 1,
   parTimeMs: 1,
-  parMoves: 1,
   spawn: { x: 100, y: 462 },
   platforms: [
     { id: 'floor', x: 0, y: 500, width: 960, height: 40, style: 'stone' },

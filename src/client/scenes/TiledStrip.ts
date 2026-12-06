@@ -31,8 +31,7 @@ export class TiledStrip {
     private readonly y: number,
     height: number,
     private readonly originY: number,
-    private readonly depth: number,
-    private readonly flipY = false
+    private readonly depth: number
   ) {
     this.key = key;
     this.height = height;
@@ -114,7 +113,6 @@ export class TiledStrip {
         .image(atX - srcX * s + this.dx, this.y, this.key)
         .setOrigin(0, this.originY)
         .setScale(s)
-        .setFlipY(this.flipY)
         .setDepth(this.depth)
         .setCrop(srcX, 0, srcW, frame.realHeight);
       this.parts.push(img);

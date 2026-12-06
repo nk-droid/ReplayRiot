@@ -3,7 +3,7 @@ import type { LevelSolutionScript } from '../presets';
 import { block, ledge, spawnOn } from './build';
 
 /**
- * Daily 6 · Sentinel Ballet (plans/daily/challenges/daily_006.md). Three
+ * daily-006 · Sentinel Ballet (plans/daily/challenges/daily_006.md). Three
  * sentinels, two meals. Echo 1 feeds S1 on the upper gallery. Echo 2
  * carries you past the dozing S1, walks off into S3's low vault behind it
  * and keeps walking while S3 (faster than you, too low to hop) chases it;
@@ -21,7 +21,6 @@ export const DAILY_006: LevelDef = {
   maxClones: 2,
   parAttempts: 5,
   parTimeMs: 13500,
-  parMoves: 12,
   echoVault: false,
   spawn: spawnOn(60, 300),
   platforms: [

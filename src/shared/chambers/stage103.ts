@@ -58,7 +58,6 @@ export const STAGE_103: LevelDef = {
   maxClones: 2,
   parAttempts: 6,
   parTimeMs: 18000,
-  parMoves: 34,
   teaches: ['crystal-prism'],
   echoVault: true,
   corruption: true,

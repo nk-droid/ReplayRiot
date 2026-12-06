@@ -5,7 +5,7 @@ import type { RookState } from './rooks';
 import type { SentinelState, SimulationState } from './simulation';
 
 /**
- * Daily 76 · Frozen Menagerie: enemies on ice skate until something stops
+ * daily-076 · Frozen Menagerie: enemies on ice skate until something stops
  * them (`LevelDef.skatingEnemies`; chambers without it are untouched).
  *
  * - **Hounds.** A gear hound's charge doesn't run down while its floor is

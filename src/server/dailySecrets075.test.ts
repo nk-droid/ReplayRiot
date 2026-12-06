@@ -17,7 +17,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 75 · Updraft Archery: no secrets (the doc places no gold). These
+ * daily-075 · Updraft Archery: no secrets (the doc places no gold). These
  * checks pin the design instead: two kites at the altitude their marks
  * promise and one free flight, all four bullseyes ringing at the door, and
  * the routes found in the build stay closed (you firing T4 yourself, one

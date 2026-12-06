@@ -6,7 +6,7 @@ import { block, ledge, spawnOn } from './build';
 const H = 1620;
 
 /**
- * Daily 41 · The Gauntlet Clock (plans/daily/challenges/daily_041.md),
+ * daily-041 · The Gauntlet Clock (plans/daily/challenges/daily_041.md),
  * Week 6 day 6. Two ways up the clock tower to the beacon landing BL, then
  * the minute hand to the exit.
  *
@@ -68,7 +68,6 @@ export const DAILY_041: LevelDef = {
   maxClones: 2,
   parAttempts: 15,
   parTimeMs: 27000,
-  parMoves: 40,
   echoVault: false,
   corruption: true,
   quiver: { stun: 4, resonance: 2 },

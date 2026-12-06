@@ -22,7 +22,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 66 · Portal Ballistics: no secrets (the doc places no gold). These
+ * daily-066 · Portal Ballistics: no secrets (the doc places no gold). These
  * checks pin the design (the sliding rings lead every shot, the echoes
  * fire the timers late) and keep the cheeses found in the build closed:
  * one echo firing both timers, you firing a timer and walking out, level

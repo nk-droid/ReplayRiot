@@ -44,7 +44,7 @@ const door = (id: string, x: number, bottom: number) => [
 ];
 
 /**
- * Daily 16 · Counterweight Calculus (plans/daily/challenges/daily_016.md),
+ * daily-016 · Counterweight Calculus (plans/daily/challenges/daily_016.md),
  * Week 3 day 2. A 1×2 tower: three counterweights in the hall below, each
  * over a pulley to a door in the corridor above. Each door's window sits
  * 80, 120 or 40 px below the corridor floor. Reel a weight from one of its
@@ -85,7 +85,6 @@ export const DAILY_016: LevelDef = {
   maxClones: 2,
   parAttempts: 5,
   parTimeMs: 10000,
-  parMoves: 22,
   echoVault: false,
   quiver: { stun: 4, resonance: 0 },
   chain: { tier: 1, showArc: true },

@@ -23,7 +23,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 38 · Pendulum Run: no secrets (the doc places no gold). These
+ * daily-038 · Pendulum Run: no secrets (the doc places no gold). These
  * checks pin the design: the four hazards you brake have no way through on
  * foot and the rest leave a fair window, each statue lands where it brakes
  * one thing, and the pits can't be jumped.

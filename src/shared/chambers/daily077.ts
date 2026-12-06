@@ -19,7 +19,7 @@ const ROOK_DOWN = 180;
 const MARK_X = 2403;
 
 /**
- * Daily 77 · Frost & Bloom (plans/daily/challenges/daily_077.md), Week 11
+ * daily-077 · Frost & Bloom (plans/daily/challenges/daily_077.md), Week 11
  * day 7, the capstone. Every helper in the frozen greenhouse is temporary:
  * the toppled rook stands up after 3 s, the anchor ring rusts after 6 s and
  * the bloom bridge is open 1.6 s of every 4 s. The glasshouse door needs all
@@ -117,7 +117,6 @@ export const DAILY_077: LevelDef = {
   maxClones: 2,
   parAttempts: 25,
   parTimeMs: 32000,
-  parMoves: 55,
   echoVault: false,
   corruption: true,
   quiver: { stun: 5, resonance: 2, anchor: 2, heavy: 2 },

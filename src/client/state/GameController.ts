@@ -157,7 +157,6 @@ const IDLE_STAGE: LevelDef = {
   maxClones: 0,
   parAttempts: 1,
   parTimeMs: 0,
-  parMoves: 0,
   rewardRelicId: 'echo-hourglass',
   spawn: { x: 466, y: 462 },
   platforms: [
@@ -303,7 +302,7 @@ export class GameController {
   public replayShadeInputs: number[] | undefined = undefined;
   /** ...and with the crates carried into it across the beacons. */
   public replayCarriedCrates: CarriedCrate[] = [];
-  /** Daily 88: ...and under the sky the earlier phases left it. */
+  /** daily-088: ...and under the sky the earlier phases left it. */
   public replaySkyStartTick = 0;
   /** Where "Back" from a replay returns to. */
   private replayReturn: {
@@ -412,7 +411,7 @@ export class GameController {
     );
   }
 
-  /** Daily 58: a chamber (or phase) with no echo slots at all: every run is live. */
+  /** daily-058: a chamber (or phase) with no echo slots at all: every run is live. */
   public echoesSealed(): boolean {
     return segmentMaxClones(this.currentLevel, this.currentSegment) === 0;
   }
@@ -436,7 +435,7 @@ export class GameController {
    */
   public carriedCrates: CarriedCrate[] = [];
   /**
-   * Daily 88: the chamber tick this phase starts on (the committed phases'
+   * daily-088: the chamber tick this phase starts on (the committed phases'
    * ticks summed), for a sky that persists across beacons (`eclipse.ts`).
    */
   public skyStartTick = 0;
@@ -779,7 +778,7 @@ export class GameController {
   }
 
   public equipCommunityGhost(cg: CommunityGhost): void {
-    // Daily 58: a chamber with no echo slots takes no ghost.
+    // daily-058: a chamber with no echo slots takes no ghost.
     if (segmentMaxClones(this.resolveLevel(cg.levelId), 0) === 0) return;
     soundManager.playRecordClone();
     this.leaveTutorialIfActive();

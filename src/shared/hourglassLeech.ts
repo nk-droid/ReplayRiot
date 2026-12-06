@@ -1,4 +1,4 @@
-import { afterimageFreezes, type RecordingDrainPower } from './bosses';
+import type { RecordingDrainPower } from './bosses';
 import {
   chainHand,
   shackleChains,
@@ -53,10 +53,6 @@ export const LEECH_BODY = 'leech-body';
 
 type Box = { x: number; y: number; w: number; h: number };
 
-// Local copies (importing them from simulation.ts would be a module cycle).
-const ACTOR_W = 28;
-const ACTOR_H = 38;
-
 /** One phase of the fight (one segment of the chamber). */
 export type LeechPhaseDef = {
   /** What the phase asks of you (its title card). */
@@ -86,55 +82,6 @@ export type LeechPhaseDef = {
   layer: string[];
   /** This phase's quiver (else the chamber's). */
   quiver?: QuiverDef;
-  /** Daily 49's banquet rules in place of the drink, lurch and bloat. */
-  banquet?: LeechBanquetDef;
-};
-
-/**
- * Daily 49 · Leech's Banquet: its bites (at `firstDrink`, every
- * `drinkEvery`) skip ahead every clean, playing echo's recording instead of
- * lurching the world, and only a bite that drank from enough echoes gorges
- * the sac. You are never bitten.
- */
-export type LeechBanquetDef = {
-  /** Recording ticks a bite skips: those inputs never play. */
-  skipTicks: number;
-  /** Echoes a bite must drink from for the sac to gorge. */
-  gorgeDrinks: number;
-  /** The gorge: exposed from bite + `gorgeFrom` to bite + `gorgeTo`. */
-  gorgeFrom: number;
-  gorgeTo: number;
-  /** The way it faces from each bite on (arrows from behind snap). */
-  facing: Array<-1 | 1>;
-  /**
-   * Only an echo it drank from at that bite can burst the gorge: anyone
-   * else's arrow (yours included) snaps.
-   */
-  mealsOnly: boolean;
-  /** The sucker lies in the basin this long from each bite… */
-  suckerTicks: number;
-  /** …with its brass ring here, offered once this many seals are broken. */
-  ring: Point;
-  ringAfterSeals: number;
-  /** Tie the ring to this post while it's offered: the Phase Break. */
-  postId: string;
-  /** Each bite spits a sand wave both ways along the floor. */
-  wave: LeechWaveDef;
-};
-
-/** Daily 49's sand waves (lethal time-sand, `leechWaves`). */
-export type LeechWaveDef = {
-  /** Ticks after the bite it leaves the basin's centre (x), both ways. */
-  delay: number;
-  x: number;
-  /** px per tick, its size, and the floor it runs along. */
-  speed: number;
-  width: number;
-  height: number;
-  floorY: number;
-  /** It sinks into the walls here. */
-  minX: number;
-  maxX: number;
 };
 
 export type LeechMode = 'calm' | 'telegraph' | 'muzzled' | 'feeding';
@@ -172,17 +119,10 @@ export type LeechState = {
   broken: boolean;
   defeated: boolean;
   defeatedAt: number;
-  /** Daily 49: the way it faces now, and the echoes its last bite drank. */
-  face: -1 | 1;
-  meals: number[];
-  /** Daily 49: this bite's sucker carries the brass ring. */
-  ringOut: boolean;
 };
 
 export type LeechContext = {
   endClone: (ghost: ActorState, fate: Exclude<CloneFate, 'active'>) => void;
-  /** Daily 49: a sand wave takes the runner. */
-  sandRunner?: (reason: string) => void;
 };
 
 // ── Definitions ───────────────────────────────────────────────────────────
@@ -269,9 +209,6 @@ export const createLeechState = (
     broken: false,
     defeated: false,
     defeatedAt: -1,
-    face: def.facing,
-    meals: [],
-    ringOut: false,
   };
 };
 
@@ -334,20 +271,6 @@ export const leechRim = (
 export const leechBloated = (g: LeechState): boolean =>
   g.gulps > 0 && g.clock < g.bloatUntil;
 
-/** Daily 49: the sac is gorged (its window after the bite, not yet burst). */
-export const leechGorged = (g: LeechState, b: LeechBanquetDef): boolean =>
-  g.gulps > 0 &&
-  g.mode === 'feeding' &&
-  g.clock >= g.modeAt + b.gorgeFrom &&
-  g.clock < g.modeAt + b.gorgeTo;
-
-/**
- * Daily 49: the ring in the basin takes a hook (the shackle's moment): on
- * a bite that began with `ringAfterSeals` seals broken, while it drinks.
- */
-export const leechRingOffered = (g: LeechState): boolean =>
-  g.mode === 'feeding' && g.ringOut;
-
 /** Muzzled, its sac bulges: P3 always, else once it has drunk this phase. */
 export const leechMuzzleOpen = (g: LeechState, def: LeechPhaseDef): boolean =>
   g.mode === 'muzzled' &&
@@ -359,7 +282,6 @@ export const leechExposed = (state: SimulationState): boolean => {
   const power = leechPower(state.level);
   const def = g ? leechPhase(state.level, g.phase) : null;
   if (!g || !power || !def || g.broken || g.defeated) return false;
-  if (def.banquet) return leechGorged(g, def.banquet);
   if (
     leechStaggered(g, power, state.loadout) ||
     leechRim(g, power, state.loadout)
@@ -705,245 +627,6 @@ const publish = (
   state.shackles = points;
 };
 
-// ── Daily 49 · the banquet ────────────────────────────────────────────────
-
-const ECHO_MARKS = new WeakMap<LevelDef, number[]>();
-
-/**
- * Daily 49: where each bite lands on an echo's own recording clock (the
- * first input it skips), for an echo that is food at every bite. While you
- * record, your tick is that clock, so this is when your echo will be bitten
- * (the doc's notched recording bar). Freezes come from the afterimage.
- */
-export const leechEchoBiteMarks = (level: LevelDef): number[] => {
-  const hit = ECHO_MARKS.get(level);
-  if (hit) return hit;
-  const def = leechPhase(level, 0);
-  const b = def?.banquet;
-  const marks: number[] = [];
-  if (def && b && def.drinkEvery > 0) {
-    const freeze = level.boss?.afterimage;
-    const bites = 4;
-    const last = def.firstDrink + (bites - 1) * def.drinkEvery;
-    let clock = 0;
-    for (let t = 0; t <= last; t += 1) {
-      if (!freeze || !afterimageFreezes(freeze, t)) clock += 1;
-      if (t >= def.firstDrink && (t - def.firstDrink) % def.drinkEvery === 0) {
-        marks.push(clock);
-        clock += b.skipTicks;
-      }
-    }
-  }
-  ECHO_MARKS.set(level, marks);
-  return marks;
-};
-
-/** The world clock of its latest bite (null before the first). */
-const lastBite = (g: LeechState, def: LeechPhaseDef): number | null =>
-  g.drinks > 0 ? def.firstDrink + (g.drinks - 1) * def.drinkEvery : null;
-
-/**
- * Daily 49: the sand waves rolling now, as boxes on the floor. Each bite
- * spits one each way from the basin's centre after its delay; they run to
- * the walls. None once it is beaten.
- */
-export const leechWaves = (state: SimulationState): Box[] => {
-  const g = state.leech;
-  const def = g ? leechPhase(state.level, g.phase) : null;
-  const b = def?.banquet;
-  if (!g || !def || !b || g.broken || g.defeated) return [];
-  const at = lastBite(g, def);
-  if (at === null) return [];
-  const w = b.wave;
-  const run = g.clock - (at + w.delay);
-  if (run < 0) return [];
-  const d = run * w.speed;
-  const top = w.floorY - w.height;
-  const out: Box[] = [];
-  const west = w.x - d - w.width;
-  if (west + w.width > w.minX) {
-    out.push({ x: Math.max(w.minX, west), y: top, w: w.width, h: w.height });
-  }
-  const east = w.x + d;
-  if (east < w.maxX) {
-    out.push({
-      x: east,
-      y: top,
-      w: Math.min(w.width, w.maxX - east),
-      h: w.height,
-    });
-  }
-  return out;
-};
-
-const touchesWave = (a: ActorState, waves: Box[]): boolean =>
-  waves.some(
-    (w) =>
-      a.x < w.x + w.w &&
-      a.x + ACTOR_W > w.x &&
-      a.y < w.y + w.h &&
-      a.y + ACTOR_H > w.y
-  );
-
-/** A bite: every clean, playing echo skips ahead; enough of them gorge it. */
-const bite = (
-  state: SimulationState,
-  g: LeechState,
-  def: LeechPhaseDef,
-  b: LeechBanquetDef
-): void => {
-  const meals: number[] = [];
-  state.ghosts.forEach((ghost, i) => {
-    // Stalled, corrupted, dead and spent echoes are no food.
-    if (!ghost.alive || ghost.strain !== 'none' || ghost.hijack) return;
-    const len = state.ghostRuns[i]?.inputs.length ?? 0;
-    const clock = state.ghostClocks[i] ?? state.ghostClock;
-    if (clock >= len) return;
-    state.ghostClocks[i] = Math.min(len, clock + b.skipTicks);
-    meals.push(i);
-    state.events.push(`leech-bite:${i}`);
-  });
-  g.face = b.facing[g.drinks] ?? def.facing;
-  g.mode = 'feeding';
-  g.modeAt = g.clock;
-  g.nextDrink += def.drinkEvery;
-  g.drinks += 1;
-  g.drankAt = state.tick;
-  g.drankFrom = meals.length;
-  g.meals = meals;
-  g.ringOut = g.sealsBroken >= b.ringAfterSeals;
-  state.events.push(`leech-drink:${meals.length}`);
-  if (meals.length >= b.gorgeDrinks) {
-    g.gulps = 1;
-    g.bloatUntil = g.clock + b.gorgeTo;
-    g.drankThisPhase = true;
-    state.events.push(`leech-gorge:${meals.length}`);
-  } else {
-    g.gulps = 0;
-    state.events.push(`leech-hungry:${meals.length}`);
-  }
-};
-
-/** Arrows at the banquet's sac: a seal only from the front, gorged, by a meal. */
-const banquetArrows = (
-  state: SimulationState,
-  g: LeechState,
-  def: LeechPhaseDef,
-  b: LeechBanquetDef,
-  power: RecordingDrainPower
-): void => {
-  const kept: ShotState[] = [];
-  for (const shot of state.shots) {
-    const owner = shot.owner;
-    const snap = (reason: string): void => {
-      state.events.push(`leech-snap:${reason}:${owner}`);
-      state.events.push(
-        `arrow-snap:${Math.round(shot.x)}:${Math.round(shot.y)}`
-      );
-    };
-    if (dist(shot, def.sac) <= power.sacRadius) {
-      // It faces `face`: an arrow flying the same way hits its back.
-      if (shot.kind !== 'stun') snap('hide');
-      else if (Math.sign(shot.vx) === g.face) snap('back');
-      else if (!leechGorged(g, b)) snap('shut');
-      else if (b.mealsOnly && !g.meals.includes(owner)) snap('stranger');
-      else {
-        g.gulps = 0;
-        g.sealsBroken = Math.min(def.seals, g.sealsBroken + 1);
-        state.events.push(`leech-burst:${owner}:${g.sealsBroken}:0`);
-        stagger(state, g, owner);
-      }
-      continue;
-    }
-    if (inBox(shot.x, shot.y, def.hide)) {
-      snap('hide');
-      continue;
-    }
-    kept.push(shot);
-  }
-  state.shots = kept;
-};
-
-/**
- * Daily 49: the telegraph, the bite, the gorge and its arrows, the sucker
- * in the basin (its ring tied to the post is the Phase Break), and the sand
- * waves. Pure in the phase clock and the run's state.
- */
-const stepBanquet = (
-  state: SimulationState,
-  g: LeechState,
-  def: LeechPhaseDef,
-  b: LeechBanquetDef,
-  power: RecordingDrainPower,
-  ctx: LeechContext
-): void => {
-  if (g.mode === 'feeding' && g.clock >= g.modeAt + b.suckerTicks) {
-    tearHeld(state);
-    g.mode = 'calm';
-    g.modeAt = g.clock;
-    state.events.push('leech-sucker-up');
-  }
-  if (g.mode === 'calm' && g.clock === g.nextDrink - power.telegraph) {
-    g.mode = 'telegraph';
-    g.modeAt = g.clock;
-    g.target = -2;
-    g.ringTo = { ...b.ring };
-    state.events.push('leech-telegraph:-2');
-  }
-  if (leechRingOffered(g)) {
-    const tied = shackleChains(state, LEECH_RING).find(
-      (c) =>
-        c.phase === 'tied' && c.tie?.kind === 'post' && c.tie.id === b.postId
-    );
-    if (tied) {
-      state.events.push(`leech-shackled:${tied.owner}`);
-      g.sealsBroken = def.seals;
-      stagger(state, g, tied.owner);
-      phaseBreak(state, g);
-      state.shackles = [];
-      return;
-    }
-  }
-  banquetArrows(state, g, def, b, power);
-  if (g.mode === 'telegraph' && g.clock >= g.nextDrink) bite(state, g, def, b);
-  if (g.gulps > 0 && g.clock + 1 >= g.bloatUntil) {
-    g.gulps = 0;
-    state.events.push('leech-bloat-end');
-  }
-  const waves = leechWaves(state);
-  if (waves.length > 0) {
-    state.ghosts.forEach((ghost, i) => {
-      if (!ghost.alive || !touchesWave(ghost, waves)) return;
-      ctx.endClone(ghost, 'lost');
-      state.events.push(`clone-sanded:${i}`);
-    });
-    if (state.player.alive && touchesWave(state.player, waves)) {
-      ctx.sandRunner?.('Swept away by the Leech’s sand!');
-      if (state.status !== 'running') return;
-    }
-  }
-  const points: ShacklePoint[] = [];
-  if (g.mode === 'telegraph' || g.mode === 'feeding') {
-    const ring = leechRingPoint(g, def, power);
-    points.push({
-      id: LEECH_RING,
-      x: ring.x,
-      y: ring.y,
-      hookable:
-        leechRingOffered(g) && shackleChains(state, LEECH_RING).length === 0,
-    });
-  }
-  points.push({
-    id: LEECH_BODY,
-    x: def.hide.x + def.hide.w / 2,
-    y: def.hide.y + def.hide.h / 2,
-    hookable: false,
-    catchBox: def.hide,
-  });
-  state.shackles = points;
-  g.clock += 1;
-};
-
 /**
  * The Leech's turn, after every body, chain and arrow moved this tick: its
  * muzzle, its telegraph and the tie that cancels a drink, arrows at its
@@ -958,10 +641,6 @@ export const stepLeech = (state: SimulationState, ctx: LeechContext): void => {
   if (!def) return;
   if (g.broken || g.defeated) {
     state.shackles = [];
-    return;
-  }
-  if (def.banquet) {
-    stepBanquet(state, g, def, def.banquet, power, ctx);
     return;
   }
   if (g.mode === 'muzzled') stepMuzzle(state, g, power);
@@ -1102,40 +781,6 @@ export const leechBar = (
       : say('vulnerable', 'The Hourglass breaks · to the vault door!');
   }
   if (state.status === 'escaped') return say('defeated', 'Phase broken');
-  const b = def.banquet;
-  if (b) {
-    // Daily 49: the bite clock, the gorge (and its side), the shackle.
-    const left = g.nextDrink - power.telegraph - g.clock;
-    const side = g.face < 0 ? 'west' : 'east';
-    // While you record, when the echo you're recording will be bitten.
-    const mark = leechEchoBiteMarks(state.level).find((m) => m >= state.tick);
-    const echo =
-      mark === undefined
-        ? ''
-        : ` · your echo’s bite in ${secs(mark - state.tick)}s`;
-    if (leechGorged(g, b)) {
-      return say('vulnerable', `Gorged · facing ${side} · its meals shoot!`);
-    }
-    if (leechRingOffered(g)) {
-      return say(
-        'vulnerable',
-        `Drinking · its ring lies in the basin · ${secs(g.modeAt + b.suckerTicks - g.clock)}s`
-      );
-    }
-    if (g.mode === 'feeding') {
-      return say(
-        'windup',
-        `Drinking · ${g.drankFrom}/${b.gorgeDrinks} meals${echo}`
-      );
-    }
-    if (g.mode === 'telegraph') {
-      return say('windup', `Bite in ${secs(g.nextDrink - g.clock)}s${echo}`);
-    }
-    return say(
-      'calm',
-      `Seals ${g.sealsBroken}/${def.seals} · next bite in ${secs(left)}s${echo}`
-    );
-  }
   if (g.lurch > 0) return say('windup', `Drinking · the world stands still`);
   if (leechStaggered(g, power, state.loadout)) {
     return say('vulnerable', 'Reeling');

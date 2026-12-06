@@ -76,7 +76,6 @@ export const STAGE_066: LevelDef = {
   maxClones: 2,
   parAttempts: 9,
   parTimeMs: 32000,
-  parMoves: 44,
   // No paradox snags (`corruption` unset): the Bishop's smoke and loops
   // move the echoes, and the doc keeps snags out of the arena.
   echoVault: true,

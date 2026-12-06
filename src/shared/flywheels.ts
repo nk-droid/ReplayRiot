@@ -2,7 +2,7 @@ import type { LevelDef } from './levels';
 import type { SimulationState } from './simulation';
 
 /**
- * Flywheels (daily 56, `plans/daily/challenges/daily_056.md`): an engine's
+ * Flywheels (daily-056, `plans/daily/challenges/daily_056.md`): an engine's
  * great wheel, turned by the water a sluice lets through.
  *
  * - **Flow turns it.** While the sluice's water rises (water pouring in

@@ -67,7 +67,6 @@ const lab = (patch: Partial<LevelDef> = {}): LevelDef => ({
   maxClones: 3,
   parAttempts: 1,
   parTimeMs: 1,
-  parMoves: 1,
   rewardRelicId: 'echo-hourglass',
   spawn: { x: 100, y: 462 },
   platforms: [
@@ -299,15 +298,15 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
         ...(level.timerSwitches ?? []).map((ts) => ts.id),
         // An open sluice counts as a held switch (`sluices.ts`).
         ...(level.sluices ?? []).map((sl) => sl.id),
-        // Daily 51: a pressure lock is on while its two waters match.
+        // daily-051: a pressure lock is on while its two waters match.
         ...(level.pressureLocks ?? []).map((pl) => pl.id),
         // A drive gear publishes its id while it is halted (`driveGears.ts`).
         ...(level.driveGears ?? []).map((gear) => gear.id),
-        // Daily 56: a flywheel publishes its id while it turns forward.
+        // daily-056: a flywheel publishes its id while it turns forward.
         ...(level.flywheels ?? []).map((wheel) => wheel.id),
-        // Daily 65: a lit beam receiver holds its id and its targets.
+        // daily-065: a lit beam receiver holds its id and its targets.
         ...(level.receivers ?? []).flatMap((r) => [r.id, ...(r.targets ?? [])]),
-        // Daily 90: a crown point publishes its id while held or kept.
+        // daily-090: a crown point publishes its id while held or kept.
         ...(level.crownPoints ?? []).map((cp) => cp.id),
         // A boss can turn a circuit on when it falls (Shacklejaw's kennel gate).
         ...(level.shacklejaw ?? []).flatMap((ph) =>
@@ -342,11 +341,8 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
       for (const sw of level.switches) {
         // Fully supported, possibly across touching platforms at one height
         // (stage 90's plate sits on the grate's end and the walkway).
-        // Daily 80: a ceiling plate hangs under a platform's underside.
-        const face = (p: { y: number; height: number }): number =>
-          sw.ceiling ? p.y + p.height : p.y;
         const tops = level.platforms
-          .filter((p) => p.style !== 'bridge' && face(p) === sw.y)
+          .filter((p) => p.style !== 'bridge' && p.y === sw.y)
           .sort((a, b) => a.x - b.x);
         let reach = sw.x;
         for (const p of tops) {
@@ -397,7 +393,7 @@ void describe('Replay Riot Deterministic Time-Clone Engine', () => {
           part.ghostRuns.length <= segmentMaxClones(level, segment),
           `${level.id} phase ${segment + 1} uses more clones than it allows`
         );
-        // Daily 88: a persistent sky starts where the phases before ended.
+        // daily-088: a persistent sky starts where the phases before ended.
         const skyStartTick = skyStartTickInto(level, parts, segment);
         const verifySim = createInitialSimulation(
           level,
@@ -1067,7 +1063,7 @@ void describe('Clone powers', () => {
         },
       ];
       parts.forEach((part, segment) => {
-        // Daily 88: a persistent sky starts where the phases before ended.
+        // daily-088: a persistent sky starts where the phases before ended.
         const skyStartTick = skyStartTickInto(level, parts, segment);
         for (let drop = 0; drop < part.ghostRuns.length; drop += 1) {
           const fewer = part.ghostRuns.filter((_, i) => i !== drop);

@@ -10,7 +10,7 @@ import {
 import { waterSurfaceY } from '../shared/water';
 
 /**
- * Daily 51: pressure locks (`LevelDef.pressureLocks`, `water.ts`). A lock's
+ * daily-051: pressure locks (`LevelDef.pressureLocks`, `water.ts`). A lock's
  * circuit is on while its two volumes' surfaces are within its tolerance,
  * from the first tick, and a `retract` door wired to it is open only then.
  */
@@ -26,7 +26,6 @@ const basins = (aY: number, bY: number, tolerance?: number): LevelDef => ({
   maxClones: 0,
   parAttempts: 1,
   parTimeMs: 1,
-  parMoves: 1,
   echoVault: false,
   hints: [],
   spawn: { x: 60, y: 462 },

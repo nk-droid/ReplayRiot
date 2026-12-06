@@ -7,7 +7,6 @@ import {
   type SimulationState,
 } from '../../shared/simulation';
 import {
-  STONEHEART_BELT,
   gazeZone,
   stoneheartDrawsPlatform,
   stoneheartFront,
@@ -236,7 +235,6 @@ export class StoneheartStage {
     };
     switch (kind) {
       case 'stoneheart-gaze':
-      case 'stoneheart-gaze-high':
         soundManager.playPetrify();
         this.rings.push({
           ...this.visor(sk, power),
@@ -295,29 +293,6 @@ export class StoneheartStage {
         soundManager.playBossHit();
         this.scene.cameras.main.shake(200, 0.005);
         break;
-      case 'stoneheart-skid':
-        // Daily 46: it grinds to a halt on the brass line, sparks flying.
-        this.scene.cameras.main.shake(140, 0.004);
-        this.burst(Number(a), sk.feet - 4, 16, GOLD, 180);
-        break;
-      case 'stoneheart-shackled': {
-        // Daily 46: the belt ring tied off to the post (the Phase Break).
-        soundManager.playBossHit();
-        this.scene.cameras.main.shake(320, 0.008);
-        const def = stoneheartPhase(this.level, sk.phase);
-        const post = (this.level.posts ?? []).find((pt) => pt.id === a);
-        if (def?.belt && post) {
-          this.rings.push({
-            x: post.x,
-            y: post.y - 19,
-            age: 0,
-            color: GOLD,
-            radius: 70,
-          });
-          this.floatLabel('SHACKLED', post.x, post.y - 70, '#ffd166');
-        }
-        break;
-      }
       case 'stoneheart-roar':
         // (after a slam the slam is the sound)
         if (sk.lastSlamAt >= 0 && sim.tick - sk.lastSlamAt <= 1) break;
@@ -416,13 +391,11 @@ export class StoneheartStage {
       img.setVisible(!sk.smashed.includes(id));
     }
     this.drawRubble(sk);
-    this.drawSkidLine(def);
     this.drawCracks(sim, sk);
     const live = sim.status === 'running' && !sk.defeated && !sk.broken;
     if (live) this.drawTelegraph(sim, sk, def, power);
     this.drawKnight(sim, sk, def, power);
     if (live || sk.broken) this.drawHeart(sim, sk, power);
-    if (live) this.drawBelt(sim);
     this.drawWaves(dtSec);
     if (this.defeatT >= 0) this.drawCrumbling(sk, dtSec);
 
@@ -655,14 +628,7 @@ export class StoneheartStage {
       sk.lastGazeAt >= 0 && t - sk.lastGazeAt < 12
         ? 1 - (t - sk.lastGazeAt) / 12
         : 0;
-    // Daily 46: the high gaze sweeps its own band.
-    const high = flash > 0 ? sk.lastGazeHigh : Boolean(tell?.high);
-    const zone = gazeZone(
-      sk,
-      def,
-      power,
-      high && def.highGaze ? def.highGaze : def.gaze
-    );
+    const zone = gazeZone(sk, def, power);
     if (tell?.kind === 'gaze' || flash > 0) {
       const p = flash > 0 ? 1 : (tell?.progress ?? 0);
       const near = sk.facing < 0 ? zone.x + zone.w : zone.x;
@@ -709,33 +675,6 @@ export class StoneheartStage {
         def.floorY - 2
       );
     }
-  }
-
-  // ── Daily 46: the skid line and the belt ring ──────────────────────────
-
-  /** The brass inlay its charge never passes. */
-  private drawSkidLine(def: StoneheartPhaseDef): void {
-    if (def.skidX === undefined) return;
-    const g = this.back;
-    const x = def.skidX;
-    const y = def.floorY;
-    g.fillStyle(GOLD, 0.55);
-    g.fillRect(x - 2, y - 3, 4, 6);
-    g.lineStyle(2, GOLD, 0.35);
-    g.lineBetween(x, y - 18, x, y);
-    g.fillStyle(GOLD, 0.25);
-    g.fillTriangle(x - 8, y - 4, x - 2, y - 10, x - 2, y + 2);
-  }
-
-  /** The belt ring, gold, while it can be hooked (its last roar). */
-  private drawBelt(sim: SimulationState): void {
-    const ring = (sim.shackles ?? []).find((s) => s.id === STONEHEART_BELT);
-    if (!ring?.hookable) return;
-    const pulse = 0.6 + 0.4 * Math.sin(this.clock * 10);
-    this.front.lineStyle(3, GOLD, pulse);
-    this.front.strokeCircle(ring.x, ring.y, 7);
-    this.light.fillStyle(GOLD, 0.2 * pulse);
-    this.light.fillCircle(ring.x, ring.y, 16);
   }
 
   // ── Statues, rubble, shockwaves ─────────────────────────────────────────

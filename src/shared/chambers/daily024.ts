@@ -3,7 +3,7 @@ import type { LevelSolutionScript } from '../presets';
 import { block, spawnOn } from './build';
 
 /**
- * Daily 24 · Turret Puppetry (plans/daily/challenges/daily_024.md), Week 4
+ * daily-024 · Turret Puppetry (plans/daily/challenges/daily_024.md), Week 4
  * day 3. Three bolt turrets hang in the Storm-Engine Belfry, each with a
  * tail ring on its bracket. Tie the ring to the post behind a turret and it
  * locks along the line from the post through its pivot, firing away from
@@ -69,7 +69,6 @@ export const DAILY_024: LevelDef = {
   maxClones: 2,
   parAttempts: 10,
   parTimeMs: 24000,
-  parMoves: 32,
   echoVault: false,
   quiver: { stun: 4, resonance: 2 },
   chain: { tier: 2, ratchet: true, showArc: true },

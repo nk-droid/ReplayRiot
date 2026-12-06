@@ -15,7 +15,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 60 · One Chain places no gold or other secret. These checks pin the
+ * daily-060 · One Chain places no gold or other secret. These checks pin the
  * design (only the runner throws, and its one chain does the crate, then
  * the swing; the echoes are a step, a weight and an archer) and keep the
  * shortcuts found in the build closed: echoes with chains of their own,

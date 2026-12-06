@@ -122,7 +122,6 @@ export const STAGE_140: LevelDef = {
   maxClones: 2,
   parAttempts: 9,
   parTimeMs: 45000,
-  parMoves: 90,
   echoVault: true,
   corruption: true,
   chain: {

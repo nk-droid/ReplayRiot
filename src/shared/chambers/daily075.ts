@@ -25,7 +25,7 @@ const iron = (
 ): PlatformDef => ({ ...block(id, x, y, width, height), material: 'metal' });
 
 /**
- * Daily 75 · Updraft Archery (plans/daily/challenges/daily_075.md), Week 11
+ * daily-075 · Updraft Archery (plans/daily/challenges/daily_075.md), Week 11
  * day 5. Two warm-air vents and two baffles pierced with slits; behind them
  * four bullseyes (T1 and T4 latch, T2 and T3 stay lit 4 s), and the door
  * wants all four lit. The rule on show: hook a ring at a vent's foot from
@@ -92,7 +92,6 @@ export const DAILY_075: LevelDef = {
   maxClones: 2,
   parAttempts: 15,
   parTimeMs: 24000,
-  parMoves: 40,
   echoVault: false,
   corruption: true,
   quiver: { stun: 5, resonance: 2, anchor: 2, heavy: 2 },

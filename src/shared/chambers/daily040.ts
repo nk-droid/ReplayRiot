@@ -36,7 +36,7 @@ const timber = (
 });
 
 /**
- * Daily 40 · Boulder Chase (plans/daily/challenges/daily_040.md), Week 6
+ * daily-040 · Boulder Chase (plans/daily/challenges/daily_040.md), Week 6
  * day 5. Three beacon segments, two boulders each, and every one would
  * crush you during something slow: an anchor-and-haul climb, a bullseye
  * gate. Echo 1 is always the statue for the first boulder; echo 2 lays the
@@ -99,7 +99,6 @@ export const DAILY_040: LevelDef = {
   maxClones: 2,
   parAttempts: 25,
   parTimeMs: 36000,
-  parMoves: 60,
   echoVault: false,
   corruption: true,
   quiver: { stun: 5, resonance: 2, anchor: 2, heavy: 2 },
