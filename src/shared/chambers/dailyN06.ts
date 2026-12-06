@@ -109,9 +109,9 @@ export const DAILY_N06: LevelDef = {
   },
   hints: [
     'Each arrow turns the lens one click clockwise. Wherever it points, that lock is lit.',
-    'Only a level shot off the floor mirror reaches the lens. Past gate A, you can’t turn it.',
-    'Gate B wants the third click, the door the fourth. Pointing north, the lens folds the beam and the room goes dark.',
-    'Leave an echo at the mirror to click on your schedule. Get through gate B before the fourth.',
+    'Only a level shot off the floor mirror reaches the lens. Past the first laser gate, you can’t turn it.',
+    'The second gate wants the third click, the door the fourth. Pointing north, the lens folds the beam and the room goes dark.',
+    'Leave an echo at the mirror to click on your schedule. Get through the second gate before the fourth.',
   ],
 };
 

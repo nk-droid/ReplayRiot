@@ -140,7 +140,7 @@ export const DAILY_023: LevelDef = {
   },
   hints: [
     'One chain only parks a rook. Two reeling from behind topple it, and it falls toward the pull.',
-    'Both rooks reach their plates together, and you can’t be in both bays. Make rook R late.',
+    'Both rooks reach their plates together, and you can’t be in both bays. Make the east rook late.',
     'An arrow in a rook’s back stops it 1 s. One sooner than 2 s after it wakes barely does.',
   ],
 };

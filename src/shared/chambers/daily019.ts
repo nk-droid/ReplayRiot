@@ -169,7 +169,7 @@ export const DAILY_019: LevelDef = {
   hints: [
     'Hook a mite on its plate as it walks away from the post. Tie at once.',
     'Don’t reel: that drags it off the plate.',
-    'Gates lift slowly while their plate is held. G3 needs all three.',
+    'Gates lift slowly while their plate is held. The last gate needs all three.',
     'Tie yours first and run. The last gate’s mite is tied last.',
   ],
 };

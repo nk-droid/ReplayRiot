@@ -235,7 +235,7 @@ export const DAILY_068: LevelDef = {
     'Step back off the spawn pad to record in the gallery. The walkway’s glass holds only you: an echo recorded up there falls through.',
     'A beam that shatters an echo goes dark everywhere for 2 s. A turned prism sends its new beam straight back down the arrow’s line.',
     'Only an echo standing on an older echo reaches the fuse ledge. A turned prism deletes every beam after it.',
-    'From between C1 and C2 a 45° shot reaches P1 without standing in its new beam. Run on the release.',
+    'Between the beam’s first two crossings, a 45° shot reaches the first prism without standing in its new beam. Run on the release.',
   ],
 };
 

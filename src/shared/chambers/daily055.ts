@@ -230,7 +230,7 @@ export const DAILY_055: LevelDef = {
   hints: [
     'The tide is live and it never stops. Every floor floods on its own clock: the jetty first.',
     'The hound is braced: only an arrow that has flown the length of the jetty throws it. Whoever makes that shot stays behind.',
-    'Only someone down in the winch pit can raise the sea-gate, and nobody climbs out. Tie the chain to the post: a held chain lets go when its holder drowns.',
+    'Only someone down in the winch pit can raise the sea gate, and nobody climbs out. Tie the chain to the post: a held chain lets go when its holder drowns.',
   ],
 };
 

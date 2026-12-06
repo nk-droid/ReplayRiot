@@ -420,7 +420,7 @@ export const DAILY_090: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'The beacon keeps the world, not your echoes: a lamp that flickers amber is only held. B1 wants three white lamps.',
+    'The beacon keeps the world, not your echoes: a lamp that flickers amber is only held. It wants three white lamps.',
     'Iron sinks, wood floats: let the iron crate go as it tips over the lip.',
     'Whoever ties the counterweight in the well stays in the well.',
     'The gallery is a jump off an echo’s head: Heavy through the fold, then Stun before the pane grows back.',

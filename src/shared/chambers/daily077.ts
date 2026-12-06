@@ -255,9 +255,9 @@ export const DAILY_077: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'Tug the ice block out of its nook from the stone strip: ice stops dead on stone, right on P1.',
+    'Tug the ice block out of its nook from the stone strip: ice stops dead on stone, right on the cyan plate.',
     'The hound shrugs off arrows. A level shot at the long bloom snaps it shut under the hound (not over its bud).',
-    'Two chains from the braced terrace topple the rook onto PH. The door stays up 3 s.',
+    'Two chains from the braced terrace topple the rook onto the amber plate. The door stays up 3 s.',
     'Anchor the post, hook it from the 165 mark and walk into the draft: you hang at the doorway. Go when the rook is down and the bridge is open.',
   ],
 };

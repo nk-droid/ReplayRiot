@@ -181,7 +181,7 @@ export const DAILY_054: LevelDef = {
     'Six crossings and two Anchor Arrows each. An echo that rings its own way across leaves its rings for whoever comes next.',
     'Loose the Anchor 45° from the lip, throw the chain 45° from the same spot, reel, then let go on the far side.',
     'A ring rusts through 6 s after it strikes. Stay close behind, but not ahead.',
-    'The last ring goes in the lamp-post: 45° from P5’s lip, then reel up onto the landing.',
+    'The last ring goes in the lamp-post: 45° from the last pier’s lip, then reel up onto the landing.',
   ],
 };
 

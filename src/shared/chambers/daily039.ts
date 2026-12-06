@@ -313,7 +313,7 @@ export const DAILY_039: LevelDef = {
   hints: [
     'Every beacon has a sundial. The catwalks are safe and too slow: take the shortcut two echoes open.',
     'Your quiver holds Resonance only: SWAP to it. No Stun Arrows, so feed the tunnel sentinel an echo.',
-    'Hang an echo from R2 beside the pier, then swing on its body. Your own shot at TBB runs out before GB.',
+    'Hang an echo from the second ring, beside the pier, then swing on its body. Your own shot at the bullseye runs out before its gate.',
     'Two echoes are the lower rungs of the lock; an arrow in the panel is the top one.',
     'Freeze an echo mid-jump in the grey static: a stone over the pit.',
   ],

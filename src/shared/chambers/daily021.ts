@@ -203,7 +203,7 @@ export const DAILY_021: LevelDef = {
     'Iron moves only for two chains reeling together. Pull as the press lifts.',
     'The second puller sees the bridge come out: let it carry on to the door.',
     'Only the post rung’s chain runs under the second press.',
-    'Hook R8 as the last press lifts: you pass under it between slams.',
+    'Hook the nearer ring as the last press lifts: you pass under it between slams.',
   ],
 };
 

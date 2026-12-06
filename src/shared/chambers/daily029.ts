@@ -152,7 +152,7 @@ export const DAILY_029: LevelDef = {
   },
   hints: [
     'Static freezes an echo one second after it enters, even in mid-jump. Jump late for a low step.',
-    'Nothing climbs up through the trellis. Step 3 is reached from ledge M.',
+    'Nothing climbs up through the trellis. The top step is reached only by dropping from the plate’s ledge.',
     'The lamp wakes a frozen echo, and it plays the rest of its recording late. Record its next hop in advance.',
   ],
 };

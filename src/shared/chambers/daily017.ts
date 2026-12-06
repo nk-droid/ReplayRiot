@@ -97,8 +97,8 @@ export const DAILY_017: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'No ring reaches across pit A. Hang echo 1 from R2, then throw level into its body.',
-    'On R2 you hit the pillar. On your echo you swing under it.',
+    'No ring reaches across the first pit. Hang echo 1 from the ring by the pillar, then throw level into its body.',
+    'Hanging from that ring you hit the pillar. From your echo you swing under it.',
     'A still-hanging echo is a floor you can jump from. Hang above it, drop, jump.',
     'Latch the bullseye from the perch before the last swing.',
   ],

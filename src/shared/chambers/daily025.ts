@@ -183,9 +183,9 @@ export const DAILY_025: LevelDef = {
   },
   hints: [
     'Ride the mite over the spikes. A stunned bat is gone for 4 s.',
-    'Bait the hound from the stair, then call it off its ledge from perch Q. Vault the rook while its mace is up.',
+    'Bait the hound from the stair, then call it off its ledge from the perch over the rook. Vault the rook while its mace is up.',
     'The turret’s tail ring faces away from whoever it watches: hook it from the post while it watches someone else.',
-    'Let the mote stall an echo on the door plate. Wait at the far end of perch U: the feral pins itself on its plate.',
+    'Let the mote stall an echo on the door plate. Wait at the far end of the perch above the plates: the feral pins itself on its plate.',
   ],
 };
 

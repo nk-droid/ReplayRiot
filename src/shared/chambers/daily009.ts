@@ -201,7 +201,7 @@ export const DAILY_009: LevelDef = {
     'Your echoes do the yard: the drawbridge rope and all three latches.',
     'Each lane cuts one rope. Its arrow drops into the well under its board.',
     'An arrow lands on a bridge only if the cut before it dropped one there.',
-    'Bridge 4 is the only way into the gallery. The first arrow is the price.',
+    'The first bridge under the rafters is the only way in. The first arrow is the price.',
   ],
 };
 

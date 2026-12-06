@@ -170,7 +170,7 @@ export const DAILY_024: LevelDef = {
   hints: [
     'A tied turret fires along the line from the post through its pivot, away from the post.',
     'A turret watches the nearest body it can see. Give it one under the planks.',
-    'The rook hides you from T3. Throw over it, not into its back.',
+    'The rook hides you from the last turret. Throw over it, not into its back.',
   ],
 };
 

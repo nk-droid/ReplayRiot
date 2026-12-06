@@ -222,7 +222,7 @@ export const DAILY_067: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'PW feels only the clean. A healthy echo holds it while you climb the glass stair.',
+    'The cyan plate feels only the clean. A healthy echo holds it while you climb the glass stair.',
     'An echo that waits a second on the dais comes out Mirror: it crosses the crimson hall untouched, its lefts and rights swapped.',
     'A feral that cannot reach you follows you like a reflection. Walk the catwalk to lead it into the beam just before your Mirror echo crosses.',
   ],

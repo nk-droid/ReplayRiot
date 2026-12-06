@@ -318,7 +318,7 @@ export const DAILY_038: LevelDef = {
     'Two hazards in each half can’t be run live. Crystal sits exactly where a statue brakes them.',
     'Die on the crystal between passes, or the blade cuts you first and no statue forms.',
     'A crusher jams on a statue beneath it. The rope on the drawbridge takes a level arrow.',
-    'Don’t hook the ring over K7: the hammer cuts chains. Jump that pit.',
+    'Don’t hook the ring under the hammer: it cuts chains. Jump that pit.',
   ],
 };
 
