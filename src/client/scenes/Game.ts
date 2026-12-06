@@ -2247,6 +2247,8 @@ export class Game extends Scene {
 
   override update(): void {
     if (!this.sim) return;
+    // A title card (boss, phase, segment, shrine) never sits over a modal.
+    if (sharedGameUiInstance?.isModalOpen()) this.dropTitleCard();
 
     // Real elapsed time, not Phaser's smoothed delta: after a slow frame
     // Phaser clamps its delta to 16.7ms for up to 120 frames, which made the
@@ -6013,6 +6015,11 @@ export class Game extends Scene {
       undefined,
       'segment'
     );
+  }
+
+  /** Takes down the title card (`GameUI.showTitleCard`) if one is up. */
+  private dropTitleCard(): void {
+    document.querySelector('.rr-boss-intro')?.remove();
   }
 
   /** Which title card has been shown: per chamber, and per phase of stage 150. */
