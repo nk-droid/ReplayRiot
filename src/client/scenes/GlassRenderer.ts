@@ -12,6 +12,7 @@ import {
   ACTOR_WIDTH,
   type SimulationState,
 } from '../../shared/simulation';
+import { getOrCreatePlatformTexture } from '../assets/AssetGenerator';
 import { soundManager } from '../audio/SoundManager';
 
 type ViewRect = { x: number; y: number; width: number; height: number };
@@ -50,9 +51,15 @@ const SHATTER_TICKS = 18;
 /** Echo glass (`solidFor: 'echoes'`): cyan and frosted. */
 const ECHO_CYAN = 0x7fe7ff;
 const FROST = 0xdff8ff;
-/** Now glass (`solidFor: 'runner'`): warm amber. */
-const NOW_AMBER = 0xffb04a;
-const EMBER = 0xffe2a8;
+/**
+ * Now glass (`solidFor: 'runner'`): the level's own stone, see-through
+ * below a solid walking lip, so it adds no colour of its own.
+ */
+const NOW_LIP = 6;
+const NOW_LIP_ALPHA = 0.95;
+const NOW_BODY_ALPHA = 0.28;
+/** The stone's pale highlight, for ripples where an echo walks through. */
+const STONE_LIGHT = 0xe3c6ff;
 
 /** How far a broken pane is toward growing back (0 → 1). */
 const regrowProgress = (st: GlassState): number =>
@@ -77,6 +84,8 @@ export class GlassRenderer {
   private clock = 0;
   /** Echo glass and now glass panes (`PlatformDef.solidFor`). */
   private readonly layers: PlatformDef[];
+  /** Now glass stone: a solid lip image over a faint body image per pane. */
+  private readonly nowStone: Phaser.GameObjects.Image[] = [];
 
   /** Cracking glass, or panes that hold only echoes or only you. */
   public static wanted(level: LevelDef): boolean {
@@ -87,6 +96,9 @@ export class GlassRenderer {
     this.back = scene.add.graphics().setDepth(10.2);
     this.front = scene.add.graphics().setDepth(22);
     this.layers = level.platforms.filter((p) => p.solidFor);
+    for (const def of this.layers) {
+      if (def.solidFor === 'runner') this.addNowStone(scene, def);
+    }
     const hasArt = FRAMES.every((k) => scene.textures.exists(k));
     for (const def of level.platforms) {
       if (!isGlass(def)) continue;
@@ -109,6 +121,37 @@ export class GlassRenderer {
       }
       this.panes.push({ def, img, regrewAt: -1 });
     }
+  }
+
+  /**
+   * Now glass in the level's own stone, placed like a plain platform: the
+   * top NOW_LIP px solid (where you stand), the body below see-through.
+   */
+  private addNowStone(scene: Phaser.Scene, def: PlatformDef): void {
+    const upright = def.height > def.width;
+    const style =
+      def.style === 'stone' || def.style === 'ledge'
+        ? def.style
+        : upright
+          ? 'stone'
+          : 'ledge';
+    const key = getOrCreatePlatformTexture(scene, def.width, def.height, style);
+    const displayH = style === 'ledge' ? Math.max(def.height, 32) : def.height;
+    const make = (alpha: number): Phaser.GameObjects.Image =>
+      scene.add
+        .image(def.x, def.y - 2, key)
+        .setOrigin(0, 0)
+        .setDisplaySize(def.width, displayH)
+        .setDepth(10)
+        .setAlpha(alpha);
+    const body = make(NOW_BODY_ALPHA);
+    const lip = make(NOW_LIP_ALPHA);
+    const fw = lip.frame.realWidth;
+    const fh = lip.frame.realHeight;
+    const cut = Math.min(fh, (NOW_LIP + 2) / lip.scaleY);
+    lip.setCrop(0, 0, fw, cut);
+    body.setCrop(0, cut, fw, Math.max(0, fh - cut));
+    this.nowStone.push(body, lip);
   }
 
   /** Sounds and shards for this tick's glass events. */
@@ -165,6 +208,7 @@ export class GlassRenderer {
 
   public destroy(): void {
     for (const p of this.panes) p.img?.destroy();
+    for (const img of this.nowStone) img.destroy();
     this.back.destroy();
     this.front.destroy();
     this.shards = [];
@@ -302,9 +346,10 @@ export class GlassRenderer {
   }
 
   /**
-   * Echo glass (cyan and frosted, a ghost-hand etching) and now glass (warm
-   * amber, a sundial etching), drawn over the plain tint `WorldExtras` lays
-   * down. A body passing through a pane that doesn't hold it ripples it.
+   * Echo glass (cyan and frosted, a ghost-hand etching), drawn over the
+   * plain tint `WorldExtras` lays down. Now glass is stone (`addNowStone`)
+   * and only ripples here. A body passing through a pane that doesn't hold
+   * it ripples it.
    */
   private drawLayers(sim: SimulationState, view: ViewRect): void {
     const g = this.back;
@@ -312,26 +357,21 @@ export class GlassRenderer {
       if (p.x + p.width < view.x - 40 || p.x > view.x + view.width + 40) {
         continue;
       }
-      const echo = p.solidFor === 'echoes';
-      const tint = echo ? ECHO_CYAN : NOW_AMBER;
-      const shine = echo ? FROST : EMBER;
+      if (p.solidFor === 'runner') {
+        this.drawRipples(sim, p, STONE_LIGHT);
+        continue;
+      }
+      const tint = ECHO_CYAN;
       const { x, y, width: w, height: h } = p;
       const upright = h > w;
       const shimmer = 0.5 + 0.5 * Math.sin(this.clock * 2 + (x + y) * 0.01);
-      g.fillStyle(tint, (echo ? 0.2 : 0.28) + 0.05 * shimmer);
+      g.fillStyle(tint, 0.2 + 0.05 * shimmer);
       g.fillRect(x, y, w, h);
-      if (echo) {
-        // Frost: a fixed scatter of pale flecks.
-        g.fillStyle(FROST, 0.4);
-        const flecks = Math.floor((w * h) / 50);
-        for (let i = 0; i < flecks; i += 1) {
-          g.fillRect(x + ((i * 37 + 11) % w), y + ((i * 23 + 5) % h), 1.5, 1.5);
-        }
-      } else {
-        // Warmth: a brighter band along the pane.
-        g.fillStyle(EMBER, 0.2);
-        if (upright) g.fillRect(x + w * 0.2, y, w * 0.3, h);
-        else g.fillRect(x, y + 1, w, Math.max(2, h / 3));
+      // Frost: a fixed scatter of pale flecks.
+      g.fillStyle(FROST, 0.4);
+      const flecks = Math.floor((w * h) / 50);
+      for (let i = 0; i < flecks; i += 1) {
+        g.fillRect(x + ((i * 37 + 11) % w), y + ((i * 23 + 5) % h), 1.5, 1.5);
       }
       g.lineStyle(1.5, tint, 0.95);
       g.strokeRect(x, y, w, h);
@@ -341,9 +381,7 @@ export class GlassRenderer {
       // Etchings: one every 80 px along a floor pane, every 40 px up a wall.
       const size = Math.min(upright ? w : h, 16) * 0.45;
       const etch = (cx: number, cy: number): void =>
-        echo
-          ? this.etchHand(g, cx, cy, size, shine)
-          : this.etchDial(g, cx, cy, size, shine);
+        this.etchHand(g, cx, cy, size, FROST);
       if (upright) {
         for (let cy = y + 20; cy < y + h - 8; cy += 40) etch(x + w / 2, cy);
       } else {
@@ -351,8 +389,8 @@ export class GlassRenderer {
           etch(cx, y + h / 2);
         }
       }
-      // Frame: frosted silver for echo glass, brass for now glass.
-      g.fillStyle(echo ? 0xcfe8ee : BRASS, 1);
+      // Frame: frosted silver.
+      g.fillStyle(0xcfe8ee, 1);
       if (upright) {
         g.fillRect(x - 3, y - 4, w + 6, 4);
         g.fillRect(x - 3, y + h, w + 6, 4);
@@ -391,35 +429,6 @@ export class GlassRenderer {
       );
     }
     g.lineBetween(cx - s * 0.4, py, cx - s * 0.95, py - s * 0.35);
-  }
-
-  /** A sundial etching: a dial, three hour marks and a turning gnomon. */
-  private etchDial(
-    g: Phaser.GameObjects.Graphics,
-    cx: number,
-    cy: number,
-    s: number,
-    color: number
-  ): void {
-    g.lineStyle(1, color, 0.75);
-    g.strokeCircle(cx, cy, s * 0.8);
-    for (const a of [-0.6, 0, 0.6]) {
-      const dx = Math.sin(a);
-      const dy = -Math.cos(a);
-      g.lineBetween(
-        cx + dx * s * 0.55,
-        cy + dy * s * 0.55,
-        cx + dx * s * 0.8,
-        cy + dy * s * 0.8
-      );
-    }
-    const a = this.clock * 0.5;
-    g.lineBetween(
-      cx,
-      cy,
-      cx + Math.cos(a) * s * 0.6,
-      cy + Math.sin(a) * s * 0.6
-    );
   }
 
   /** Rings where a body is passing through a pane that doesn't hold it. */

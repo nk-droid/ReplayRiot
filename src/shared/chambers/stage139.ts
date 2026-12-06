@@ -59,7 +59,7 @@ const LEFT: PlatformDef[] = [
 /**
  * Stage 139 · The Inverted Gate (plans/campaign/stages/stage_139.md). The
  * hall folds about x 960: everything on one side is copied on the other in
- * the opposite glass. Amber now glass on the left holds only you; cyan
+ * the opposite glass. Now glass on the left holds only you; cyan
  * echo glass on the right holds only your echoes. A static Mirror field on
  * the seam (`rf-seam`) flips any echo that stands in it for a second, so a
  * walk rehearsed on the left plays out on the right. One lamp, on the

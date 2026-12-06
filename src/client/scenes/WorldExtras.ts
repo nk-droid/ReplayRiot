@@ -610,9 +610,10 @@ export class WorldExtras {
     inView: (x: number, w: number) => boolean
   ): void {
     for (const p of this.level.platforms) {
-      if (!p.solidFor || !inView(p.x, p.width)) continue;
-      // Echo glass is cyan (it remembers echoes); now glass is gold (you).
-      const tint = p.solidFor === 'echoes' ? CYAN : GOLD;
+      // Echo glass is cyan (it remembers echoes). Now glass is drawn as
+      // see-through stone by GlassRenderer, with no tint of its own.
+      if (p.solidFor !== 'echoes' || !inView(p.x, p.width)) continue;
+      const tint = CYAN;
       const shimmer = 0.5 + 0.5 * Math.sin(this.clock * 2.4 + p.x * 0.01);
       g.fillStyle(tint, 0.16 + 0.06 * shimmer);
       g.fillRect(p.x, p.y, p.width, p.height);

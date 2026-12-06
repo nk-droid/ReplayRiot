@@ -908,7 +908,7 @@ const MECHANIC_LESSONS: Record<MechanicId, { title: string; body: string }> = {
   },
   'now-glass': {
     title: 'Now glass',
-    body: 'Amber glass holds you, not your echoes: they walk straight through it. Arrows and chains pass through both kinds of glass.',
+    body: 'See-through stone with a solid top holds you, not your echoes: they walk straight through it. Arrows and chains pass through both kinds of glass.',
   },
   'haste-field': {
     title: 'Haste fields',
