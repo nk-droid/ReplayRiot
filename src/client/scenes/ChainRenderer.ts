@@ -141,6 +141,8 @@ export class ChainRenderer {
   private crusherImgs = new Map<string, Phaser.GameObjects.Image[]>();
   /** Each chain's angle last frame (a break burst lies along it). */
   private angles = new Map<number, number>();
+  /** Chalk bind marks and block-plate crates: drawn once, gone with us. */
+  private readonly marks: Phaser.GameObjects.GameObject[];
   /** Cannon tells, bolted crates and the two-pusher rule (`IronRenderer`). */
   private readonly iron: IronRenderer;
 
@@ -151,8 +153,10 @@ export class ChainRenderer {
     this.back = scene.add.graphics().setDepth(12.5);
     this.front = scene.add.graphics().setDepth(17.5);
     this.iron = new IronRenderer(scene, level);
-    drawBindMarks(scene, level);
-    drawBlockPlates(scene, level);
+    this.marks = [
+      ...drawBindMarks(scene, level),
+      ...drawBlockPlates(scene, level),
+    ];
     this.hasArt = scene.textures.exists(ATLAS);
     if (!this.hasArt) return;
     const prop = (
@@ -1196,6 +1200,7 @@ export class ChainRenderer {
       for (const img of imgs) img.destroy();
     }
     for (const l of this.labels) l.destroy();
+    for (const m of this.marks) m.destroy();
     this.cannons.clear();
   }
 }
@@ -1229,12 +1234,17 @@ const drawBindClasp = (
 
 /**
  * Chalk hook-from marks (`LevelDef.bindMarks`): a pale tick on the floor, a
- * small chevron above it and its note. Drawn once; they never change.
+ * small chevron above it and its note. Drawn once; they never change. Returns
+ * what it added, for the renderer to destroy.
  */
-const drawBindMarks = (scene: Phaser.Scene, level: LevelDef): void => {
+const drawBindMarks = (
+  scene: Phaser.Scene,
+  level: LevelDef
+): Phaser.GameObjects.GameObject[] => {
   const marks = level.bindMarks ?? [];
-  if (marks.length === 0) return;
+  if (marks.length === 0) return [];
   const g = scene.add.graphics().setDepth(11.5);
+  const added: Phaser.GameObjects.GameObject[] = [g];
   for (const m of marks) {
     g.lineStyle(2, 0xf4f1e8, 0.8);
     g.lineBetween(m.x, m.y - 1, m.x, m.y + 7);
@@ -1243,7 +1253,7 @@ const drawBindMarks = (scene: Phaser.Scene, level: LevelDef): void => {
     g.lineBetween(m.x - 4, m.y - 12, m.x, m.y - 7);
     g.lineBetween(m.x + 4, m.y - 12, m.x, m.y - 7);
     if (m.label) {
-      scene.add
+      const t = scene.add
         .text(m.x, m.y + 9, m.label, {
           fontFamily: 'Inter, system-ui, sans-serif',
           fontSize: '9px',
@@ -1254,17 +1264,23 @@ const drawBindMarks = (scene: Phaser.Scene, level: LevelDef): void => {
         .setAlpha(0.75)
         .setDepth(11.5)
         .setResolution(2);
+      added.push(t);
     }
   }
+  return added;
 };
 
 /**
  * Block plates (`SwitchDef.blocksOnly`): a small crate glyph etched in the
- * plate, so it reads as "a block, not a body". Drawn once.
+ * plate, so it reads as "a block, not a body". Drawn once; returns what it
+ * added, for the renderer to destroy.
  */
-const drawBlockPlates = (scene: Phaser.Scene, level: LevelDef): void => {
+const drawBlockPlates = (
+  scene: Phaser.Scene,
+  level: LevelDef
+): Phaser.GameObjects.GameObject[] => {
   const plates = level.switches.filter((sw) => sw.blocksOnly);
-  if (plates.length === 0) return;
+  if (plates.length === 0) return [];
   const g = scene.add.graphics().setDepth(11.6);
   for (const sw of plates) {
     const cx = sw.x + sw.width / 2;
@@ -1274,4 +1290,5 @@ const drawBlockPlates = (scene: Phaser.Scene, level: LevelDef): void => {
     g.lineBetween(cx - 6, top, cx + 6, top + 10);
     g.lineBetween(cx + 6, top, cx - 6, top + 10);
   }
+  return [g];
 };
