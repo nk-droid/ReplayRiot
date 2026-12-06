@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import type { LevelDef, SwitchDef } from '../../shared/levels';
+import { COPYCAT_PROP_IDS } from '../../shared/copycat';
 import type { SimulationState } from '../../shared/simulation';
 
 type Point = { x: number; y: number };
@@ -51,12 +52,12 @@ const SWITCH_COLOR: Record<SwitchDef['color'], number> = {
   cyan: 0x00f5d4,
   magenta: 0xff2a85,
 };
-const PLAQUE_FILL = 0x0d0820;
-const PLAQUE_RIM = 0xb8893a;
-const LAMP_DARK = 0x140d26;
-/** World px a plaque's lamp takes, and the lamp's radius. */
-const LAMP_STEP = 18;
-const LAMP_R = 7;
+/** A carved glyph: its dark cut, and the faint lit edge under it. */
+const CARVE_DARK = 0x150832;
+const CARVE_EDGE = 0xaa8cf0;
+/** World px between glyphs in a row, and a free-standing glyph's radius. */
+const GLYPH_STEP = 15;
+const GLYPH_R = 4.5;
 /** Seconds a pulse takes from plate to plaque, and a plaque's flash. */
 const PULSE_SEC = 0.35;
 const FLASH_SEC = 0.3;
@@ -103,21 +104,25 @@ const refsOf = (o: Record<string, unknown>, plates: Set<string>): string[] => {
 };
 
 /**
- * Whether a platform is an upright button wall of the default skin, which
- * wears a plate badge instead of a plaque.
+ * Whether a platform carves its plates' glyphs into itself (Game draws
+ * them): a switch bridge or an upright button wall of the default skin,
+ * not a portcullis and not one of the Copycat's props.
  */
-export const isBadgeWall = (o: Record<string, unknown>): boolean =>
+export const carvesGlyphs = (
+  o: Record<string, unknown>,
+  copycat: boolean
+): boolean =>
   o['style'] === 'bridge' &&
   o['skin'] !== 'portcullis' &&
   num(o['width']) &&
   num(o['height']) &&
-  o['height'] > o['width'] &&
   (typeof o['controlledBySwitchId'] === 'string' ||
-    Array.isArray(o['controlledBySwitchIds']));
+    Array.isArray(o['controlledBySwitchIds'])) &&
+  !(copycat && typeof o['id'] === 'string' && COPYCAT_PROP_IDS.has(o['id']));
 
 /**
- * Where an upright button wall's badge sits (the spot its plaque would
- * take): near its top, under the HUD, above its foot.
+ * Where an upright button wall's first carved glyph sits (the spot its
+ * plaque would take): near its top, under the HUD, above its foot.
  */
 export const badgeWallAnchorY = (wall: { y: number; height: number }): number =>
   Math.min(Math.max(wall.y + 22, HUD_CLEAR_Y), wall.y + wall.height - 14);
@@ -243,12 +248,89 @@ const drawGlyph = (
 };
 
 /**
+ * Each plate's and lever's glyph in a chamber: plates first, then levers,
+ * in level order (the glyphs repeat after GLYPH_COUNT).
+ */
+export const glyphOrder = (level: LevelDef): Map<string, number> => {
+  const ids = [
+    ...level.switches.map((sw) => sw.id),
+    ...(level.levers ?? []).map((lv) => lv.id),
+  ];
+  return new Map(ids.map((id, i) => [id, i % GLYPH_COUNT]));
+};
+
+/** A circuit's colour: its plate's, or amber for a lever. */
+export const circuitColor = (level: LevelDef, id: string): number => {
+  const sw = level.switches.find((s) => s.id === id);
+  return sw ? SWITCH_COLOR[sw.color] : SWITCH_COLOR.amber;
+};
+
+/** The glyph in its circuit's colour with a glow of its own shape: the lit state. */
+const drawLitGlyph = (
+  g: Phaser.GameObjects.Graphics,
+  i: number,
+  cx: number,
+  cy: number,
+  r: number,
+  color: number
+): void => {
+  drawGlyph(g, i, cx, cy, r * 1.55, color, 0.14);
+  drawGlyph(g, i, cx, cy, r * 1.25, color, 0.28);
+  drawGlyph(g, i, cx, cy, r, color, 1);
+};
+
+/**
+ * A glyph carved into a surface (a plate's face, a wall's stone, a
+ * bridge's slab): a dark cut with a faint lit lower edge and no box around
+ * it; lit in its circuit's colour while that circuit is on.
+ */
+export const drawCarvedGlyph = (
+  g: Phaser.GameObjects.Graphics,
+  i: number,
+  cx: number,
+  cy: number,
+  r: number,
+  color: number,
+  lit: boolean
+): void => {
+  if (lit) {
+    drawLitGlyph(g, i, cx, cy, r, color);
+    return;
+  }
+  drawGlyph(g, i, cx + 0.6, cy + 0.8, r, CARVE_EDGE, 0.4);
+  drawGlyph(g, i, cx, cy, r, CARVE_DARK, 0.88);
+};
+
+/**
+ * A glyph with no surface to cut into (beside a laser, over a field, where
+ * a wall will rise): the same dark cut, rimmed faintly in its circuit's
+ * colour so it reads on any backdrop; lit like a carved one.
+ */
+export const drawFaintGlyph = (
+  g: Phaser.GameObjects.Graphics,
+  i: number,
+  cx: number,
+  cy: number,
+  r: number,
+  color: number,
+  lit: boolean
+): void => {
+  if (lit) {
+    drawLitGlyph(g, i, cx, cy, r, color);
+    return;
+  }
+  drawGlyph(g, i, cx, cy, r + 1.2, color, 0.5);
+  drawGlyph(g, i, cx, cy, r, CARVE_DARK, 0.9);
+};
+
+/**
  * Plates, levers and what they drive, without wires: each plate or lever
- * carries a glyph in its colour, and everything it controls wears a small
- * brass plaque with one lamp per plate or lever it needs, marked with that
- * glyph and lit while its circuit is on. Pressing a plate (or flipping a
- * lever either way) sends a spark to each of its plaques. Presentation
- * only: the engine owns every rule.
+ * has its glyph carved into its face, and everything it controls shows the
+ * glyphs of the plates it needs, with no box around them: carved into
+ * switch bridges and button walls themselves (Game draws those), faint
+ * beside anything else, and lit in the plate's colour while its circuit is
+ * on. Pressing a plate (or flipping a lever either way) sends a spark to
+ * each. Presentation only: the engine owns every rule.
  */
 export class SwitchLinkRenderer {
   private readonly g: Phaser.GameObjects.Graphics;
@@ -295,9 +377,7 @@ export class SwitchLinkRenderer {
         sparkFrom: { x: lv.x, y: lv.y - 30 },
       });
     }
-    [...this.sources.keys()].forEach((id, i) => {
-      this.glyphOf.set(id, i % GLYPH_COUNT);
-    });
+    for (const [id, i] of glyphOrder(level)) this.glyphOf.set(id, i);
     this.collectPlaques();
   }
 
@@ -316,19 +396,16 @@ export class SwitchLinkRenderer {
       this.plaques.push({ at, switchIds: ids, flash: -1, badge });
       for (const id of ids) this.linked.add(id);
     };
+    const copycat = Boolean(this.level.copycat);
     const add = (o: Record<string, unknown>, at: Point | null): void => {
-      if (isBadgeWall(o)) {
-        const wall = o as {
-          x: number;
-          y: number;
-          width: number;
-          height: number;
-        };
-        addIds(
-          refsOf(o, plates),
-          { x: wall.x + wall.width / 2, y: badgeWallAnchorY(wall) },
-          true
-        );
+      if (carvesGlyphs(o, copycat)) {
+        // Its glyphs are carved into it; sparks land on the first one.
+        const r = o as { x: number; y: number; width: number; height: number };
+        const spot =
+          r.height > r.width
+            ? { x: r.x + r.width / 2, y: badgeWallAnchorY(r) }
+            : { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+        addIds(refsOf(o, plates), spot, true);
         return;
       }
       addIds(refsOf(o, plates), at);
@@ -424,7 +501,7 @@ export class SwitchLinkRenderer {
     for (const [id, src] of this.sources) {
       if (!this.linked.has(id)) continue;
       if (view !== null && !inMarginView(view, src.glyphAt, 24)) continue;
-      this.drawSourceGlyph(src, Boolean(sim.activeSwitches[id]));
+      this.drawSourceGlyph(src);
     }
     for (const p of this.plaques) {
       if (view !== null && !inMarginView(view, p.at, 48)) {
@@ -440,81 +517,48 @@ export class SwitchLinkRenderer {
   }
 
   /** A plate's or lever's glyph, bright while its circuit is on. */
-  private drawSourceGlyph(src: Source, on: boolean): void {
-    const g = this.g;
-    const { x: cx, y: cy } = src.glyphAt;
-    g.fillStyle(LAMP_DARK, 0.75);
-    g.fillCircle(cx, cy, 6);
-    drawGlyph(
-      g,
+  private drawSourceGlyph(src: Source): void {
+    drawCarvedGlyph(
+      this.g,
       this.glyphOf.get(src.id) ?? 0,
-      cx,
-      cy,
+      src.glyphAt.x,
+      src.glyphAt.y,
       4,
       src.color,
-      on ? 1 : 0.7
+      false
     );
   }
 
   private drawPlaque(sim: SimulationState, p: Plaque, dtSec: number): void {
-    if (p.badge) {
-      // The wall's own badge stands here: only flash where a pulse lands.
-      if (p.flash >= 0) {
-        const t = p.flash / FLASH_SEC;
-        this.fx.lineStyle(2, 0xffffff, 0.8 * (1 - t));
-        this.fx.strokeRoundedRect(
-          p.at.x - 12 - 3 * t,
-          p.at.y - 12 - 3 * t,
-          24 + 6 * t,
-          24 + 6 * t,
-          6
-        );
-        p.flash += dtSec;
-        if (p.flash > FLASH_SEC) p.flash = -1;
-      }
-      return;
-    }
-    const g = this.g;
     const n = p.switchIds.length;
-    const w = n * LAMP_STEP + 4;
-    const x0 = p.at.x - w / 2;
-    const y0 = p.at.y - 10;
-    g.fillStyle(PLAQUE_FILL, 0.88);
-    g.fillRoundedRect(x0, y0, w, 20, 5);
-    g.lineStyle(1, PLAQUE_RIM, 0.85);
-    g.strokeRoundedRect(x0, y0, w, 20, 5);
-    const pulse = 0.5 + 0.5 * Math.sin(this.clock * 4);
-    p.switchIds.forEach((id, k) => {
-      const src = this.sources.get(id);
-      if (!src) return;
-      const color = src.color;
-      const on = Boolean(sim.activeSwitches[id]);
-      const cx = x0 + 2 + LAMP_STEP * k + LAMP_STEP / 2;
-      const cy = p.at.y;
-      if (on) {
-        g.fillStyle(color, 0.18 + 0.12 * pulse);
-        g.fillCircle(cx, cy, LAMP_R + 4);
-        g.fillStyle(color, 0.95);
-        g.fillCircle(cx, cy, LAMP_R);
-      } else {
-        g.fillStyle(LAMP_DARK, 1);
-        g.fillCircle(cx, cy, LAMP_R);
-        g.lineStyle(1, color, 0.55);
-        g.strokeCircle(cx, cy, LAMP_R);
-      }
-      const glyph = this.glyphOf.get(id) ?? 0;
-      drawGlyph(g, glyph, cx, cy, 4, on ? LAMP_DARK : color, on ? 1 : 0.8);
-    });
-    // The flash where a pulse lands.
+    if (!p.badge) {
+      // No surface of its own to carve: a bare row of faint glyphs, no box.
+      const x0 = p.at.x - ((n - 1) * GLYPH_STEP) / 2;
+      p.switchIds.forEach((id, k) => {
+        const src = this.sources.get(id);
+        if (!src) return;
+        drawFaintGlyph(
+          this.g,
+          this.glyphOf.get(id) ?? 0,
+          x0 + k * GLYPH_STEP,
+          p.at.y,
+          GLYPH_R,
+          src.color,
+          Boolean(sim.activeSwitches[id])
+        );
+      });
+    }
+    // The flash where a pulse lands, round the glyphs.
     if (p.flash >= 0) {
       const t = p.flash / FLASH_SEC;
+      const w = p.badge ? 20 : (n - 1) * GLYPH_STEP + 20;
       this.fx.lineStyle(2, 0xffffff, 0.8 * (1 - t));
       this.fx.strokeRoundedRect(
-        x0 - 3 * t,
-        y0 - 3 * t,
+        p.at.x - w / 2 - 3 * t,
+        p.at.y - 10 - 3 * t,
         w + 6 * t,
         20 + 6 * t,
-        6
+        10
       );
       p.flash += dtSec;
       if (p.flash > FLASH_SEC) p.flash = -1;

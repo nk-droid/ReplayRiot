@@ -96,7 +96,14 @@ import { GlassRenderer } from './GlassRenderer';
 import { BellRenderer } from './BellRenderer';
 import { TurretRenderer } from './TurretRenderer';
 import { GrateRenderer } from './GrateRenderer';
-import { SwitchLinkRenderer, badgeWallAnchorY } from './SwitchLinkRenderer';
+import {
+  SwitchLinkRenderer,
+  badgeWallAnchorY,
+  circuitColor,
+  drawCarvedGlyph,
+  drawFaintGlyph,
+  glyphOrder,
+} from './SwitchLinkRenderer';
 import { isGrate } from '../../shared/grates';
 import { SealRenderer } from './SealRenderer';
 // Daily 90: crown points' lamps, held or kept.
@@ -3524,6 +3531,7 @@ export class Game extends Scene {
    * opens at the centre and runs out to both ends (under a fifth). Bright
    * seams ride the moving edges. Gone, it is a faint tinted silhouette with
    * an outline, as before.
+   * Its plates' glyphs are carved into the middle of the slab.
    */
   private drawBuildingBridge(
     fx: Phaser.GameObjects.Graphics,
@@ -3571,6 +3579,26 @@ export class Game extends Scene {
       }
     }
 
+    // The glyphs of its plates, carved into the slab's middle: cut into
+    // the stone once it is whole, faint over its silhouette until then.
+    const ids =
+      plat.controlledBySwitchIds ??
+      (plat.controlledBySwitchId ? [plat.controlledBySwitchId] : []);
+    const carve = (): void => {
+      const level = this.sim.level;
+      const r = Phaser.Math.Clamp(plat.height * 0.28, 3.5, 5.5);
+      const step = r * 2 + 7;
+      ids.forEach((id, k) => {
+        const gx = plat.x + plat.width / 2 + (k - (ids.length - 1) / 2) * step;
+        const gy = plat.y + plat.height / 2;
+        const glyph = this.glyphIndex(id);
+        const color = circuitColor(level, id);
+        const on = Boolean(this.sim.activeSwitches[id]);
+        if (whole) drawCarvedGlyph(fx, glyph, gx, gy, r, color, on);
+        else drawFaintGlyph(fx, glyph, gx, gy, r, color, on);
+      });
+    };
+
     const y = plat.y - 1;
     const h = plat.height + 2;
     if (!whole) {
@@ -3579,7 +3607,10 @@ export class Game extends Scene {
       fx.lineStyle(1, accent, gone ? 0.4 : 0.3);
       fx.strokeRoundedRect(plat.x + 1, plat.y, plat.width - 2, plat.height, 4);
     }
-    if (gone) return;
+    if (gone) {
+      carve();
+      return;
+    }
     const segments: Array<[number, number]> = whole
       ? [[plat.x, plat.width]]
       : [
@@ -3594,27 +3625,30 @@ export class Game extends Scene {
       fx.lineStyle(2, accent, 0.85);
       fx.strokeRoundedRect(sx, y, sw, h, r);
     }
-    if (whole) return;
-    for (const ex of [plat.x + half, plat.x + plat.width - half]) {
-      fx.lineStyle(6, accent, 0.35);
-      fx.lineBetween(ex, y - 2, ex, y + h + 2);
-      fx.lineStyle(2, 0xffffff, 0.9);
-      fx.lineBetween(ex, y - 2, ex, y + h + 2);
+    if (!whole) {
+      for (const ex of [plat.x + half, plat.x + plat.width - half]) {
+        fx.lineStyle(6, accent, 0.35);
+        fx.lineBetween(ex, y - 2, ex, y + h + 2);
+        fx.lineStyle(2, 0xffffff, 0.9);
+        fx.lineBetween(ex, y - 2, ex, y + h + 2);
+      }
     }
+    carve();
   }
 
   /** How far each upright button wall has sunk (0 shut, 1 gone), eased per frame. */
   private badgeWallOpen = new Map<string, number>();
 
   /**
-   * An upright button wall (the "plate badge" look): a plain stone slab
-   * with a crisp edge in its plate's colour, hanging from a dark lintel
-   * and standing in a slot in the floor. Near its top it wears a tiny
-   * plate badge (a plate under a down arrow) that lights, with the
-   * lintel's pip, while every plate it needs is held. Opening, the slab
-   * sinks into its floor slot in a fifth of a second; shutting, it rises in
-   * under a tenth so it never looks open while it blocks. Open, only the
-   * lintel and the slot remain.
+   * An upright button wall: a plain stone slab with a crisp edge in its
+   * plate's colour, hanging from a dark lintel and standing in a slot in
+   * the floor. The glyphs of the plates it needs are carved into the stone
+   * near its top, one under another, each lit in its plate's colour while
+   * that plate is held (the lintel's pip lights once all are). Opening, the
+   * slab sinks into its floor slot in a fifth of a second, glyphs and all;
+   * shutting, it rises in under a tenth so it never looks open while it
+   * blocks. A wall that rises only while its plates are held shows its
+   * glyphs faintly where it will stand.
    */
   private drawBadgeWall(
     fx: Phaser.GameObjects.Graphics,
@@ -3658,20 +3692,24 @@ export class Game extends Scene {
       fx.lineStyle(2, accent, 0.9);
       fx.strokeRect(plat.x + 1, top + 1, plat.width - 2, shown - 2);
     }
-    // The badge stands where the wall's plaque would (SwitchLinkRenderer
-    // draws none here and lands its sparks on it), riding the slab down.
-    const badgeOffset = badgeWallAnchorY(plat) - plat.y;
-    const badgeY = top + badgeOffset;
-    if (shown > badgeOffset + 12) {
-      this.drawPlateBadge(
-        fx,
-        plat.x + plat.width / 2,
-        badgeY,
-        accent,
-        ids.length,
-        held
-      );
-    }
+    // The carved glyphs start where the wall's plaque would (sparks land
+    // there) and ride the slab down.
+    const level = this.sim.level;
+    const cx = plat.x + plat.width / 2;
+    const r = Phaser.Math.Clamp(plat.width * 0.15, 3.5, 6);
+    const step = r * 2 + 7;
+    const firstOffset = badgeWallAnchorY(plat) - plat.y;
+    ids.forEach((id, k) => {
+      const offset = firstOffset + k * step;
+      const glyph = this.glyphIndex(id);
+      const color = circuitColor(level, id);
+      const on = Boolean(this.sim.activeSwitches[id]);
+      if (shown >= offset + r + 3) {
+        drawCarvedGlyph(fx, glyph, cx, top + offset, r, color, on);
+      } else if (!solid && plat.behavior !== 'retract') {
+        drawFaintGlyph(fx, glyph, cx, plat.y + offset, r, color, false);
+      }
+    });
     // The slot in the floor it sinks into.
     fx.fillStyle(0x12082a, 1);
     fx.fillRect(plat.x - 2, plat.y + plat.height - 1, plat.width + 4, 3);
@@ -3685,53 +3723,17 @@ export class Game extends Scene {
     fx.fillCircle(plat.x + plat.width / 2, plat.y - 0.5, 1.9);
   }
 
-  /**
-   * The plate badge: a dark tile with a down arrow over a small plate, in
-   * the plate's colour; white and pressed flat while every plate is held.
-   * A door on several plates shows one pip per plate, lit as each is held.
-   */
-  private drawPlateBadge(
-    fx: Phaser.GameObjects.Graphics,
-    cx: number,
-    cy: number,
-    accent: number,
-    need: number,
-    held: number
-  ): void {
-    const lit = need > 0 && held >= need;
-    const ink = lit ? 0xffffff : accent;
-    if (lit) {
-      fx.fillStyle(accent, 0.32);
-      fx.fillRoundedRect(cx - 13, cy - 13, 26, 26, 8);
+  /** Plate and lever glyph indices for the chamber on screen (cached per level). */
+  private glyphCache: { level: LevelDef; order: Map<string, number> } | null =
+    null;
+
+  /** A plate's or lever's glyph index, as SwitchLinkRenderer assigns it. */
+  private glyphIndex(id: string): number {
+    const level = this.sim.level;
+    if (this.glyphCache?.level !== level) {
+      this.glyphCache = { level, order: glyphOrder(level) };
     }
-    fx.fillStyle(0x140928, 0.96);
-    fx.fillRoundedRect(cx - 10, cy - 10, 20, 20, 5);
-    fx.lineStyle(1.5, accent, 1);
-    fx.strokeRoundedRect(cx - 10, cy - 10, 20, 20, 5);
-    fx.lineStyle(1.5, ink, 1);
-    fx.beginPath();
-    fx.moveTo(cx - 3.5, cy - 6.5);
-    fx.lineTo(cx, cy - 3 + (lit ? 1 : 0));
-    fx.lineTo(cx + 3.5, cy - 6.5);
-    fx.strokePath();
-    fx.fillStyle(ink, 1);
-    fx.fillRoundedRect(cx - 6, cy + (lit ? 2 : 0), 12, lit ? 2.5 : 4.5, 1.2);
-    fx.fillStyle(accent, 0.65);
-    fx.fillRect(cx - 7.5, cy + 5, 15, 1.5);
-    if (need > 1) {
-      for (let k = 0; k < need; k += 1) {
-        const px = cx + (k - (need - 1) / 2) * 8;
-        const py = cy + 15;
-        fx.fillStyle(0x12092b, 0.95);
-        fx.fillCircle(px, py, 3.2);
-        fx.lineStyle(1.2, accent, 0.95);
-        fx.strokeCircle(px, py, 3.2);
-        if (k < held) {
-          fx.fillStyle(accent, 1);
-          fx.fillCircle(px, py, 2);
-        }
-      }
-    }
+    return this.glyphCache.order.get(id) ?? 0;
   }
 
   private drawCrumblingLedges(fx: Phaser.GameObjects.Graphics): void {
