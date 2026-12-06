@@ -2909,15 +2909,12 @@ export class Game extends Scene {
       if (level.copycat && COPYCAT_PROP_IDS.has(plat.id)) continue;
       const solid = isPlatformSolid(plat, this.sim.activeSwitches);
       const isHorizontal = plat.width >= plat.height;
-      const ctrlSw = level.switches.find(
-        (s) => s.id === plat.controlledBySwitchId
-      );
+      // Edged in its first circuit's colour, as its carved glyphs are: a
+      // plate's colour, amber for a lever or any other circuit.
+      const ctrlId =
+        plat.controlledBySwitchId ?? plat.controlledBySwitchIds?.[0];
       const accentCol =
-        ctrlSw?.color === 'amber'
-          ? 0xffbe0b
-          : ctrlSw?.color === 'magenta'
-            ? 0xff2a85
-            : 0x00f5d4;
+        ctrlId !== undefined ? circuitColor(level, ctrlId) : 0x00f5d4;
 
       const bSprite = this.bridgeSprites.get(plat.id);
       // Upright button walls of the default skin: a stone slab wearing a
