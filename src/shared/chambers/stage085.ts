@@ -312,9 +312,9 @@ export const STAGE_085: LevelDef = {
     requiresKey: false,
     requiresKeyParts: 3,
   },
+  // One hint per segment, in order: each segment's title card shows its own.
   hints: [
-    'Each beacon lights only once you hold its segment’s key part.',
-    'Reel the iron crate off the rack onto the plate by the door, then ride the tide up.',
+    'Reel the iron crate off the rack onto the plate by the door, then ride the tide up. Each beacon lights only once you hold its key part.',
     'In the hold, walk the iron crate off its bracket onto the plate before you touch the water.',
     'A tied mooring holds the crate where you can hop it to the gallery.',
   ],
