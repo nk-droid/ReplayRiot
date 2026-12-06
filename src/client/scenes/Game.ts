@@ -192,6 +192,30 @@ type AmbientMote = {
   phase: number;
 };
 
+/** Points around a mote: Phaser's `fillCircle` lays ~100 whatever the size. */
+const DOT_SIDES = 8;
+const DOT_UNIT = Array.from({ length: DOT_SIDES }, (_, k) => ({
+  x: Math.cos((k / DOT_SIDES) * Math.PI * 2),
+  y: Math.sin((k / DOT_SIDES) * Math.PI * 2),
+}));
+const dotPoints = DOT_UNIT.map(() => new Phaser.Math.Vector2());
+
+/** A few-pixel disc drawn with just enough points (reused every frame). */
+const fillDot = (
+  g: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  r: number
+): void => {
+  for (let k = 0; k < DOT_SIDES; k += 1) {
+    const unit = DOT_UNIT[k]!;
+    const point = dotPoints[k]!;
+    point.x = x + unit.x * r;
+    point.y = y + unit.y * r;
+  }
+  g.fillPoints(dotPoints, true);
+};
+
 /** Part of the chamber the camera keeps in view until `untilTick`. */
 type ActionFocus = { minX: number; maxX: number; untilTick: number };
 
@@ -2987,7 +3011,7 @@ export class Game extends Scene {
       else if (mote.x > view.x + view.width) mote.x -= view.width;
       const mAlpha = 0.35 + 0.3 * Math.sin(this.sim.tick * 0.05 + mote.phase);
       fx.fillStyle(mote.color, mAlpha);
-      fx.fillCircle(mote.x, mote.y, mote.size);
+      fillDot(fx, mote.x, mote.y, mote.size);
     }
 
     // Lesson pictures pending: this frame draws as if the view also took
