@@ -37,8 +37,9 @@ export const STAGE_017: LevelDef = {
     // T3, the landing over the shaft, and the cornice above it.
     block('tp-t3', 1240, 260, 80),
     ledge('tp-cornice', 1240, 140, 80),
-    // Arcade B: the shaft drops onto its floor; the wall leaves 60 px.
-    block('tp-wall-b', 1480, 0, 300, 360),
+    // Arcade B: the shaft drops onto its floor; the wall leaves 60 px. It
+    // ends 2 px short of the exit door's arch.
+    block('tp-wall-b', 1480, 0, 270, 360),
     block('tp-floor-b', 1320, 420, 560),
     block('tp-end-wall', 1880, 0, 40, 420),
   ],

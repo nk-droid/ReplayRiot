@@ -134,7 +134,9 @@ export const STAGE_120: LevelDef = {
     block('ug-f3', 1920, 520, 730),
     // The boiler housing under B-b: only a 30 px throat at V4's east wall.
     { ...block('ug-throat', 2490, 192, 130, 78), material: 'metal' },
-    { ...block('ug-el', 2650, 110, 230), material: 'metal' },
+    // 30 px under the vent's top (doc 110), so the exit's arch clears the
+    // roof; B-b still shuts the throat below it.
+    { ...block('ug-el', 2650, 140, 230), material: 'metal' },
   ],
   vents: [
     { id: 'v1', rect: { x: 240, y: 110, w: 80, h: 310 } },
@@ -199,7 +201,7 @@ export const STAGE_120: LevelDef = {
   goldFragment: { x: 110, y: 215 },
   exit: {
     x: 2780,
-    y: 110,
+    y: 140,
     width: 68,
     height: 86,
     requiredSwitchIds: [],

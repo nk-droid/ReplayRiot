@@ -86,7 +86,9 @@ export const STAGE_048: LevelDef = {
     block('ss-l4', 2180, 260, 260),
     // Screen 4: the stair shaft and the high landing.
     block('ss-l5', 2740, 300, 460),
-    block('ss-l6', 3350, 110, 490),
+    block('ss-l6', 3350, 110, 300),
+    // A step down at its end, so the exit's arch clears the ceiling.
+    block('ss-l6-exit', 3650, 160, 190),
   ],
   switches: [],
   lasers: [],
@@ -108,7 +110,7 @@ export const STAGE_048: LevelDef = {
   goldFragment: { x: 750, y: 116 },
   exit: {
     x: 3734,
-    y: 110,
+    y: 160,
     width: 68,
     height: 86,
     requiredSwitchIds: [],

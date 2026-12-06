@@ -113,7 +113,7 @@ export const STAGE_028: LevelDef = {
       title: 'Learn to Cut',
       spawn: spawnOn(46, ROOF),
       maxClones: 2,
-      beacon: { x: 1880, y: ROOF - 40 },
+      beacon: { x: 1880, y: ROOF },
     },
     {
       id: 'two-bodies',

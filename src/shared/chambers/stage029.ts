@@ -127,14 +127,14 @@ export const STAGE_029: LevelDef = {
       title: 'Chimney Row',
       spawn: spawnOn(46, 420),
       maxClones: 2,
-      beacon: { x: 1880, y: 380 },
+      beacon: { x: 1880, y: 420 },
     },
     {
       id: 'glasshouse-roofs',
       title: 'Glasshouse Roofs',
       spawn: spawnOn(1866, 420),
       maxClones: 2,
-      beacon: { x: 3800, y: 380 },
+      beacon: { x: 3800, y: 420 },
     },
     {
       id: 'clock-hand-spire',

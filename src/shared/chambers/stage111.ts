@@ -36,8 +36,9 @@ import { block, spawnOn } from './build';
  *   y 350, then the gallery (y 300) from x 1000: the doc's wall overlapped
  *   the hall's west wall and left no room to climb.
  * - IB1 is at x 760 (doc 740) so a jump at the pit's lip lands short of it;
- *   G spans y 340–420 under the roof (doc 300–420); the exit's centre is
- *   x 1870, past G.
+ *   the exit's centre is x 1870, past G. Over G and the exit the gallery
+ *   steps up 40 px (roof 260–300) so the door's arch clears it, and G
+ *   spans y 300–420 up to it (the doc's height).
  * - The hall's 80 px headroom doesn't stop a hop onto a block (feet within
  *   4 px of its top pass over it). That hop is the gold route; it saves no
  *   echo now that `pA` wants a body.
@@ -87,14 +88,17 @@ export const STAGE_111: LevelDef = {
     block('bi-step', 960, 350, 40),
     // Screen 2: the upper gallery (the hall's roof) and H1 between.
     block('bi-roof', 1000, 300, 420, 40),
-    block('bi-roof2', 1460, 300, 420, 40),
+    block('bi-roof2', 1460, 300, 340, 40),
+    // Over the exit the gallery steps up 40 px, so the door's arch clears
+    // it; G runs up to its underside.
+    block('bi-roof3', 1800, 260, 80, 40),
     iceFloor('bi-hall', 1000, 420, 840),
     {
       id: 'g',
       x: 1840,
-      y: 340,
+      y: 300,
       width: 20,
-      height: 80,
+      height: 120,
       style: 'bridge',
       controlledBySwitchId: 'pA',
       controlledBySwitchIds: ['pA', 'pB'],
@@ -162,7 +166,7 @@ export const STAGE_111: LevelDef = {
   exit: {
     x: 1870,
     y: 420,
-    width: 56,
+    width: 68,
     height: 86,
     requiredSwitchIds: [],
     requiresKey: false,

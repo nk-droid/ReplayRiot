@@ -51,26 +51,17 @@ export const STAGE_011: LevelDef = {
       controlledBySwitchId: 'p-hatch',
       behavior: 'retract',
     },
-    // The escapement wheel's spokes: two walls in one place, one per
-    // cradle. The gap is clear only while both retract.
+    // The escapement wheel's spokes: one wall on both cradles' plates. The
+    // gap is clear only while both carry weight.
     {
-      id: 'spokes-entry',
+      id: 'spokes',
       x: 1280,
       y: 0,
       width: 40,
       height: 460,
       style: 'bridge',
       controlledBySwitchId: 'p-entry',
-      behavior: 'retract',
-    },
-    {
-      id: 'spokes-exit',
-      x: 1280,
-      y: 0,
-      width: 40,
-      height: 460,
-      style: 'bridge',
-      controlledBySwitchId: 'p-exit',
+      controlledBySwitchIds: ['p-entry', 'p-exit'],
       behavior: 'retract',
     },
   ],

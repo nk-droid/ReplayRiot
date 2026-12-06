@@ -237,7 +237,7 @@ export const STAGE_051: LevelDef = {
   key: null,
   // The belfry door: it unlocks when he is defeated.
   exit: {
-    x: 1700,
+    x: 1760,
     y: FLOOR,
     width: 68,
     height: 86,
@@ -343,7 +343,7 @@ export const STAGE_051_SOLUTION: LevelSolutionScript = {
         { kind: 'wait', ticks: 50 },
         { kind: 'runTo', x: 1290, maxTicks: 60 },
         { kind: 'jumpTo', x: 1440 },
-        { kind: 'runTo', x: 1700, maxTicks: 200 },
+        { kind: 'runTo', x: 1760, maxTicks: 200 },
       ],
     },
   ],

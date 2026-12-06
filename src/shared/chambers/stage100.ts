@@ -132,8 +132,9 @@ export const STAGE_100: LevelDef = {
     iron(block('hh-ramp-b', 1150, 180, 90, 20)),
     iron(block('hh-mlintel', 1240, 140, 120, 40)),
     // The gallery roof over the mirrored ledge: no dropping onto it. You
-    // go down through the slot between it and the battlement.
-    iron(block('hh-mroof', 1392, 140, 248, 40)),
+    // go down through the slot between it and the battlement. It sits 25 px
+    // over the battlement so the exit's arch clears it.
+    iron(block('hh-mroof', 1392, 115, 248, 40)),
     {
       id: 'P2',
       x: 1280,

@@ -179,7 +179,7 @@ export const STAGE_112: LevelDef = {
   exit: {
     x: 1888,
     y: 500,
-    width: 56,
+    width: 68,
     height: 86,
     requiredSwitchIds: [],
     requiresKey: false,

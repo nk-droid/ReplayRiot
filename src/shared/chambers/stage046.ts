@@ -65,7 +65,8 @@ export const STAGE_046: LevelDef = {
     block('lw-gallery', 600, 220, 480, 20),
     block('lw-trench', 1080, 230, 120, 20),
     block('lw-rim', 1200, 220, 200, 20),
-    block('lw-ceiling', 600, 0, 1295, 40),
+    // It stops over the lift: the exit door's arch rises past it.
+    block('lw-ceiling', 600, 0, 1190, 40),
     // A cable duct low over the bridge pit: no jumping across it.
     block('lw-duct', 1400, 40, 160, 120),
     block('lw-landing', 1560, 220, 140, 20),
