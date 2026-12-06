@@ -77,11 +77,41 @@ type CellKey = keyof typeof CELL;
 /** Display scale so the cell's art is `width` world px wide. */
 const scaleFor = (key: CellKey, width: number): number => width / CELL[key].w;
 
-/** A crusher's face is at most this wide; a wider crusher is a row of faces. */
-const CRUSHER_FACE_MAX = 64;
+/**
+ * Every crusher face is this wide (world px), whatever the crusher: a wider
+ * crusher is a row of them, about one per 40 px of its width.
+ */
+const CRUSHER_FACE = 44;
 /** How many faces a crusher of this width shows (they slam as one). */
 const crusherFaces = (width: number): number =>
-  Math.max(1, Math.ceil(width / CRUSHER_FACE_MAX));
+  Math.max(1, Math.round(width / 40));
+/**
+ * Where face k of a crusher's row is centred: spread so the outer faces
+ * stand 2 px past its edges (neighbours overlap a little when they must).
+ */
+const crusherFaceX = (x: number, width: number, k: number): number => {
+  const n = crusherFaces(width);
+  return n === 1
+    ? x + width / 2
+    : x - 2 + CRUSHER_FACE / 2 + (k * (width + 4 - CRUSHER_FACE)) / (n - 1);
+};
+
+/**
+ * The box a crusher's row of faces fills now (up, or slammed down), for
+ * labels that must stay clear of it.
+ */
+export const crusherHeadBox = (
+  def: NonNullable<LevelDef['crushers']>[number],
+  sim: SimulationState
+): { x: number; y: number; w: number; h: number } => {
+  const w = def.width ?? CRUSHER_WIDTH;
+  const stroke = sim.crusherStrokes?.[def.id];
+  const down =
+    crusherSlamming(def, sim.tick, stroke) && !sim.jammedCrushers?.[def.id];
+  const bottom = down ? def.bottomY : def.topY;
+  const h = CELL.crusher.h * scaleFor('crusher', CRUSHER_FACE);
+  return { x: def.x - 2, y: bottom - h, w: w + 4, h };
+};
 
 const ORANGE = 0xff8a2a;
 const RED = 0xff3048;
@@ -141,6 +171,8 @@ export class ChainRenderer {
   private crusherImgs = new Map<string, Phaser.GameObjects.Image[]>();
   /** Each chain's angle last frame (a break burst lies along it). */
   private angles = new Map<number, number>();
+  /** Chalk bind marks and block-plate crates: drawn once, gone with us. */
+  private readonly marks: Phaser.GameObjects.GameObject[];
   /** Cannon tells, bolted crates and the two-pusher rule (`IronRenderer`). */
   private readonly iron: IronRenderer;
 
@@ -151,8 +183,10 @@ export class ChainRenderer {
     this.back = scene.add.graphics().setDepth(12.5);
     this.front = scene.add.graphics().setDepth(17.5);
     this.iron = new IronRenderer(scene, level);
-    drawBindMarks(scene, level);
-    drawBlockPlates(scene, level);
+    this.marks = [
+      ...drawBindMarks(scene, level),
+      ...drawBlockPlates(scene, level),
+    ];
     this.hasArt = scene.textures.exists(ATLAS);
     if (!this.hasArt) return;
     const prop = (
@@ -663,7 +697,7 @@ export class ChainRenderer {
       const imgs = this.crusherImgs.get(def.id) ?? [];
       const w = def.width ?? CRUSHER_WIDTH;
       const faces = Math.max(1, imgs.length);
-      const seg = w / faces;
+      const faceX = (k: number): number => crusherFaceX(def.x, w, k);
       // A drop-hammer reads its current stroke (it has no cycle).
       const stroke = sim.crusherStrokes?.[def.id];
       const down =
@@ -675,7 +709,7 @@ export class ChainRenderer {
         : glow
           ? 'crusher-glow'
           : 'crusher';
-      const scale = scaleFor(key, faces === 1 ? w + 8 : seg + 4);
+      const scale = scaleFor(key, CRUSHER_FACE);
       const headH = CELL[key].h * scale;
       if (glow) {
         g.fillStyle(RED, 0.12 + 0.1 * Math.sin(this.clock * 20));
@@ -687,16 +721,18 @@ export class ChainRenderer {
         g.fillRect(def.x, def.topY, w, bottom - headH - def.topY);
         g.fillStyle(0xd8cfee, 0.16);
         for (let k = 0; k <= faces; k += 1) {
-          g.fillRect(
-            def.x + seg * k - 1,
-            def.topY,
-            2,
-            bottom - headH - def.topY
-          );
+          // Its edges, and the seams between faces.
+          const sx =
+            k === 0
+              ? def.x
+              : k === faces
+                ? def.x + w
+                : (faceX(k - 1) + faceX(k)) / 2;
+          g.fillRect(sx - 1, def.topY, 2, bottom - headH - def.topY);
         }
       }
       for (let k = 0; k < faces; k += 1) {
-        const cx = def.x + seg * (k + 0.5);
+        const cx = faceX(k);
         // The rod from the ceiling to the face.
         g.fillStyle(0x2a2238, 1);
         g.fillRect(cx - 5, 0, 10, bottom - headH + 4);
@@ -1110,6 +1146,18 @@ export class ChainRenderer {
   }
 
   private label(text: string, x: number, y: number, color: number): void {
+    // One tag at a time per word nearby: a repeat (a chain straining again
+    // as its crate shifts) while the last still shows would overlap it.
+    if (
+      this.labels.some(
+        (l) =>
+          l.text === text &&
+          Math.abs(l.x - x) < l.width + 8 &&
+          Math.abs(l.y - y) < 40
+      )
+    ) {
+      return;
+    }
     const t = this.scene.add
       .text(x, y, text, {
         fontFamily: 'Inter, system-ui, sans-serif',
@@ -1196,6 +1244,7 @@ export class ChainRenderer {
       for (const img of imgs) img.destroy();
     }
     for (const l of this.labels) l.destroy();
+    for (const m of this.marks) m.destroy();
     this.cannons.clear();
   }
 }
@@ -1229,12 +1278,17 @@ const drawBindClasp = (
 
 /**
  * Chalk hook-from marks (`LevelDef.bindMarks`): a pale tick on the floor, a
- * small chevron above it and its note. Drawn once; they never change.
+ * small chevron above it and its note. Drawn once; they never change. Returns
+ * what it added, for the renderer to destroy.
  */
-const drawBindMarks = (scene: Phaser.Scene, level: LevelDef): void => {
+const drawBindMarks = (
+  scene: Phaser.Scene,
+  level: LevelDef
+): Phaser.GameObjects.GameObject[] => {
   const marks = level.bindMarks ?? [];
-  if (marks.length === 0) return;
+  if (marks.length === 0) return [];
   const g = scene.add.graphics().setDepth(11.5);
+  const added: Phaser.GameObjects.GameObject[] = [g];
   for (const m of marks) {
     g.lineStyle(2, 0xf4f1e8, 0.8);
     g.lineBetween(m.x, m.y - 1, m.x, m.y + 7);
@@ -1243,7 +1297,7 @@ const drawBindMarks = (scene: Phaser.Scene, level: LevelDef): void => {
     g.lineBetween(m.x - 4, m.y - 12, m.x, m.y - 7);
     g.lineBetween(m.x + 4, m.y - 12, m.x, m.y - 7);
     if (m.label) {
-      scene.add
+      const t = scene.add
         .text(m.x, m.y + 9, m.label, {
           fontFamily: 'Inter, system-ui, sans-serif',
           fontSize: '9px',
@@ -1254,17 +1308,23 @@ const drawBindMarks = (scene: Phaser.Scene, level: LevelDef): void => {
         .setAlpha(0.75)
         .setDepth(11.5)
         .setResolution(2);
+      added.push(t);
     }
   }
+  return added;
 };
 
 /**
  * Block plates (`SwitchDef.blocksOnly`): a small crate glyph etched in the
- * plate, so it reads as "a block, not a body". Drawn once.
+ * plate, so it reads as "a block, not a body". Drawn once; returns what it
+ * added, for the renderer to destroy.
  */
-const drawBlockPlates = (scene: Phaser.Scene, level: LevelDef): void => {
+const drawBlockPlates = (
+  scene: Phaser.Scene,
+  level: LevelDef
+): Phaser.GameObjects.GameObject[] => {
   const plates = level.switches.filter((sw) => sw.blocksOnly);
-  if (plates.length === 0) return;
+  if (plates.length === 0) return [];
   const g = scene.add.graphics().setDepth(11.6);
   for (const sw of plates) {
     const cx = sw.x + sw.width / 2;
@@ -1274,4 +1334,5 @@ const drawBlockPlates = (scene: Phaser.Scene, level: LevelDef): void => {
     g.lineBetween(cx - 6, top, cx + 6, top + 10);
     g.lineBetween(cx + 6, top, cx - 6, top + 10);
   }
+  return [g];
 };

@@ -14,6 +14,7 @@ import {
 } from '../../shared/simulation';
 import { getOrCreatePlatformTexture } from '../assets/AssetGenerator';
 import { soundManager } from '../audio/SoundManager';
+import { TiledStrip } from './TiledStrip';
 
 type ViewRect = { x: number; y: number; width: number; height: number };
 
@@ -46,6 +47,8 @@ const BRASS = 0xc9a24a;
 /** The pane's art: its 20 px slab plus a bevel, lifted a little above its top. */
 const ART_HEIGHT = 32;
 const ART_LIFT = 4;
+/** The pane art's brass-capped ends (fractions of its frame width). */
+const ART_CUTS = { left: 0.215, right: 0.205 };
 /** Ticks the shatter frame shows after a break. */
 const SHATTER_TICKS = 18;
 /** Echo glass (`solidFor: 'echoes'`): cyan and frosted. */
@@ -76,8 +79,8 @@ export class GlassRenderer {
   private readonly front: Phaser.GameObjects.Graphics;
   private readonly panes: Array<{
     def: PlatformDef;
-    /** The pane's art (null: drawn plainly, when the art is missing or too small). */
-    img: Phaser.GameObjects.Image | null;
+    /** The pane's art (null: drawn plainly, when the art is missing). */
+    img: TiledStrip | null;
     regrewAt: number;
   }> = [];
   private shards: Shard[] = [];
@@ -102,22 +105,21 @@ export class GlassRenderer {
     const hasArt = FRAMES.every((k) => scene.textures.exists(k));
     for (const def of level.platforms) {
       if (!isGlass(def)) continue;
-      let img: Phaser.GameObjects.Image | null = null;
+      let img: TiledStrip | null = null;
       // The art is a floor slab: doors, walls and cases are drawn plainly.
+      // It keeps one scale: brass-capped ends, its clear middle repeated.
       if (hasArt && def.width > def.height && !def.contains) {
-        const probe = scene.add.image(0, 0, INTACT);
-        // No upscaled art: a pane wider than half its source is drawn plainly.
-        if (def.width <= probe.width / 2) {
-          img = probe
-            .setPosition(
-              def.x + def.width / 2,
-              def.y - ART_LIFT + ART_HEIGHT / 2
-            )
-            .setScale(def.width / probe.width, ART_HEIGHT / probe.height)
-            .setDepth(10);
-        } else {
-          probe.destroy();
-        }
+        img = new TiledStrip(
+          scene,
+          INTACT,
+          ART_CUTS,
+          def.x,
+          def.width,
+          def.y - ART_LIFT,
+          ART_HEIGHT,
+          0,
+          10
+        );
       }
       this.panes.push({ def, img, regrewAt: -1 });
     }
@@ -189,7 +191,7 @@ export class GlassRenderer {
         def.x + def.width > view.x - 40 && def.x < view.x + view.width + 40;
       if (pane.img) {
         pane.img.setVisible(seen);
-        if (seen) this.styleArt(pane.img, def, st);
+        if (seen) this.styleArt(pane.img, st);
       } else if (seen) {
         this.drawPlain(g, def, st);
       }
@@ -215,13 +217,7 @@ export class GlassRenderer {
   }
 
   /** Picks the pane's frame for its phase (and shakes it near the break). */
-  private styleArt(
-    img: Phaser.GameObjects.Image,
-    def: PlatformDef,
-    st: GlassState
-  ): void {
-    const cx = def.x + def.width / 2;
-    const cy = def.y - ART_LIFT + ART_HEIGHT / 2;
+  private styleArt(img: TiledStrip, st: GlassState): void {
     let frame: string = INTACT;
     let alpha = 1;
     let jitter = 0;
@@ -241,8 +237,7 @@ export class GlassRenderer {
     } else if (st.ticks > 0) {
       frame = STRAINED;
     }
-    if (img.texture.key !== frame) img.setTexture(frame);
-    img.setPosition(cx + jitter, cy).setAlpha(alpha);
+    img.setTexture(frame).setOffsetX(jitter).setAlpha(alpha);
   }
 
   /** The plain look: a translucent slab, cracks spreading from its middle. */

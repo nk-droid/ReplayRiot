@@ -326,6 +326,97 @@ const registerHighResTexture = (
   tex.refresh();
 };
 
+/** Hue of a colour (0–360) and its HSV saturation and value (0–1). */
+const toHsv = (r: number, g: number, b: number): [number, number, number] => {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  let h = 0;
+  if (d > 0) {
+    if (max === r) h = 60 * (((g - b) / d + 6) % 6);
+    else if (max === g) h = 60 * ((b - r) / d + 2);
+    else h = 60 * ((r - g) / d + 4);
+  }
+  return [h, max === 0 ? 0 : d / max, max / 255];
+};
+
+const fromHsv = (h: number, s: number, v: number): [number, number, number] => {
+  const c = v * s;
+  const hp = (((h % 360) + 360) % 360) / 60;
+  const x = c * (1 - Math.abs((hp % 2) - 1));
+  const [r, g, b] =
+    hp < 1
+      ? [c, x, 0]
+      : hp < 2
+        ? [x, c, 0]
+        : hp < 3
+          ? [0, c, x]
+          : hp < 4
+            ? [0, x, c]
+            : hp < 5
+              ? [x, 0, c]
+              : [c, 0, x];
+  const m = v - c;
+  return [
+    Math.round((r + m) * 255),
+    Math.round((g + m) * 255),
+    Math.round((b + m) * 255),
+  ];
+};
+
+/** The amber plate art's glow hue (`#ffbe0b`, about 44°). */
+const PLATE_AMBER_HUE = 44;
+
+/**
+ * The amber pressure-plate art in another circuit colour: its glowing top
+ * (every amber pixel) turned to `color`'s hue with its shading kept, the
+ * purple base and dark outline left as they are. Made once per colour at
+ * load, so a cyan or magenta plate matches the walls and glyphs it drives
+ * instead of an amber plate multiplied by a tint.
+ */
+const recolorPlateCanvas = (
+  src: HTMLCanvasElement,
+  color: number
+): HTMLCanvasElement => {
+  const out = document.createElement('canvas');
+  out.width = src.width;
+  out.height = src.height;
+  const ctx = out.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return out;
+  ctx.drawImage(src, 0, 0);
+  const img = ctx.getImageData(0, 0, out.width, out.height);
+  const d = img.data;
+  const [hue, sat] = toHsv(
+    (color >> 16) & 255,
+    (color >> 8) & 255,
+    color & 255
+  );
+  const [, amberSat] = toHsv(255, 190, 11);
+  for (let i = 0; i < d.length; i += 4) {
+    if ((d[i + 3] ?? 0) === 0) continue;
+    const [h, s, v] = toHsv(d[i] ?? 0, d[i + 1] ?? 0, d[i + 2] ?? 0);
+    // Amber, orange and yellow pixels with some colour: the plate's top.
+    if (h < 10 || h > 75 || s < 0.12) continue;
+    const [r, g, b] = fromHsv(
+      hue + (h - PLATE_AMBER_HUE),
+      Math.min(1, (s * sat) / amberSat),
+      v
+    );
+    d[i] = r;
+    d[i + 1] = g;
+    d[i + 2] = b;
+  }
+  ctx.putImageData(img, 0, 0);
+  return out;
+};
+
+/** The plate art for each circuit colour (amber is the art as painted). */
+export const PLATE_TEXTURES = {
+  amber: 'prop-switch',
+  cyan: 'prop-switch-cyan',
+  magenta: 'prop-switch-magenta',
+} as const;
+
 const createHologramCanvas = (
   sourceCanvas: HTMLCanvasElement,
   mode: 'cyan' | 'purple'
@@ -700,8 +791,10 @@ const extractOneAnimationFrame = (
   out.height = grid.outH;
   if (!fig) return { frame: out, figureHeight: null };
   const bandH = fig.bottom - fig.top + 1;
+  // The idle frame is read back for the boss portrait (`trimCanvas`), so
+  // its context is made for readback from the start.
   out
-    .getContext('2d')
+    .getContext('2d', { willReadFrequently: true })
     ?.drawImage(
       work,
       0,
@@ -1950,6 +2043,19 @@ export const createTextureSteps = (scene: Phaser.Scene): TextureStep[] => {
             96,
             true
           );
+          const plate = scene.textures.exists('prop-switch')
+            ? scene.textures.get('prop-switch').getSourceImage()
+            : null;
+          if (plate instanceof HTMLCanvasElement) {
+            for (const [key, color] of [
+              [PLATE_TEXTURES.cyan, 0x00f5d4],
+              [PLATE_TEXTURES.magenta, 0xff2a85],
+            ] as const) {
+              if (!scene.textures.exists(key)) {
+                scene.textures.addCanvas(key, recolorPlateCanvas(plate, color));
+              }
+            }
+          }
           registerHighResTexture(
             scene,
             'prop-crate',

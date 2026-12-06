@@ -63,6 +63,7 @@ import {
   type StageLayout,
 } from '../layout';
 import {
+  PLATE_TEXTURES,
   getOrCreatePlatformTexture,
   ghostVariantForSkin,
   type CharacterFrame,
@@ -107,8 +108,11 @@ import {
   circuitColor,
   drawCarvedGlyph,
   drawFaintGlyph,
+  glyphFor,
   glyphOrder,
 } from './SwitchLinkRenderer';
+import { TiledStrip } from './TiledStrip';
+import { BackdropVeil } from './BackdropVeil';
 import { isGrate } from '../../shared/grates';
 import { SealRenderer } from './SealRenderer';
 // Daily 90: crown points' lamps, held or kept.
@@ -142,7 +146,7 @@ import { HoundRenderer, houndFrame } from './HoundRenderer';
 import { RookRenderer } from './RookRenderer';
 import { isBomb, levelUsesFire } from '../../shared/fire';
 import { isIceBlock } from '../../shared/ice';
-import { ChainRenderer } from './ChainRenderer';
+import { ChainRenderer, crusherHeadBox } from './ChainRenderer';
 import { levelUsesChain } from '../../shared/chain';
 import { levelHasMachines } from '../../shared/machines';
 import {
@@ -275,9 +279,19 @@ const drawWhiteArrow = (
 
 /** Tint that turns painted stone into iron for metal platforms. */
 const METAL_TINT = 0xaeb8d4;
-/** A crystal spike cluster's height, and its natural width at that height. */
+/** A pressure plate's art height, up and pressed (world px). */
+const PLATE_HEIGHT = 22;
+const PLATE_PRESSED_HEIGHT = 16;
+/** The plate art's sloped ends (fractions of its 240 px frame). */
+const PLATE_CUTS = { left: 0.3, right: 0.3 };
+/**
+ * A crystal spike cluster's height, and the width of its crystals (not its
+ * frame's empty margins) at that height.
+ */
 const SPIKE_CLUSTER_HEIGHT = 30;
-const SPIKE_CLUSTER_WIDTH = 70;
+const SPIKE_ART_WIDTH = 56;
+/** A wooden panel's board art is this wide (world px), whatever the panel. */
+const PANEL_BOARD_WIDTH = 30;
 /** The sprite's bottom edge sits this far below the hitbox's feet. */
 const CHARACTER_FOOT_DROP = 3;
 
@@ -370,7 +384,7 @@ export class Game extends Scene {
   /** Current (smoothed) rider lift per sprite. */
   private spriteLift = new Map<Phaser.GameObjects.Image, number>();
   private frameDtSec = 0;
-  private switchSprites: Phaser.GameObjects.Image[] = [];
+  private switchSprites: TiledStrip[] = [];
   private spikeSprites: Phaser.GameObjects.Image[] = [];
   private crateSprites: Phaser.GameObjects.Image[] = [];
   private laserVisuals: LaserVisual[] = [];
@@ -670,6 +684,13 @@ export class Game extends Scene {
         phase: Math.random() * Math.PI * 2,
       });
     }
+
+    // A veil over backdrops whose painted props pass for mechanics, and fog
+    // in deep pits (depth 0.5, over the backdrop and under everything else).
+    new BackdropVeil(this, () => ({
+      level: this.sim?.level ?? null,
+      backdrop: this.bgImage?.texture.key ?? null,
+    }));
 
     // Vignette around the level where the backdrop extends to the screen edge
     this.frameGraphics = this.add.graphics().setDepth(1);
@@ -1412,47 +1433,55 @@ export class Game extends Scene {
         .setDepth(12);
     }
 
-    // 3. Create Flat Orthogonal 2D Pressure Switch Sprites (depth 13)
-    this.switchSprites = level.switches.map((sw) => {
-      const sprite = this.add
-        .image(sw.x + sw.width / 2, sw.y + 3, 'prop-switch')
-        .setOrigin(0.5, 1)
-        .setDisplaySize(sw.width + 14, 22)
-        .setDepth(13);
-      // Daily 80: a ceiling plate hangs face down under the vault.
-      if (sw.ceiling) {
-        sprite
-          .setPosition(sw.x + sw.width / 2, sw.y - 3)
-          .setOrigin(0.5, 0)
-          .setFlipY(true);
-      }
-      if (sw.color === 'cyan') {
-        sprite.setTint(0x80ffea);
-      } else if (sw.color === 'magenta') {
-        sprite.setTint(0xff85b3);
-      }
-      return sprite;
-    });
+    // 3. Pressure plates (depth 13): the plate art in its circuit's own
+    // colour at one scale, its sloped ends as caps and its flat middle
+    // repeated to the plate's width. Daily 80: a ceiling plate hangs face
+    // down under the vault.
+    this.switchSprites = level.switches.map(
+      (sw) =>
+        new TiledStrip(
+          this,
+          PLATE_TEXTURES[sw.color],
+          PLATE_CUTS,
+          sw.x - 8,
+          sw.width + 16,
+          sw.ceiling ? sw.y - 3 : sw.y + 3,
+          PLATE_HEIGHT,
+          sw.ceiling ? 0 : 1,
+          13,
+          Boolean(sw.ceiling)
+        )
+    );
 
-    // 4. Crystal spike strips (depth 13): a row of crystal clusters at
-    // their natural width side by side, never one stretched cluster.
+    // 4. Crystal spike strips (depth 13): crystal clusters at one size,
+    // never stretched, spread from end to end of the strip (overlapping a
+    // little where it isn't a whole number of them). A strip narrower than
+    // a cluster shows the middle of one.
     this.spikeSprites = level.spikes.flatMap((sp) => {
       const isDown = sp.orientation === 'down';
-      const span = sp.width + 8;
-      const count = Math.max(1, Math.round(span / SPIKE_CLUSTER_WIDTH));
-      const piece = span / count;
-      return Array.from({ length: count }, (_, k) =>
-        this.add
+      const span = sp.width + 4;
+      const count = Math.max(1, Math.ceil(span / SPIKE_ART_WIDTH));
+      const step = count > 1 ? (span - SPIKE_ART_WIDTH) / (count - 1) : 0;
+      return Array.from({ length: count }, (_, k) => {
+        const img = this.add
           .image(
-            sp.x - 4 + (k + 0.5) * piece,
+            count > 1
+              ? sp.x - 2 + SPIKE_ART_WIDTH / 2 + k * step
+              : sp.x + sp.width / 2,
             isDown ? sp.y - 3 : sp.y + 3,
             'prop-spikes'
           )
           .setOrigin(0.5, isDown ? 0 : 1)
-          .setDisplaySize(piece + 6, SPIKE_CLUSTER_HEIGHT)
           .setFlip(k % 2 === 1, isDown)
-          .setDepth(13)
-      );
+          .setDepth(13);
+        img.setScale(SPIKE_CLUSTER_HEIGHT / Math.max(1, img.frame.realHeight));
+        if (span < SPIKE_ART_WIDTH) {
+          const w = span / img.scaleX;
+          const fw = img.frame.realWidth;
+          img.setCrop((fw - w) / 2, 0, w, img.frame.realHeight);
+        }
+        return img;
+      });
     });
 
     // 5. Create Flat Orthogonal 2D Wooden Crate Sprites (depth 14)
@@ -2145,23 +2174,39 @@ export class Game extends Scene {
   }
 
   private createArrowWorks(level: LevelDef): void {
-    // Wooden panels: the board art tiled down the panel.
+    // Wooden panels: the board art at one size, tiled over the panel from
+    // its top (centred across it) and cropped at its edges, never stretched.
     for (const panel of level.panels ?? []) {
       if (!this.textures.exists('art-panel')) break;
       const frame = this.textures.getFrame('art-panel');
-      const aspect = frame.width / Math.max(1, frame.height);
-      const drawW = panel.width + 6;
-      const count = Math.max(1, Math.round(panel.height / (drawW / aspect)));
-      const tileH = panel.height / count;
-      for (let i = 0; i < count; i += 1) {
-        const img = this.add
-          .image(panel.x + panel.width / 2, panel.y + i * tileH, 'art-panel')
-          .setOrigin(0.5, 0)
-          .setDisplaySize(drawW, tileH + 1)
-          .setDepth(11);
-        // Ironwood (daily 37): dark, iron-grey; only long shots hold.
-        if (panel.minFlight !== undefined) img.setTint(0x8a8f9c);
-        this.panelSprites.push(img);
+      const s = PANEL_BOARD_WIDTH / Math.max(1, frame.realWidth);
+      const tileW = PANEL_BOARD_WIDTH;
+      const tileH = frame.realHeight * s;
+      const left = panel.x - 3;
+      const right = panel.x + panel.width + 3;
+      const bottom = panel.y + panel.height + 1;
+      const cols = Math.max(1, Math.ceil((right - left) / tileW - 0.01));
+      const x0 = (left + right) / 2 - (cols * tileW) / 2;
+      for (let ty = panel.y; ty < bottom - 0.5; ty += tileH) {
+        for (let c = 0; c < cols; c += 1) {
+          const tx = x0 + c * tileW;
+          const from = Math.max(tx, left);
+          const to = Math.min(tx + tileW, right);
+          const img = this.add
+            .image(tx, ty, 'art-panel')
+            .setOrigin(0, 0)
+            .setScale(s)
+            .setDepth(11)
+            .setCrop(
+              (from - tx) / s,
+              0,
+              (to - from) / s,
+              (Math.min(ty + tileH, bottom) - ty) / s
+            );
+          // Ironwood (daily 37): dark, iron-grey; only long shots hold.
+          if (panel.minFlight !== undefined) img.setTint(0x8a8f9c);
+          this.panelSprites.push(img);
+        }
       }
     }
 
@@ -3007,15 +3052,12 @@ export class Game extends Scene {
       if (level.copycat && COPYCAT_PROP_IDS.has(plat.id)) continue;
       const solid = isPlatformSolid(plat, this.sim.activeSwitches);
       const isHorizontal = plat.width >= plat.height;
-      const ctrlSw = level.switches.find(
-        (s) => s.id === plat.controlledBySwitchId
-      );
+      // Edged in its first circuit's colour, as its carved glyphs are: a
+      // plate's colour, amber for a lever or any other circuit.
+      const ctrlId =
+        plat.controlledBySwitchId ?? plat.controlledBySwitchIds?.[0];
       const accentCol =
-        ctrlSw?.color === 'amber'
-          ? 0xffbe0b
-          : ctrlSw?.color === 'magenta'
-            ? 0xff2a85
-            : 0x00f5d4;
+        ctrlId !== undefined ? circuitColor(level, ctrlId) : 0x00f5d4;
 
       const bSprite = this.bridgeSprites.get(plat.id);
       // Upright button walls of the default skin: a stone slab wearing a
@@ -3146,17 +3188,9 @@ export class Game extends Scene {
     for (let i = 0; i < level.switches.length; i += 1) {
       const sw = level.switches[i]!;
       const isPressed = Boolean(this.sim.activeSwitches[sw.id]);
-      const swSprite = this.switchSprites[i];
-      if (swSprite) {
-        swSprite.setDisplaySize(sw.width + 14, isPressed ? 16 : 22);
-        if (sw.color === 'cyan') {
-          swSprite.setTint(0x80ffea);
-        } else if (sw.color === 'magenta') {
-          swSprite.setTint(0xff85b3);
-        } else {
-          swSprite.clearTint();
-        }
-      }
+      this.switchSprites[i]?.setDisplayHeight(
+        isPressed ? PLATE_PRESSED_HEIGHT : PLATE_HEIGHT
+      );
       const swGlowCol =
         sw.color === 'cyan'
           ? 0x00f5d4
@@ -3825,13 +3859,16 @@ export class Game extends Scene {
   private glyphCache: { level: LevelDef; order: Map<string, number> } | null =
     null;
 
-  /** A plate's or lever's glyph index, as SwitchLinkRenderer assigns it. */
+  /**
+   * A plate's or lever's glyph index, as SwitchLinkRenderer assigns it, or
+   * the mechanism mark for any other circuit (a target, a timer...).
+   */
   private glyphIndex(id: string): number {
     const level = this.sim.level;
     if (this.glyphCache?.level !== level) {
       this.glyphCache = { level, order: glyphOrder(level) };
     }
-    return this.glyphCache.order.get(id) ?? 0;
+    return glyphFor(this.glyphCache.order, id);
   }
 
   private drawCrumblingLedges(fx: Phaser.GameObjects.Graphics): void {
@@ -5176,6 +5213,18 @@ export class Game extends Scene {
       .setDepth(42)
       .setResolution(2);
     const k = this.worldTextScale();
+    // Clear of crusher faces (daily 69's stone step under the press): a tag
+    // that would sit on or rise into a row of faces waits just under it.
+    let rise = 30;
+    const lw = label.width * k;
+    const lh = label.height * k;
+    for (const def of this.sim.level.crushers ?? []) {
+      const b = crusherHeadBox(def, this.sim);
+      if (x + lw / 2 < b.x || x - lw / 2 > b.x + b.w) continue;
+      if (label.y <= b.y || label.y - lh - rise >= b.y + b.h) continue;
+      label.y = Math.max(label.y, b.y + b.h + lh + 2);
+      rise = 0;
+    }
     label.setScale(0.6 * k);
     this.assistLabels.push(label);
     this.tweens.add({
@@ -5186,7 +5235,7 @@ export class Game extends Scene {
     });
     this.tweens.add({
       targets: label,
-      y: y - 30,
+      y: label.y - rise,
       alpha: 0,
       delay: 650,
       duration: 480,
@@ -5253,38 +5302,50 @@ export class Game extends Scene {
       });
     }
 
-    const label = this.add
-      .text(x, y - 44, isRelay ? this.lockedSlotTag() : 'CLONE!', {
-        fontFamily: 'Inter, system-ui, sans-serif',
-        fontSize: '13px',
-        fontStyle: '900',
-        color: '#0b0719',
-        backgroundColor: `#${color.toString(16).padStart(6, '0')}`,
-        padding: { x: 7, y: 3 },
-      })
-      .setOrigin(0.5, 1)
-      .setDepth(42)
-      .setResolution(2);
-    const k = this.worldTextScale();
-    label.setScale(0.6 * k);
-    this.assistLabels.push(label);
-    this.tweens.add({
-      targets: label,
-      scale: k,
-      duration: 160,
-      ease: 'Back.Out',
-    });
-    this.tweens.add({
-      targets: label,
-      y: y - 74,
-      alpha: 0,
-      delay: 520,
-      duration: 480,
-      onComplete: () => {
-        this.assistLabels = this.assistLabels.filter((l) => l !== label);
-        label.destroy();
-      },
-    });
+    // One echo landing on two plates side by side (daily 33) gets one tag:
+    // a second over a live one would only stack on it.
+    const tag = isRelay ? this.lockedSlotTag() : 'CLONE!';
+    const shown = this.assistLabels.some(
+      (l) =>
+        l.text === tag &&
+        l.alpha > 0.3 &&
+        Math.abs(l.x - x) < l.displayWidth + 8 &&
+        Math.abs(l.y - (y - 44)) < 40
+    );
+    if (!shown) {
+      const label = this.add
+        .text(x, y - 44, tag, {
+          fontFamily: 'Inter, system-ui, sans-serif',
+          fontSize: '13px',
+          fontStyle: '900',
+          color: '#0b0719',
+          backgroundColor: `#${color.toString(16).padStart(6, '0')}`,
+          padding: { x: 7, y: 3 },
+        })
+        .setOrigin(0.5, 1)
+        .setDepth(42)
+        .setResolution(2);
+      const k = this.worldTextScale();
+      label.setScale(0.6 * k);
+      this.assistLabels.push(label);
+      this.tweens.add({
+        targets: label,
+        scale: k,
+        duration: 160,
+        ease: 'Back.Out',
+      });
+      this.tweens.add({
+        targets: label,
+        y: y - 74,
+        alpha: 0,
+        delay: 520,
+        duration: 480,
+        onComplete: () => {
+          this.assistLabels = this.assistLabels.filter((l) => l !== label);
+          label.destroy();
+        },
+      });
+    }
 
     const sprite = this.ghostSprites[ghostIdx];
     if (sprite) {

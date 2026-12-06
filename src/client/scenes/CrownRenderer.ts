@@ -6,6 +6,7 @@ import {
 } from '../../shared/crownPoints';
 import type { LevelDef } from '../../shared/levels';
 import type { SimulationState } from '../../shared/simulation';
+import { addWorldPill } from './WorldLabel';
 
 const BRASS = 0xc89b45;
 const BRASS_DARK = 0x5a4420;
@@ -39,17 +40,14 @@ export class CrownRenderer {
     this.g = scene.add.graphics().setDepth(13.5);
     for (const p of this.points) {
       this.labels.push(
-        scene.add
-          .text(p.lamp.x, p.lamp.y + LAMP_R + 12, p.label, {
-            fontFamily: 'Georgia, serif',
-            fontSize: '10px',
-            fontStyle: 'bold',
-            color: '#f2d27e',
-            stroke: '#2a1c0c',
-            strokeThickness: 3,
-          })
-          .setOrigin(0.5, 0.5)
-          .setDepth(13.6)
+        addWorldPill(
+          scene,
+          p.lamp.x,
+          p.lamp.y + LAMP_R + 12,
+          p.label,
+          0xf2d27e,
+          9
+        ).setDepth(13.6)
       );
     }
   }
