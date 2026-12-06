@@ -183,8 +183,8 @@ export const STAGE_123: LevelDef = {
   sentinels: [],
   key: null,
   inkCaches: [
-    { id: 'cg-ink-n1', x: 350, y: 516, amount: 10 },
-    { id: 'cg-ink-pocket', x: 2900, y: 300, amount: 10 },
+    { id: 'cg-ink-n1', x: 350, y: 516, amount: 25 },
+    { id: 'cg-ink-pocket', x: 2900, y: 300, amount: 25 },
   ],
   goldFragment: { x: 3900, y: 96 },
   exit: {

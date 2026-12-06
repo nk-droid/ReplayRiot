@@ -53,7 +53,9 @@ export const STAGE_025: LevelDef = {
   parTimeMs: 9000,
   parMoves: 22,
   echoVault: false,
-  teaches: ['arrow-steps'],
+  // Arrow steps are stage 18's lesson; the twist here (your own arrows
+  // make them) has no lesson card of its own.
+  teaches: [],
   quiver: { stun: 3, resonance: 0, recover: false },
   spawn: spawnOn(600, 1040),
   platforms: [

@@ -300,8 +300,8 @@ export const STAGE_085: LevelDef = {
   // In the crow's nest: from the deck a jump's apex stops 15 px short.
   goldFragment: { x: 910, y: 20, radius: 12 },
   inkCaches: [
-    { id: 'ss-ink-1', x: 680, y: 260, amount: 10 },
-    { id: 'ss-ink-2', x: 3740, y: 500, amount: 10 },
+    { id: 'ss-ink-1', x: 680, y: 260, amount: 25 },
+    { id: 'ss-ink-2', x: 3740, y: 500, amount: 25 },
   ],
   exit: {
     x: 5600,

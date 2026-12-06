@@ -45,6 +45,9 @@ export const STAGE_064: LevelDef = {
   parAttempts: 6,
   parTimeMs: 26000,
   parMoves: 40,
+  // No paradox snags (`corruption` unset): the motes and stall fields are
+  // the lesson, and no echo on the route drifts off its recording (the run
+  // plays the same with snags on).
   echoVault: true,
   teaches: ['rift-mote', 'arrow-on-rift-node'],
   quiver: { stun: 4, resonance: 0 },

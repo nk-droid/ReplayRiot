@@ -94,6 +94,8 @@ export const STAGE_146: LevelDef = {
   parAttempts: 16,
   parTimeMs: 55000,
   parMoves: 80,
+  // No paradox snags (`corruption` unset): the four wardens' own rules
+  // move and freeze the echoes, so snags stay out of the arena.
   echoVault: true,
   teaches: ['multi-boss', 'encore'],
   quiver: { stun: 5, resonance: 2, anchor: 2, heavy: 2 },

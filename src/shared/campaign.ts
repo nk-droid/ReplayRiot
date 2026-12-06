@@ -35,12 +35,27 @@ export const THE_LAST_ECHO_CHAMBER: LevelDef = {
   // behind the hall with the hourglass in its chest.
   boss: { boss: THE_LAST_ECHO, x: 960, y: 420, height: 220 },
   lastEcho: true,
+  // No paradox snags (`corruption` unset): the Undertow is the finale's own
+  // corruption, and it alone turns your echoes.
+  echoVault: true,
   spawn: spawnOn(80, 480),
+  // Titles as the boss bar names the phases (`LAST_ECHO_PHASE_NAMES`).
   segments: [
-    { id: 'what-you-kept', spawn: spawnOn(80, 480), maxClones: 2 },
-    { id: 'what-you-threw-away', spawn: spawnOn(80, 480), maxClones: 2 },
+    {
+      id: 'what-you-kept',
+      title: 'What You Kept',
+      spawn: spawnOn(80, 480),
+      maxClones: 2,
+    },
+    {
+      id: 'what-you-threw-away',
+      title: 'What You Threw Away',
+      spawn: spawnOn(80, 480),
+      maxClones: 2,
+    },
     {
       id: 'the-last-echo',
+      title: 'The Last Echo',
       spawn: spawnOn(80, 880),
       maxClones: 1,
       backdrop: {
@@ -203,7 +218,12 @@ export const THE_LONG_WAY_ROUND: LevelDef = {
   parAttempts: 14,
   parTimeMs: 90000,
   parMoves: 150,
-  teaches: ['echo-glass', 'haste-field', 'rift-wake', 'lift'],
+  // Echo glass and haste fields are stages 127 and 129's lessons.
+  teaches: ['rift-wake', 'lift'],
+  // No paradox snags (`corruption` unset): the runs that fall onto the echo
+  // glass are held off their recordings, and a snag would turn them to
+  // stall; the wakes are the chamber's corruption.
+  echoVault: true,
   spawn: spawnOn(60, 420),
   segments: [
     {

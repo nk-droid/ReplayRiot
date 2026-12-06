@@ -52,6 +52,9 @@ export const STAGE_070: LevelDef = {
   parAttempts: 5,
   parTimeMs: 16000,
   parMoves: 24,
+  // No paradox snags (`corruption` unset): the bath is the only field (the
+  // doc's one labelled corruption at a time), and no echo on the route
+  // drifts off its recording.
   echoVault: true,
   teaches: ['strain-feral', 'feral-spread'],
   quiver: { stun: 4, resonance: 0 },

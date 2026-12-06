@@ -207,8 +207,8 @@ export const STAGE_074: LevelDef = {
   key: null,
   goldFragment: { x: 2110, y: 262 },
   inkCaches: [
-    { id: 'll-ink-1', x: 440, y: 320, amount: 10 },
-    { id: 'll-ink-2', x: 3180, y: 396, amount: 10 },
+    { id: 'll-ink-1', x: 440, y: 320, amount: 25 },
+    { id: 'll-ink-2', x: 3180, y: 396, amount: 25 },
   ],
   exit: {
     x: 3760,

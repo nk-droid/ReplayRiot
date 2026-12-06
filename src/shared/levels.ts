@@ -950,8 +950,14 @@ export type LevelDef = {
   /** Portal ring pairs: bodies and arrows pass through (`portals.ts`). */
   portals?: PortalDef[];
   /**
-   * Rift-touched (stage 61 on): paradox snags are live. An echo held more
-   * than 48 px off its recorded path for 60 ticks stalls (`strains.ts`).
+   * Rift-touched: paradox snags are live. An echo held more than 48 px off
+   * its recorded path for 60 ticks stalls (`strains.ts`). The campaign sets
+   * it from stage 61 (The Snag teaches it); 59 and 60 teach static and
+   * lamps first, though the progression doc counts corruption from 59.
+   * Later chambers leave it off only with a note saying why: a snag would
+   * stall an echo the route needs (72, 79, 131, 144), a boss's own rules
+   * move the echoes (66, 73, 146, 150), or a strain lesson keeps its one
+   * corruption in view while no echo drifts anyway (64, 70, 78, 106, 115).
    */
   corruption?: boolean;
   /**
