@@ -104,6 +104,7 @@ export const STAGE_097: LevelDef = {
   bgKey: 'bg-bell-sanctum',
   bgAssetUrl: 'assets/backgrounds/bell-sanctum.jpg',
   width: 1920,
+  // The second slot is for the secret: echo 2 is the step to the ledge.
   maxClones: 2,
   parAttempts: 2,
   parTimeMs: 13000,

@@ -47,7 +47,9 @@ export const STAGE_081: LevelDef = {
   bgKey: 'bg-sunken-clock-harbor',
   bgAssetUrl: 'assets/backgrounds/sunken-clock-harbor.jpg',
   width: 1920,
-  maxClones: 2,
+  // One slot: echo 1 does both jobs and the gold needs no echo (the doc's
+  // spare second slot only allowed slower, split-job runs).
+  maxClones: 1,
   parAttempts: 2,
   parTimeMs: 10000,
   parMoves: 16,

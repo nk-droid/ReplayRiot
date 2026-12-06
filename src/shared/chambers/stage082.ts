@@ -48,6 +48,7 @@ export const STAGE_082: LevelDef = {
   bgKey: 'bg-sunken-clock-harbor',
   bgAssetUrl: 'assets/backgrounds/sunken-clock-harbor.jpg',
   width: 2880,
+  // The second slot is for the secret: echo 2 is the step to the basket.
   maxClones: 2,
   parAttempts: 2,
   parTimeMs: 17000,

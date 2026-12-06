@@ -57,7 +57,8 @@ export const STAGE_096: LevelDef = {
   bgKey: 'bg-bell-sanctum',
   bgAssetUrl: 'assets/backgrounds/bell-sanctum.jpg',
   width: 1920,
-  maxClones: 2,
+  // One slot: echo 1 is the whole lesson and the gold needs no echo.
+  maxClones: 1,
   parAttempts: 2,
   parTimeMs: 12000,
   parMoves: 24,

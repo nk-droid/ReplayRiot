@@ -50,7 +50,9 @@ export const STAGE_111: LevelDef = {
   bgKey: 'bg-frozen-spire',
   bgAssetUrl: 'assets/backgrounds/frozen-spire.jpg',
   width: 1920,
-  maxClones: 2,
+  // One slot: echo 1 keeps `pA` and the gold needs no echo (the doc's
+  // optional second pusher only saved the runner one push).
+  maxClones: 1,
   parAttempts: 5,
   parTimeMs: 22000,
   parMoves: 20,
