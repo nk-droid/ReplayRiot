@@ -2515,14 +2515,14 @@ const queueLazySheets = (
 ): boolean => {
   const pendingItems: LazySheetItem[] = [];
   let pendingSlicesForReady = 0;
-  let didCutAny = false;
+  let notified = false;
 
+  // Fires once the batch has settled, including when every download failed,
+  // so a run waiting on this art starts now instead of at its time cap.
   const maybeNotifyReady = (): void => {
-    if (
-      pendingItems.length === 0 &&
-      pendingSlicesForReady === 0 &&
-      didCutAny
-    ) {
+    if (notified) return;
+    if (pendingItems.length === 0 && pendingSlicesForReady === 0) {
+      notified = true;
       onReady?.();
     }
   };
@@ -2533,7 +2533,6 @@ const queueLazySheets = (
       const listeners = pendingCutFinishListeners.get(item.rawKey) ?? [];
       listeners.push(() => {
         pendingSlicesForReady = Math.max(0, pendingSlicesForReady - 1);
-        didCutAny = true;
         maybeNotifyReady();
       });
       pendingCutFinishListeners.set(item.rawKey, listeners);
@@ -2544,7 +2543,6 @@ const queueLazySheets = (
     const ok = item.cut((fn) => tasks.push(fn));
     if (!ok) return true;
     if (tasks.length === 0) {
-      didCutAny = true;
       return true;
     }
 
@@ -2554,7 +2552,6 @@ const queueLazySheets = (
     const finishAllForKey = (): void => {
       queuedCutKeys.delete(item.rawKey);
       pendingSlicesForReady = Math.max(0, pendingSlicesForReady - 1);
-      didCutAny = true;
       const listeners = pendingCutFinishListeners.get(item.rawKey) ?? [];
       pendingCutFinishListeners.delete(item.rawKey);
       for (const listener of listeners) listener();
