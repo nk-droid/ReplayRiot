@@ -233,6 +233,9 @@ const levelBand = (
 ): { top: number; bottom: number } | null => {
   // Stage 23's phases share one 1440 x 810 arena (no bands).
   if (!level.segments || level.orrery) return null;
+  // Bands are whole screens; an 810 hall (stages 58, 66, 102, 149) is one
+  // arena the camera scrolls over, like any tall chamber.
+  if (levelHeight(level) % WORLD_HEIGHT !== 0) return null;
   // Tall beacon chambers (92, 99) scroll like any tall chamber.
   if (
     levelHeight(level) > WORLD_HEIGHT &&
