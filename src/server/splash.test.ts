@@ -55,6 +55,17 @@ void describe('daily feed splash', () => {
     assert.ok(Buffer.byteLength(JSON.stringify(postData)) < 2048);
   });
 
+  void it('points older posts at backdrops renamed since they were made', () => {
+    const summary = splashFromPostData({
+      ...legacyPostData,
+      levelBg: 'assets/backgrounds/moonlit-courtyard.png',
+    });
+    assert.equal(
+      summary?.todayDailyBg,
+      'assets/backgrounds/moonlit-courtyard.jpg'
+    );
+  });
+
   void it('keeps a daily card when a refresh falls back to a generic post', () => {
     const initial = splashFromPostData(legacyPostData);
     const fallbackKinds: PostKind[] = ['none', 'chamber'];

@@ -21,6 +21,17 @@ export type SplashSummary = {
   profile?: { streak?: number };
 };
 
+/**
+ * Backdrop files renamed since older posts saved their path in postData
+ * (the moonlit courtyard became a jpg on 2026-12-06).
+ */
+const RENAMED_BACKDROPS: Readonly<Record<string, string>> = {
+  'assets/backgrounds/moonlit-courtyard.png':
+    'assets/backgrounds/moonlit-courtyard.jpg',
+};
+
+const currentBgUrl = (url: string): string => RENAMED_BACKDROPS[url] ?? url;
+
 /** Also supports daily posts created before artwork was included in postData. */
 export const splashFromPostData = (raw: unknown): SplashSummary | null => {
   if (!isRecord(raw) || typeof raw.levelId !== 'string') return null;
@@ -38,7 +49,9 @@ export const splashFromPostData = (raw: unknown): SplashSummary | null => {
       ...(typeof raw.levelDayLabel === 'string'
         ? { todayDailyDayLabel: raw.levelDayLabel }
         : {}),
-      ...(typeof raw.levelBg === 'string' ? { todayDailyBg: raw.levelBg } : {}),
+      ...(typeof raw.levelBg === 'string'
+        ? { todayDailyBg: currentBgUrl(raw.levelBg) }
+        : {}),
       daily: {
         date: raw.date,
         levelId: raw.levelId,
