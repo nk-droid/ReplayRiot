@@ -46,7 +46,7 @@ const T_REFILL = 330;
  */
 export const DAILY_N11: LevelDef = {
   id: 'daily-n11-headroom',
-  dayLabel: 'Daily 0 • Iron & Tide',
+  dayLabel: 'Daily 49 • Iron & Tide',
   title: 'Headroom',
   subtitle: 'Lift the gate. Lower the water.',
   bgKey: 'bg-sunken-clock-harbor',

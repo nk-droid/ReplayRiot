@@ -47,7 +47,7 @@ import { block, ledge, spawnOn } from './build';
  */
 export const DAILY_031: LevelDef = {
   id: 'daily-031-mirror-maze',
-  dayLabel: 'Daily 31 • Static Bloom',
+  dayLabel: 'Daily 21 • Static Bloom',
   title: 'Mirror Maze',
   subtitle: 'Walk the hall you can see; your reflection walks the other.',
   bgKey: 'bg-hall-of-mirrors',

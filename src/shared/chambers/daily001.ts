@@ -58,7 +58,7 @@ const lock = (
  */
 export const DAILY_001: LevelDef = {
   id: 'daily-001-perfect-stack',
-  dayLabel: 'Daily 1 • Echo Drills',
+  dayLabel: 'Daily 13 • Echo Drills',
   title: 'Perfect Stack',
   subtitle: 'Three walls. One ladder. It has to walk.',
   bgKey: 'bg-moonlit-courtyard',

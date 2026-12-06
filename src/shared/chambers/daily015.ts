@@ -31,7 +31,7 @@ import { block, spawnOn } from './build';
  */
 export const DAILY_015: LevelDef = {
   id: 'daily-015-tug-of-war',
-  dayLabel: 'Daily 15 • Links of Iron',
+  dayLabel: 'Daily 6 • Links of Iron',
   title: 'Tug of War',
   subtitle: 'One hand can’t move iron. Two hands can’t stop it.',
   bgKey: 'bg-gearwork-foundry',

@@ -25,7 +25,7 @@ import { block, ledge, spawnOn } from './build';
  */
 export const DAILY_007: LevelDef = {
   id: 'daily-007-final-exam',
-  dayLabel: 'Daily 7 • Echo Drills',
+  dayLabel: 'Daily 41 • Echo Drills',
   title: 'Final Exam',
   subtitle: 'Six jobs. Two echoes. One mine that naps on the scale.',
   bgKey: 'bg-moonlit-courtyard',

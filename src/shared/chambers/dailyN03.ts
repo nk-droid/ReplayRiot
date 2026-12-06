@@ -61,7 +61,7 @@ const plate = (
  */
 export const DAILY_N03: LevelDef = {
   id: 'daily-n03-downstairs',
-  dayLabel: 'Daily 0 • Echo Works',
+  dayLabel: 'Daily 46 • Echo Works',
   title: 'Downstairs',
   subtitle: 'Your echo walks your keys on the floor below.',
   bgKey: 'bg-hall-of-mirrors',

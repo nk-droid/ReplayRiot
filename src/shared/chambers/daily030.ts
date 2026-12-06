@@ -64,7 +64,7 @@ const L3X = 1750;
  */
 export const DAILY_030: LevelDef = {
   id: 'daily-030-metronome',
-  dayLabel: 'Daily 30 • Static Bloom',
+  dayLabel: 'Daily 20 • Static Bloom',
   title: 'Metronome',
   subtitle: 'Two seconds of rhythm, kept forever.',
   bgKey: 'bg-clockmakers-workshop',

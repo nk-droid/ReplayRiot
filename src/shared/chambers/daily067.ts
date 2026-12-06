@@ -80,7 +80,7 @@ const tread = (id: string, x: number, y: number): PlatformDef => ({
  */
 export const DAILY_067: LevelDef = {
   id: 'daily-067-looking-glass-ferals',
-  dayLabel: 'Daily 67 • Hall of Glass',
+  dayLabel: 'Daily 61 • Hall of Glass',
   title: 'Looking-Glass Ferals',
   subtitle: 'Write it in the mirror.',
   bgKey: 'bg-hall-of-mirrors',

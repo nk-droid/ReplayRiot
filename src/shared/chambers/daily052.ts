@@ -84,7 +84,7 @@ const QUAY = 1624;
  */
 export const DAILY_052: LevelDef = {
   id: 'daily-052-live-current',
-  dayLabel: 'Daily 52 • Deep Water',
+  dayLabel: 'Daily 56 • Deep Water',
   title: 'Live Current',
   subtitle: 'Wire the lightning. Kill first, then close the circuit.',
   bgKey: 'bg-sunken-clock-harbor',

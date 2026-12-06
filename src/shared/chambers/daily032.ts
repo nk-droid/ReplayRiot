@@ -53,7 +53,7 @@ import { block, ledge, spawnOn } from './build';
  */
 export const DAILY_032: LevelDef = {
   id: 'daily-032-feral-escort',
-  dayLabel: 'Daily 32 • Static Bloom',
+  dayLabel: 'Daily 62 • Static Bloom',
   title: 'Feral Escort',
   subtitle: 'The hunter is the key. You are its leash.',
   bgKey: 'bg-arcane-archives',

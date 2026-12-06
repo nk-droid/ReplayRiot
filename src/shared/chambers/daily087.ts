@@ -105,7 +105,7 @@ const SWITCH_AT = 319;
  */
 export const DAILY_087: LevelDef = {
   id: 'daily-087-haste-and-static',
-  dayLabel: 'Daily 87 • The Rift Crown',
+  dayLabel: 'Daily 67 • The Rift Crown',
   title: 'Haste and Static',
   subtitle: 'Switch the haste late, and your dead echo becomes a bridge.',
   bgKey: 'bg-rift-bridge',

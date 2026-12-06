@@ -30,7 +30,7 @@ import { block, ledge, spawnOn } from './build';
  */
 export const DAILY_014: LevelDef = {
   id: 'daily-014-gargoyle-court',
-  dayLabel: 'Daily 14 • Volley',
+  dayLabel: 'Daily 75 • Volley',
   title: 'Gargoyle Court',
   subtitle: 'Borrow their arrows.',
   bgKey: 'bg-starlight-observatory',

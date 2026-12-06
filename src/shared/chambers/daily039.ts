@@ -110,7 +110,7 @@ const slowBeam = (
  */
 export const DAILY_039: LevelDef = {
   id: 'daily-039-long-haul',
-  dayLabel: 'Daily 39 • Clockwork Gauntlet',
+  dayLabel: 'Daily 86 • Clockwork Gauntlet',
   title: 'Long Haul',
   subtitle: 'Eight screens, four clocks. The slow road never makes it.',
   bgKey: 'bg-neon-aqueduct',

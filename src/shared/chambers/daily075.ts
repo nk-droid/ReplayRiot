@@ -83,7 +83,7 @@ const iron = (
  */
 export const DAILY_075: LevelDef = {
   id: 'daily-075-updraft-archery',
-  dayLabel: 'Daily 75 • Frost & Bloom',
+  dayLabel: 'Daily 59 • Frost & Bloom',
   title: 'Updraft Archery',
   subtitle: 'Your chain is your altitude.',
   bgKey: 'bg-moonbloom-conservatory',

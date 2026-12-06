@@ -104,7 +104,7 @@ const pinPlate = (
  */
 export const DAILY_028: LevelDef = {
   id: 'daily-028-hunting-grounds',
-  dayLabel: 'Daily 28 • Hunting Season',
+  dayLabel: 'Daily 87 • Hunting Season',
   title: 'Hunting Grounds',
   subtitle: 'Nothing here is fought. Everything here is used.',
   bgKey: 'bg-moonlit-rooftops',

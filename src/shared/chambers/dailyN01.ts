@@ -12,7 +12,7 @@ import { block, spawnOn } from './build';
  */
 export const DAILY_N01: LevelDef = {
   id: 'daily-n01-glass-footing',
-  dayLabel: 'Daily 0 • Echo Works',
+  dayLabel: 'Daily 1 • Echo Works',
   title: 'Glass Footing',
   subtitle: 'Lose your footing once. Stand on it after.',
   bgKey: 'bg-rift-bridge',

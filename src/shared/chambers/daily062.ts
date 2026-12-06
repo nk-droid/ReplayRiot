@@ -77,7 +77,7 @@ const FLOOR = 420;
  */
 export const DAILY_062: LevelDef = {
   id: 'daily-062-relay-of-strangers',
-  dayLabel: 'Daily 62 • Scarcity',
+  dayLabel: 'Daily 34 • Scarcity',
   title: 'Relay of Strangers',
   subtitle: 'A stranger took a job. Re-split the rest.',
   bgKey: 'bg-clockmakers-workshop',

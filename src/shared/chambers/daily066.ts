@@ -87,7 +87,7 @@ const TIMER_TICKS = 120;
  */
 export const DAILY_066: LevelDef = {
   id: 'daily-066-portal-ballistics',
-  dayLabel: 'Daily 66 • Hall of Glass',
+  dayLabel: 'Daily 51 • Hall of Glass',
   title: 'Portal Ballistics',
   subtitle: 'Aim where the ring will be.',
   bgKey: 'bg-hall-of-mirrors',

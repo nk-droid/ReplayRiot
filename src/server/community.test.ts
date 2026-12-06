@@ -388,6 +388,18 @@ void describe('Daily Relay Chain', () => {
     assert.equal(previousUtcDate('2026-03-01'), '2026-02-28');
   });
 
+  void it('numbers 90 boss-free dailies by their place in the rotation', () => {
+    const rotation = getDailyEligibleLevels();
+    assert.equal(rotation.length, 90);
+    rotation.forEach((lvl, idx) => {
+      assert.equal(lvl.boss, undefined, `${lvl.id} is a boss daily`);
+      assert.match(lvl.dayLabel, new RegExp(`^Daily ${idx + 1} • \\S`));
+    });
+    // Day 1 is the gentlest; 2026-12-03 is a cycle start.
+    assert.equal(rotation[0]?.id, 'daily-n01-glass-footing');
+    assert.equal(getDailyLevelIdForDate('2026-12-03'), rotation[0]?.id);
+  });
+
   void it('always has a working bot relay to fall back on', () => {
     for (const lvl of getDailyEligibleLevels().filter(dailyUsesRelay)) {
       const relay = buildBotRelayGhost(lvl);

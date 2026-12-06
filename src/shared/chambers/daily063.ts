@@ -127,7 +127,7 @@ const gate = (id: string, x: number, plate: string): PlatformDef[] => [
  */
 export const DAILY_063: LevelDef = {
   id: 'daily-063-scarcity',
-  dayLabel: 'Daily 63 • Scarcity',
+  dayLabel: 'Daily 74 • Scarcity',
   title: 'Scarcity',
   subtitle: 'Six guards, two arrows, the weakest chain. Use their habits.',
   bgKey: 'bg-gearwork-foundry',

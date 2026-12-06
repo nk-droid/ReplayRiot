@@ -59,7 +59,7 @@ const gate = (id: string, x: number, rx: string) => ({
  */
 export const DAILY_N06: LevelDef = {
   id: 'daily-n06-turnstile',
-  dayLabel: 'Daily 0 • Lightworks',
+  dayLabel: 'Daily 27 • Lightworks',
   title: 'Turnstile',
   subtitle: 'One lens, three locks. It only turns one way.',
   bgKey: 'bg-crystal-caverns',

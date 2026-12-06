@@ -131,7 +131,7 @@ const spikes = (id: string, x: number, end: number): SpikeStripDef => ({
  */
 export const DAILY_072: LevelDef = {
   id: 'daily-072-bound-together',
-  dayLabel: 'Daily 72 • Frost & Bloom',
+  dayLabel: 'Daily 68 • Frost & Bloom',
   title: 'Bound Together',
   subtitle: 'Four binds, three chains.',
   bgKey: 'bg-frozen-spire',

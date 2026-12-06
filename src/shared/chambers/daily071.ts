@@ -105,7 +105,7 @@ const plate = (id: string, x: number, y: number, label: string): SwitchDef => ({
  */
 export const DAILY_071: LevelDef = {
   id: 'daily-071-slide-rule',
-  dayLabel: 'Daily 71 • Frost & Bloom',
+  dayLabel: 'Daily 33 • Frost & Bloom',
   title: 'Slide Rule',
   subtitle: 'Every plate needs a wall that walks.',
   bgKey: 'bg-frozen-spire',

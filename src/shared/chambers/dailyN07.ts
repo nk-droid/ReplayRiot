@@ -63,7 +63,7 @@ const pane = (
  */
 export const DAILY_N07: LevelDef = {
   id: 'daily-n07-afterglow',
-  dayLabel: 'Daily 0 • Lightworks',
+  dayLabel: 'Daily 48 • Lightworks',
   title: 'Afterglow',
   subtitle: 'The light opens the door. The dark holds the bridge.',
   bgKey: 'bg-hall-of-mirrors',

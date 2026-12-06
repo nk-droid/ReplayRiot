@@ -141,7 +141,7 @@ const CV4_W = 180;
  */
 export const DAILY_074: LevelDef = {
   id: 'daily-074-avalanche',
-  dayLabel: 'Daily 74 • Frost & Bloom',
+  dayLabel: 'Daily 82 • Frost & Bloom',
   title: 'Avalanche',
   subtitle: 'Hand the boulder your block.',
   bgKey: 'bg-frozen-spire',

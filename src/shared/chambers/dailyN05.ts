@@ -64,7 +64,7 @@ const nowGlass = (
  */
 export const DAILY_N05: LevelDef = {
   id: 'daily-n05-backlight',
-  dayLabel: 'Daily 0 • Lightworks',
+  dayLabel: 'Daily 2 • Lightworks',
   title: 'Backlight',
   subtitle: 'The beam behind you is the beam ahead.',
   bgKey: 'bg-hall-of-mirrors',

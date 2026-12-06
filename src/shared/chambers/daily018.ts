@@ -42,7 +42,7 @@ const LANE = 341;
  */
 export const DAILY_018: LevelDef = {
   id: 'daily-018-chained-lightning',
-  dayLabel: 'Daily 18 • Links of Iron',
+  dayLabel: 'Daily 14 • Links of Iron',
   title: 'Chained Lightning',
   subtitle: 'One bolt. Two circuits. Cross the lane together.',
   bgKey: 'bg-long-way-round',

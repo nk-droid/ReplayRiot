@@ -23,7 +23,7 @@ const stone = (id: string, x: number, y: number, width = 40): PlatformDef => ({
  */
 export const DAILY_003: LevelDef = {
   id: 'daily-003-crumble-clockwork',
-  dayLabel: 'Daily 3 • Echo Drills',
+  dayLabel: 'Daily 10 • Echo Drills',
   title: 'Crumble Clockwork',
   subtitle: 'The floor keeps time. Your echoes keep breaking it.',
   bgKey: 'bg-clockmakers-workshop',

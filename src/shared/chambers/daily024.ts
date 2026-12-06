@@ -60,7 +60,7 @@ const stone = (
 
 export const DAILY_024: LevelDef = {
   id: 'daily-024-turret-puppetry',
-  dayLabel: 'Daily 24 • Hunting Season',
+  dayLabel: 'Daily 39 • Hunting Season',
   title: 'Turret Puppetry',
   subtitle: 'Tie the tail. The crossbow fires away from the post.',
   bgKey: 'bg-storm-engine-belfry',

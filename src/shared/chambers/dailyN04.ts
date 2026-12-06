@@ -27,7 +27,7 @@ const LIFT_TOP = 280;
  */
 export const DAILY_N04: LevelDef = {
   id: 'daily-n04-night-shift',
-  dayLabel: 'Daily 0 • Echo Works',
+  dayLabel: 'Daily 70 • Echo Works',
   title: 'Night Shift',
   subtitle: 'Everyone aboard. Let the belt press the button.',
   bgKey: 'bg-gearwork-foundry',

@@ -66,7 +66,7 @@ const plate = (
  */
 export const DAILY_N15: LevelDef = {
   id: 'daily-n15-hired-hands',
-  dayLabel: 'Daily 0 • Wind-Up Menagerie',
+  dayLabel: 'Daily 47 • Wind-Up Menagerie',
   title: 'Hired Hands',
   subtitle: 'Four bodies, three of you. The mites will work for a lift.',
   bgKey: 'bg-arcane-archives',

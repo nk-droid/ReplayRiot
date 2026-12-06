@@ -113,7 +113,7 @@ const hold = (dir: -1 | 1, ticks: number): WaypointAction => ({
  */
 export const DAILY_076: LevelDef = {
   id: 'daily-076-frozen-menagerie',
-  dayLabel: 'Daily 76 • Frost & Bloom',
+  dayLabel: 'Daily 50 • Frost & Bloom',
   title: 'Frozen Menagerie',
   subtitle: 'On ice, aim the beasts.',
   bgKey: 'bg-frozen-spire',

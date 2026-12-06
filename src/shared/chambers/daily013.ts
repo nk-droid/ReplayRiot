@@ -36,7 +36,7 @@ import { block, ledge, spawnOn } from './build';
  */
 export const DAILY_013: LevelDef = {
   id: 'daily-013-one-arrow',
-  dayLabel: 'Daily 13 • Volley',
+  dayLabel: 'Daily 60 • Volley',
   title: 'One Arrow',
   subtitle: 'Three shots. Bring it home twice.',
   bgKey: 'bg-starlight-observatory',

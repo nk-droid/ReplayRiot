@@ -142,7 +142,7 @@ const iron = (
  */
 export const DAILY_090: LevelDef = {
   id: 'daily-090-the-rift-crown',
-  dayLabel: 'Daily 90 • The Rift Crown',
+  dayLabel: 'Daily 88 • The Rift Crown',
   title: 'The Rift Crown',
   subtitle: 'Everything they do must outlast them.',
   bgKey: 'bg-sovereign-throne',

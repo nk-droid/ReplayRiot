@@ -58,7 +58,7 @@ const H = 1620;
  */
 export const DAILY_041: LevelDef = {
   id: 'daily-041-gauntlet-clock',
-  dayLabel: 'Daily 41 • Clockwork Gauntlet',
+  dayLabel: 'Daily 63 • Clockwork Gauntlet',
   title: 'The Gauntlet Clock',
   subtitle: 'Two ways up the tower. The fast one takes everything you carry.',
   bgKey: 'bg-clockmakers-workshop',

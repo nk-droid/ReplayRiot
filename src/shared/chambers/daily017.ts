@@ -38,7 +38,7 @@ import { block, spawnOn } from './build';
  */
 export const DAILY_017: LevelDef = {
   id: 'daily-017-swing-set',
-  dayLabel: 'Daily 17 • Links of Iron',
+  dayLabel: 'Daily 15 • Links of Iron',
   title: 'Swing Set',
   subtitle: 'Not enough rings. Hang your own.',
   bgKey: 'bg-long-way-round',

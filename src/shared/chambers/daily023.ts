@@ -67,7 +67,7 @@ const plate = (
  */
 export const DAILY_023: LevelDef = {
   id: 'daily-023-rook-toppler',
-  dayLabel: 'Daily 23 • Hunting Season',
+  dayLabel: 'Daily 17 • Hunting Season',
   title: 'Rook Toppler',
   subtitle: 'Two clocks march in mirror. Make one of them late.',
   bgKey: 'bg-crystal-caverns',

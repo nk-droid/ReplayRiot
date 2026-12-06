@@ -29,7 +29,7 @@ import { block, ledge, spawnOn } from './build';
  */
 export const DAILY_011: LevelDef = {
   id: 'daily-011-ladder-of-arrows',
-  dayLabel: 'Daily 11 • Volley',
+  dayLabel: 'Daily 19 • Volley',
   title: 'Ladder of Arrows',
   subtitle: 'Hold the door. Climb in one second.',
   bgKey: 'bg-moonlit-rooftops',

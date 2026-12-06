@@ -139,7 +139,7 @@ const OFF_B = { cycle: 240, open: 96, next: 176, nextOpen: 60 };
  */
 export const DAILY_073: LevelDef = {
   id: 'daily-073-bloom-rhythm',
-  dayLabel: 'Daily 73 • Frost & Bloom',
+  dayLabel: 'Daily 77 • Frost & Bloom',
   title: 'Bloom Rhythm',
   subtitle: 'Hold the beat the garden skips.',
   bgKey: 'bg-moonbloom-conservatory',

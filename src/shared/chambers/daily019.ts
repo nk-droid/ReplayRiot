@@ -109,7 +109,7 @@ const plate = (
  */
 export const DAILY_019: LevelDef = {
   id: 'daily-019-mite-rodeo',
-  dayLabel: 'Daily 19 • Links of Iron',
+  dayLabel: 'Daily 12 • Links of Iron',
   title: 'Mite Rodeo',
   subtitle: 'Six seconds a leash. Tie the last gate last.',
   bgKey: 'bg-gearwork-foundry',

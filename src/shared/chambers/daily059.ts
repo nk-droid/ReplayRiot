@@ -98,7 +98,7 @@ const pitBat = (
  */
 export const DAILY_059: LevelDef = {
   id: 'daily-059-two-arrows-three-ropes',
-  dayLabel: 'Daily 59 • Scarcity',
+  dayLabel: 'Daily 52 • Scarcity',
   title: 'Two Arrows, Three Ropes',
   subtitle: 'Six arrows, seven shots. Fire takes the last rope.',
   bgKey: 'bg-gearwork-foundry',

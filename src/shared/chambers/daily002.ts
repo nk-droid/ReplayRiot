@@ -12,7 +12,7 @@ import { block, spawnOn } from './build';
  */
 export const DAILY_002: LevelDef = {
   id: 'daily-002-relay-baton',
-  dayLabel: 'Daily 2 • Echo Drills',
+  dayLabel: 'Daily 3 • Echo Drills',
   title: 'The Relay Baton',
   subtitle: 'Two seconds, borrowed from a stranger.',
   bgKey: 'bg-clockmakers-workshop',

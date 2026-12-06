@@ -75,7 +75,7 @@ const G2_BOTTOM = 580;
  */
 export const DAILY_021: LevelDef = {
   id: 'daily-021-gaol-yard',
-  dayLabel: 'Daily 21 • Links of Iron',
+  dayLabel: 'Daily 58 • Links of Iron',
   title: 'The Gaol Yard',
   subtitle: 'The yard teaches what the cell forgets.',
   bgKey: 'bg-gearwork-foundry',

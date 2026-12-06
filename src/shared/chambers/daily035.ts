@@ -91,7 +91,7 @@ const PERCH_Y = 286;
  */
 export const DAILY_035: LevelDef = {
   id: 'daily-035-static-bloom',
-  dayLabel: 'Daily 35 • Static Bloom',
+  dayLabel: 'Daily 76 • Static Bloom',
   title: 'Static Bloom',
   subtitle: 'One garden, every strain. Each echo blooms twice.',
   bgKey: 'bg-moonbloom-conservatory',

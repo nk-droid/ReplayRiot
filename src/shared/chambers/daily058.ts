@@ -80,7 +80,7 @@ const wire = (fromX: number, fromY: number, railY: number): Point[] => [
  */
 export const DAILY_058: LevelDef = {
   id: 'daily-058-zero-echo',
-  dayLabel: 'Daily 58 • Scarcity',
+  dayLabel: 'Daily 22 • Scarcity',
   title: 'Zero Echo',
   subtitle: 'Four locks, no echoes. Count backward from the door.',
   bgKey: 'bg-clockmakers-workshop',

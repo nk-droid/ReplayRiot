@@ -113,7 +113,7 @@ const lampPlate = (id: string, x: number, lampX: number): SwitchDef => ({
  */
 export const DAILY_033: LevelDef = {
   id: 'daily-033-snag-surgeon',
-  dayLabel: 'Daily 33 • Static Bloom',
+  dayLabel: 'Daily 57 • Static Bloom',
   title: 'Snag Surgeon',
   subtitle: 'A crate picks where it seizes; its own past picks where next.',
   bgKey: 'bg-shattered-hourglass-vault',

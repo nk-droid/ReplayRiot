@@ -12,7 +12,7 @@ import { block, ledge, spawnOn } from './build';
  */
 export const DAILY_006: LevelDef = {
   id: 'daily-006-sentinel-ballet',
-  dayLabel: 'Daily 6 • Echo Drills',
+  dayLabel: 'Daily 9 • Echo Drills',
   title: 'Sentinel Ballet',
   subtitle: 'It chases your echo. Ride along.',
   bgKey: 'bg-clockmakers-workshop',

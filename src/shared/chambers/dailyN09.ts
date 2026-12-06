@@ -35,7 +35,7 @@ const CLIFF = 220;
  */
 export const DAILY_N09: LevelDef = {
   id: 'daily-n09-sink-or-swim',
-  dayLabel: 'Daily 0 • Iron & Tide',
+  dayLabel: 'Daily 8 • Iron & Tide',
   title: 'Sink or Swim',
   subtitle: 'Wood floats away. Iron stays put.',
   bgKey: 'bg-sunken-clock-harbor',

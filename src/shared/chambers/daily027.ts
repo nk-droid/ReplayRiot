@@ -53,7 +53,7 @@ import { block, spawnOn } from './build';
  */
 export const DAILY_027: LevelDef = {
   id: 'daily-027-no-arrows-left',
-  dayLabel: 'Daily 27 • Hunting Season',
+  dayLabel: 'Daily 54 • Hunting Season',
   title: 'No Arrows Left',
   subtitle: 'The bow is gone. The chain stuns, drags and finishes.',
   bgKey: 'bg-gearwork-foundry',

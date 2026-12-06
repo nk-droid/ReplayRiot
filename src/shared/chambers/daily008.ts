@@ -18,7 +18,7 @@ import { block, ledge, spawnOn } from './build';
  */
 export const DAILY_008: LevelDef = {
   id: 'daily-008-thread-the-needle',
-  dayLabel: 'Daily 8 • Volley',
+  dayLabel: 'Daily 16 • Volley',
   title: 'Thread the Needle',
   subtitle: 'Shoot at the gap that will be there.',
   bgKey: 'bg-starlight-observatory',

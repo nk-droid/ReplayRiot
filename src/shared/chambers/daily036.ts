@@ -165,7 +165,7 @@ const B3 = barricade('b3', 4560, HIGH, G2 + 20);
  */
 export const DAILY_036: LevelDef = {
   id: 'daily-036-collapse',
-  dayLabel: 'Daily 36 • Clockwork Gauntlet',
+  dayLabel: 'Daily 64 • Clockwork Gauntlet',
   title: 'Collapse',
   subtitle: "Walk in your echo's footsteps, six seconds late.",
   bgKey: 'bg-starlight-observatory',

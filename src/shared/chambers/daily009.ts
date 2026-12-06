@@ -24,7 +24,7 @@ import { block, ledge, spawnOn } from './build';
  */
 export const DAILY_009: LevelDef = {
   id: 'daily-009-rope-trick',
-  dayLabel: 'Daily 9 • Volley',
+  dayLabel: 'Daily 42 • Volley',
   title: 'Rope Trick',
   subtitle: 'Four ropes. Two arrows. One comes home.',
   bgKey: 'bg-clockmakers-workshop',

@@ -44,7 +44,7 @@ const door = (
  */
 export const DAILY_N02: LevelDef = {
   id: 'daily-n02-two-doormen',
-  dayLabel: 'Daily 0 • Echo Works',
+  dayLabel: 'Daily 24 • Echo Works',
   title: 'Two Doormen',
   subtitle: 'You only ever walk east. Someone has to walk back.',
   bgKey: 'bg-clockmakers-workshop',

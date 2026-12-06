@@ -58,7 +58,7 @@ import { block, spawnOn } from './build';
  */
 export const DAILY_051: LevelDef = {
   id: 'daily-051-flood-control',
-  dayLabel: 'Daily 51 • Deep Water',
+  dayLabel: 'Daily 32 • Deep Water',
   title: 'Flood Control',
   subtitle: 'Every door opens only while the water on both sides matches.',
   bgKey: 'bg-neon-aqueduct',

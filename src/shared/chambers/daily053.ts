@@ -178,7 +178,7 @@ const P2_X = 4600;
  */
 export const DAILY_053: LevelDef = {
   id: 'daily-053-salvage',
-  dayLabel: 'Daily 53 • Deep Water',
+  dayLabel: 'Daily 79 • Deep Water',
   title: 'Salvage',
   subtitle: 'Leave behind what the water can’t undo.',
   bgKey: 'bg-sunken-clock-harbor',

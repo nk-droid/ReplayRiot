@@ -26,7 +26,7 @@ import { block, ledge, spawnOn } from './build';
  */
 export const DAILY_012: LevelDef = {
   id: 'daily-012-bullseye-clock',
-  dayLabel: 'Daily 12 • Volley',
+  dayLabel: 'Daily 29 • Volley',
   title: 'Bullseye Clock',
   subtitle: 'Six lights. One moment.',
   bgKey: 'bg-pendulum-gallery',

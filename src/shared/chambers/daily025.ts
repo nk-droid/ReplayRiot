@@ -51,7 +51,7 @@ import { block, ledge, spawnOn } from './build';
  */
 export const DAILY_025: LevelDef = {
   id: 'daily-025-menagerie',
-  dayLabel: 'Daily 25 • Hunting Season',
+  dayLabel: 'Daily 78 • Hunting Season',
   title: 'The Menagerie',
   subtitle: 'Eight beasts, three arrows. Each has one right answer.',
   bgKey: 'bg-clockmakers-workshop',

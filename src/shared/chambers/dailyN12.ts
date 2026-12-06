@@ -70,7 +70,7 @@ const T_A_FILL = 360;
  */
 export const DAILY_N12: LevelDef = {
   id: 'daily-n12-weir-works',
-  dayLabel: 'Daily 0 • Iron & Tide',
+  dayLabel: 'Daily 71 • Iron & Tide',
   title: 'The Weir Works',
   subtitle: 'Duck, rise, duck, rise.',
   bgKey: 'bg-sunken-clock-harbor',

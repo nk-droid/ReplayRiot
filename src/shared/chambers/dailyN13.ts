@@ -45,7 +45,7 @@ const press = (id: string, x: number, firstSlamTick: number): CrusherDef => ({
  */
 export const DAILY_N13: LevelDef = {
   id: 'daily-n13-stone-under-the-hammer',
-  dayLabel: 'Daily 0 • Wind-Up Menagerie',
+  dayLabel: 'Daily 4 • Wind-Up Menagerie',
   title: 'Stone Under the Hammer',
   subtitle: 'A hammer can’t fall on stone.',
   bgKey: 'bg-gearwork-foundry',

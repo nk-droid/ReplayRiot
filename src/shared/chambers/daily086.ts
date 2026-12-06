@@ -118,7 +118,7 @@ const leaf = (
  */
 export const DAILY_086: LevelDef = {
   id: 'daily-086-two-echoes-six-jobs',
-  dayLabel: 'Daily 86 • The Rift Crown',
+  dayLabel: 'Daily 80 • The Rift Crown',
   title: 'Two Echoes, Six Jobs',
   subtitle: 'Rewrite the first echo so it can come last.',
   bgKey: 'bg-clockmakers-workshop',

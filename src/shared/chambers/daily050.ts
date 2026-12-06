@@ -77,7 +77,7 @@ const wire = (fromX: number, fromY: number, railY: number) => [
  */
 export const DAILY_050: LevelDef = {
   id: 'daily-050-buoyancy',
-  dayLabel: 'Daily 50 • Deep Water',
+  dayLabel: 'Daily 23 • Deep Water',
   title: 'Buoyancy',
   subtitle: 'Three tides, three doors.',
   bgKey: 'bg-sunken-clock-harbor',

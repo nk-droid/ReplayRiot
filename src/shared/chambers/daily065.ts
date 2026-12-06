@@ -86,7 +86,7 @@ const KEY_TICK = 1100;
  */
 export const DAILY_065: LevelDef = {
   id: 'daily-065-prism-lock',
-  dayLabel: 'Daily 65 • Hall of Glass',
+  dayLabel: 'Daily 66 • Hall of Glass',
   title: 'Prism Lock',
   subtitle: 'The order is the key.',
   bgKey: 'bg-crystal-caverns',

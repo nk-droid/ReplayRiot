@@ -100,7 +100,7 @@ const crusher = (id: string, x: number): CrusherDef => ({
  */
 export const DAILY_061: LevelDef = {
   id: 'daily-061-bare-hands',
-  dayLabel: 'Daily 61 • Scarcity',
+  dayLabel: 'Daily 40 • Scarcity',
   title: 'Bare Hands',
   subtitle: 'No bow, no chain. Let the floor do the killing.',
   bgKey: 'bg-clockmakers-workshop',

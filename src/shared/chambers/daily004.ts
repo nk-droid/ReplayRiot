@@ -24,7 +24,7 @@ const portcullis = (id: string, x: number, plate: string): PlatformDef => ({
  */
 export const DAILY_004: LevelDef = {
   id: 'daily-004-heavy-hearts',
-  dayLabel: 'Daily 4 • Echo Drills',
+  dayLabel: 'Daily 7 • Echo Drills',
   title: 'Heavy Hearts',
   subtitle: "Three pans. Spend what can't move last.",
   bgKey: 'bg-clockmakers-workshop',

@@ -96,7 +96,7 @@ const blade = (
  */
 export const DAILY_038: LevelDef = {
   id: 'daily-038-pendulum-run',
-  dayLabel: 'Daily 38 • Clockwork Gauntlet',
+  dayLabel: 'Daily 65 • Clockwork Gauntlet',
   title: 'Pendulum Run',
   subtitle: 'Brake what you can’t time. Time what you can’t brake.',
   bgKey: 'bg-pendulum-gallery',

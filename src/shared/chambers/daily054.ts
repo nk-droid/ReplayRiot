@@ -115,7 +115,7 @@ const race = (x: number, width = 320): CurrentDef => ({
  */
 export const DAILY_054: LevelDef = {
   id: 'daily-054-anchor-points',
-  dayLabel: 'Daily 54 • Deep Water',
+  dayLabel: 'Daily 43 • Deep Water',
   title: 'Anchor Points',
   subtitle: 'Six rings to set. Two arrows each.',
   bgKey: 'bg-neon-aqueduct',

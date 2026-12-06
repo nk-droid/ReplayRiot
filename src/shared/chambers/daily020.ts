@@ -39,7 +39,7 @@ import { block, spawnOn } from './build';
  */
 export const DAILY_020: LevelDef = {
   id: 'daily-020-tension',
-  dayLabel: 'Daily 20 • Links of Iron',
+  dayLabel: 'Daily 53 • Links of Iron',
   title: 'Tension',
   subtitle: 'Iron bends. Chain snaps. Count to one.',
   bgKey: 'bg-gearwork-foundry',

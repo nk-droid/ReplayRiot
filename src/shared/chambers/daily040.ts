@@ -90,7 +90,7 @@ const timber = (
  */
 export const DAILY_040: LevelDef = {
   id: 'daily-040-boulder-chase',
-  dayLabel: 'Daily 40 • Clockwork Gauntlet',
+  dayLabel: 'Daily 81 • Clockwork Gauntlet',
   title: 'Boulder Chase',
   subtitle: 'Lay the brake, then do the slow thing.',
   bgKey: 'bg-frozen-spire',

@@ -96,7 +96,7 @@ const crusher = (id: string, x: number, offset: number): CrusherDef => ({
  */
 export const DAILY_085: LevelDef = {
   id: 'daily-085-rift-relay',
-  dayLabel: 'Daily 85 • The Rift Crown',
+  dayLabel: 'Daily 72 • The Rift Crown',
   title: 'Rift Relay',
   subtitle: 'The stranger is your step, your stand and your post.',
   bgKey: 'bg-gearwork-foundry',

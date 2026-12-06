@@ -149,7 +149,7 @@ const mirror = (
  */
 export const DAILY_068: LevelDef = {
   id: 'daily-068-kaleidoscope',
-  dayLabel: 'Daily 68 • Hall of Glass',
+  dayLabel: 'Daily 45 • Hall of Glass',
   title: 'Kaleidoscope',
   subtitle: 'Swing the beam into your echo.',
   bgKey: 'bg-crystal-caverns',

@@ -213,7 +213,7 @@ const WALL_E = ED + 140;
  */
 export const DAILY_042: LevelDef = {
   id: 'daily-042-clockwork-gauntlet',
-  dayLabel: 'Daily 42 • Clockwork Gauntlet',
+  dayLabel: 'Daily 89 • Clockwork Gauntlet',
   title: 'Clockwork Gauntlet',
   subtitle: 'Every clock in the tower at once.',
   bgKey: 'bg-eclipse-gate',

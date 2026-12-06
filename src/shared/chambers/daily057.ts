@@ -91,7 +91,7 @@ const wire = (plateX: number, plateY: number, depth: number) => [
  */
 export const DAILY_057: LevelDef = {
   id: 'daily-057-single-echo',
-  dayLabel: 'Daily 57 • Scarcity',
+  dayLabel: 'Daily 18 • Scarcity',
   title: 'Single Echo',
   subtitle: 'Count every body in the room before you ask for another echo.',
   bgKey: 'bg-clockmakers-workshop',

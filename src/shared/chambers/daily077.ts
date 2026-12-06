@@ -108,7 +108,7 @@ const MARK_X = 2403;
  */
 export const DAILY_077: LevelDef = {
   id: 'daily-077-frost-and-bloom',
-  dayLabel: 'Daily 77 • Frost & Bloom',
+  dayLabel: 'Daily 85 • Frost & Bloom',
   title: 'Frost & Bloom',
   subtitle: 'Three short helpers, one long moment.',
   bgKey: 'bg-moonbloom-conservatory',

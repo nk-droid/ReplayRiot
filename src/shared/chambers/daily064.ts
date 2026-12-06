@@ -111,7 +111,7 @@ const pane = (
  */
 export const DAILY_064: LevelDef = {
   id: 'daily-064-bank-shot',
-  dayLabel: 'Daily 64 • Hall of Glass',
+  dayLabel: 'Daily 30 • Hall of Glass',
   title: 'Bank Shot',
   subtitle: 'Six targets. No straight lines.',
   bgKey: 'bg-hall-of-mirrors',

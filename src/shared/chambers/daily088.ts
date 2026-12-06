@@ -191,7 +191,7 @@ const portcullis = (
  */
 export const DAILY_088: LevelDef = {
   id: 'daily-088-the-long-night',
-  dayLabel: 'Daily 88 • The Rift Crown',
+  dayLabel: 'Daily 90 • The Rift Crown',
   title: 'The Long Night',
   subtitle: 'Beacons reset your echoes. Never the sky.',
   bgKey: 'bg-eclipse-gate',

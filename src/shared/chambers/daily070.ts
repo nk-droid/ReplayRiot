@@ -141,7 +141,7 @@ const pane = (
  */
 export const DAILY_070: LevelDef = {
   id: 'daily-070-hall-of-glass',
-  dayLabel: 'Daily 70 • Hall of Glass',
+  dayLabel: 'Daily 83 • Hall of Glass',
   title: 'Hall of Glass',
   subtitle: 'One recording, both hands.',
   bgKey: 'bg-hall-of-mirrors',

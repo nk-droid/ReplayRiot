@@ -115,7 +115,7 @@ const gate = (id: string, x: number, rx: string) => ({
  */
 export const DAILY_N08: LevelDef = {
   id: 'daily-n08-the-lightworks',
-  dayLabel: 'Daily 0 • Lightworks',
+  dayLabel: 'Daily 84 • Lightworks',
   title: 'The Lightworks',
   subtitle: 'Turn it, short it, outlast it.',
   bgKey: 'bg-crystal-caverns',

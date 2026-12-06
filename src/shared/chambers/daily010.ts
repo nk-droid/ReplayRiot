@@ -16,7 +16,7 @@ import { block, ledge, spawnOn } from './build';
  */
 export const DAILY_010: LevelDef = {
   id: 'daily-010-batfall-staircase',
-  dayLabel: 'Daily 10 • Volley',
+  dayLabel: 'Daily 31 • Volley',
   title: 'Batfall Staircase',
   subtitle: 'A ladder made of falling bats.',
   bgKey: 'bg-long-way-round',

@@ -54,7 +54,7 @@ import { block, spawnOn } from './build';
  */
 export const DAILY_022: LevelDef = {
   id: 'daily-022-hound-bowling',
-  dayLabel: 'Daily 22 • Hunting Season',
+  dayLabel: 'Daily 35 • Hunting Season',
   title: 'Hound Bowling',
   subtitle: 'Aim the dog. Spare the red pin.',
   bgKey: 'bg-arcane-archives',

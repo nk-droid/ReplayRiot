@@ -35,7 +35,7 @@ const T_RELEASE = 420;
  */
 export const DAILY_N10: LevelDef = {
   id: 'daily-n10-backwash',
-  dayLabel: 'Daily 0 • Iron & Tide',
+  dayLabel: 'Daily 25 • Iron & Tide',
   title: 'Backwash',
   subtitle: 'The wheels turn when you let go.',
   bgKey: 'bg-neon-aqueduct',

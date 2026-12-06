@@ -48,7 +48,7 @@ const cagePlate = (id: string, x: number, label: string): SwitchDef => ({
  */
 export const DAILY_N14: LevelDef = {
   id: 'daily-n14-mousetrap',
-  dayLabel: 'Daily 0 • Wind-Up Menagerie',
+  dayLabel: 'Daily 26 • Wind-Up Menagerie',
   title: 'Mousetrap',
   subtitle: 'Only a sleeping mite holds a cage plate.',
   bgKey: 'bg-clockmakers-workshop',

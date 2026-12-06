@@ -51,7 +51,7 @@ import { block, ledge, spawnOn } from './build';
  */
 export const DAILY_034: LevelDef = {
   id: 'daily-034-contagion',
-  dayLabel: 'Daily 34 • Static Bloom',
+  dayLabel: 'Daily 44 • Static Bloom',
   title: 'Contagion',
   subtitle: 'Hand the leash over. Let the sickness spread at the last second.',
   bgKey: 'bg-rift-bridge',

@@ -72,7 +72,7 @@ const RAIL_Y = 40;
  */
 export const DAILY_060: LevelDef = {
   id: 'daily-060-one-chain',
-  dayLabel: 'Daily 60 • Scarcity',
+  dayLabel: 'Daily 36 • Scarcity',
   title: 'One Chain',
   subtitle: 'A room built for three chains. You carry the only one.',
   bgKey: 'bg-gearwork-foundry',

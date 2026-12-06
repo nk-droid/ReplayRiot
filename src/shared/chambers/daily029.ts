@@ -48,7 +48,7 @@ import { block, ledge, spawnOn } from './build';
  */
 export const DAILY_029: LevelDef = {
   id: 'daily-029-garden-of-stalls',
-  dayLabel: 'Daily 29 • Static Bloom',
+  dayLabel: 'Daily 28 • Static Bloom',
   title: 'Garden of Stalls',
   subtitle: 'Plant a step, wake it, and let it plant itself higher.',
   bgKey: 'bg-phantom-catacombs',

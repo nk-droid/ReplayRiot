@@ -75,7 +75,7 @@ const door = (id: string, x: number, bottom: number) => [
  */
 export const DAILY_016: LevelDef = {
   id: 'daily-016-counterweight-calculus',
-  dayLabel: 'Daily 16 • Links of Iron',
+  dayLabel: 'Daily 11 • Links of Iron',
   title: 'Counterweight Calculus',
   subtitle: 'Measure twice. Pull once.',
   bgKey: 'bg-gearwork-foundry',

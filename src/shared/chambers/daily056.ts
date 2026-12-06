@@ -92,7 +92,7 @@ const SIPHON_W = 620;
  */
 export const DAILY_056: LevelDef = {
   id: 'daily-056-drowned-engine',
-  dayLabel: 'Daily 56 • Deep Water',
+  dayLabel: 'Daily 73 • Deep Water',
   title: 'The Drowned Engine',
   subtitle: 'Four waters, one machine.',
   bgKey: 'bg-sunken-clock-harbor',

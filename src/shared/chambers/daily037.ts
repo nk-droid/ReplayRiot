@@ -48,7 +48,7 @@ const H = 2160;
  */
 export const DAILY_037: LevelDef = {
   id: 'daily-037-rising-sand',
-  dayLabel: 'Daily 37 • Clockwork Gauntlet',
+  dayLabel: 'Daily 38 • Clockwork Gauntlet',
   title: 'Rising Sand',
   subtitle: 'Your echoes build the ladder from below. The sand takes it.',
   bgKey: 'bg-shattered-hourglass-vault',

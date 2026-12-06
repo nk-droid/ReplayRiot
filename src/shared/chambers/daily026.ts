@@ -79,7 +79,7 @@ const plate = (id: string, x: number, gateX: number): SwitchDef => ({
  */
 export const DAILY_026: LevelDef = {
   id: 'daily-026-bait-and-switch',
-  dayLabel: 'Daily 26 • Hunting Season',
+  dayLabel: 'Daily 37 • Hunting Season',
   title: 'Bait and Switch',
   subtitle: 'Bait the hounds into the pits. Then hold the dead man’s plates.',
   bgKey: 'bg-phantom-catacombs',

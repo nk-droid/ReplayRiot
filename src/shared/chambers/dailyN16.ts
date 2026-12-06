@@ -53,7 +53,7 @@ const hammer: CrusherDef = {
  */
 export const DAILY_N16: LevelDef = {
   id: 'daily-n16-ferrymans-toll',
-  dayLabel: 'Daily 0 • Wind-Up Menagerie',
+  dayLabel: 'Daily 69 • Wind-Up Menagerie',
   title: 'Ferryman’s Toll',
   subtitle: 'One echo calls the ferry. One pays the hammer.',
   bgKey: 'bg-storm-engine-belfry',
