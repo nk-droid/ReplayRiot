@@ -3327,7 +3327,9 @@ export class GameUI {
           : 'Today’s Daily Board';
         return `<div class="rr-result-chip relay">${SVG_ICONS.link}${rank ? `#${rank} of ${victory.daily.runners}` : 'On the board'} — ${board}</div>`;
       }
-      return `<div class="rr-result-chip muted">Today’s board only counts runs that keep the relay ghost</div>`;
+      return gameController.daily?.relay
+        ? `<div class="rr-result-chip muted">Today’s board only counts runs that keep the relay ghost</div>`
+        : `<div class="rr-result-chip muted">Today’s board only counts item-free clears</div>`;
     })();
     const bossLine = victory.level.boss
       ? `<div class="rr-result-chip boss">${SVG_ICONS.skull}Boss defeated: <strong>${escapeHtml(victory.level.boss.boss.name)}</strong></div>`
