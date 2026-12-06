@@ -791,8 +791,10 @@ const extractOneAnimationFrame = (
   out.height = grid.outH;
   if (!fig) return { frame: out, figureHeight: null };
   const bandH = fig.bottom - fig.top + 1;
+  // The idle frame is read back for the boss portrait (`trimCanvas`), so
+  // its context is made for readback from the start.
   out
-    .getContext('2d')
+    .getContext('2d', { willReadFrequently: true })
     ?.drawImage(
       work,
       0,
