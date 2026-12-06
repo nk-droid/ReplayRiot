@@ -250,7 +250,7 @@ export const DAILY_063: LevelDef = {
   },
   hints: [
     'The amber plate needs two bodies, and the mite counts only while tied. Hook it from the post as it walks onto the plate, tie off, then stand out of its reach.',
-    'Show yourself at the gap’s lip while the hound faces you: its charge runs off its own floor. Wait on the alcove ledge; when the rook raises its mace under you, walk over its back and drop behind it.',
+    'Show yourself at the gap’s lip as the hound faces you: its charge runs off its floor. From the alcove ledge, cross the rook’s back while its mace is up.',
     'The turret can’t see behind its bracket. Your chain comes back 9 s after a tether: throw it 45° from the post into the tail ring and tie off.',
     'Feed the sentinel on its plate: the last gate holds while it dozes. Your arrow is for the bat.',
   ],
