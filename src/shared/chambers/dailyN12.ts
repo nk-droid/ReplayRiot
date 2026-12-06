@@ -265,8 +265,8 @@ export const DAILY_N12: LevelDef = {
   },
   hints: [
     'The dock gate wants iron on the plate in the canal, and it takes two to shove.',
-    'The gate under the first bridge opens while the big wheel turns forward: while reach B fills. Reach A must already be low.',
-    'Bridges want low water, the weir wants full. Let B drain once the raft is off the crest, before the second bridge.',
+    'The gate under the first bridge opens while the big wheel turns forward: while the second reach fills. The first reach must already be low.',
+    'Bridges want low water, the weir wants full. Let the second reach drain once the raft is off the crest, before the second bridge.',
     'The lock is yours to fill, and the dock gate stays open only while the lock’s wheel turns.',
   ],
 };
