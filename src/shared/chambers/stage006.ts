@@ -15,7 +15,7 @@ export const STAGE_006: LevelDef = {
   subtitle:
     'The hourglass turns again. Now stack yourself, oldest at the bottom.',
   bgKey: 'bg-moonlit-courtyard',
-  bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.png',
+  bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.jpg',
   maxClones: 2,
   parAttempts: 4,
   parTimeMs: 6000,

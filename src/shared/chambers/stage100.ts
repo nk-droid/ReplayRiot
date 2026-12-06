@@ -62,7 +62,7 @@ export const STAGE_100: LevelDef = {
   title: 'The Hundredth Hour',
   subtitle: 'The room remembers it backwards.',
   bgKey: 'bg-moonlit-courtyard',
-  bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.png',
+  bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.jpg',
   width: 1920,
   maxClones: 2,
   parAttempts: 2,

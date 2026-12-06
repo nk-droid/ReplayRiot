@@ -26,7 +26,7 @@ export const STAGE_007: LevelDef = {
   title: 'Crumbling Colonnade',
   subtitle: 'Every body breaks the floor. Choose where your echoes walk.',
   bgKey: 'bg-moonlit-courtyard',
-  bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.png',
+  bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.jpg',
   width: 2880,
   maxClones: 2,
   parAttempts: 4,

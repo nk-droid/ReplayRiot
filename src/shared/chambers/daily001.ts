@@ -62,7 +62,7 @@ export const DAILY_001: LevelDef = {
   title: 'Perfect Stack',
   subtitle: 'Three walls. One ladder. It has to walk.',
   bgKey: 'bg-moonlit-courtyard',
-  bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.png',
+  bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.jpg',
   width: 1920,
   maxClones: 2,
   parAttempts: 5,
