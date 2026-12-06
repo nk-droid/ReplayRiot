@@ -47,6 +47,7 @@ import {
   type ArrowTrapDef,
   type DrawbridgeDef,
   type LevelDef,
+  type PlatformDef,
   type TripwireDef,
 } from '../../shared/levels';
 import { canRecordInTutorial } from '../../shared/tutorial';
@@ -959,6 +960,7 @@ export class Game extends Scene {
       bs.destroy();
     }
     this.bridgeSprites.clear();
+    this.badgeWallOpen.clear();
     this.crumbleSprites.clear();
     prunePlatformTextures(this);
 
@@ -2908,90 +2910,90 @@ export class Game extends Scene {
             : 0x00f5d4;
 
       const bSprite = this.bridgeSprites.get(plat.id);
-      if (bSprite) {
-        if (solid) {
-          // Solid Materialized State: crisp painted stone/walkway at 100% opacity
-          bSprite.setVisible(true);
-          bSprite.setAlpha(1);
-          bSprite.clearTint();
-        } else {
-          // Phased-Out / Disappeared State: faint holographic stone silhouette
-          bSprite.setVisible(true);
-          bSprite.setAlpha(0.16 + 0.05 * pulse);
-          bSprite.setTint(accentCol);
-        }
-      }
-
-      if (solid) {
-        // Solidified Neon Reinforcement Frame
-        fx.lineStyle(2, accentCol, 0.85);
-        fx.strokeRoundedRect(
-          plat.x,
-          plat.y - 1,
-          plat.width,
-          plat.height + 2,
-          5
-        );
-        fx.fillStyle(accentCol, 0.14 + 0.06 * pulse);
-        fx.fillRoundedRect(plat.x, plat.y - 1, plat.width, plat.height + 2, 5);
-
-        // If this is a vertical blocking gate (retractable wall), draw portcullis or diagonal stripes
-        if (!isHorizontal) {
-          if (plat.skin === 'portcullis') {
-            fx.fillStyle(0x181326, 0.85);
-            fx.fillRect(plat.x, plat.y, plat.width, plat.height);
-            fx.lineStyle(2.5, 0x7c76a0, 0.95);
-            const bars = Math.max(2, Math.round(plat.width / 7));
-            for (let b = 0; b < bars; b += 1) {
-              const bx = plat.x + 3 + ((plat.width - 6) * b) / Math.max(1, bars - 1);
-              fx.lineBetween(bx, plat.y + 2, bx, plat.y + plat.height - 2);
-              fx.fillStyle(0xb9b4cc, 1);
-              fx.fillTriangle(
-                bx - 2,
-                plat.y + plat.height - 3,
-                bx + 2,
-                plat.y + plat.height - 3,
-                bx,
-                plat.y + plat.height + 3
-              );
-            }
-            fx.lineStyle(1.8, 0xe3b85a, 0.85);
-            for (let y = plat.y + 14; y < plat.y + plat.height - 6; y += 22) {
-              fx.lineBetween(plat.x + 1, y, plat.x + plat.width - 1, y);
-            }
+      // Upright button walls of the default skin: a stone slab wearing a
+      // tiny plate badge, sinking into its foot cap as it opens.
+      if (!isHorizontal && plat.skin !== 'portcullis') {
+        this.drawBadgeWall(fx, plat, bSprite, solid, accentCol, pulse);
+      } else {
+        if (bSprite) {
+          if (solid) {
+            // Solid Materialized State: crisp painted stone/walkway at 100% opacity
+            bSprite.setVisible(true);
+            bSprite.setAlpha(1);
+            bSprite.clearTint();
           } else {
-            const stripeCount = 4;
-            const stepY = plat.height / (stripeCount + 1);
-            fx.lineStyle(2, accentCol, 0.72);
-            for (let s = 1; s <= stripeCount; s += 1) {
-              const sy = plat.y + s * stepY;
-              fx.beginPath();
-              fx.moveTo(plat.x + 5, sy - 6);
-              fx.lineTo(plat.x + plat.width - 5, sy + 6);
-              fx.strokePath();
-            }
-            const cx = plat.x + plat.width / 2;
-            const cy = plat.y + plat.height / 2;
-            fx.fillStyle(0x160a2c, 0.92);
-            fx.fillCircle(cx, cy, 8);
-            fx.lineStyle(2, accentCol, 1);
-            fx.strokeCircle(cx, cy, 8);
-            fx.fillStyle(accentCol, 1);
-            fx.fillCircle(cx, cy, 3);
+            // Phased-Out / Disappeared State: faint holographic stone silhouette
+            bSprite.setVisible(true);
+            bSprite.setAlpha(0.16 + 0.05 * pulse);
+            bSprite.setTint(accentCol);
           }
         }
-      } else {
-        // Phased-Out State: a faint solid outline and a soft wash, no dashes.
-        fx.fillStyle(accentCol, 0.06);
-        fx.fillRoundedRect(plat.x + 1, plat.y, plat.width - 2, plat.height, 4);
-        fx.lineStyle(1, accentCol, 0.4);
-        fx.strokeRoundedRect(
-          plat.x + 1,
-          plat.y,
-          plat.width - 2,
-          plat.height,
-          4
-        );
+
+        if (solid) {
+          // Solidified Neon Reinforcement Frame
+          fx.lineStyle(2, accentCol, 0.85);
+          fx.strokeRoundedRect(
+            plat.x,
+            plat.y - 1,
+            plat.width,
+            plat.height + 2,
+            5
+          );
+          fx.fillStyle(accentCol, 0.14 + 0.06 * pulse);
+          fx.fillRoundedRect(
+            plat.x,
+            plat.y - 1,
+            plat.width,
+            plat.height + 2,
+            5
+          );
+
+          // A portcullis gate (upright walls of the default skin wear the plate badge)
+          if (!isHorizontal) {
+            if (plat.skin === 'portcullis') {
+              fx.fillStyle(0x181326, 0.85);
+              fx.fillRect(plat.x, plat.y, plat.width, plat.height);
+              fx.lineStyle(2.5, 0x7c76a0, 0.95);
+              const bars = Math.max(2, Math.round(plat.width / 7));
+              for (let b = 0; b < bars; b += 1) {
+                const bx =
+                  plat.x + 3 + ((plat.width - 6) * b) / Math.max(1, bars - 1);
+                fx.lineBetween(bx, plat.y + 2, bx, plat.y + plat.height - 2);
+                fx.fillStyle(0xb9b4cc, 1);
+                fx.fillTriangle(
+                  bx - 2,
+                  plat.y + plat.height - 3,
+                  bx + 2,
+                  plat.y + plat.height - 3,
+                  bx,
+                  plat.y + plat.height + 3
+                );
+              }
+              fx.lineStyle(1.8, 0xe3b85a, 0.85);
+              for (let y = plat.y + 14; y < plat.y + plat.height - 6; y += 22) {
+                fx.lineBetween(plat.x + 1, y, plat.x + plat.width - 1, y);
+              }
+            }
+          }
+        } else {
+          // Phased-Out State: a faint solid outline and a soft wash, no dashes.
+          fx.fillStyle(accentCol, 0.06);
+          fx.fillRoundedRect(
+            plat.x + 1,
+            plat.y,
+            plat.width - 2,
+            plat.height,
+            4
+          );
+          fx.lineStyle(1, accentCol, 0.4);
+          fx.strokeRoundedRect(
+            plat.x + 1,
+            plat.y,
+            plat.width - 2,
+            plat.height,
+            4
+          );
+        }
       }
 
       // Compact Emitter End-Caps on Both Ends of the Bridge / Gate
@@ -3504,6 +3506,132 @@ export class Game extends Scene {
   }
 
   /** Cracks on crumbling ledges; they shake, fall, and fade back in. */
+  /** How far each upright button wall has sunk (0 shut, 1 gone), eased per frame. */
+  private badgeWallOpen = new Map<string, number>();
+
+  /**
+   * An upright button wall: a stone slab edged in its plate's colour,
+   * wearing a tiny plate badge (a plate under a down arrow) near its top
+   * that lights while every plate it needs is held. Opening, it sinks into
+   * its foot cap in a fifth of a second; shutting, it rises in under a
+   * tenth so it never looks open while it blocks. While open, a faint
+   * outline marks where it will return.
+   */
+  private drawBadgeWall(
+    fx: Phaser.GameObjects.Graphics,
+    plat: PlatformDef,
+    sprite: Phaser.GameObjects.Image | undefined,
+    solid: boolean,
+    accent: number,
+    pulse: number
+  ): void {
+    const ids =
+      plat.controlledBySwitchIds ??
+      (plat.controlledBySwitchId ? [plat.controlledBySwitchId] : []);
+    const held = ids.filter((id) => this.sim.activeSwitches[id]).length;
+    const dt = Math.min(0.05, this.game.loop.delta / 1000);
+    const was = this.badgeWallOpen.get(plat.id) ?? (solid ? 0 : 1);
+    const open = solid
+      ? Math.max(0, was - dt / 0.08)
+      : Math.min(1, was + dt / 0.2);
+    this.badgeWallOpen.set(plat.id, open);
+    const sink = open * open * (3 - 2 * open) * plat.height;
+    const shown = plat.height - sink;
+    const top = plat.y + sink;
+
+    if (sprite) {
+      sprite
+        .clearTint()
+        .setAlpha(1)
+        .setY(plat.y - 2 + sink);
+      if (shown < 1) {
+        sprite.setVisible(false);
+      } else {
+        sprite.setVisible(true);
+        if (sink < 0.5) sprite.setCrop();
+        else
+          sprite.setCrop(0, 0, sprite.frame.realWidth, shown / sprite.scaleY);
+      }
+    }
+
+    if (!solid) {
+      fx.fillStyle(accent, 0.05);
+      fx.fillRoundedRect(plat.x + 1, plat.y, plat.width - 2, plat.height, 4);
+      fx.lineStyle(1, accent, 0.3);
+      fx.strokeRoundedRect(plat.x + 1, plat.y, plat.width - 2, plat.height, 4);
+    }
+    if (shown < 1) return;
+    fx.fillStyle(accent, 0.08 + 0.04 * pulse);
+    fx.fillRect(plat.x, top, plat.width, shown);
+    fx.lineStyle(2, accent, 0.9);
+    fx.strokeRoundedRect(
+      plat.x,
+      top - 1,
+      plat.width,
+      shown + 2,
+      Math.min(5, (shown + 2) / 2, plat.width / 2)
+    );
+    if (shown > 34) {
+      this.drawPlateBadge(
+        fx,
+        plat.x + plat.width / 2,
+        top + 20,
+        accent,
+        ids.length,
+        held
+      );
+    }
+  }
+
+  /**
+   * The plate badge: a dark tile with a down arrow over a small plate, in
+   * the plate's colour; white and pressed flat while every plate is held.
+   * A door on several plates shows one pip per plate, lit as each is held.
+   */
+  private drawPlateBadge(
+    fx: Phaser.GameObjects.Graphics,
+    cx: number,
+    cy: number,
+    accent: number,
+    need: number,
+    held: number
+  ): void {
+    const lit = need > 0 && held >= need;
+    const ink = lit ? 0xffffff : accent;
+    if (lit) {
+      fx.fillStyle(accent, 0.32);
+      fx.fillRoundedRect(cx - 13, cy - 13, 26, 26, 8);
+    }
+    fx.fillStyle(0x140928, 0.96);
+    fx.fillRoundedRect(cx - 10, cy - 10, 20, 20, 5);
+    fx.lineStyle(1.5, accent, 1);
+    fx.strokeRoundedRect(cx - 10, cy - 10, 20, 20, 5);
+    fx.lineStyle(1.5, ink, 1);
+    fx.beginPath();
+    fx.moveTo(cx - 3.5, cy - 6.5);
+    fx.lineTo(cx, cy - 3 + (lit ? 1 : 0));
+    fx.lineTo(cx + 3.5, cy - 6.5);
+    fx.strokePath();
+    fx.fillStyle(ink, 1);
+    fx.fillRoundedRect(cx - 6, cy + (lit ? 2 : 0), 12, lit ? 2.5 : 4.5, 1.2);
+    fx.fillStyle(accent, 0.65);
+    fx.fillRect(cx - 7.5, cy + 5, 15, 1.5);
+    if (need > 1) {
+      for (let k = 0; k < need; k += 1) {
+        const px = cx + (k - (need - 1) / 2) * 8;
+        const py = cy + 15;
+        fx.fillStyle(0x12092b, 0.95);
+        fx.fillCircle(px, py, 3.2);
+        fx.lineStyle(1.2, accent, 0.95);
+        fx.strokeCircle(px, py, 3.2);
+        if (k < held) {
+          fx.fillStyle(accent, 1);
+          fx.fillCircle(px, py, 2);
+        }
+      }
+    }
+  }
+
   private drawCrumblingLedges(fx: Phaser.GameObjects.Graphics): void {
     for (const plat of this.sim.level.platforms) {
       if (!plat.crumble) continue;
