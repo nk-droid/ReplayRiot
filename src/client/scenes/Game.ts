@@ -39,9 +39,6 @@ import {
   type EditorObjectKind,
 } from '../../shared/editor';
 import {
-  levelHeight,
-  levelWidth,
-  segmentSpawn,
   WORLD_HEIGHT,
   WORLD_WIDTH,
   type ArrowTrapDef,
@@ -50,6 +47,14 @@ import {
   type PlatformDef,
   type TripwireDef,
 } from '../../shared/levels';
+import {
+  frameChamber,
+  levelBand,
+  levelContentBottom,
+  levelContentTop,
+  levelFrame,
+  type LevelFrame,
+} from '../../shared/framing';
 import { canRecordInTutorial } from '../../shared/tutorial';
 import {
   clientToGame,
@@ -205,89 +210,6 @@ type LaserVisual = {
 };
 
 let sharedGameUiInstance: GameUI | null = null;
-
-/**
- * Highest thing the player must always be able to see (world y): the exit
- * arch, the key, sentinels and the spawn. Sky and laser-mount ceilings above
- * it may sit under the floating HUD pills or just off the top edge.
- */
-/** Runner x limits enforced by the engine (it can never go past these). */
-const RUNNER_MIN_X = 32;
-const RUNNER_EDGE = 32;
-
-type LevelFrame = { left: number; right: number; bottom: number };
-
-/**
- * The chamber's real extent: outer walls (or the runner's movement limits,
- * whichever reaches further) and its lowest floor. Framing this instead of
- * the full 960x540 world puts the walls on the screen's left/right edges
- * and the floor on the bottom edge, without hiding anything reachable.
- */
-/**
- * Multi-phase chambers (stage 150) stack their phases in 540px bands, one
- * above the other; a phase is framed on its own band (null otherwise).
- */
-const levelBand = (
-  level: LevelDef,
-  segment: number
-): { top: number; bottom: number } | null => {
-  // Stage 23's phases share one 1440 x 810 arena (no bands).
-  if (!level.segments || level.orrery) return null;
-  // Bands are whole screens; an 810 hall (stages 58, 66, 102, 149) is one
-  // arena the camera scrolls over, like any tall chamber.
-  if (levelHeight(level) % WORLD_HEIGHT !== 0) return null;
-  // Tall beacon chambers (92, 99) scroll like any tall chamber.
-  if (
-    levelHeight(level) > WORLD_HEIGHT &&
-    level.segments.some((s) => s.beacon)
-  ) {
-    return null;
-  }
-  const top =
-    Math.floor(segmentSpawn(level, segment).y / WORLD_HEIGHT) * WORLD_HEIGHT;
-  return { top, bottom: top + WORLD_HEIGHT };
-};
-
-const levelFrame = (level: LevelDef, segment = 0): LevelFrame => {
-  const band = levelBand(level, segment);
-  const plats = band
-    ? level.platforms.filter((p) => p.y >= band.top && p.y < band.bottom)
-    : level.platforms;
-  const width = levelWidth(level);
-  const left = Math.min(RUNNER_MIN_X, ...plats.map((p) => p.x));
-  const right = Math.max(
-    width - RUNNER_EDGE,
-    ...plats.map((p) => p.x + p.width)
-  );
-  const bottom = band
-    ? Math.min(
-        band.bottom,
-        Math.max(band.top + 480, ...plats.map((p) => p.y + p.height))
-      )
-    : Math.min(
-        levelHeight(level),
-        Math.max(480, ...plats.map((p) => p.y + p.height))
-      );
-  return {
-    left: Math.max(0, left),
-    right: Math.min(width, right),
-    bottom,
-  };
-};
-
-const levelGuardTop = (level: LevelDef, segment = 0): number => {
-  // A phase band is shown whole (the boss towers over the hall).
-  const band = levelBand(level, segment);
-  if (band) return band.top;
-  const tops = [
-    level.spawn.y - 20,
-    level.exit.y - 125,
-    ...level.sentinels.map((sen) => sen.y - sen.radius),
-    ...(level.key ? [level.key.y - 30] : []),
-    ...(level.boss ? [level.boss.y - level.boss.height - 14] : []),
-  ];
-  return Phaser.Math.Clamp(Math.min(...tops) - 16, 0, WORLD_HEIGHT - 120);
-};
 
 const RELAY_TINT = 0xffd166;
 /** A gear hound stands this tall (world px; about its sheet's native size). */
@@ -629,7 +551,7 @@ export class Game extends Scene {
    * spawn (time stands still; any key or tap skips).
    */
   private preview: {
-    points: Array<{ x: number; y: number; hold: number }>;
+    points: Array<{ at: { x: number; y: number } | null; hold: number }>;
     leg: number;
     t: number;
     holding: boolean;
@@ -642,8 +564,17 @@ export class Game extends Scene {
     fromX: number;
     fromY: number;
   } | null = null;
-  /** Tall chambers (taller than a screen) follow the runner up and down. */
+  /**
+   * Chambers taller than the screen shows (most of them on a phone) follow
+   * the runner up and down.
+   */
   private vScroll: { minY: number; maxY: number } | null = null;
+  /** World y of the view's bottom when the camera rests (no vScroll). */
+  private restBottomY = WORLD_HEIGHT;
+  /** World px of the view under the HUD. */
+  private hudWorld = 0;
+  /** The runner's centre y when last on firm footing (a jump keeps it). */
+  private camGroundY = WORLD_HEIGHT;
   private lookAhead = 0;
   /**
    * Stretches of the chamber where a tripwire's gargoyles are acting (the
@@ -4222,23 +4153,43 @@ export class Game extends Scene {
     });
   }
 
-  /** Centres the camera on (camCenterX, camCenterY) and records the view. */
   /**
-   * Tall chambers: the camera eases after the runner vertically, keeping a
-   * little more room above than below, inside the chamber's height.
+   * Chambers taller than the view: the camera eases after the runner
+   * vertically, keeping a little more room above than below.
    */
   private updateVerticalCamera(dtSec: number): void {
     const v = this.vScroll;
     if (!v) return;
-    const cam = this.cameras.main;
-    const viewHeight = cam.height / cam.zoom;
-    const py = this.sim.player.y + ACTOR_HEIGHT / 2;
-    const target = Phaser.Math.Clamp(py - viewHeight * 0.08, v.minY, v.maxY);
+    const p = this.sim.player;
+    const py = p.y + ACTOR_HEIGHT / 2;
+    if (p.onGround || p.rideIdx >= 0 || !p.alive || py > this.camGroundY) {
+      this.camGroundY = py;
+    }
+    const target = this.verticalRestY();
     this.camCenterY += (target - this.camCenterY) * (1 - Math.exp(-dtSec * 6));
     this.camCenterY = Phaser.Math.Clamp(this.camCenterY, v.minY, v.maxY);
     this.placeCamera();
   }
 
+  /**
+   * Where the camera rests vertically on the runner: framed on the ledge it
+   * last stood on (a jump doesn't drag the view up and down), unless it
+   * climbs to within reach of the HUD.
+   */
+  private verticalRestY(): number {
+    const v = this.vScroll;
+    const cam = this.cameras.main;
+    const viewHeight = cam.height / cam.zoom;
+    if (!v) return this.restBottomY - viewHeight / 2;
+    const py = this.sim.player.y + ACTOR_HEIGHT / 2;
+    const onLedge = Math.max(py, this.camGroundY) - viewHeight * 0.08;
+    // Keep the runner's head at least this far below the HUD.
+    const headroom = this.hudWorld + 40 + ACTOR_HEIGHT / 2;
+    const target = Math.min(onLedge, py - headroom + viewHeight / 2);
+    return Phaser.Math.Clamp(target, v.minY, v.maxY);
+  }
+
+  /** Centres the camera on (camCenterX, camCenterY) and records the view. */
   private placeCamera(): void {
     const cam = this.cameras.main;
     const viewWidth = cam.width / cam.zoom;
@@ -4325,7 +4276,7 @@ export class Game extends Scene {
     cam.setZoom(this.baseZoom / this.camZoomOut);
     const viewWidth = cam.width / cam.zoom;
     const viewHeight = cam.height / cam.zoom;
-    if (!this.vScroll) this.camCenterY = this.frame.bottom - viewHeight / 2;
+    if (!this.vScroll) this.camCenterY = this.restBottomY - viewHeight / 2;
 
     const rate = acting ? 9 : 7;
     this.camCenterX +=
@@ -4475,8 +4426,6 @@ export class Game extends Scene {
 
   /** Where the camera rests on the runner (clamped to the chamber). */
   private runnerRestCenter(): { x: number; y: number } {
-    const cam = this.cameras.main;
-    const viewHeight = cam.height / cam.zoom;
     const s = this.scroll;
     const x = s
       ? Phaser.Math.Clamp(
@@ -4485,15 +4434,7 @@ export class Game extends Scene {
           s.maxCenter
         )
       : (this.frame.left + this.frame.right) / 2;
-    const v = this.vScroll;
-    const y = v
-      ? Phaser.Math.Clamp(
-          this.sim.player.y + ACTOR_HEIGHT / 2 - viewHeight * 0.08,
-          v.minY,
-          v.maxY
-        )
-      : this.frame.bottom - viewHeight / 2;
-    return { x, y };
+    return { x, y: this.verticalRestY() };
   }
 
   /** A camera centre on `p`, kept inside the chamber's scroll range. */
@@ -4530,38 +4471,47 @@ export class Game extends Scene {
       (_, i) => levelBand(level, i)?.top !== band0?.top
     );
     if ((!this.scroll && !this.vScroll) || stacked) return;
-    const rest = this.runnerRestCenter();
-    const stops = [
-      {
-        ...this.clampedCenter({
-          x: level.exit.x + level.exit.width / 2,
-          y: level.exit.y + level.exit.height / 2,
-        }),
-        hold: PREVIEW_EXIT_HOLD,
-      },
-      ...[...(level.segments ?? [])]
-        .reverse()
-        .flatMap((seg) =>
-          seg.beacon
-            ? [{ ...this.clampedCenter(seg.beacon), hold: PREVIEW_BEACON_HOLD }]
-            : []
-        ),
-      { ...rest, hold: 0 },
-    ];
+    // Stops are world points (null: the runner), placed as the camera
+    // goes, so a re-fit of the screen mid-sweep still lands on them.
+    const stops: Array<{ at: { x: number; y: number } | null; hold: number }> =
+      [
+        // The door's middle (it stands 118 tall on the exit's floor).
+        {
+          at: { x: level.exit.x, y: level.exit.y - 57 },
+          hold: PREVIEW_EXIT_HOLD,
+        },
+        ...[...(level.segments ?? [])]
+          .reverse()
+          .flatMap((seg) =>
+            seg.beacon ? [{ at: seg.beacon, hold: PREVIEW_BEACON_HOLD }] : []
+          ),
+        { at: null, hold: 0 },
+      ];
     const points: typeof stops = [];
     for (const p of stops) {
       const last = points[points.length - 1];
-      if (!last || Math.hypot(p.x - last.x, p.y - last.y) > 60) points.push(p);
+      const a = last && this.previewStop(last);
+      const b = this.previewStop(p);
+      if (!a || Math.hypot(b.x - a.x, b.y - a.y) > 60) points.push(p);
     }
     // The exit is already on screen from the spawn: no preview.
     if (points.length < 2) return;
     this.preview = { points, leg: 0, t: 0, holding: true };
-    this.camCenterX = points[0]!.x;
-    this.camCenterY = points[0]!.y;
+    const first = this.previewStop(points[0]!);
+    this.camCenterX = first.x;
+    this.camCenterY = first.y;
     this.placeCamera();
     sharedGameUiInstance?.showPreviewChip(() => this.clearPreview());
     this.input.keyboard?.on('keydown', this.skipPreview, this);
     this.input.on('pointerdown', this.skipPreview, this);
+  }
+
+  /** Where the camera centres for a preview stop. */
+  private previewStop(stop: { at: { x: number; y: number } | null }): {
+    x: number;
+    y: number;
+  } {
+    return stop.at ? this.clampedCenter(stop.at) : this.runnerRestCenter();
   }
 
   /** Any key or tap during the preview jumps straight to the spawn. */
@@ -4587,12 +4537,14 @@ export class Game extends Scene {
     const pv = this.preview;
     if (!pv) return false;
     pv.t += dtSec;
-    const cur = pv.points[pv.leg]!;
-    const next = pv.points[pv.leg + 1];
-    if (!next) {
+    const curStop = pv.points[pv.leg]!;
+    const nextStop = pv.points[pv.leg + 1];
+    if (!nextStop) {
       this.clearPreview();
       return true;
     }
+    const cur = { ...this.previewStop(curStop), hold: curStop.hold };
+    const next = this.previewStop(nextStop);
     if (pv.holding) {
       this.camCenterX = cur.x;
       this.camCenterY = cur.y;
@@ -5198,9 +5150,10 @@ export class Game extends Scene {
   }
 
   /**
-   * Sizes the canvas to the screen and lays the level out full width with
-   * its floor on the bottom edge (centred with backdrop on the sides only in
-   * the editor, or on extreme ultra-wide screens).
+   * Sizes the canvas to the screen and frames the chamber (`framing.ts`):
+   * its floor on the bottom edge and everything you play with clear of the
+   * HUD and touch buttons, scrolling across anything wider or taller than
+   * the screen. The editor frames its whole grid below its toolbars.
    */
   private applyViewport(layout: StageLayout): void {
     const scale = layout.renderScale;
@@ -5212,56 +5165,57 @@ export class Game extends Scene {
     const cam = this.cameras.main;
     cam.setSize(width, height);
 
-    // The chamber's walls span the screen width and its floor sits on the
-    // bottom edge. The editor must keep every grid row clear of its
-    // toolbars; play only guarantees the exit, key, sentinels and spawn stay
-    // on screen (true for every chamber on common phones and desktops).
     const level = this.sim?.level ?? gameController.currentLevel;
+    const segment = this.sim?.segment ?? 0;
     const editing = gameController.mode === 'edit';
     const frame: LevelFrame = editing
       ? { left: 0, right: WORLD_WIDTH, bottom: EDITOR_ROWS * EDITOR_CELL }
-      : levelFrame(level, this.sim?.segment ?? 0);
+      : levelFrame(level, segment);
     this.frame = frame;
     const frameWidth = frame.right - frame.left;
-    // Every chamber, boss arenas included, is drawn at the same scale: one
-    // screen at a time, scrolling across anything wider or taller.
-    const tall =
-      !editing &&
-      levelHeight(level) > WORLD_HEIGHT &&
-      !levelBand(level, this.sim?.segment ?? 0);
-    const screenWidth = editing
-      ? frameWidth
-      : Math.min(frameWidth, WORLD_WIDTH);
-    // The editor frames its whole grid below the HUD.
-    const belowHud = editing;
-    const cssPerWorld = belowHud
-      ? Math.min(
-          layout.stageWidth / frameWidth,
-          Math.max(1, layout.stageHeight - layout.safeTop) / frame.bottom
-        )
-      : Math.min(
-          layout.stageWidth / screenWidth,
-          layout.stageHeight /
-            Math.max(
-              1,
-              Math.min(
-                frame.bottom - levelGuardTop(level, this.sim?.segment ?? 0),
-                tall ? WORLD_HEIGHT : Infinity
-              )
-            )
-        );
+    let cssPerWorld: number;
+    let minCenterY: number;
+    let maxCenterY: number;
+    if (editing) {
+      cssPerWorld = Math.min(
+        layout.stageWidth / frameWidth,
+        Math.max(1, layout.stageHeight - layout.safeTop) / frame.bottom
+      );
+      minCenterY = maxCenterY = frame.bottom - layout.stageHeight / cssPerWorld / 2;
+    } else {
+      const framing = frameChamber(
+        {
+          width: layout.stageWidth,
+          height: layout.stageHeight,
+          safeTop: layout.safeTop,
+          safeBottom: layout.safeBottom,
+        },
+        frame,
+        levelContentTop(level, segment),
+        levelContentBottom(level, segment)
+      );
+      cssPerWorld = framing.scale;
+      minCenterY = framing.minCenterY;
+      maxCenterY = framing.maxCenterY;
+    }
     const zoom = cssPerWorld * scale;
     this.baseZoom = zoom;
     this.camZoomOut = 1;
     cam.setZoom(zoom);
+    this.hudWorld = layout.safeTop / cssPerWorld;
 
     const viewWidth = width / zoom;
     const viewHeight = height / zoom;
-    this.camCenterY = frame.bottom - viewHeight / 2;
-    if (tall && viewHeight < frame.bottom - 1) {
-      this.vScroll = { minY: viewHeight / 2, maxY: frame.bottom - viewHeight / 2 };
-      const py = this.sim ? this.sim.player.y + ACTOR_HEIGHT / 2 : frame.bottom;
-      this.camCenterY = Phaser.Math.Clamp(py, this.vScroll.minY, this.vScroll.maxY);
+    // Where the view's bottom rests when the chamber doesn't scroll
+    // vertically (it stays put as the camera widens for an action).
+    this.restBottomY = maxCenterY + viewHeight / 2;
+    this.camCenterY = maxCenterY;
+    if (maxCenterY - minCenterY > 1) {
+      this.vScroll = { minY: minCenterY, maxY: maxCenterY };
+      if (this.sim) {
+        this.camGroundY = this.sim.player.y + ACTOR_HEIGHT / 2;
+        this.camCenterY = this.verticalRestY();
+      }
     } else {
       this.vScroll = null;
     }
