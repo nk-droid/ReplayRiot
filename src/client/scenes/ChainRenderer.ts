@@ -77,11 +77,41 @@ type CellKey = keyof typeof CELL;
 /** Display scale so the cell's art is `width` world px wide. */
 const scaleFor = (key: CellKey, width: number): number => width / CELL[key].w;
 
-/** A crusher's face is at most this wide; a wider crusher is a row of faces. */
-const CRUSHER_FACE_MAX = 64;
+/**
+ * Every crusher face is this wide (world px), whatever the crusher: a wider
+ * crusher is a row of them, about one per 40 px of its width.
+ */
+const CRUSHER_FACE = 44;
 /** How many faces a crusher of this width shows (they slam as one). */
 const crusherFaces = (width: number): number =>
-  Math.max(1, Math.ceil(width / CRUSHER_FACE_MAX));
+  Math.max(1, Math.round(width / 40));
+/**
+ * Where face k of a crusher's row is centred: spread so the outer faces
+ * stand 2 px past its edges (neighbours overlap a little when they must).
+ */
+const crusherFaceX = (x: number, width: number, k: number): number => {
+  const n = crusherFaces(width);
+  return n === 1
+    ? x + width / 2
+    : x - 2 + CRUSHER_FACE / 2 + (k * (width + 4 - CRUSHER_FACE)) / (n - 1);
+};
+
+/**
+ * The box a crusher's row of faces fills now (up, or slammed down), for
+ * labels that must stay clear of it.
+ */
+export const crusherHeadBox = (
+  def: NonNullable<LevelDef['crushers']>[number],
+  sim: SimulationState
+): { x: number; y: number; w: number; h: number } => {
+  const w = def.width ?? CRUSHER_WIDTH;
+  const stroke = sim.crusherStrokes?.[def.id];
+  const down =
+    crusherSlamming(def, sim.tick, stroke) && !sim.jammedCrushers?.[def.id];
+  const bottom = down ? def.bottomY : def.topY;
+  const h = CELL.crusher.h * scaleFor('crusher', CRUSHER_FACE);
+  return { x: def.x - 2, y: bottom - h, w: w + 4, h };
+};
 
 const ORANGE = 0xff8a2a;
 const RED = 0xff3048;
@@ -667,7 +697,7 @@ export class ChainRenderer {
       const imgs = this.crusherImgs.get(def.id) ?? [];
       const w = def.width ?? CRUSHER_WIDTH;
       const faces = Math.max(1, imgs.length);
-      const seg = w / faces;
+      const faceX = (k: number): number => crusherFaceX(def.x, w, k);
       // A drop-hammer reads its current stroke (it has no cycle).
       const stroke = sim.crusherStrokes?.[def.id];
       const down =
@@ -679,7 +709,7 @@ export class ChainRenderer {
         : glow
           ? 'crusher-glow'
           : 'crusher';
-      const scale = scaleFor(key, faces === 1 ? w + 8 : seg + 4);
+      const scale = scaleFor(key, CRUSHER_FACE);
       const headH = CELL[key].h * scale;
       if (glow) {
         g.fillStyle(RED, 0.12 + 0.1 * Math.sin(this.clock * 20));
@@ -691,16 +721,18 @@ export class ChainRenderer {
         g.fillRect(def.x, def.topY, w, bottom - headH - def.topY);
         g.fillStyle(0xd8cfee, 0.16);
         for (let k = 0; k <= faces; k += 1) {
-          g.fillRect(
-            def.x + seg * k - 1,
-            def.topY,
-            2,
-            bottom - headH - def.topY
-          );
+          // Its edges, and the seams between faces.
+          const sx =
+            k === 0
+              ? def.x
+              : k === faces
+                ? def.x + w
+                : (faceX(k - 1) + faceX(k)) / 2;
+          g.fillRect(sx - 1, def.topY, 2, bottom - headH - def.topY);
         }
       }
       for (let k = 0; k < faces; k += 1) {
-        const cx = def.x + seg * (k + 0.5);
+        const cx = faceX(k);
         // The rod from the ceiling to the face.
         g.fillStyle(0x2a2238, 1);
         g.fillRect(cx - 5, 0, 10, bottom - headH + 4);
