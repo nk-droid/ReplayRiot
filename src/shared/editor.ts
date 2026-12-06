@@ -73,7 +73,7 @@ export type EditorTheme = { key: string; url: string; name: string };
 
 export const EDITOR_THEMES: readonly EditorTheme[] = [
   {
-    key: 'clocktower-bg',
+    key: 'bg-moonlit-courtyard',
     url: 'assets/backgrounds/moonlit-courtyard.jpg',
     name: 'Moonlit Courtyard',
   },

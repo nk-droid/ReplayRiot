@@ -153,7 +153,7 @@ const IDLE_STAGE: LevelDef = {
   dayLabel: 'Replay Riot',
   title: 'Replay Riot',
   subtitle: '',
-  bgKey: 'clocktower-bg',
+  bgKey: 'bg-moonlit-courtyard',
   bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.jpg',
   maxClones: 0,
   parAttempts: 1,

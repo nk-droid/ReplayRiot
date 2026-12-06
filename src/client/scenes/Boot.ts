@@ -14,7 +14,7 @@ export class Boot extends Scene {
   preload(): void {
     this.load.on('progress', (value: number) => reportDownloadProgress(value));
     this.load.image(
-      'clocktower-bg',
+      'bg-moonlit-courtyard',
       'assets/backgrounds/moonlit-courtyard.jpg'
     );
     // The Gaol Chain: links, hook, rings, posts, weights, sockets, cannons

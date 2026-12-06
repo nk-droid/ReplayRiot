@@ -663,9 +663,9 @@ export class Game extends Scene {
     this.cameras.main.setBackgroundColor(0x0b0719);
 
     // 1. Parallax Moonlit Clocktower Background
-    if (this.textures.exists('clocktower-bg')) {
+    if (this.textures.exists('bg-moonlit-courtyard')) {
       this.bgImage = this.add
-        .image(WORLD_WIDTH / 2, WORLD_HEIGHT / 2, 'clocktower-bg')
+        .image(WORLD_WIDTH / 2, WORLD_HEIGHT / 2, 'bg-moonlit-courtyard')
         .setDisplaySize(WORLD_WIDTH + 60, WORLD_HEIGHT + 30)
         .setAlpha(0.92)
         .setDepth(0);
@@ -3643,7 +3643,7 @@ export class Game extends Scene {
       apply(key);
       return;
     }
-    apply('clocktower-bg');
+    apply('bg-moonlit-courtyard');
     this.load.image(key, url);
     this.load.once(`filecomplete-image-${key}`, () => {
       if (this.sim?.level === level) apply(key);
