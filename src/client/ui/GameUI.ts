@@ -1952,7 +1952,7 @@ export class GameUI {
             <span class="rr-boss-bar-status"></span>
           </div>
           <div class="rr-boss-bar-seals">${'<i class="on"></i>'.repeat(seals)}</div>
-          ${lvl.choir ? '<canvas class="rr-choir-staff" width="480" height="56" style="width:240px;height:28px;display:block;margin-top:3px"></canvas>' : ''}
+          ${lvl.choir ? '<canvas class="rr-choir-staff" width="480" height="56"></canvas>' : ''}
         </div>`;
     } else if (!boss) {
       this.bossBarFor = null;

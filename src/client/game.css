@@ -4474,9 +4474,11 @@ button {
   text-transform: uppercase;
 }
 
-/* Boss bar: portrait, name, live status and the exit seals as a health bar. */
+/* Boss bar: portrait, name, live status and the exit seals as a health bar.
+   The name has a line of its own so it is never cut short. */
 .rr-boss-bar {
   --boss: #ff6f8c;
+  position: relative;
   flex: 0 1 320px;
   min-width: 0;
   margin: 0 auto;
@@ -4484,7 +4486,7 @@ button {
   align-items: center;
   gap: 8px;
   height: 42px;
-  padding: 0 12px 0 4px;
+  padding: 0 14px 0 4px;
   border-radius: 999px;
   background: linear-gradient(
     180deg,
@@ -4549,21 +4551,25 @@ button {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 
 .rr-boss-bar-top {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px 6px;
+  min-width: 0;
   white-space: nowrap;
+  line-height: 12px;
 }
 
 .rr-boss-bar-top strong {
-  font-size: 11.5px;
+  flex: 1 0 100%;
+  min-width: 0;
+  font-size: 10.5px;
   font-weight: 900;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #ffe0e7;
   overflow: hidden;
@@ -4571,12 +4577,33 @@ button {
 }
 
 .rr-boss-bar-status {
-  font-size: 10.5px;
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 10px;
   font-weight: 800;
   color: var(--boss);
   font-variant-numeric: tabular-nums;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Stage 118: the Hymn Staff hangs under the bar on a tab of its own, so
+   the bar keeps the HUD's height. */
+.rr-choir-staff {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 240px;
+  height: auto;
+  aspect-ratio: 480 / 56;
+  box-sizing: content-box;
+  padding: 2px 8px 3px;
+  border: 1px solid color-mix(in srgb, var(--boss) 70%, transparent);
+  border-top: none;
+  border-radius: 0 0 12px 12px;
+  background: rgba(26, 6, 18, 0.92);
+  pointer-events: none;
 }
 
 .rr-boss-bar-seals {
@@ -4602,6 +4629,10 @@ button {
   height: 34px;
   gap: 6px;
   padding: 0 10px 0 2px;
+}
+
+.rr-compact .rr-choir-staff {
+  width: 168px;
 }
 
 .rr-compact .rr-boss-bar-portrait {
