@@ -30,9 +30,10 @@ import {
 /**
  * Daily 62 · Relay of Strangers places no gold or other secret. These
  * checks pin the relay day: the bot relay's run, a solvable remainder for
- * each job a relay can take (P1, the rope, P2, P1 late), the two-arrow
- * budget, and the ways around it that stay closed (walking or hopping past
- * the bat, hooking it, jumping the pit, climbing over G1 or the tunnel).
+ * each job a relay can take (P1, the rope, P2, P1 late, a step on P1), the
+ * relay guard (P1 lit before 20 s), the two-arrow budget, and the ways
+ * around it that stay closed (walking or hopping past the bat, hooking it,
+ * jumping the pit, climbing over G1 or the tunnel).
  */
 
 type Part = Pick<LevelSolutionScript, 'clones' | 'finalPlayer'>;
@@ -270,6 +271,34 @@ const RELAY_DAYS: RelayDay[] = [
       ...tunnel,
     ],
   },
+  {
+    // It lights P1 (the guard) and walks home: no job is left done.
+    name: 'steps on P1 and leaves',
+    relay: [
+      { kind: 'runTo', x: 326 },
+      { kind: 'wait', ticks: 10 },
+      { kind: 'runTo', x: 100 },
+      { kind: 'wait', ticks: 60 },
+    ],
+    jobs: [],
+    // Your echo puts the crate on P1, cuts the rope and holds P2.
+    echoes: [
+      [
+        ...crateOntoP1,
+        ...cutRope,
+        { kind: 'waitForDrawbridge', id: 'db' },
+        { kind: 'runTo', x: 1046 },
+        { kind: 'wait', ticks: 30 },
+      ],
+    ],
+    finalPlayer: [
+      { kind: 'runTo', x: 470 },
+      { kind: 'waitForDrawbridge', id: 'db' },
+      { kind: 'runTo', x: 1160 },
+      { kind: 'waitForSwitch', switchId: 'p2' },
+      ...tunnel,
+    ],
+  },
 ];
 
 /** Raw inputs from spawn: hold right, Jump from tick k for `hold` ticks. */
@@ -348,6 +377,30 @@ void describe('Daily 62 · Relay of Strangers', () => {
       });
       assert.equal(sim.status, 'escaped', `${day.name}: ${sim.failReason}`);
       assert.ok(verified, `${day.name}: verified`);
+    }
+  });
+
+  void it('turns away a relay that never lights P1 in its first 20 s', () => {
+    assert.deepEqual(DAILY_062.relayJob, {
+      event: 'switch-on:p1',
+      beforeTick: 1200,
+    });
+    const idle = recordRelay([{ kind: 'wait', ticks: 120 }]);
+    const late = recordRelay([
+      { kind: 'wait', ticks: 1250 },
+      { kind: 'runTo', x: 326 },
+      { kind: 'wait', ticks: 60 },
+    ]);
+    for (const [name, ghost] of [
+      ['idle', idle],
+      ['late', late],
+    ] as const) {
+      assert.equal(ghostDoesUsefulWork(DAILY_062, ghost), false, name);
+      // The bot steps in.
+      assert.equal(
+        pickRelayGhost(DAILY_062, [asCommunityGhost(name, ghost)])?.id,
+        buildBotRelayGhost(DAILY_062)?.id
+      );
     }
   });
 

@@ -12,10 +12,11 @@ const FLOOR = 420;
  * too, carries one Stun Arrow that never comes back (`recover: false`) and
  * a Chain II. The route asks for three jobs before you pass (P1 holds G1
  * up, the drawbridge's rope, P2 holds G2 up) and one as you pass (the bat
- * in the tunnel). A crate on a shelf can stand in on P1. Any relay that
- * `ghostDoesUsefulWork` accepts did at least one of the three (it holds a
- * plate when it's done, or it cut the rope), and in each case below what's
- * left fits your echo, your two arrows and the crate.
+ * in the tunnel). A crate on a shelf can stand in on P1. The relay guard
+ * is `relayJob`: P1 lit before 20 s. Every job starts there (G1 is the only
+ * way on), so any relay that took one passes, and in each case below what's
+ * left fits your echo, your two arrows and the crate. One that only steps
+ * on P1 and leaves passes too, and leaves your echo all three (tested).
  *
  * With the bot relay (the solution's first clone, the doc's fallback):
  * - The relay walks onto P1 (0.85 s) and stays there: G1 is up for good.
@@ -90,6 +91,7 @@ export const DAILY_062: LevelDef = {
   echoVault: false,
   corruption: true,
   relay: true,
+  relayJob: { event: 'switch-on:p1', beforeTick: 1200 },
   quiver: { stun: 1, resonance: 0, recover: false },
   chain: { tier: 2, showArc: true },
   spawn: spawnOn(80, FLOOR),
