@@ -12,7 +12,7 @@ import { block, ledge, spawnOn } from './build';
  */
 export const STAGE_012: LevelDef = {
   id: 'workshop-short-circuit',
-  dayLabel: "Lv 12 • Clockmaker's Workshop",
+  dayLabel: 'Lv 12 • Clockmaker’s Workshop',
   title: 'Short Circuit',
   subtitle:
     'Nothing switches these beams off. Something has to walk into them.',

@@ -48,7 +48,7 @@ const CRUMBLE_B2 = span('lw-cc', 1160, 9);
  */
 export const STAGE_016: LevelDef = {
   id: 'lagwarden',
-  dayLabel: "Lv 16 • Clockmaker's Workshop",
+  dayLabel: 'Lv 16 • Clockmaker’s Workshop',
   title: 'The Lagwarden',
   subtitle: 'Your echoes run late. Every 5 s, they stop.',
   bgKey: 'bg-clockmakers-workshop',

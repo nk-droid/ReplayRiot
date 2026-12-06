@@ -96,7 +96,7 @@ const grate = (id: string, x: number, plate: string): PlatformDef => ({
  */
 export const STAGE_141: LevelDef = {
   id: 'eclipse-dark-side',
-  dayLabel: 'Vault • Eclipse Gate',
+  dayLabel: 'Lv 141 • Vault • Eclipse Gate',
   title: 'The Dark Side',
   subtitle: 'The dark builds the stair. The light lets it fall.',
   bgKey: 'bg-eclipse-gate',

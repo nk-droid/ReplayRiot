@@ -60,7 +60,7 @@ const T_V1 = 210;
  */
 export const STAGE_094: LevelDef = {
   id: 'the-overflow',
-  dayLabel: 'Vault • Overflow',
+  dayLabel: 'Lv 94 • Vault • Aqueduct',
   title: 'The Overflow',
   subtitle: 'Two loads of water. One of them is live.',
   bgKey: 'bg-neon-aqueduct',

@@ -102,7 +102,7 @@ const door = (
  */
 export const STAGE_029: LevelDef = {
   id: 'moonlit-skyline',
-  dayLabel: 'Vault • Skyline',
+  dayLabel: 'Lv 29 • Vault • Rooftops',
   title: 'Moonlit Skyline',
   subtitle: 'The whole rooftop district, high road or low.',
   bgKey: 'bg-moonlit-rooftops',
@@ -110,8 +110,9 @@ export const STAGE_029: LevelDef = {
   width: 5760,
   maxClones: 2,
   // The doc asks 4 Region 2 fragments, but only stages 21 and 22 hold one
-  // before this vault so far (17–20 and 24–28 don't have theirs yet). Raise
-  // it back to 4 once they do.
+  // before this vault (17–20 and 24–28 have none), and a vault must open
+  // with the fragments found before it (`chamberSecrets.test.ts`). Raise it
+  // back to 4 if those stages get theirs.
   vaultUnlock: { region: 2, goldFragments: 2 },
   parAttempts: 8,
   parTimeMs: 70000,

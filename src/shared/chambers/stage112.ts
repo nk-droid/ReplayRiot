@@ -53,7 +53,7 @@ import { block, spawnOn } from './build';
  */
 export const STAGE_112: LevelDef = {
   id: 'bind',
-  dayLabel: 'Lv 112 • Spire',
+  dayLabel: 'Lv 112 • Frozen Spire',
   title: 'Bind',
   subtitle: 'Hook one thing, then another. Walk away.',
   bgKey: 'bg-frozen-spire',

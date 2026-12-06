@@ -44,7 +44,7 @@ const FLOOR = 420;
  */
 export const STAGE_115: LevelDef = {
   id: 'frostbite',
-  dayLabel: 'Lv 115 • Spire',
+  dayLabel: 'Lv 115 • Frozen Spire',
   title: 'Frostbite',
   subtitle: 'On ice, a hunter cannot stop.',
   bgKey: 'bg-frozen-spire',

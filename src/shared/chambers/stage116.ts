@@ -120,7 +120,7 @@ const shelf = (
 
 export const STAGE_116: LevelDef = {
   id: 'spire-stair',
-  dayLabel: 'Lv 116 • Spire',
+  dayLabel: 'Lv 116 • Frozen Spire',
   title: 'The Spire Stair',
   subtitle: 'Leave your chain where it does the climbing.',
   bgKey: 'bg-frozen-spire',

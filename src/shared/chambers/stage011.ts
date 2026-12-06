@@ -14,7 +14,7 @@ import { block, ledge, spawnOn } from './build';
  */
 export const STAGE_011: LevelDef = {
   id: 'workshop-spring-loaded',
-  dayLabel: "Lv 11 • Clockmaker's Workshop",
+  dayLabel: 'Lv 11 • Clockmaker’s Workshop',
   title: 'Spring-Loaded',
   subtitle: 'Springs throw whatever lands on them. Aim.',
   bgKey: 'bg-clockmakers-workshop',

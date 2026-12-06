@@ -68,7 +68,7 @@ const pane = (id: string, x: number, width: number): PlatformDef => ({
  */
 export const STAGE_101: LevelDef = {
   id: 'the-silent-bell',
-  dayLabel: 'Vault • Silent Bell',
+  dayLabel: 'Lv 101 • Vault • Sanctum',
   title: 'The Silent Bell',
   subtitle: 'What it would mend, mend by hand.',
   bgKey: 'bg-bell-sanctum',

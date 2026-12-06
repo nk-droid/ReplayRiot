@@ -62,7 +62,7 @@ const GALLERY = 440;
  */
 export const STAGE_058: LevelDef = {
   id: 'hourglass-leech',
-  dayLabel: 'Lv 58 • Vault',
+  dayLabel: 'Lv 58 • Hourglass Vault',
   title: 'The Hourglass Leech',
   subtitle: 'It drinks your echoes’ time.',
   bgKey: 'bg-shattered-hourglass-vault',

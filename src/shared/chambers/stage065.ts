@@ -40,7 +40,7 @@ const hold = (dir: -1 | 1, ticks: number): WaypointAction => ({
  */
 export const STAGE_065: LevelDef = {
   id: 'the-bone-choir',
-  dayLabel: 'Vault • Catacombs',
+  dayLabel: 'Lv 65 • Vault • Catacombs',
   title: 'The Bone Choir',
   subtitle:
     'Two loops, one rhythm: the second voice sings in the first one’s rest.',

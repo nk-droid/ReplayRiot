@@ -38,7 +38,7 @@ const slab = (id: string, x: number): PlatformDef => ({
  */
 export const STAGE_013: LevelDef = {
   id: 'workshop-sentinels-supper',
-  dayLabel: "Lv 13 • Clockmaker's Workshop",
+  dayLabel: 'Lv 13 • Clockmaker’s Workshop',
   title: 'The Sentinel’s Supper',
   subtitle: 'It sleeps when fed. Feed it twice.',
   bgKey: 'bg-clockmakers-workshop',

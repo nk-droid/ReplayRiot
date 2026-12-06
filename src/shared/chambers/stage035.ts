@@ -22,12 +22,16 @@ import { block, spawnOn } from './build';
  */
 export const STAGE_035: LevelDef = {
   id: 'curators-puzzle-box',
-  dayLabel: 'Vault • Curator',
+  dayLabel: 'Lv 35 • Vault • Gallery',
   title: 'The Curator’s Puzzle Box',
   subtitle: 'One shot. Make it count twice.',
   bgKey: 'bg-pendulum-gallery',
   bgAssetUrl: 'assets/backgrounds/pendulum-gallery.jpg',
   maxClones: 2,
+  // The doc asks 9, but Region 2 holds only five fragments (21, 22, 31, 32
+  // and 33), all before this vault: like stages 15 and 29, it asks for
+  // every one found so far.
+  vaultUnlock: { region: 2, goldFragments: 5 },
   parAttempts: 4,
   parTimeMs: 9000,
   parMoves: 14,

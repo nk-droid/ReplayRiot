@@ -35,7 +35,7 @@ import { block, spawnOn } from './build';
  */
 export const STAGE_057: LevelDef = {
   id: 'grains-of-eternity',
-  dayLabel: 'Lv 57 • Hourglass Vault (vault)',
+  dayLabel: 'Lv 57 • Vault • Hourglass Vault',
   title: 'Grains of Eternity',
   subtitle: 'The last door opens from the first room. Keep its promise.',
   bgKey: 'bg-shattered-hourglass-vault',

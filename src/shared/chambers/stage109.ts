@@ -63,7 +63,7 @@ const crystal = (p: PlatformDef): PlatformDef => ({
  */
 export const STAGE_109: LevelDef = {
   id: 'heart-geode',
-  dayLabel: 'Vault • Caverns',
+  dayLabel: 'Lv 109 • Vault • Caverns',
   title: 'The Heart Geode',
   subtitle: 'A cage of light around a sleeping tower.',
   bgKey: 'bg-crystal-caverns',

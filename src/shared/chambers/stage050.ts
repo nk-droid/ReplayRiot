@@ -33,7 +33,7 @@ import { block, spawnOn } from './build';
  */
 export const STAGE_050: LevelDef = {
   id: 'the-lightning-organ',
-  dayLabel: 'Lv 50 • Belfry vault',
+  dayLabel: 'Lv 50 • Vault • Belfry',
   title: 'The Lightning Organ',
   subtitle: 'Every pipe is a circuit. The cannons keep the beat.',
   bgKey: 'bg-storm-engine-belfry',

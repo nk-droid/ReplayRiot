@@ -15,13 +15,14 @@ import { block, ledge, spawnOn } from './build';
  */
 export const STAGE_015: LevelDef = {
   id: 'workshop-clockmakers-drawer',
-  dayLabel: "Vault • Clockmaker's Workshop",
+  dayLabel: 'Lv 15 • Vault • Clockmaker’s Workshop',
   title: 'The Clockmaker’s Drawer',
   subtitle: 'No spare bodies. Every echo works twice.',
   bgKey: 'bg-clockmakers-workshop',
   bgAssetUrl: 'assets/backgrounds/clockmakers-workshop.jpg',
   maxClones: 2,
-  // The doc's 4 Region 1 fragments (stages 1, 3, 6 and 14 hold one each).
+  // The doc's 4 Region 1 fragments: stages 1, 3, 6 and 14 hold one each,
+  // so this asks for every fragment the Gatehold has.
   vaultUnlock: { region: 1, goldFragments: 4 },
   parAttempts: 6,
   parTimeMs: 8000,

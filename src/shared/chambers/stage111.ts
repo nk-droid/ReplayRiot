@@ -44,7 +44,7 @@ import { block, spawnOn } from './build';
  */
 export const STAGE_111: LevelDef = {
   id: 'black-ice',
-  dayLabel: 'Lv 111 • Spire',
+  dayLabel: 'Lv 111 • Frozen Spire',
   title: 'Black Ice',
   subtitle: 'Ice keeps promises. Set it moving and it goes where you sent it.',
   bgKey: 'bg-frozen-spire',

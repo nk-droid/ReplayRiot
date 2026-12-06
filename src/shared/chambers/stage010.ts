@@ -12,7 +12,7 @@ import { block, spawnOn } from './build';
  */
 export const STAGE_010: LevelDef = {
   id: 'workshop-lever-logic',
-  dayLabel: "Lv 10 • Clockmaker's Workshop",
+  dayLabel: 'Lv 10 • Clockmaker’s Workshop',
   title: 'Lever Logic',
   subtitle: 'The lever remembers who went through last.',
   bgKey: 'bg-clockmakers-workshop',

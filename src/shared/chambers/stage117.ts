@@ -125,7 +125,7 @@ const hand = (
  */
 export const STAGE_117: LevelDef = {
   id: 'glacier-clock',
-  dayLabel: 'Vault • Spire',
+  dayLabel: 'Lv 117 • Vault • Frozen Spire',
   title: 'The Glacier Clock',
   subtitle: 'Set the time with your past selves.',
   bgKey: 'bg-frozen-spire',

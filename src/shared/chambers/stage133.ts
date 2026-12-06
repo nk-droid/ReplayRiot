@@ -84,7 +84,7 @@ const span = (id: string, x: number, plate: string): PlatformDef => ({
  */
 export const STAGE_133: LevelDef = {
   id: 'rift-unfinished-bridge',
-  dayLabel: 'Vault • Rift Bridge',
+  dayLabel: 'Lv 133 • Vault • Rift Bridge',
   title: 'The Unfinished Bridge',
   subtitle: 'Build it out of yourselves.',
   bgKey: 'bg-rift-bridge',

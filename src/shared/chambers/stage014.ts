@@ -38,7 +38,7 @@ const crumble = (id: string, x: number, y: number): PlatformDef => ({
  */
 export const STAGE_014: LevelDef = {
   id: 'workshop-escapement',
-  dayLabel: "Lv 14 • Clockmaker's Workshop",
+  dayLabel: 'Lv 14 • Clockmaker’s Workshop',
   title: 'Escapement',
   subtitle: 'Touch the sundial and the Tower keeps the moment.',
   bgKey: 'bg-clockmakers-workshop',

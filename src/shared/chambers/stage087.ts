@@ -59,7 +59,7 @@ const pump = (c: number): WaypointAction[] => [
  */
 export const STAGE_087: LevelDef = {
   id: 'the-drowned-bell',
-  dayLabel: 'Vault • Drowned Bell',
+  dayLabel: 'Lv 87 • Vault • Harbor',
   title: 'The Drowned Bell',
   subtitle: 'It took two ringers to lift it. It still does.',
   bgKey: 'bg-sunken-clock-harbor',

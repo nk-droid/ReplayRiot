@@ -39,7 +39,7 @@ import { block, ledge, spawnOn } from './build';
  */
 export const STAGE_079: LevelDef = {
   id: 'forbidden-folio',
-  dayLabel: 'Vault • Archives',
+  dayLabel: 'Lv 79 • Vault • Archives',
   title: 'Forbidden Folio',
   subtitle: 'A hunter calmed into bait holds a hound against iron.',
   bgKey: 'bg-arcane-archives',

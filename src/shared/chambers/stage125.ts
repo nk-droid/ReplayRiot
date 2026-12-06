@@ -88,7 +88,7 @@ const MINUTE = 3600;
  */
 export const STAGE_125: LevelDef = {
   id: 'midnight-bloom',
-  dayLabel: 'Vault • Conservatory',
+  dayLabel: 'Lv 125 • Vault • Conservatory',
   title: 'The Midnight Bloom',
   subtitle: 'It opens once a minute, and never twice.',
   bgKey: 'bg-moonbloom-conservatory',

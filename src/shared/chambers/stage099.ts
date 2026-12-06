@@ -90,7 +90,7 @@ const grate = (
 
 export const STAGE_099: LevelDef = {
   id: 'belfry-ascent',
-  dayLabel: 'Lv 99 • Belfry',
+  dayLabel: 'Lv 99 • Sanctum',
   title: 'Belfry Ascent',
   subtitle: 'Two stairs to every storey.',
   bgKey: 'bg-bell-sanctum',

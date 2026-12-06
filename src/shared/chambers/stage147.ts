@@ -165,7 +165,7 @@ const staticField = (
  */
 export const STAGE_147: LevelDef = {
   id: 'throne-sovereigns-archive',
-  dayLabel: 'Vault • Sovereign Throne',
+  dayLabel: 'Lv 147 • Vault • Sovereign Throne',
   title: "The Sovereign's Archive",
   subtitle: 'Three locks. The order you record in is the key.',
   bgKey: 'bg-sovereign-throne',

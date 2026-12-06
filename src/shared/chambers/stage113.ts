@@ -117,7 +117,7 @@ const gate = (
  */
 export const STAGE_113: LevelDef = {
   id: 'avalanche-run',
-  dayLabel: 'Lv 113 • Spire',
+  dayLabel: 'Lv 113 • Frozen Spire',
   title: 'Avalanche Run',
   subtitle: 'Jump the wires. Let the runner trip them.',
   bgKey: 'bg-frozen-spire',
