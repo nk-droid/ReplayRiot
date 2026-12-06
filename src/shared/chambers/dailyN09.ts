@@ -12,9 +12,9 @@ const CLIFF = 220;
  * Daily N09 · Sink or Swim (plans/daily/challenges/new_n09.md), Iron & Tide,
  * Novice. One screen: a bank, a dry basin and a cliff with the exit.
  * The exit gate is wired to plate P-bed on the basin's floor, and the
- * cliff is out of reach until the basin is full. The fill plate F on the
- * bank floods the basin while a body stands on it (a switch sluice) and
- * drains it again when they step off.
+ * cliff is out of reach until the basin is full. The fill ring at the
+ * bank's west end floods the basin while a chain holds it (`sluices.ts`)
+ * and drains it again when it's let go.
  *
  * A wooden crate sits on the basin floor beside P-bed and an iron crate on
  * the bank's lip above it. Shove the wooden one onto the plate and the
@@ -23,13 +23,15 @@ const CLIFF = 220;
  *
  * - Echo 1 walks into the iron crate with you (blind: alone it doesn't
  *   budge), the two of you shove it off the lip onto P-bed, and it walks
- *   back west onto F.
+ *   back west to the wall, hooks the fill ring and holds it.
  * - You wait on the bank as the basin fills, swim across and climb out
  *   onto the cliff under the open gate.
  *
  * Echo glass (solid for echoes only) lies over P-bed, as in daily 15:
  * otherwise an echo standing on the plate opens the gate and a second one
- * on F floods the basin with no crate at all. You and crates pass it.
+ * on the ring floods the basin with no crate at all. You and crates pass
+ * it. The chain is also what draws the iron crate as iron
+ * (`ChainRenderer`); a single Chain I only strains at it.
  */
 export const DAILY_N09: LevelDef = {
   id: 'daily-n09-sink-or-swim',
@@ -41,9 +43,10 @@ export const DAILY_N09: LevelDef = {
   width: 960,
   maxClones: 2,
   parAttempts: 5,
-  parTimeMs: 9000,
+  parTimeMs: 10000,
   parMoves: 12,
   echoVault: false,
+  chain: { tier: 1, showArc: true },
   spawn: spawnOn(150, BANK),
   platforms: [
     block('ss-wall-w', 0, 0, 25),
@@ -89,23 +92,11 @@ export const DAILY_N09: LevelDef = {
       waterId: 'ss-basin',
       levels: [BED, BANK],
       ratePxPerSec: 120,
-      switchId: 'p-fill',
+      handle: { x: 130, y: BANK - 19 },
+      slotDir: -1,
     },
   ],
   switches: [
-    {
-      id: 'p-fill',
-      x: 30,
-      y: BANK,
-      width: 40,
-      color: 'cyan',
-      label: 'Fill',
-      wirePoints: [
-        { x: 50, y: BANK },
-        { x: 50, y: 200 },
-        { x: 480, y: 200 },
-      ],
-    },
     {
       id: 'p-bed',
       x: 490,
@@ -147,11 +138,14 @@ export const DAILY_N09: LevelDef = {
 export const DAILY_N09_SOLUTION: LevelSolutionScript = {
   clones: [
     {
-      roleLabel: 'Shoves the iron crate with you, then stands on Fill',
+      roleLabel: 'Shoves the iron crate with you, then holds the fill ring',
       actions: [
         { kind: 'walk', dir: 1, ticks: 108 },
         // Back to the wall: the shove carried it on past where it recorded.
         { kind: 'walk', dir: -1, ticks: 150 },
+        { kind: 'face', dir: 1 },
+        { kind: 'chain', action: 'fire' },
+        { kind: 'chain', action: 'reel', ticks: 12 },
         { kind: 'wait', ticks: 400 },
       ],
     },
