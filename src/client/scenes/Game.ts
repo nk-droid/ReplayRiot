@@ -961,6 +961,9 @@ export class Game extends Scene {
     }
     this.bridgeSprites.clear();
     this.badgeWallOpen.clear();
+    this.bridgeBuilt.clear();
+    for (const rs of this.bridgeRightSprites.values()) rs.destroy();
+    this.bridgeRightSprites.clear();
     this.crumbleSprites.clear();
     prunePlatformTextures(this);
 
@@ -2914,6 +2917,9 @@ export class Game extends Scene {
       // tiny plate badge, sinking into its foot cap as it opens.
       if (!isHorizontal && plat.skin !== 'portcullis') {
         this.drawBadgeWall(fx, plat, bSprite, solid, accentCol, pulse);
+      } else if (isHorizontal) {
+        // Switch bridges build in from both ends and break from the middle.
+        this.drawBuildingBridge(fx, plat, bSprite, solid, accentCol, pulse);
       } else {
         if (bSprite) {
           if (solid) {
@@ -3506,6 +3512,96 @@ export class Game extends Scene {
   }
 
   /** Cracks on crumbling ledges; they shake, fall, and fade back in. */
+  /** How much of each switch bridge is built (0 gone, 1 whole), eased per frame. */
+  private bridgeBuilt = new Map<string, number>();
+  /** Each switch bridge's right-hand half, shown while it builds or breaks. */
+  private bridgeRightSprites = new Map<string, Phaser.GameObjects.Image>();
+
+  /**
+   * A switch bridge. Appearing, its stone grows in from both end caps and
+   * meets in the middle (under a quarter of a second); vanishing, a gap
+   * opens at the centre and runs out to both ends (under a fifth). Bright
+   * seams ride the moving edges. Gone, it is a faint tinted silhouette with
+   * an outline, as before.
+   */
+  private drawBuildingBridge(
+    fx: Phaser.GameObjects.Graphics,
+    plat: PlatformDef,
+    sprite: Phaser.GameObjects.Image | undefined,
+    solid: boolean,
+    accent: number,
+    pulse: number
+  ): void {
+    const dt = Math.min(0.05, this.game.loop.delta / 1000);
+    const was = this.bridgeBuilt.get(plat.id) ?? (solid ? 1 : 0);
+    const built = solid
+      ? Math.min(1, was + dt / 0.22)
+      : Math.max(0, was - dt / 0.18);
+    this.bridgeBuilt.set(plat.id, built);
+    const whole = built >= 0.999;
+    const gone = built <= 0.001;
+    const half = (plat.width / 2) * built * built * (3 - 2 * built);
+
+    let right = this.bridgeRightSprites.get(plat.id);
+    if (sprite) {
+      if (gone || whole) {
+        sprite.setCrop().setVisible(true);
+        if (gone) sprite.setAlpha(0.16 + 0.05 * pulse).setTint(accent);
+        else sprite.setAlpha(1).clearTint();
+        right?.setVisible(false);
+      } else {
+        if (!right) {
+          right = this.add
+            .image(sprite.x, sprite.y, sprite.texture.key)
+            .setOrigin(0, 0)
+            .setDisplaySize(sprite.displayWidth, sprite.displayHeight)
+            .setDepth(sprite.depth);
+          this.bridgeRightSprites.set(plat.id, right);
+        }
+        const fw = sprite.frame.realWidth;
+        const fh = sprite.frame.realHeight;
+        const cut = Math.min(fw / 2, half / sprite.scaleX);
+        sprite.setVisible(true).setAlpha(1).clearTint().setCrop(0, 0, cut, fh);
+        right
+          .setVisible(true)
+          .setAlpha(1)
+          .clearTint()
+          .setCrop(fw - cut, 0, cut, fh);
+      }
+    }
+
+    const y = plat.y - 1;
+    const h = plat.height + 2;
+    if (!whole) {
+      fx.fillStyle(accent, gone ? 0.06 : 0.04);
+      fx.fillRoundedRect(plat.x + 1, plat.y, plat.width - 2, plat.height, 4);
+      fx.lineStyle(1, accent, gone ? 0.4 : 0.3);
+      fx.strokeRoundedRect(plat.x + 1, plat.y, plat.width - 2, plat.height, 4);
+    }
+    if (gone) return;
+    const segments: Array<[number, number]> = whole
+      ? [[plat.x, plat.width]]
+      : [
+          [plat.x, half],
+          [plat.x + plat.width - half, half],
+        ];
+    for (const [sx, sw] of segments) {
+      if (sw < 1) continue;
+      const r = Math.min(5, sw / 2, h / 2);
+      fx.fillStyle(accent, 0.14 + 0.06 * pulse);
+      fx.fillRoundedRect(sx, y, sw, h, r);
+      fx.lineStyle(2, accent, 0.85);
+      fx.strokeRoundedRect(sx, y, sw, h, r);
+    }
+    if (whole) return;
+    for (const ex of [plat.x + half, plat.x + plat.width - half]) {
+      fx.lineStyle(6, accent, 0.35);
+      fx.lineBetween(ex, y - 2, ex, y + h + 2);
+      fx.lineStyle(2, 0xffffff, 0.9);
+      fx.lineBetween(ex, y - 2, ex, y + h + 2);
+    }
+  }
+
   /** How far each upright button wall has sunk (0 shut, 1 gone), eased per frame. */
   private badgeWallOpen = new Map<string, number>();
 
