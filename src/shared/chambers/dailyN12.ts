@@ -5,68 +5,111 @@ import { block, spawnOn } from './build';
 /** The bank's top and the dock's. */
 const BANK = 260;
 const DOCK = 240;
-/** Both reaches: full and drained lines, and the bed. */
+/** Every reach: full and drained lines, and the bed. */
 const FULL = 300;
 const LOW = 420;
 const BED = 500;
 /** Every low bridge's underside: a rider clears it only at low water. */
 const SOFFIT = 340;
 
-/** The bank's edge (reach A starts here), the weir and reach B's end. */
-const EDGE = 560;
-const WEIR = 1100;
-const B_START = WEIR + 40;
-const B_END = 1800;
+/** A bollard on the quay: whoever walks back west into it stops there. */
+const BOLLARD_X = 420;
+/** The bank's edge (reach A starts here), the weir and reach B's start. */
+const EDGE = 640;
+const WEIR = 850;
+const B_START = WEIR + 20;
 /** The sluice gate under the first bridge, and the second bridge. */
-const GATE_X = 660;
-const BRIDGE_X = 1460;
+const GATE_X = EDGE + 100;
+const BRIDGE_X = 1065;
+/** The lock: from under the second bridge to its sill and the dock. */
+const C_START = BRIDGE_X + 10;
+const SILL_X = BRIDGE_X + 62;
+const SILL = LOW - 9;
+const DOCK_X = SILL_X + 120;
+/** The lock's paddle lever on the sill, level with a low rider's hand. */
+const PADDLE_X = SILL_X + 60;
+/** The dock gate. */
+const D_X = DOCK_X + 180;
 
-/** Echo 2 lets reach B fill (the gate opens), drains it again, refills. */
-const T_GATE = 300;
-const T_REDRAIN = 490;
-const T_REFILL = 700;
+/** The iron keel's start, and how long the two of you shove it. */
+const IRON_X = 560;
+const SHOVE = 64;
 /** Echo 1 lets reach A fill once the raft is through the gate. */
-const T_A_FILL = 360;
+const T_A_FILL = 155;
+/** Echo 2 lets reach B drain once the raft is over the weir. */
+const T_B_DRAIN = 202;
+/** You throw at the lock's paddle as it comes into reach. */
+const T_PADDLE = 236;
+
+/** A reach the current runs through. */
+const reach = (id: string, x: number, width: number, startY: number) => ({
+  id,
+  x,
+  y: FULL,
+  width,
+  height: BED - FULL,
+  startY,
+  lethal: 'electric' as const,
+});
+
+const current = (id: string, x: number, width: number, vx = 160) => ({
+  id,
+  x,
+  y: FULL,
+  width,
+  height: BED - FULL,
+  vx,
+});
 
 /**
  * Daily N12 · The Weir Works (plans/daily/challenges/new_n12.md), Iron &
  * Tide, Master. Two and a half screens of a live canal (electric water)
- * in two reaches, A and B, split by a weir, each with a drain ring on the
- * bank: held, its reach drops from FULL (300) to LOW (420) in 1 s; let
- * go, it fills again. The raft rides a current east from the bank to the
- * dock.
+ * in three reaches: A from the bank to the weir, B below the weir to the
+ * second low bridge, and the lock past it to the dock. A current carries
+ * the raft east from the bank.
  *
  * - The sluice gate G stands under the first low bridge. It opens only
  *   while the engine's wheel turns forward, and the wheel is turned by
  *   reach B's water: forward while B fills (and 1.5 s after), backward
- *   while it drains (`flywheels.ts`). So G opens when B's ring is let go.
+ *   while it drains (`flywheels.ts`, daily N10). B starts low, and its
+ *   ring is a fill ring: held, B fills from the weir; let go, it drains.
  * - Both bridges clear a rider only at low water (daily N11). Draining
  *   under a bridge drops the raft clear before its rider: swept off.
- * - The weir floats the raft over only at full water.
- * - The dock is 40 px over a raft at full water, 160 at low.
- * - The dock gate D is wired to plate P on reach A's floor, next to the
- *   bank. Only a crate weighs it there, and only iron stays down (daily
- *   N09): the iron crate on the bank, which takes two to shove.
+ * - The weir floats the raft over only when A is full and B has filled to
+ *   meet it; let B drain with the raft still on the crest and it's
+ *   stranded there.
+ * - The lock starts low (the dock is 160 px over a raft in it), and its
+ *   paddle is a lever on the lock's sill that only the rider can reach
+ *   (daily N11): it goes over on a taut pull, when the raft fetches up on
+ *   the sill, and the lock fills.
+ * - The dock gate D opens while the iron keel sits on plate P on reach A's
+ *   floor (daily N09: only iron stays down, and it takes two to shove)
+ *   and the lock's own wheel turns forward: while the lock fills, and
+ *   2 s after.
  *
  * Solution:
- * - Echo 1 shoves the iron crate in with you (P holds; D opens), then
- *   drains reach A from its ring at the bank's west end (low by 5 s). It
- *   lets A fill at 6 s, with the raft through the gate.
- * - Echo 2 drains reach B, lets it fill at 5 s (G opens), drains it again
- *   at 8.2 s as the raft clears the weir, and lets it fill at 11.7 s with
- *   the raft at the dock.
- * - You shove the iron, jump onto the raft and ride: down with A, through
- *   G and under the first bridge, up with A and over the weir, down with B
- *   under the second bridge, up with B to the dock, and out through D.
+ * - Echo 1 drains reach A from its ring at the bank's west end and holds
+ *   it, then lets A fill once the raft is through G (2.6 s).
+ * - Echo 2 shoves the iron in with you (P holds), walks back west into the
+ *   bollard (the same spot whether the shove went or not, so its own
+ *   recording looks like the final run), hooks B's fill ring and holds it:
+ *   B fills, G opens with A already low. It lets go at 3.4 s, once the
+ *   raft is off the weir, and B drains for the second bridge.
+ * - You shove the iron, drop onto the raft and ride: through G under the
+ *   first bridge, up with A and over the weir, down with B under the
+ *   second bridge. Throw at the paddle as it comes into reach and reel in:
+ *   it goes over as the raft fetches up on the sill. Let go at once, ride
+ *   the lock up, jump onto the dock and run through D before the lock's
+ *   wheel stops.
  *
- * The gate needs A already low when it opens (else the raft is pinned
- * under the bridge at full water and draining sweeps you off), and B must
- * fill while A is held down: two hands at once, so it takes both echoes.
- * Both rings are well out of reach of anyone on the raft. Windows in the
- * solution (tested): B's refill from 4.5 s on once A is low; the second
- * drain between 8.0 and 9.1 s (earlier strands the raft on the weir,
- * later pins it under the second bridge at full water); A's refill any
- * time from 5.3 s until the raft needs the weir.
+ * G needs A already low when it opens (else the raft is pinned under the
+ * first bridge at full water), and B must fill while A is held down: two
+ * hands at once, with you on the raft, so it takes both echoes. Both rings
+ * are well out of reach of anyone on the raft, and the paddle out of reach
+ * of anyone on the bank. Tested windows: echo 2 can let B drain anywhere
+ * from 3.3 s to 4.5 s (earlier strands the raft on the crest, later sweeps
+ * you off at the second bridge); you run through D about 1 s before it
+ * shuts.
  */
 export const DAILY_N12: LevelDef = {
   id: 'daily-n12-weir-works',
@@ -78,14 +121,15 @@ export const DAILY_N12: LevelDef = {
   width: 2400,
   maxClones: 2,
   parAttempts: 25,
-  parTimeMs: 17000,
+  parTimeMs: 12500,
   parMoves: 24,
   echoVault: false,
   chain: { tier: 1, showArc: true },
-  spawn: spawnOn(400, BANK),
+  spawn: spawnOn(BOLLARD_X + 22, BANK),
   platforms: [
     block('ww-wall-w', 0, 0, 25),
     block('ww-bank', 25, BANK, EDGE - 25),
+    block('ww-bollard', BOLLARD_X, BANK - 30, 20, 30),
     block('ww-bed-a', EDGE, BED, WEIR - EDGE),
     // The first low bridge, with the sluice gate under it.
     block('ww-bridge-1', GATE_X, 0, 20, SOFFIT),
@@ -100,88 +144,91 @@ export const DAILY_N12: LevelDef = {
       controlledBySwitchId: 'ww-wheel',
       skin: 'portcullis',
     },
-    block('ww-weir', WEIR, SOFFIT, 40),
-    block('ww-bed-b', B_START, BED, B_END - B_START),
-    block('ww-bridge-2', BRIDGE_X, 0, 60, SOFFIT),
-    block('ww-dock', B_END, DOCK, 575),
+    block('ww-weir', WEIR, SOFFIT, B_START - WEIR),
+    block('ww-bed-b', B_START, BED, SILL_X - B_START),
+    block('ww-bridge-2', BRIDGE_X, 0, 20, SOFFIT),
+    block('ww-sill', SILL_X, SILL, DOCK_X - SILL_X),
+    block('ww-dock', DOCK_X, DOCK, 2375 - DOCK_X),
     {
       id: 'ww-dock-gate',
-      x: 1960,
+      x: D_X,
       y: 0,
       width: 20,
       height: DOCK,
       style: 'bridge',
       behavior: 'retract',
       controlledBySwitchId: 'p-keel',
+      controlledBySwitchIds: ['p-keel', 'ww-lock-wheel'],
       skin: 'portcullis',
     },
     block('ww-wall-e', 2375, 0, 25),
   ],
   water: [
-    {
-      // Over the weir too: a raft crossing it floats on reach A.
-      id: 'ww-reach-a',
-      x: EDGE,
-      y: FULL,
-      width: B_START - EDGE,
-      height: BED - FULL,
-      startY: FULL,
-      lethal: 'electric',
-    },
-    {
-      id: 'ww-reach-b',
-      x: B_START,
-      y: FULL,
-      width: B_END - B_START,
-      height: BED - FULL,
-      startY: FULL,
-      lethal: 'electric',
-    },
+    // Over the weir too: a raft crossing it floats on reach A.
+    reach('ww-reach-a', EDGE, B_START - EDGE, FULL),
+    // Below the weir, and it starts low.
+    reach('ww-reach-b', B_START, C_START - B_START, LOW),
+    // The lock starts low.
+    reach('ww-lock', C_START, DOCK_X - C_START, LOW),
   ],
   currents: [
-    {
-      id: 'ww-current-a',
-      x: EDGE,
-      y: FULL,
-      width: B_START - EDGE,
-      height: BED - FULL,
-      vx: 160,
-    },
-    {
-      id: 'ww-current-b',
-      x: B_START,
-      y: FULL,
-      width: B_END - B_START,
-      height: BED - FULL,
-      vx: 160,
-    },
+    current('ww-current-a', EDGE, B_START - EDGE),
+    current('ww-current-b', B_START, C_START - B_START),
+    // Slower in the lock: a rising raft clears the paddle before it gets there.
+    current('ww-current-c', C_START, DOCK_X - C_START, 120),
   ],
   sluices: [
     {
       id: 'ww-drain-a',
       waterId: 'ww-reach-a',
       levels: [FULL, LOW],
-      ratePxPerSec: 120,
-      handle: { x: 130, y: BANK - 19 },
+      ratePxPerSec: 360,
+      handle: { x: 300, y: BANK - 19 },
       slotDir: -1,
     },
     {
-      id: 'ww-drain-b',
+      // Reach B's fill ring: held, B fills from the weir; let go, it drains.
+      id: 'ww-fill-b',
       waterId: 'ww-reach-b',
-      levels: [FULL, LOW],
+      levels: [LOW, FULL],
+      ratePxPerSec: 360,
+      handle: { x: BOLLARD_X + 110, y: BANK - 19 },
+      slotDir: -1,
+    },
+    {
+      // The lock's paddle: shut it holds the lock low, open it fills.
+      id: 'ww-paddle',
+      waterId: 'ww-lock',
+      levels: [LOW, FULL],
       ratePxPerSec: 120,
-      handle: { x: 250, y: BANK - 19 },
-      slotDir: 1,
+      leverId: 'ww-paddle-lever',
+    },
+  ],
+  levers: [
+    {
+      id: 'ww-paddle-lever',
+      x: PADDLE_X,
+      y: SILL,
+      state: 'left',
+      targets: ['ww-paddle'],
     },
   ],
   flywheels: [
     {
       id: 'ww-wheel',
-      sluiceId: 'ww-drain-b',
-      x: WEIR + 20,
+      sluiceId: 'ww-fill-b',
+      x: WEIR + 10,
       y: 190,
       radius: 60,
       spinDownTicks: 90,
+    },
+    {
+      id: 'ww-lock-wheel',
+      sluiceId: 'ww-paddle',
+      x: DOCK_X + 80,
+      y: 150,
+      radius: 50,
+      spinDownTicks: 120,
     },
   ],
   switches: [
@@ -194,22 +241,22 @@ export const DAILY_N12: LevelDef = {
       label: 'Keel',
       wirePoints: [
         { x: EDGE + 26, y: BED + 20 },
-        { x: B_END + 20, y: BED + 20 },
-        { x: B_END + 20, y: 120 },
-        { x: 1960, y: 120 },
+        { x: DOCK_X + 20, y: BED + 20 },
+        { x: DOCK_X + 20, y: 120 },
+        { x: D_X, y: 120 },
       ],
     },
   ],
   lasers: [],
   spikes: [],
   crates: [
-    { id: 'ww-iron', x: 480, y: BANK - 40, size: 40, material: 'iron' },
+    { id: 'ww-iron', x: IRON_X, y: BANK - 40, size: 40, material: 'iron' },
     { id: 'ww-raft', x: GATE_X - 40, y: FULL - 20, size: 40 },
   ],
   sentinels: [],
   key: null,
   exit: {
-    x: 2200,
+    x: 2300,
     y: DOCK,
     width: 68,
     height: 86,
@@ -217,21 +264,20 @@ export const DAILY_N12: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'The dock gate wants weight on the plate in the canal. Only iron stays down, and it takes two to shove.',
-    'The gate under the first bridge opens while the wheel turns forward: when reach B fills.',
-    'Bridges want low water, the weir and the dock want full. Drain before you reach a bridge, never under one.',
-    'Reach A must already be low when B fills.',
+    'The dock gate wants iron on the plate in the canal, and it takes two to shove.',
+    'The gate under the first bridge opens while the big wheel turns forward: while reach B fills. Reach A must already be low.',
+    'Bridges want low water, the weir wants full. Let B drain once the raft is off the crest, before the second bridge.',
+    'The lock is yours to fill, and the dock gate stays open only while the lock’s wheel turns.',
   ],
 };
 
 export const DAILY_N12_SOLUTION: LevelSolutionScript = {
   clones: [
     {
-      roleLabel: 'Shoves the iron with you, then keeps reach A',
+      roleLabel: 'Keeps reach A low, lets it fill behind the raft',
       actions: [
-        { kind: 'walk', dir: 1, ticks: 56 },
-        // Back to the wall: the shove carried it past where it recorded.
-        { kind: 'walk', dir: -1, ticks: 160 },
+        { kind: 'jumpTo', x: BOLLARD_X - 60 },
+        { kind: 'runTo', x: 220 },
         { kind: 'face', dir: 1 },
         { kind: 'chain', action: 'fire' },
         { kind: 'chain', action: 'reel', ticks: 12 },
@@ -241,29 +287,30 @@ export const DAILY_N12_SOLUTION: LevelSolutionScript = {
       ],
     },
     {
-      roleLabel: 'Keeps reach B: fill to open the gate, drain, fill',
+      roleLabel: 'Shoves the iron with you, then fills reach B',
       actions: [
-        { kind: 'runTo', x: 330 },
-        { kind: 'face', dir: -1 },
+        { kind: 'walk', dir: 1, ticks: SHOVE },
+        // Back to the bollard: the same spot whether the shove went or not.
+        { kind: 'walk', dir: -1, ticks: 50 },
+        { kind: 'face', dir: 1 },
         { kind: 'chain', action: 'fire' },
         { kind: 'chain', action: 'reel', ticks: 12 },
-        { kind: 'waitUntil', tick: T_GATE },
+        { kind: 'waitUntil', tick: T_B_DRAIN },
         { kind: 'chain', action: 'release' },
-        { kind: 'waitUntil', tick: T_REDRAIN },
-        { kind: 'chain', action: 'fire' },
-        { kind: 'chain', action: 'reel', ticks: 12 },
-        { kind: 'waitUntil', tick: T_REFILL },
-        { kind: 'chain', action: 'release' },
-        { kind: 'wait', ticks: 300 },
+        { kind: 'wait', ticks: 600 },
       ],
     },
   ],
   finalPlayer: [
-    { kind: 'walk', dir: 1, ticks: 56 },
-    { kind: 'jumpTo', x: 640 },
-    { kind: 'waitUntil', tick: T_REFILL + 30 },
-    { kind: 'waitForWater', id: 'ww-reach-b', above: FULL, maxTicks: 300 },
-    { kind: 'jumpTo', x: 1860 },
-    { kind: 'runTo', x: 2200, maxTicks: 300 },
+    { kind: 'walk', dir: 1, ticks: SHOVE },
+    { kind: 'jumpTo', x: GATE_X - 20 },
+    { kind: 'face', dir: 1 },
+    { kind: 'waitUntil', tick: T_PADDLE },
+    { kind: 'chain', action: 'fire' },
+    { kind: 'chain', action: 'reel', ticks: 33 },
+    { kind: 'chain', action: 'release' },
+    { kind: 'waitForWater', id: 'ww-lock', above: 340, maxTicks: 300 },
+    { kind: 'jumpTo', x: DOCK_X + 60 },
+    { kind: 'runTo', x: 2300, maxTicks: 500 },
   ],
 };

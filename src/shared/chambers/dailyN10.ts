@@ -9,29 +9,74 @@ const BED = 500;
 /** The cellar floor under the hatch. */
 const CELLAR = 400;
 
-/** Both echoes let go of their rings on this tick. */
-const T_RELEASE = 420;
+/** Each race's west edge and width; the last is the widest. */
+const A_X = 380;
+const B_X = 800;
+const C_X = 1200;
+const RACE_W = 240;
+const C_W = 300;
+/** The mill-house: its hatch over the cellar, with a lip each side. */
+const HOUSE_X = C_X + C_W;
+const CELLAR_X = 1690;
+const HATCH_X = CELLAR_X + 40;
+
+/** Everyone lets go of their ring on this tick. */
+const T_RELEASE = 490;
+
+const race = (id: string, x: number, width = RACE_W) => ({
+  id,
+  x,
+  y: FULL,
+  width,
+  height: BED - FULL,
+  startY: FULL,
+});
+
+const sluice = (id: string, waterId: string, x: number) => ({
+  id,
+  waterId,
+  levels: [FULL, BED] as [number, number],
+  ratePxPerSec: 160,
+  handle: { x, y: TOP - 19 },
+  slotDir: 1 as const,
+});
+
+const wheel = (id: string, sluiceId: string, x: number) => ({
+  id,
+  sluiceId,
+  x,
+  y: 190,
+  radius: 60,
+  spinDownTicks: 45,
+});
 
 /**
  * Daily N10 · Backwash (plans/daily/challenges/new_n10.md), Iron & Tide,
- * Adept. A mill with two races, one each side of the mill-house pier, and
- * a great wheel over each (`flywheels.ts`). Each race has a drain sluice
- * worked by a ring on the far quay (`sluices.ts`): pulled, the race drains;
- * let go, it fills back up. A wheel turns while its race's water moves:
- * backward while it drains, forward while it fills, and for one second
- * after. The hatch in the pier over the cellar (and the exit) opens only
- * while both wheels turn forward.
+ * Adept. A mill with three races in a row, A, B and C, piers between them
+ * and the mill-house past the last. A great wheel stands over each race
+ * (`flywheels.ts`), and each race has a drain sluice whose ring sits just
+ * past it, on the next pier or the mill-house deck (`sluices.ts`): pulled,
+ * the race drains; let go, it fills back up. A wheel turns while its race's
+ * water moves: backward while it drains, forward while it fills, and for
+ * 0.75 s after. The hatch in the mill-house deck, over the cellar and the
+ * exit, opens only while all three wheels turn forward.
  *
- * So the door opens when the rings are let go, not pulled, and both races
- * must be filling at once. A race fills in 1.5 s and its wheel coasts 1 s:
- * a 2.5 s window from each release. From the far quays the hatch is a swim
- * of 4 s and more, so nobody lets go of a ring and makes it in time.
+ * So the door opens when the rings are let go, not pulled, and all three
+ * races must be filling at once: three hands on three rings, and one of
+ * them is yours.
  *
- * - Echo 1 swims the west race to its quay, pulls ring S-A and holds it
- *   (the race drains), and lets go at 7 s.
- * - Echo 2 does the same on the east side with S-B and lets go with it.
- * - You wait on the hatch. Both races fill, both wheels turn forward, the
- *   hatch drops you into the cellar and you walk to the exit.
+ * - Everyone swims east. Echo 1 climbs out on the first pier, pulls ring A
+ *   and holds it (the race drains behind it). Echo 2 swims on to the
+ *   second pier and does the same with ring B.
+ * - You cross the last and widest race, stand on the hatch, pull ring C
+ *   from there and hold it.
+ * - All three let go at 8.2 s. The races fill, the wheels turn forward and
+ *   the hatch drops you into the cellar.
+ *
+ * You let go with the echoes: from 0.6 s before them to 1.9 s after
+ * (tested; ring C has drained less, so its wheel turns forward for less).
+ * One body can't keep two races: let go of B and cross C to its ring, and
+ * B's wheel has stopped before C's starts (tested: about 1 s short).
  */
 export const DAILY_N10: LevelDef = {
   id: 'daily-n10-backwash',
@@ -43,89 +88,52 @@ export const DAILY_N10: LevelDef = {
   width: 1920,
   maxClones: 2,
   parAttempts: 10,
-  parTimeMs: 9000,
+  parTimeMs: 10500,
   parMoves: 12,
   echoVault: false,
   chain: { tier: 1, showArc: true },
-  spawn: spawnOn(840, TOP),
+  spawn: spawnOn(160, TOP),
   platforms: [
     block('bw-wall-w', 0, 0, 25),
-    block('bw-quay-w', 25, TOP, 295),
-    block('bw-bed-a', 320, BED, 480),
-    // The mill-house pier: a cellar under a hatch in its deck.
-    block('bw-pier-w', 800, TOP, 100),
-    block('bw-lip-w', 900, TOP, 40, 20),
-    block('bw-lip-e', 1000, TOP, 40, 20),
-    block('bw-cellar', 900, CELLAR, 140),
-    block('bw-pier-e', 1040, TOP, 80),
+    block('bw-quay-w', 25, TOP, A_X - 25),
+    block('bw-bed-a', A_X, BED, RACE_W),
+    block('bw-pier-1', A_X + RACE_W, TOP, B_X - A_X - RACE_W),
+    block('bw-bed-b', B_X, BED, RACE_W),
+    block('bw-pier-2', B_X + RACE_W, TOP, C_X - B_X - RACE_W),
+    block('bw-bed-c', C_X, BED, C_W),
+    // The mill-house: a cellar under a hatch in its deck.
+    block('bw-house-w', HOUSE_X, TOP, CELLAR_X - HOUSE_X),
+    block('bw-lip-w', CELLAR_X, TOP, 40, 20),
+    block('bw-lip-e', HATCH_X + 60, TOP, 40, 20),
+    block('bw-cellar', CELLAR_X, CELLAR, 140),
+    block('bw-house-e', CELLAR_X + 140, TOP, 1895 - CELLAR_X - 140),
     {
       id: 'bw-hatch',
-      x: 940,
+      x: HATCH_X,
       y: TOP,
       width: 60,
       height: 20,
       style: 'bridge',
       behavior: 'retract',
       controlledBySwitchId: 'bw-wheel-a',
-      controlledBySwitchIds: ['bw-wheel-a', 'bw-wheel-b'],
+      controlledBySwitchIds: ['bw-wheel-a', 'bw-wheel-b', 'bw-wheel-c'],
     },
-    block('bw-bed-b', 1120, BED, 480),
-    block('bw-quay-e', 1600, TOP, 295),
     block('bw-wall-e', 1895, 0, 25),
   ],
   water: [
-    {
-      id: 'bw-race-a',
-      x: 320,
-      y: FULL,
-      width: 480,
-      height: BED - FULL,
-      startY: FULL,
-    },
-    {
-      id: 'bw-race-b',
-      x: 1120,
-      y: FULL,
-      width: 480,
-      height: BED - FULL,
-      startY: FULL,
-    },
+    race('bw-race-a', A_X),
+    race('bw-race-b', B_X),
+    race('bw-race-c', C_X, C_W),
   ],
   sluices: [
-    {
-      id: 'bw-s-a',
-      waterId: 'bw-race-a',
-      levels: [FULL, BED],
-      ratePxPerSec: 160,
-      handle: { x: 150, y: TOP - 19 },
-      slotDir: -1,
-    },
-    {
-      id: 'bw-s-b',
-      waterId: 'bw-race-b',
-      levels: [FULL, BED],
-      ratePxPerSec: 160,
-      handle: { x: 1770, y: TOP - 19 },
-      slotDir: 1,
-    },
+    sluice('bw-s-a', 'bw-race-a', A_X + RACE_W + 40),
+    sluice('bw-s-b', 'bw-race-b', B_X + RACE_W + 40),
+    sluice('bw-s-c', 'bw-race-c', HOUSE_X + 100),
   ],
   flywheels: [
-    {
-      id: 'bw-wheel-a',
-      sluiceId: 'bw-s-a',
-      x: 720,
-      y: 190,
-      radius: 60,
-      spinDownTicks: 60,
-    },
-    {
-      id: 'bw-wheel-b',
-      sluiceId: 'bw-s-b',
-      x: 1200,
-      y: 190,
-      radius: 60,
-      spinDownTicks: 60,
-    },
+    wheel('bw-wheel-a', 'bw-s-a', A_X + RACE_W / 2),
+    wheel('bw-wheel-b', 'bw-s-b', B_X + RACE_W / 2),
+    wheel('bw-wheel-c', 'bw-s-c', C_X + C_W / 2),
   ],
   switches: [],
   lasers: [],
@@ -134,7 +142,7 @@ export const DAILY_N10: LevelDef = {
   sentinels: [],
   key: null,
   exit: {
-    x: 990,
+    x: HATCH_X + 50,
     y: CELLAR,
     width: 68,
     height: 86,
@@ -143,20 +151,16 @@ export const DAILY_N10: LevelDef = {
   },
   hints: [
     'Pull a ring and its race drains: the wheel turns backward. Let go and it fills: forward.',
-    'The hatch opens only while both wheels turn forward, and a wheel stops a second after its race is full.',
-    'Nobody lets go of a ring and swims back in time. Let go together.',
+    'The hatch opens only while all three wheels turn forward.',
+    'Three rings, three hands, and one of them is yours.',
   ],
 };
 
-/** Swim a race to its far quay and hold its drain ring until T_RELEASE. */
-const keeper = (
-  swimX: number,
-  standX: number,
-  face: -1 | 1
-): WaypointAction[] => [
-  { kind: 'swimTo', x: swimX, maxTicks: 500 },
+/** Swim east to a ring, hook it and hold it until T_RELEASE. */
+const keeper = (stops: number[], standX: number): WaypointAction[] => [
+  ...stops.map((x): WaypointAction => ({ kind: 'swimTo', x, maxTicks: 400 })),
   { kind: 'runTo', x: standX },
-  { kind: 'face', dir: face },
+  { kind: 'face', dir: -1 },
   { kind: 'chain', action: 'fire' },
   { kind: 'chain', action: 'reel', ticks: 12 },
   { kind: 'waitUntil', tick: T_RELEASE },
@@ -167,18 +171,24 @@ const keeper = (
 export const DAILY_N10_SOLUTION: LevelSolutionScript = {
   clones: [
     {
-      roleLabel: 'West keeper: drains race A, lets go',
-      actions: keeper(280, 60, 1),
+      roleLabel: 'Keeps race A from the first pier',
+      actions: keeper([A_X + RACE_W + 60], A_X + RACE_W + 130),
     },
     {
-      roleLabel: 'East keeper: drains race B, lets go with it',
-      actions: keeper(1640, 1860, -1),
+      roleLabel: 'Keeps race B from the second pier',
+      actions: keeper(
+        [A_X + RACE_W + 60, B_X + RACE_W + 60],
+        B_X + RACE_W + 130
+      ),
     },
   ],
   finalPlayer: [
-    { kind: 'runTo', x: 970 },
-    { kind: 'waitForSwitch', switchId: 'bw-wheel-a', maxTicks: 900 },
-    { kind: 'wait', ticks: 30 },
-    { kind: 'runTo', x: 990, maxTicks: 200 },
+    // Hold the last ring from the hatch itself: it drops you when it opens.
+    ...keeper(
+      [A_X + RACE_W + 60, B_X + RACE_W + 60, HOUSE_X + 40],
+      HATCH_X + 30
+    ).slice(0, -1),
+    { kind: 'wait', ticks: 40 },
+    { kind: 'runTo', x: HATCH_X + 50, maxTicks: 200 },
   ],
 };
