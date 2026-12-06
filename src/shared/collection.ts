@@ -214,6 +214,7 @@ export const SKIN_META: SkinMeta[] = [
     desc: 'The crown of the last hour, worn openly.',
     accent: '#ffd166',
     unlockHint: 'Beat Lv 150 to unlock',
+    kind: 'character',
   },
   {
     id: 'clockwork-automaton',

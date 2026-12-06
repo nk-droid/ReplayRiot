@@ -110,7 +110,7 @@ void describe('hero and relic collection rewards', () => {
     assert.equal(SKIN_META.length, 15);
     assert.equal(
       SKIN_META.filter((skin) => skin.kind === 'character').length,
-      3
+      4
     );
     assert.equal(
       SKIN_META.filter((skin) => skin.theme === 'halloween').length,
