@@ -132,7 +132,7 @@ export const DAILY_010: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'A stunned bat drops straight down and lies there 3 s: the 20 px you were missing.',
+    'A stunned bat drops straight down and lies there 3 s: the bit of height you were missing.',
     'Each slit sits on a band centre line. Hit the bat while it is over its bracket.',
     'Get all five down in one cascade, then climb before the low ones wake.',
   ],

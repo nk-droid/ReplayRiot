@@ -227,7 +227,7 @@ export const DAILY_022: LevelDef = {
     requiresKey: false,
   },
   hints: [
-    'A charge ends about 60 px past where the hound first saw you.',
+    'A charge ends about two body-widths past where the hound first saw you.',
     'A hound turns to face whoever drags it. Yank it, then tie it short.',
     'The pin on the magenta plate must stand: the exit laser is dark only while it does.',
     'Both perch plates must be held when you reach the portal.',
