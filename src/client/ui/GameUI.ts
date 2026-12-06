@@ -1202,6 +1202,12 @@ const isStarterDaily = (levelId: string): boolean =>
 /** Each campaign chamber's number (Lv N): its place in the campaign. */
 const CAMPAIGN_NUMBERS = new Map(LEVELS.map((l, i) => [l.id, i + 1]));
 
+/**
+ * A par time as cards show it: whole seconds, or tenths when it has them
+ * (11.5s, not 12s), never rounded up past the par.
+ */
+const parSeconds = (ms: number): string => `${Math.floor(ms / 100) / 10}s`;
+
 const STAR_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z"/></svg>`;
 
 /** The Devvit context is only injected inside Reddit; stay safe in local previews. */
@@ -3652,8 +3658,8 @@ export class GameUI {
       bestMs !== undefined
         ? `Best <strong>${(bestMs / 1000).toFixed(2)}s</strong>`
         : customInfo
-          ? `${customInfo.clears} clears | 3★ ${Math.round(level.parTimeMs / 1000)}s`
-          : `3★ in ${level.parAttempts} runs | ${Math.round(level.parTimeMs / 1000)}s`;
+          ? `${customInfo.clears} clears | 3★ ${parSeconds(level.parTimeMs)}`
+          : `3★ in ${level.parAttempts} runs | ${parSeconds(level.parTimeMs)}`;
 
     const medalClass = cleared
       ? 'gold'
