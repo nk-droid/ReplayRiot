@@ -1712,8 +1712,13 @@ export class GameUI {
       (!sim.level.chain?.fromKey || sim.keyCollected) &&
       chainOwner(sim, sim.player) !== null &&
       !editing;
-    this.toolPillEl.classList.toggle('hidden', !bow && !chainShown);
-    if (!bow && !chainShown) return;
+    const hidePill = !bow && !chainShown;
+    if (this.toolPillEl.classList.contains('hidden') !== hidePill) {
+      this.toolPillEl.classList.toggle('hidden', hidePill);
+      // The pill hangs below the HUD: re-frame the chamber around it now.
+      requestStageLayout();
+    }
+    if (hidePill) return;
     const parts: string[] = [];
     const said: string[] = [];
     if (bow) {
@@ -2868,6 +2873,11 @@ export class GameUI {
     window.setTimeout(() => intro.remove(), 2400);
   }
 
+  /** Takes down the boss or segment title card if one is up. */
+  public hideTitleCard(): void {
+    this.root.querySelector('.rr-boss-intro')?.remove();
+  }
+
   private dismissModal(e?: MouseEvent): void {
     const backToMain = this.returnToMain;
     const category = this.lastChamberCategory;
@@ -2902,6 +2912,7 @@ export class GameUI {
    */
   private beginModal(): void {
     this.hideRelayCallout();
+    this.hideTitleCard();
     this.modalCleanup?.();
     this.modalCleanup = null;
     this.modalDismiss = null;

@@ -6172,7 +6172,7 @@ export class Game extends Scene {
 
   /** Takes down the title card (`GameUI.showTitleCard`) if one is up. */
   private dropTitleCard(): void {
-    document.querySelector('.rr-boss-intro')?.remove();
+    sharedGameUiInstance?.hideTitleCard();
   }
 
   /** Which title card has been shown: per chamber, and per phase of stage 150. */
