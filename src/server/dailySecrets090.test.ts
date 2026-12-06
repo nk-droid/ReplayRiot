@@ -20,7 +20,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 90 · The Rift Crown places no gold or other secret. These checks
+ * daily-090 · The Rift Crown places no gold or other secret. These checks
  * pin both segments (the Undercroft's three points kept by the world: the
  * sunk iron crate, the tied counterweight, the latch behind the regrowing
  * pane; then the Crown's two momentary points, a Stall on the node and a
@@ -30,7 +30,7 @@ import {
  * well, and Quick-Release undoes it), anchors, the decoy crate, Stun
  * before Heavy, one echo for the Crown (with the doc's node by the shaft
  * it worked), you lighting Hours yourself, and stopping in the Hall. The
- * Daily 90 engine piece (`crownPoints.ts`: held vs kept, the beacon's
+ * daily-090 engine piece (`crownPoints.ts`: held vs kept, the beacon's
  * `requires.kept`, kept points carried into the next segment) gets checks
  * of its own.
  */

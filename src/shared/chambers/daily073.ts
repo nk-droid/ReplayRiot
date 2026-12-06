@@ -73,7 +73,7 @@ const OFF_A = { cycle: 300, open: 120, next: 200, nextOpen: 90 };
 const OFF_B = { cycle: 240, open: 96, next: 176, nextOpen: 60 };
 
 /**
- * Daily 73 · Bloom Rhythm (plans/daily/challenges/daily_073.md), Week 11
+ * daily-073 · Bloom Rhythm (plans/daily/challenges/daily_073.md), Week 11
  * "Frost & Bloom" day 3. Four screens of 80 px moonblooms over the pit,
  * each on its own clock, with off-beats: pairs of neighbours that are never
  * open in turn, so no hop between them exists, live or recorded. Arrows

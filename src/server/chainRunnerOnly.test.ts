@@ -18,7 +18,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 60's runner-only kit (`ChainKitDef.runnerOnly`): only the live
+ * daily-060's runner-only kit (`ChainKitDef.runnerOnly`): only the live
  * runner carries the Gaol Chain. A recording is made by the live runner,
  * chain and all; replayed as an echo, its CHAIN presses throw nothing
  * (`chain-dry`), except that a press beside a tied knot still unties it.

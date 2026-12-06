@@ -4,7 +4,7 @@ import type { LevelDef, Point, SwitchDef } from './levels';
 import type { CrateState, SimulationState } from './simulation';
 
 /**
- * Crown points (daily 90, `plans/daily/challenges/daily_090.md`): named
+ * Crown points (daily-090, `plans/daily/challenges/daily_090.md`): named
  * circuits whose lamps tell what is **held** from what is **kept**, after
  * the beacon rule that a Sundial Beacon keeps the world, not your echoes
  * (`clone_system.md` §6, `vault.ts`).

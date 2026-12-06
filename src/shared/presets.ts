@@ -1360,7 +1360,7 @@ const solveSegments = (
       },
       s,
       carriedCrates,
-      // Daily 88: a persistent sky starts where the last phase ended.
+      // daily-088: a persistent sky starts where the last phase ended.
       level.eclipse?.persistAcrossBeacons ? ticks : 0
     );
     carriedCrates = part.carriedCrates ?? [];
@@ -1434,7 +1434,7 @@ export const solveLevelWithScript = (
     if (cloneSpec.roleLabel) {
       ghost.roleLabel = cloneSpec.roleLabel;
     }
-    // Daily 86: a full set of slots pushes its oldest echo out, as the
+    // daily-086: a full set of slots pushes its oldest echo out, as the
     // game does (`GameController.addRecordedGhostAndContinue`).
     const full = level.recordedLineups && ghostRuns.length >= level.maxClones;
     ghostRuns = full ? [...ghostRuns.slice(1), ghost] : [...ghostRuns, ghost];

@@ -23,7 +23,7 @@ const LIP = GRATE + 30;
 const QUAY = 1624;
 
 /**
- * Daily 52 · Live Current (plans/daily/challenges/daily_052.md), Week 8
+ * daily-052 · Live Current (plans/daily/challenges/daily_052.md), Week 8
  * day 3. The power canal is electric (`electricWater.ts`) while the storm
  * engine's node N feeds it. Three chains, node to relay to relay to the
  * gate socket ES, take the charge out of the water and open the exit gate.

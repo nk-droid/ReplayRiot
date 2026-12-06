@@ -25,7 +25,7 @@ const pitBat = (
 });
 
 /**
- * Daily 59 · Two Arrows, Three Ropes (plans/daily/challenges/daily_059.md),
+ * daily-059 · Two Arrows, Three Ropes (plans/daily/challenges/daily_059.md),
  * Week 9 day 3. Every actor carries two Stun Arrows and none come back
  * (`QuiverDef.recover: false`). The route asks for seven shots: rope 1 (the
  * drawbridge over pit 1), bat B1 over pit 2, rope 2 (W2 onto P2), B2 over

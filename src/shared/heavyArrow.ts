@@ -120,7 +120,7 @@ export const heavyShotHit = (
     const dx = x - sen.x;
     const dy = y - sen.y;
     if (dx * dx + dy * dy > sen.radius * sen.radius) continue;
-    // Daily 55: a braced hound throws only for a long shot (`hounds.ts`).
+    // daily-055: a braced hound throws only for a long shot (`hounds.ts`).
     if (houndGlances(level, sen.id, shot.travelled)) {
       state.events.push(
         `hound-glance:${sen.id}`,
@@ -128,7 +128,7 @@ export const heavyShotHit = (
       );
       return true;
     }
-    // Daily 76: on ice it is stunned too, and skates (`skating.ts`).
+    // daily-076: on ice it is stunned too, and skates (`skating.ts`).
     skateHeavyHit(state, sen);
     heavyKnock(state, 'sentinel', sen.id, dir);
     drop(shot.kind, sen.x, sen.y);

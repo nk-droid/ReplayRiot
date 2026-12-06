@@ -4,7 +4,7 @@ import type { LevelSolutionScript } from '../presets';
 import { block, ledge, spawnOn } from './build';
 
 /**
- * Daily 29 · Garden of Stalls (plans/daily/challenges/daily_029.md), Week 5
+ * daily-029 · Garden of Stalls (plans/daily/challenges/daily_029.md), Week 5
  * "Static Bloom" day 1. A 1 × 2 shaft: the catacomb floor and its pit
  * below, the garden wall above. Grey static F stalls an echo one second
  * after its centre enters, even in mid-jump, and a stalled echo is stone.

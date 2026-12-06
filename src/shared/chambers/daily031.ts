@@ -3,7 +3,7 @@ import type { LevelSolutionScript, WaypointAction } from '../presets';
 import { block, ledge, spawnOn } from './build';
 
 /**
- * Daily 31 · Mirror Maze (plans/daily/challenges/daily_031.md), Week 5 day 3.
+ * daily-031 · Mirror Maze (plans/daily/challenges/daily_031.md), Week 5 day 3.
  * Two halls facing each other across x 960. The east hall is one cyan
  * Mirror field from the threshold (x 948) to the wall, so any clean echo
  * that walks in turns Mirror within a second and its lefts become rights.

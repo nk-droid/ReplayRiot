@@ -40,7 +40,7 @@ const plate = (id: string, x: number, gateX: number): SwitchDef => ({
 });
 
 /**
- * Daily 26 · Bait and Switch (plans/daily/challenges/daily_026.md), Week 4
+ * daily-026 · Bait and Switch (plans/daily/challenges/daily_026.md), Week 4
  * day 5. Two hounds guard the approaches and two sentinels roll over the
  * dead man's plates that open the gates. Each echo is spent twice: first as
  * bait for a hound (it waits at a brink with the pit at its back and jumps

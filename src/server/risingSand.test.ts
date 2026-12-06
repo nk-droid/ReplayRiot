@@ -16,7 +16,7 @@ import {
 import { riseTickAt, waterSurfaceY } from '../shared/water';
 
 /**
- * Rising time-sand and ironwood panels (daily 37). A floor at y 500, a
+ * Rising time-sand and ironwood panels (daily-037). A floor at y 500, a
  * time-sand volume x 40–920, y 100–540 (bed 540, under the floor) that
  * climbs 60 px/s (1 px a tick) from tick 30, and a wooden panel on a wall
  * at x 900.

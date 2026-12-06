@@ -19,7 +19,7 @@ const UNLIT = 0x3a3346;
 const LAMP_R = 9;
 
 /**
- * Daily 90's crown points (`shared/crownPoints.ts`), code-drawn: each point
+ * daily-090's crown points (`shared/crownPoints.ts`), code-drawn: each point
  * is a brass lamp with its name under it. Dark, it is cold glass; **held**
  * (lit only by an echo, a timer or a chain in someone's hand) it flickers
  * amber; **kept** (the world alone holds it) it burns a steady white with a

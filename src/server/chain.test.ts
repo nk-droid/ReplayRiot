@@ -1077,7 +1077,7 @@ void describe('Foundry hooks · switch belts, weigh belts, drop-hammers, the for
     assert.equal(chainOf(sim)?.phase, 'tied');
     assert.ok(crate(sim, 'k').x < 262, `held at L: ${crate(sim, 'k').x}`);
     assert.ok(!events.some((e) => e.startsWith('chain-break:')));
-    // Daily 020's belts (no slip) still out-pull a tied chain.
+    // daily-020's belts (no slip) still out-pull a tied chain.
     const snapped: string[] = [];
     play(tied(false), [...THROW, ...TAP, [INPUT_NONE, 120]], [], (s) =>
       snapped.push(...s.events)

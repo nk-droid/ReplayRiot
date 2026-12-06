@@ -6,7 +6,7 @@ import { block, spawnOn } from './build';
 const FLOOR = 420;
 
 /**
- * Daily 62 · Relay of Strangers (plans/daily/challenges/daily_062.md),
+ * daily-062 · Relay of Strangers (plans/daily/challenges/daily_062.md),
  * Week 9 day 6. A relay daily (`relay: true`): slot 1 is today's community
  * relay ghost and you record one echo of your own. Every actor, the relay
  * too, carries one Stun Arrow that never comes back (`recover: false`) and
@@ -52,7 +52,7 @@ const FLOOR = 420;
  *   makes you jump and any jump in the tunnel draws a dive: 0 of 1,680
  *   tries got through. The sill's top (y 404) is under the line a level
  *   arrow flies (y 401), so the stun still reaches the whole tunnel.
- * - The bat is hook-proof (`BatDef.hookProof`, daily 59's flag): only a
+ * - The bat is hook-proof (`BatDef.hookProof`, daily-059's flag): only a
  *   Stun Arrow stops it, as the doc says. Hooking it never got you through
  *   either (0 of 140 tries), so this is a guard rather than a fix.
  * - Lintels run from G1 and G2 up to the top of the hall, and the tunnel's

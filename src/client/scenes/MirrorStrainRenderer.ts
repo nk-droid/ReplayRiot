@@ -31,7 +31,7 @@ export class MirrorStrainRenderer {
     paths: Map<number, Array<Point & { t: number }>>;
   } | null = null;
 
-  /** Daily 31's reflection glyphs, on the floor behind everyone. */
+  /** daily-031's reflection glyphs, on the floor behind everyone. */
   private readonly glyphs: Phaser.GameObjects.Graphics | null;
 
   constructor(

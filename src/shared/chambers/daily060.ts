@@ -13,7 +13,7 @@ const GATE_X = 1700;
 const RAIL_Y = 40;
 
 /**
- * Daily 60 · One Chain (plans/daily/challenges/daily_060.md), Week 9 day 4.
+ * daily-060 · One Chain (plans/daily/challenges/daily_060.md), Week 9 day 4.
  * A room built for chains, and only you carry one (`ChainKitDef.runnerOnly`:
  * an echo replays its recorded CHAIN presses as dry presses, and its HUD
  * slot shows a crossed-out chain). The store gate wants W held, H at

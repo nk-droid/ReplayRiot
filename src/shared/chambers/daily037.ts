@@ -6,7 +6,7 @@ import { block, ledge, spawnOn } from './build';
 const H = 2160;
 
 /**
- * Daily 37 · Rising Sand (plans/daily/challenges/daily_037.md), Week 6
+ * daily-037 · Rising Sand (plans/daily/challenges/daily_037.md), Week 6
  * day 2. Spilled time-sand climbs the shaft from below (`WaterDef.rise` on
  * `lethal: 'timesand'`: it kills you and swallows echoes as it reaches
  * them). Your echoes build the ladder low down and the sand takes them;

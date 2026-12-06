@@ -16,7 +16,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 86's `LevelDef.recordedLineups`: a recording keeps the echoes it
+ * daily-086's `LevelDef.recordedLineups`: a recording keeps the echoes it
  * was recorded behind (`GhostRun.recordedWith`), the server keeps them two
  * levels deep, and the solver pushes the oldest echo out of a full set of
  * slots as the game does. The chamber itself is `dailySecrets086.test.ts`.

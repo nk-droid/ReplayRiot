@@ -15,7 +15,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 31 · Mirror Maze: no secrets (the doc places no gold). These checks
+ * daily-031 · Mirror Maze: no secrets (the doc places no gold). These checks
  * pin the design instead: both echoes break Mirror on the threshold and
  * their west recordings walk the east hall, the east-only pit and beam bite
  * the reflections, and the cheese found in the build stays closed (an arrow

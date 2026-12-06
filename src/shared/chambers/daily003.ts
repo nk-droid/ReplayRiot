@@ -14,7 +14,7 @@ const stone = (id: string, x: number, y: number, width = 40): PlatformDef => ({
 });
 
 /**
- * Daily 3 · Crumble Clockwork (plans/daily/challenges/daily_003.md). Five
+ * daily-003 · Crumble Clockwork (plans/daily/challenges/daily_003.md). Five
  * crumbling stones cross a death pit; a climb of three more leads to the
  * exit shelf. Trapdoor stone S4 drops echo 1 into the cup onto plate A, and
  * its head then fills S4's footprint, so S4 never regrows: echo 1 becomes

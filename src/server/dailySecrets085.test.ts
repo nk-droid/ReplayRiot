@@ -29,7 +29,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 85 · Rift Relay places no gold or other secret. These checks pin
+ * daily-085 · Rift Relay places no gold or other secret. These checks pin
  * the relay day: the bot relay's run; the relays the guard accepts (late,
  * at the notch's west side, one that touched W) and a solvable remainder
  * for each; the relays it turns away (holding W, too late, off PA); the

@@ -15,7 +15,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 61 · Bare Hands places no gold or other secret. These checks pin
+ * daily-061 · Bare Hands places no gold or other secret. These checks pin
  * the design (no bow or chain; echo 1 dies in L1 for the others, echo 2 is
  * eaten by S2 over P2 and the doze alone holds the grid off; you jump S3
  * and thread C3 and L3) and keep the shortcuts found in the build closed:

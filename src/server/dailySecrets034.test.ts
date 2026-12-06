@@ -16,7 +16,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 34 · Contagion: no secrets (the doc places no gold). These checks
+ * daily-034 · Contagion: no secrets (the doc places no gold). These checks
  * pin the design instead: the feral's leash passes from you to the healthy
  * echo on K, the echo is bitten only after you have crossed, and the two
  * ferals hold the scale. The cheese found in the build stays closed (clean

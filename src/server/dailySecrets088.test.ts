@@ -26,7 +26,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 88 · The Long Night: no secrets (the doc places no gold). These
+ * daily-088 · The Long Night: no secrets (the doc places no gold). These
  * checks pin the design: four segments under one eclipse that beacons
  * don't reset, every trick tied to its part of the sky, and the cheese
  * routes found in the build kept shut.

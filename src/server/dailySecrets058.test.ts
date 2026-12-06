@@ -17,7 +17,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 58 · Zero Echo places no secret, and it is the first chamber with
+ * daily-058 · Zero Echo places no secret, and it is the first chamber with
  * no echo slots at all. These checks pin the design (four locks, four
  * holders with their own clocks, all on together only as you reach the
  * gate), that a run with no echoes goes end to end (verify, the server's

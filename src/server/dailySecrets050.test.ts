@@ -16,7 +16,7 @@ import {
 import { waterSurfaceY } from '../shared/water';
 
 /**
- * Daily 50 · Buoyancy places no gold or other secret. These checks pin the
+ * daily-050 · Buoyancy places no gold or other secret. These checks pin the
  * three tides' doors (W2 leaves its cave only at mid water, W1 lands on the
  * pier and you reach the stair only at high water) and the shortcuts found
  * in the build stay closed: one echo over two tides on the doc's one-body

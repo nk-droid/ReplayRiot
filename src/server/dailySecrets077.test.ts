@@ -16,7 +16,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 77 · Frost & Bloom places no gold or other secret. These checks pin
+ * daily-077 · Frost & Bloom places no gold or other secret. These checks pin
  * the capstone's one long moment (the rook down on PH, the bloom bridge open
  * and you hanging at the doorway on an anchor kite, all at once) and keep
  * the shortcuts found in the build closed: your own chain on the rook with

@@ -22,7 +22,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 59 · Two Arrows, Three Ropes places no gold or other secret. These
+ * daily-059 · Two Arrows, Three Ropes places no gold or other secret. These
  * checks pin the count (six arrows, one per job, and the hot chain for the
  * seventh) and keep the ways around it closed: dodging a bat, leashing one
  * on a chain, baiting a swoop with an echo, one arrow through two ropes,

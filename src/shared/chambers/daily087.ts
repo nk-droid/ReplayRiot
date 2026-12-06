@@ -23,7 +23,7 @@ const CROSS_AT = 195;
 const SWITCH_AT = 319;
 
 /**
- * Daily 87 · Haste and Static (plans/daily/challenges/daily_087.md), Week
+ * daily-087 · Haste and Static (plans/daily/challenges/daily_087.md), Week
  * 13 day 3. Haste drifts an echo only where it differs from the recording.
  * HF-A over the static was lit when you recorded: free speed. HF-B over the
  * catwalk's end is lit by a plate the gallery echo never saw, so it runs

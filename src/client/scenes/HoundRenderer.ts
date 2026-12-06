@@ -84,7 +84,7 @@ export class HoundRenderer {
       const y = Number(c);
       this.splinters(x, y);
     } else if (kind === 'hound-glance' && sen) {
-      // Daily 55: a close shot glances off a braced hound's plating.
+      // daily-055: a close shot glances off a braced hound's plating.
       this.burst(sen.x, sen.y - 6, 10, SPARK, 1.6);
     } else if (kind === 'hound-leashed' && sen) {
       soundManager.playRopeSnap();

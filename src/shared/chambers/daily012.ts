@@ -3,7 +3,7 @@ import type { LevelSolutionScript } from '../presets';
 import { block, ledge, spawnOn } from './build';
 
 /**
- * Daily 12 · Bullseye Clock (plans/daily/challenges/daily_012.md). Six 4 s
+ * daily-012 · Bullseye Clock (plans/daily/challenges/daily_012.md). Six 4 s
  * timer bullseyes, all of which must burn as you walk into the clock gate.
  * T1 and T2 also hold the bridges over the two pits, which you cross more
  * than 4 s before the gate, so each is lit twice: eight hits for nine

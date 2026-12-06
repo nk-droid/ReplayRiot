@@ -47,7 +47,7 @@ const race = (x: number, width = 320): CurrentDef => ({
 });
 
 /**
- * Daily 54 · Anchor Points (plans/daily/challenges/daily_054.md), Week 8
+ * daily-054 · Anchor Points (plans/daily/challenges/daily_054.md), Week 8
  * day 5. Five gaps under a smooth stone arch with no rings in it, and a
  * wooden lamp-post over the exit landing, 140 px above the last pylon:
  * six anchor points, and every actor carries two Anchor Arrows. So the

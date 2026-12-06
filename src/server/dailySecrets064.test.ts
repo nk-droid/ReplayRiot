@@ -22,7 +22,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 64 · Bank Shot places no gold or other secret. These checks pin the
+ * daily-064 · Bank Shot places no gold or other secret. These checks pin the
  * design (six folded lanes, the pedestal, two slit shots a second apart
  * while you wait in the door) and keep the shortcuts found in the build
  * closed: one echo for both slit shots, the runner taking one itself, hops

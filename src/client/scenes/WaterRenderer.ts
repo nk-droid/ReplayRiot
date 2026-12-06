@@ -38,7 +38,7 @@ const BRASS = 0xb8893a;
 const BRASS_LIGHT = 0xe0b45c;
 const GAUGE = 0x2a2238;
 
-// Rising time-sand (daily 37): a gold body with a pale crest.
+// Rising time-sand (daily-037): a gold body with a pale crest.
 const SAND_BODY = 0xb8893a;
 const SAND_DEEP = 0x6b4a1c;
 const SAND_SURFACE = 0xffe08a;
@@ -74,7 +74,7 @@ const BUBBLES_PER_100PX = 1.4;
  * follows the live level (tide, sluice); bubbles rising off the bed; flow
  * streaks in currents; a brass tide gauge on tidal volumes; a wall scale
  * and a start warning on rising ones (stage 92); and splashes where bodies
- * go in. Rising time-sand (daily 37) is drawn here too, in gold, with the
+ * go in. Rising time-sand (daily-037) is drawn here too, in gold, with the
  * same scale; still time-sand is drawn by `LastEchoStage`.
  * Presentation only: the engine owns every rule.
  */
@@ -237,7 +237,7 @@ export class WaterRenderer {
       const x1 = Math.min(c.x + c.width, w.x + w.width);
       const y0 = Math.max(c.y, surface + 4);
       const y1 = Math.min(c.y + c.height, bed - 4);
-      // Daily 56: a current can turn with a circuit (`currentVx`).
+      // daily-056: a current can turn with a circuit (`currentVx`).
       const vx = currentVx(sim, c);
       if (x1 - x0 < 8 || y1 - y0 < 4 || vx === 0) continue;
       const dir = Math.sign(vx);
@@ -282,7 +282,7 @@ export class WaterRenderer {
     g.lineStyle(2, BRASS, 0.9);
     g.lineBetween(x - 7, tide.highY, x + 7, tide.highY);
     g.lineBetween(x - 7, tide.lowY, x + 7, tide.lowY);
-    // A stepped tide (daily 50): a shorter mark on each level it holds at.
+    // A stepped tide (daily-050): a shorter mark on each level it holds at.
     for (const stop of tide.steps?.stops ?? []) {
       if (stop.y !== tide.highY && stop.y !== tide.lowY) {
         g.lineBetween(x - 5, stop.y, x + 5, stop.y);

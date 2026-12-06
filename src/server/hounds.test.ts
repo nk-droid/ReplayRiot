@@ -600,7 +600,7 @@ void describe('Gear hounds', () => {
     }
   });
 
-  // Daily 55: the braced hound (`HoundDef.minFlight`).
+  // daily-055: the braced hound (`HoundDef.minFlight`).
   void it('a braced hound shrugs off a close Stun or Heavy Arrow; a long one stuns or throws it', () => {
     const braced = (spawnX: number): LevelDef =>
       lab(

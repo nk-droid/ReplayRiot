@@ -17,7 +17,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 76 · Frozen Menagerie places no gold or other secret. These checks
+ * daily-076 · Frozen Menagerie places no gold or other secret. These checks
  * pin the three skating deliveries (H1 into PT1, the toppled rook onto the
  * sledge plate against echo 1, H2 into the iron block on the keeper's
  * plate) and keep the shortcuts found in the build closed: one echo

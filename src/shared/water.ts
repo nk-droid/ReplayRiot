@@ -28,7 +28,7 @@ import type { ActorState, CrateState, SimulationState } from './simulation';
  * - **Currents** push swimmers (added to their own speed) and floating
  *   crates. Nothing else (enemies, sunk iron, people standing on crates).
  * - Time-sand (`lethal: 'timesand'`) never swims. Still sand has no state;
- *   rising sand (`rise`, daily 37) keeps a surface like rising water, and
+ *   rising sand (`rise`, daily-037) keeps a surface like rising water, and
  *   kills whatever it reaches (`simulation.ts`).
  *
  * Everything is + − × ÷ on the state and the tick (`turnCos` for the tide),
@@ -45,7 +45,7 @@ export type TideDef = {
   /** Ticks added to the clock. */
   phaseTicks?: number;
   /**
-   * Daily 50: a stepped tide instead of the smooth swell. `periodTicks` is
+   * daily-050: a stepped tide instead of the smooth swell. `periodTicks` is
    * then ignored (the steps set the cycle); `lowY` / `highY` still mark
    * the gauge.
    */
@@ -53,7 +53,7 @@ export type TideDef = {
 };
 
 /**
- * A stepped tide (daily 50): the surface holds at each stop for its
+ * A stepped tide (daily-050): the surface holds at each stop for its
  * `holdTicks`, then moves in a straight line to the next stop (the last
  * back to the first) over `moveTicks`, and repeats.
  */
@@ -97,7 +97,7 @@ export type CurrentDef = {
    */
   activeWhileFilling?: string;
   /**
-   * Daily 56: while this circuit is on (an engine's flywheel turning
+   * daily-056: while this circuit is on (an engine's flywheel turning
    * forward), the current pushes at `vx` here instead (`currentVx`).
    */
   vxWhile?: { switchId: string; vx: number };
@@ -378,11 +378,11 @@ export const clearWaterTarget = (state: SimulationState, id: string): void => {
 };
 
 // ---------------------------------------------------------------------------
-// Daily 51: pressure locks
+// daily-051: pressure locks
 // ---------------------------------------------------------------------------
 
 /**
- * Daily 51: a pressure lock (`LevelDef.pressureLocks`) between two volumes.
+ * daily-051: a pressure lock (`LevelDef.pressureLocks`) between two volumes.
  * Its circuit (`activeSwitches[id]`) is on while their live surfaces are
  * within `tolerance` px of each other (both dry counts), so a door wired to
  * it (`controlledBySwitchId`, `behavior: 'retract'`) unseals only while the
@@ -504,7 +504,7 @@ export const currentFlows = (
   return lv !== undefined && lv.surfaceY < lv.prevY - 1e-9;
 };
 
-// Daily 56: a current that turns with a circuit (`CurrentDef.vxWhile`).
+// daily-056: a current that turns with a circuit (`CurrentDef.vxWhile`).
 /** A current's push now (px/s): its `vxWhile` speed while that circuit is on. */
 export const currentVx = (state: SimulationState, c: CurrentDef): number =>
   c.vxWhile && state.activeSwitches[c.vxWhile.switchId] ? c.vxWhile.vx : c.vx;

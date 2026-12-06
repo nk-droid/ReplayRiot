@@ -14,7 +14,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 71 · Slide Rule: no secrets (the doc places no gold). These checks
+ * daily-071 · Slide Rule: no secrets (the doc places no gold). These checks
  * pin the design: every plate needs a body one block past it, the channel
  * and the culvert shut each stopper in (so neither can be you), and the
  * one-echo routes found in the build stay closed (bodies on plates, blocks

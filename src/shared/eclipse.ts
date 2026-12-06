@@ -25,7 +25,7 @@ export type EclipseDef = {
   /** Shifts the cycle: dark is `(t + phaseOffset) % period >= period - darkTicks`. */
   phaseOffset?: number;
   /**
-   * Daily 88: the sky ignores beacons. Each segment's sky runs on from the
+   * daily-088: the sky ignores beacons. Each segment's sky runs on from the
    * tick its beacon was committed (`SimulationState.skyStartTick`, the
    * earlier segments' lengths summed), not from its own tick 0. Machines
    * still count from the segment's tick 0.
@@ -60,7 +60,7 @@ export const isEclipseDark = (
 
 /**
  * The sky's clock this tick: the segment's own tick, or with
- * `persistAcrossBeacons` (daily 88) the chamber's absolute tick.
+ * `persistAcrossBeacons` (daily-088) the chamber's absolute tick.
  */
 export const skyTick = (
   state: Pick<SimulationState, 'level' | 'tick' | 'skyStartTick'>

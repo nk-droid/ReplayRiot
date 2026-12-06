@@ -3,7 +3,7 @@ import type { LevelSolutionScript } from '../presets';
 import { block, spawnOn } from './build';
 
 /**
- * Daily 5 · Short Fuse (plans/daily/challenges/daily_005.md). A low
+ * daily-005 · Short Fuse (plans/daily/challenges/daily_005.md). A low
  * corridor with two gates of two beams each: a static beam (only a short
  * stops it) and a pulsing one. Spikes between the gates mean one jump
  * crosses both, and the arc works only when P1's and P2's gaps line up

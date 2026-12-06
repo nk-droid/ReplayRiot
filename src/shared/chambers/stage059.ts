@@ -32,7 +32,7 @@ import { block, ledge, spawnOn } from './build';
  *   ledge (a 240 px gap 100 px down carries).
  * - The shelf is x 25–110 (doc 25–120) and LX sits at x 90 armed right:
  *   you run right through it once and drop through the 30 px slot by the
- *   pillar; GX is down while LX is armed (`extend`, as in daily 1). The
+ *   pillar; GX is down while LX is armed (`extend`, as in daily-001). The
  *   doc's "walk left, then drop right" walked back through the lever and
  *   flipped it off (levers toggle). Spawn x 36 (doc 60) so the vault lands
  *   left of the lever.

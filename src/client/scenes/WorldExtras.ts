@@ -16,7 +16,7 @@ import { LATCHED_TICKS, type SimulationState } from '../../shared/simulation';
 import { RACK_PEGS, rackPegs } from '../../shared/racks';
 import { pathUpTo } from '../../shared/switchMovers';
 import { beaconReady, goldFragmentRope, keyRope } from '../../shared/vault';
-// Daily 90: a beacon that wants crown points kept.
+// daily-090: a beacon that wants crown points kept.
 import { crownBeaconReady } from '../../shared/crownPoints';
 import { keyPartsBeaconReady } from '../../shared/keyParts';
 import { KeyPartRenderer } from './KeyPartRenderer';
@@ -292,7 +292,7 @@ export class WorldExtras {
         break;
       }
       case 'sentinel-fried': {
-        // Daily 52: a hound charged into live water sparks out for good
+        // daily-052: a hound charged into live water sparks out for good
         // (`sentinel-fried:<id>:<x>:<y>`, `electricWater.ts`).
         const [, , fx, fy] = ev.split(':');
         soundManager.playCloneShatter();
@@ -503,7 +503,7 @@ export class WorldExtras {
     }
   }
 
-  /** Gold fragments, ink caches, slot shrines, and Daily 16 bay numbers. */
+  /** Gold fragments, ink caches, slot shrines, and daily-016 bay numbers. */
   private drawSecretsAndVault(
     sim: SimulationState,
     g: Phaser.GameObjects.Graphics,
@@ -586,7 +586,7 @@ export class WorldExtras {
       }
     }
 
-    // Daily 16: glazed measurement notches along the counterweight shafts.
+    // daily-016: glazed measurement notches along the counterweight shafts.
     if (this.level.id === 'daily-016-counterweight-calculus') {
       const marks: Array<{ x: number; y: number; h: number }> = [
         { x: 160, y: 800, h: 40 },
@@ -911,7 +911,7 @@ export class WorldExtras {
       this.beaconFlash += 1 / 60;
       if (this.beaconFlash > 1.2) this.beaconFlash = -1;
     }
-    // Daily 39's timed beacons: this segment's sand dial over its beacon
+    // daily-039's timed beacons: this segment's sand dial over its beacon
     // (or over the exit in the last segment) drains with the budget.
     const now = segments[sim.segment];
     if (now?.budgetTicks) {

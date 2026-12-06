@@ -27,7 +27,7 @@ export const stepKeyReturn = (state: SimulationState): void => {
   state.events.push(`key-returned:${who}`);
 };
 
-// Daily 53: the key carried across a beacon (`KeyDef.carried`).
+// daily-053: the key carried across a beacon (`KeyDef.carried`).
 /**
  * Whether this segment starts with the key in your hand: the key is
  * `carried` and an earlier segment's beacon required it. That beacon can't

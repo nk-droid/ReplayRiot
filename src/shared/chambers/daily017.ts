@@ -3,7 +3,7 @@ import type { LevelSolutionScript, WaypointAction } from '../presets';
 import { block, spawnOn } from './build';
 
 /**
- * Daily 17 · Swing Set (plans/daily/challenges/daily_017.md), Week 3 day 3.
+ * daily-017 · Swing Set (plans/daily/challenges/daily_017.md), Week 3 day 3.
  * Three pits, too few rings: your echoes hang in the gaps.
  *
  * - Pit A: echo 1 swings from R1 and hooks R2 as it lets go, then hangs

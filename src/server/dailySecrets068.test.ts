@@ -23,7 +23,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 68 · Kaleidoscope: no secrets (the doc places no gold). These checks
+ * daily-068 · Kaleidoscope: no secrets (the doc places no gold). These checks
  * pin the design (the ray's route through each turn, both fuses, the shot
  * from the west) and keep the cheese routes found in the build closed: two
  * echoes on D2 (the doc's ledge), an echo turning P1 from the gallery, a

@@ -65,7 +65,7 @@ const iron = (
 });
 
 /**
- * Daily 90 · The Rift Crown (plans/daily/challenges/daily_090.md), Week 13
+ * daily-090 · The Rift Crown (plans/daily/challenges/daily_090.md), Week 13
  * day 6, the capstone of the cycle. Six screens (3 × 2), one beacon. Five
  * brass crown lamps (`LevelDef.crownPoints`, `crownPoints.ts`) flicker
  * amber when a point is only **held** (an echo's body, a timer, a chain in

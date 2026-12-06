@@ -20,7 +20,7 @@ const wire = (fromX: number, fromY: number, railY: number): Point[] => [
 ];
 
 /**
- * Daily 58 · Zero Echo (plans/daily/challenges/daily_058.md), Week 9 day 2.
+ * daily-058 · Zero Echo (plans/daily/challenges/daily_058.md), Week 9 day 2.
  * No echoes at all (`maxClones: 0`): the exit gate has four locks and every
  * one is held by something that isn't you, each for its own time. The
  * crate on Pc holds forever, a mite tied to the post strains on Pm for 6 s

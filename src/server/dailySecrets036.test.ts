@@ -13,7 +13,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 36 · Collapse: no secrets (the doc places no gold). These checks pin
+ * daily-036 · Collapse: no secrets (the doc places no gold). These checks pin
  * the design instead: in each segment the melter turns to stone on its
  * barricade's thorns and the statue melts the stack top-down, the archer
  * lights the gate's bullseye through the gallery slit, and you leave the

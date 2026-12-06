@@ -105,7 +105,7 @@ export const crateBound = (state: SimulationState, id: string): boolean =>
   );
 
 /**
- * Daily 72 (`ChainKitDef.enemyTow`): whether a bind whose A end is a
+ * daily-072 (`ChainKitDef.enemyTow`): whether a bind whose A end is a
  * walking enemy of class `cls` tows its B end (no heavier than `cls`):
  * the enemy walks on, unleashed, and `solveBinds` drags B behind it.
  */

@@ -15,7 +15,7 @@ import {
 import { INPUT_JUMP, INPUT_RIGHT } from '../shared/api';
 
 /**
- * Daily 29 (Garden of Stalls) places no gold, ink or other secret. These
+ * daily-029 (Garden of Stalls) places no gold, ink or other secret. These
  * tests pin what makes the double freeze necessary: the trellis stops the
  * ride that cleared the doc's room, and ledge M is out of the terrace's
  * reach without step 3.

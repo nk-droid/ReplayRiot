@@ -643,7 +643,7 @@ export class ChainRenderer {
         g.lineStyle(3, IRON_DARK, 1);
         g.lineBetween(n.x, n.y, n.lug.x, n.lug.y);
       }
-      // Daily 52: a node cut by a socket or plate (`cutBySwitchIds`) is dark.
+      // daily-052: a node cut by a socket or plate (`cutBySwitchIds`) is dark.
       const live = arcNodeLive(sim, n.id);
       if (!live) continue;
       const r = nodeBodyRadius(n);

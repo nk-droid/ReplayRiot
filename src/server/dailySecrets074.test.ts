@@ -23,7 +23,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 74 · Avalanche: no secrets (the doc places no gold). These checks
+ * daily-074 · Avalanche: no secrets (the doc places no gold). These checks
  * pin the design instead: in every segment an echo is the one the boulder
  * finds first, and the cheese routes found in the build stay closed (you
  * springing a wire yourself, a block launched without its boulder, a block

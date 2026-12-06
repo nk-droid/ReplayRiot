@@ -29,7 +29,7 @@ import { boxTouchesWater, waterSurfaceY } from './water';
  * Dead water (the node cut) is plain water. Whoever is in it when it
  * relights dies on that tick, so releasing a cut plate is a deadline.
  *
- * Daily 53: with `liveFromY` (a storm cable's tip over the water) the
+ * daily-053: with `liveFromY` (a storm cable's tip over the water) the
  * charge only reaches the water once its surface has risen to that y, so a
  * tide or a rise turns it live at a known moment.
  *
@@ -47,7 +47,7 @@ export const isElectricWater = (w: WaterDef): boolean =>
   w.lethal === 'electric';
 
 /**
- * Daily 56 (`WaterDef.nodeLine`): whether the surface is at or above its
+ * daily-056 (`WaterDef.nodeLine`): whether the surface is at or above its
  * node (true for any other volume).
  */
 export const waterCoversNode = (
@@ -60,7 +60,7 @@ export const waterCoversNode = (
   return node !== undefined && surface !== null && surface <= node.y;
 };
 
-// Daily 53: a storm cable's tip (`WaterDef.liveFromY`).
+// daily-053: a storm cable's tip (`WaterDef.liveFromY`).
 /**
  * Whether the surface has risen to the cable tip (y ≤ `liveFromY`): the
  * charge reaches the water only then. Always true without a tip.
@@ -155,7 +155,7 @@ export const stepElectricWater = (
     state.events.push(`bat-destroyed:${b.id}:water`);
   }
 
-  // Daily 52: water that fries Medium enemies takes them first.
+  // daily-052: water that fries Medium enemies takes them first.
   fryMediumEnemies(state, live);
 
   // Medium enemies sleep while they touch it, and 2 s after.
@@ -171,11 +171,11 @@ export const stepElectricWater = (
 };
 
 // ---------------------------------------------------------------------------
-// Daily 52: a canal that fries Medium enemies
+// daily-052: a canal that fries Medium enemies
 // ---------------------------------------------------------------------------
 
 /**
- * Daily 52 (`WaterDef.killsMedium`): while live, such a volume destroys a
+ * daily-052 (`WaterDef.killsMedium`): while live, such a volume destroys a
  * Medium enemy (a gear hound or sentinel) touching it, as it fizzes a Light
  * one, instead of putting it to sleep. A hound charging off a quay into it
  * sparks out for good (`sentinel-fried:<id>:<x>:<y>`, then

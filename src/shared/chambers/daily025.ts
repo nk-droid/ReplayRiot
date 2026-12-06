@@ -4,7 +4,7 @@ import type { LevelSolutionScript } from '../presets';
 import { block, ledge, spawnOn } from './build';
 
 /**
- * Daily 25 · The Menagerie (plans/daily/challenges/daily_025.md), Week 4
+ * daily-025 · The Menagerie (plans/daily/challenges/daily_025.md), Week 4
  * day 4. Eight beasts, one answer each, three Stun Arrows per actor (spent
  * arrows don't come back).
  *

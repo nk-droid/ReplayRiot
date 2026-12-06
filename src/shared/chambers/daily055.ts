@@ -18,7 +18,7 @@ const GATE_X = 2700;
 const LIP = 1140;
 
 /**
- * Daily 55 · Tidal Clock (plans/daily/challenges/daily_055.md), Week 8 day 6.
+ * daily-055 · Tidal Clock (plans/daily/challenges/daily_055.md), Week 8 day 6.
  * A storm tide, live from the seabed's arc node, climbs the harbor at
  * 14 px/s from the first tick, and every floor floods on its own clock:
  * the jetty at 7.4 s, the quay at 8.9 s, the crane deck at 12.9 s, the

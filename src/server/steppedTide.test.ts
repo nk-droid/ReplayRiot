@@ -7,7 +7,7 @@ import {
   type TideStepsDef,
 } from '../shared/water';
 
-/** Daily 50's harbor: low 460 (4 s), mid 340 (2 s), high 220 (4 s), mid. */
+/** daily-050's harbor: low 460 (4 s), mid 340 (2 s), high 220 (4 s), mid. */
 const STEPS: TideStepsDef = {
   stops: [
     { y: 460, holdTicks: 240 },

@@ -11,7 +11,7 @@ const K_TOP = 250;
 const TIMER_TICKS = 120;
 
 /**
- * Daily 66 · Portal Ballistics (plans/daily/challenges/daily_066.md), Week
+ * daily-066 · Portal Ballistics (plans/daily/challenges/daily_066.md), Week
  * 10 day 3. A gallery (x 0–1160) and a sealed vault (1200–1900) under a
  * stone roof. Four bullseyes in the vault drive the exit on the roof: T1
  * and T3 latch, T2 and T4 burn 2 s. Only arrows get in, through three ring

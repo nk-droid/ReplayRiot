@@ -6,7 +6,7 @@ import { block, ledge, spawnOn } from './build';
 const H = 1620;
 
 /**
- * Daily 41 · The Gauntlet Clock (plans/daily/challenges/daily_041.md),
+ * daily-041 · The Gauntlet Clock (plans/daily/challenges/daily_041.md),
  * Week 6 day 6. Two ways up the clock tower to the beacon landing BL, then
  * the minute hand to the exit.
  *

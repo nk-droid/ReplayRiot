@@ -16,7 +16,7 @@ import {
 import { waterSurfaceY } from '../shared/water';
 
 /**
- * Daily 56 · The Drowned Engine places no gold or other secret. These
+ * daily-056 · The Drowned Engine places no gold or other secret. These
  * checks pin the machine's order (drain and lock at low tide, the brake,
  * the fill at high tide that turns the engine forward, the raft, the race)
  * and the shortcuts found in the build stay closed: holding the sluice

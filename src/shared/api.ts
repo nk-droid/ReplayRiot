@@ -36,7 +36,7 @@ export type GhostRun = {
   roleLabel: string;
   skinId: string;
   /**
-   * Daily 86 (`LevelDef.recordedLineups`): the echoes that replayed while
+   * daily-086 (`LevelDef.recordedLineups`): the echoes that replayed while
    * this one was recorded, in slot order. Each keeps its own line-up, one
    * level deeper; nothing below that (`recordedLineup` in `strains.ts`).
    */

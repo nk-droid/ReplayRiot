@@ -17,7 +17,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 23 · Rook Toppler, and the two rook rules it turns on (`rooks.ts`):
+ * daily-023 · Rook Toppler, and the two rook rules it turns on (`rooks.ts`):
  * `wary` back-stuns and `pushesCrates`. No secrets in this daily (the doc
  * places no gold), so this file proves the solution and its echo jobs.
  */

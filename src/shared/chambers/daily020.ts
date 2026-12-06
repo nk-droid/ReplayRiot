@@ -3,7 +3,7 @@ import type { LevelSolutionScript } from '../presets';
 import { block, spawnOn } from './build';
 
 /**
- * Daily 20 · Tension (plans/daily/challenges/daily_020.md), Week 3 day 6.
+ * daily-020 · Tension (plans/daily/challenges/daily_020.md), Week 3 day 6.
  * Two carts cross two pits; a crusher slams over the second. Every chain
  * hold here is a red countdown against something the engine moves.
  *

@@ -137,7 +137,7 @@ const ED = Q3X + 380;
 const WALL_E = ED + 140;
 
 /**
- * Daily 42 · Clockwork Gauntlet (plans/daily/challenges/daily_042.md), Week
+ * daily-042 · Clockwork Gauntlet (plans/daily/challenges/daily_042.md), Week
  * 6 day 7, the capstone. Three beacon segments, each setting two of the
  * week's clocks against each other, and every brake is one of your echoes.
  *
@@ -166,10 +166,10 @@ const WALL_E = ED + 140;
  *   2639 ticks in all (44 s).
  *
  * Changes from the doc:
- * - One barricade, thorned, as in daily 36 (doc: B1 and B2 with a melter
+ * - One barricade, thorned, as in daily-036 (doc: B1 and B2 with a melter
  *   that lives on): the thorns make melting cost a body, so the melter is
  *   spent on B1 and the second crumble run is gone.
- * - The apron and BX1's lane have a roof 110 px up (daily 40's rule): no
+ * - The apron and BX1's lane have a roof 110 px up (daily-040's rule): no
  *   one jumps a boulder or stands on it at rest. BX1 rolls at 2 s (doc 7 s)
  *   so it reaches you while you're still waiting for C1 to grow back; the
  *   doc's 7 s release came after you had left the apron, and the boulder
@@ -178,7 +178,7 @@ const WALL_E = ED + 140;
  *   sky): a hop under the roof spans 86 px, so the melter can't skip a tile
  *   and leave fresh ones for you to wait on beside B1. Following the melter
  *   closely fails (tested): each tile falls under you.
- * - The Sand Hall reuses daily 38's braked pair and jammed crusher (a
+ * - The Sand Hall reuses daily-038's braked pair and jammed crusher (a
  *   quarter swing apart, 170 px; K slams 40 of every 60 ticks): no route on
  *   foot gets past either unbraked; Q1b and Q2 alone leave 31 ticks. The
  *   braked blade is the west one (Q1a, doc: Q1b), at a pedestal, so it rests
@@ -206,7 +206,7 @@ const WALL_E = ED + 140;
  *   passes under the bridge comes only from a runner already falling into X.
  * - Q3 swings through a low passage on the east lip; the door ED is a full
  *   wall until TBX is latched. 6295 px wide (doc 5760).
- * - The exit budget is `SegmentDef.budgetTicks` 960 (daily 39; doc 840 from
+ * - The exit budget is `SegmentDef.budgetTicks` 960 (daily-039; doc 840 from
  *   BC2), 72 ticks over the scripted run.
  * - Left out: statues crumbling in the sand (nothing on the gallery
  *   outlives it anyway), roll lines, the budget dial art, Ember Tip × 2.

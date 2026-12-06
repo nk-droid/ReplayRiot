@@ -48,7 +48,7 @@ const lock = (
 });
 
 /**
- * Daily 1 · Perfect Stack (plans/daily/challenges/daily_001.md). Three
+ * daily-001 · Perfect Stack (plans/daily/challenges/daily_001.md). Three
  * stations, each a plinth beside a high walkway under a pulse-beam lock.
  * Only you on a two-echo tower reach a walkway. The lever on walkway 1
  * lifts walkway 2's gate, the lever on walkway 2 lifts walkway 3's, and the

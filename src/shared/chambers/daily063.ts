@@ -39,7 +39,7 @@ const gate = (id: string, x: number, plate: string): PlatformDef[] => [
 ];
 
 /**
- * Daily 63 · Scarcity (plans/daily/challenges/daily_063.md), Week 9 day 7,
+ * daily-063 · Scarcity (plans/daily/challenges/daily_063.md), Week 9 day 7,
  * the Scarcity capstone. Six guards (a tick mite, a gear hound, an iron
  * rook, a bolt turret, a sentinel, a chime bat) against two Stun Arrows
  * each, never recovered, and Chain I (200 px, strength 1). Every guard but
@@ -80,7 +80,7 @@ const gate = (id: string, x: number, plate: string): PlatformDef[] => [
  * - T1 stands on a plinth level with the dais, a crack west of it (doc: on
  *   the floor at x 390). From the floor the hand flies at y 401, just under
  *   a mite on the 20 px dais (its key spans 376–400): a level hook clanked
- *   on the dais's face at every mite position (tested), as daily 58 found.
+ *   on the dais's face at every mite position (tested), as daily-058 found.
  * - The turret faces east, over the sentinel's shelf and the pit's lip
  *   (doc: west, over the approach; the pillar is left out). Facing west it
  *   watched only the 80 px between the pillar's shade and T3, which anyone
@@ -89,7 +89,7 @@ const gate = (id: string, x: number, plate: string): PlatformDef[] => [
  *   Now T3 (the doc's x 2224) and the whole approach are behind its
  *   bracket, and the lock is what lets echo 2 wait for the sentinel and
  *   you wait at the lip for the bat. The tail ring is the doc's (2320,
- *   300), fixed on the bracket (`tailRing`, daily 24's), and `freeSwivel`
+ *   300), fixed on the bracket (`tailRing`, daily-024's), and `freeSwivel`
  *   keeps the lock on the doc's line, up and to the right into the roof.
  * - The shelf LD3 is a one-way ledge (doc: stone). The turret sees through
  *   ledges; the stone shelf hid the pit's lip from it, and unlocked the
@@ -100,7 +100,7 @@ const gate = (id: string, x: number, plate: string): PlatformDef[] => [
  *   sentinel and the bat, and cleared it with one echo (tested, 1100).
  * - The bat swoops (`swoop`; doc: a plain sine): a plain one was passed by
  *   timing the pit jump between its passes (tested). It is hook-proof
- *   (`hookProof`, daily 59's): a hookable one was reeled in, dazed and
+ *   (`hookProof`, daily-059's): a hookable one was reeled in, dazed and
  *   passed (tested). Only the runner's arrow gets you over the pit.
  * - Stone lintels fill the doorways over G1 and G3: from echo 1 standing
  *   by the open-topped G1 you hopped it, and H1 wasn't needed (tested).

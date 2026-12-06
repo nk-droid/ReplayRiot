@@ -11,7 +11,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Skating enemies (`skating.ts`, daily 76's `LevelDef.skatingEnemies`): a
+ * Skating enemies (`skating.ts`, daily-076's `LevelDef.skatingEnemies`): a
  * hound's charge on ice doesn't run down, a Heavy Arrow stuns a hound on
  * ice and throws it past its band, and a toppled rook on ice slides toward
  * the pull until something stops it (and lies on where it can't stand).

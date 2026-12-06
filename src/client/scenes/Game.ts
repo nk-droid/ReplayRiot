@@ -114,7 +114,7 @@ import { TiledStrip } from './TiledStrip';
 import { BackdropVeil } from './BackdropVeil';
 import { isGrate } from '../../shared/grates';
 import { SealRenderer } from './SealRenderer';
-// Daily 90: crown points' lamps, held or kept.
+// daily-090: crown points' lamps, held or kept.
 import { CrownRenderer } from './CrownRenderer';
 import { KeyPromptRenderer } from './KeyPromptRenderer';
 import { DriveGearRenderer } from './DriveGearRenderer';
@@ -132,7 +132,7 @@ import { PendulumRenderer } from './PendulumRenderer';
 import { WaterRenderer } from './WaterRenderer';
 import { BridgeRenderer } from './BridgeRenderer';
 import { SluiceRenderer } from './SluiceRenderer';
-// Daily 56: the drowned engine's flywheel.
+// daily-056: the drowned engine's flywheel.
 import { FlywheelRenderer } from './FlywheelRenderer';
 import { CisternRenderer } from './CisternRenderer';
 import { CorruptionRenderer, levelShowsCorruption } from './CorruptionRenderer';
@@ -481,7 +481,7 @@ export class Game extends Scene {
   } | null = null;
   /** Gate seals: badges, padlocks, pips (`SealRenderer`). */
   private sealRenderer: SealRenderer | null = null;
-  /** Daily 90: crown points' lamps, dark, held or kept (`CrownRenderer`). */
+  /** daily-090: crown points' lamps, dark, held or kept (`CrownRenderer`). */
   private crownRenderer: CrownRenderer | null = null;
   /** Drive gears: wheel, rim rings, clutch lamp, strain dial (`DriveGearRenderer`). */
   private driveGearRenderer: DriveGearRenderer | null = null;
@@ -511,7 +511,7 @@ export class Game extends Scene {
   private bridgeRenderer: BridgeRenderer | null = null;
   /** Sluice handles, gauges and interlock lamps (`SluiceRenderer`). */
   private sluiceRenderer: SluiceRenderer | null = null;
-  /** Daily 56: flywheels, their brake and spin-down dial (`FlywheelRenderer`). */
+  /** daily-056: flywheels, their brake and spin-down dial (`FlywheelRenderer`). */
   private flywheelRenderer: FlywheelRenderer | null = null;
   /** Cistern valve plates, gauges and live water (`CisternRenderer`). */
   private cisternRenderer: CisternRenderer | null = null;
@@ -1268,7 +1268,7 @@ export class Game extends Scene {
     const carriedCrates = gameController.isWatchingReplay
       ? gameController.replayCarriedCrates
       : gameController.carriedCrates;
-    // Daily 88: a persistent sky starts where the committed phases left it.
+    // daily-088: a persistent sky starts where the committed phases left it.
     const skyStartTick = gameController.isWatchingReplay
       ? gameController.replaySkyStartTick
       : gameController.skyStartTick;
@@ -2199,7 +2199,7 @@ export class Game extends Scene {
               (to - from) / s,
               (Math.min(ty + tileH, bottom) - ty) / s
             );
-          // Ironwood (daily 37): dark, iron-grey; only long shots hold.
+          // Ironwood (daily-037): dark, iron-grey; only long shots hold.
           if (panel.minFlight !== undefined) img.setTint(0x8a8f9c);
           this.panelSprites.push(img);
         }
@@ -2354,7 +2354,7 @@ export class Game extends Scene {
     }
     if (gameController.ownCloneSlots() <= 0) {
       sharedGameUiInstance?.flashHint(
-        // Daily 58: both slots sealed, so there's nothing to record into.
+        // daily-058: both slots sealed, so there's nothing to record into.
         gameController.echoesSealed()
           ? 'No echoes turn here: this run is the only one.'
           : 'Your relay ghost fills the only clone slot here.'
@@ -3200,17 +3200,17 @@ export class Game extends Scene {
         fx.lineStyle(2, 0xe0303a, 0.9);
         fx.strokeEllipse(sw.x + sw.width / 2, sw.y - 4, sw.width + 12, 16);
       }
-      // A loop plate (daily 30) wears the Loop strain's amber rim.
+      // A loop plate (daily-030) wears the Loop strain's amber rim.
       if (sw.loopOnly) {
         fx.lineStyle(2, 0xffbe0b, 0.9);
         fx.strokeEllipse(sw.x + sw.width / 2, sw.y - 4, sw.width + 12, 16);
       }
-      // A mirror plate (daily 35) wears the Mirror strain's cyan rim.
+      // A mirror plate (daily-035) wears the Mirror strain's cyan rim.
       if (sw.mirrorOnly) {
         fx.lineStyle(2, 0x7fe7ff, 0.9);
         fx.strokeEllipse(sw.x + sw.width / 2, sw.y - 4, sw.width + 12, 16);
       }
-      // Daily 67: a clean plate (only the uncorrupted) wears a white rim.
+      // daily-067: a clean plate (only the uncorrupted) wears a white rim.
       if (sw.cleanOnly) {
         fx.lineStyle(2, 0xf4f1ff, 0.9);
         fx.strokeEllipse(sw.x + sw.width / 2, sw.y - 4, sw.width + 12, 16);
@@ -5190,7 +5190,7 @@ export class Game extends Scene {
       .setDepth(42)
       .setResolution(2);
     const k = this.worldTextScale();
-    // Clear of crusher faces (daily 69's stone step under the press): a tag
+    // Clear of crusher faces (daily-n16's stone step under the press): a tag
     // that would sit on or rise into a row of faces waits just under it.
     let rise = 30;
     const lw = label.width * k;
@@ -5279,7 +5279,7 @@ export class Game extends Scene {
       });
     }
 
-    // One echo landing on two plates side by side (daily 33) gets one tag:
+    // One echo landing on two plates side by side (daily-071) gets one tag:
     // a second over a live one would only stack on it.
     const tag = isRelay ? this.lockedSlotTag() : 'CLONE!';
     const shown = this.assistLabels.some(
@@ -6095,7 +6095,7 @@ export class Game extends Scene {
     this.bossIntroShownFor = this.introKey();
     const seg = this.sim.segment;
     this.bossIntroUntil = performance.now() + 1900;
-    // Daily 88: a sky that persists across beacons: when does it turn?
+    // daily-088: a sky that persists across beacons: when does it turn?
     const sky = level.eclipse?.persistAcrossBeacons
       ? eclipseCycle(level, skyTick(this.sim))
       : null;

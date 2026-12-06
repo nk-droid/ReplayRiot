@@ -63,7 +63,7 @@ const lampPlate = (id: string, x: number, lampX: number): SwitchDef => ({
 });
 
 /**
- * Daily 33 · Snag Surgeon (plans/daily/challenges/daily_033.md), Week 5
+ * daily-033 · Snag Surgeon (plans/daily/challenges/daily_033.md), Week 5
  * day 5. No rift fields: paradox snags only. Four press plates under four
  * crushers take only stone, and each opens a gate in the gallery below. The
  * only stone here is a seized echo, and the only way to seize one is to

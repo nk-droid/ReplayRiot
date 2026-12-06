@@ -31,7 +31,7 @@ const plate = (
 });
 
 /**
- * Daily 23 · Rook Toppler (plans/daily/challenges/daily_023.md), Week 4
+ * daily-023 · Rook Toppler (plans/daily/challenges/daily_023.md), Week 4
  * day 2. Two iron rooks march out of the vault hall in mirror, each toward
  * the crate that half-weighs its side of the door. Topple each onto its
  * heavy plate (two bodies) before it shoves its crate into the trench, and

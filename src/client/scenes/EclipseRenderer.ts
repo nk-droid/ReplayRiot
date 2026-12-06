@@ -104,7 +104,7 @@ export class EclipseRenderer {
 
   public update(sim: SimulationState, dtSec: number, view: ViewRect): void {
     this.clock += dtSec;
-    // Daily 88: a persistent sky reads the chamber's tick (`skyTick`).
+    // daily-088: a persistent sky reads the chamber's tick (`skyTick`).
     const info = eclipseCycle(this.level, skyTick(sim));
     this.sky.clear();
     this.tint.clear();

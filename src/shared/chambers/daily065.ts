@@ -11,7 +11,7 @@ const FLOOR = 1040;
 const KEY_TICK = 1100;
 
 /**
- * Daily 65 · Prism Lock (plans/daily/challenges/daily_065.md), Week 10
+ * daily-065 · Prism Lock (plans/daily/challenges/daily_065.md), Week 10
  * day 2. A ruby lamp in the roof throws one column of light down the
  * middle of the shaft onto P1, which folds it (P1 points N, back up the
  * beam). Five prisms climb the west half; the lens socket `rx` and the exit

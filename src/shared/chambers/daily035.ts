@@ -17,7 +17,7 @@ const hold = (dir: -1 | 1, ticks: number): WaypointAction => ({
 const PERCH_Y = 286;
 
 /**
- * Daily 35 · Static Bloom (plans/daily/challenges/daily_035.md), Week 5
+ * daily-035 · Static Bloom (plans/daily/challenges/daily_035.md), Week 5
  * "Static Bloom" day 7, the capstone. Every strain, two echoes: each wears
  * two in turn, because a purified echo plays on from where it froze. Three
  * plates, each felt by one strain: PA by a Mirror echo (cyan rim), PB by a
@@ -51,7 +51,7 @@ const PERCH_Y = 286;
  *     reached PA at 547; you only had to let the feral drop into the lower
  *     hall before heading for U (it hunts the nearest clean body), escape
  *     1378. No Mirror.
- *   - PB `loopOnly` (daily 30's): a clean echo 2 stepped onto PB as you
+ *   - PB `loopOnly` (daily-030's): a clean echo 2 stepped onto PB as you
  *     jumped the lock, then walked into FC and went feral, escape 1349. No
  *     Loop, no ΛB.
  *   - HP `feralOnly` (stage 115's): echo 2, woken by ΛB, played a recorded

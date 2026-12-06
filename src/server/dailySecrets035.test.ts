@@ -22,7 +22,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 35 · Static Bloom: no secrets (the doc places no gold). These checks
+ * daily-035 · Static Bloom: no secrets (the doc places no gold). These checks
  * pin the design instead: two echoes wear all four strains, two each, and
  * the cheese routes found in the build stay closed (a strain skipped on a
  * plain plate, the lower hall as a way up to U, the feral hopping the drop).

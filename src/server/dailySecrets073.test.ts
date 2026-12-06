@@ -16,7 +16,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 73 · Bloom Rhythm: no secrets (the doc places no gold). These checks
+ * daily-073 · Bloom Rhythm: no secrets (the doc places no gold). These checks
  * pin the design: two frozen beats in the static and a statue on the spikes
  * carry you over the off-beats, an arrow drops the crate that holds the
  * bridge, and the cheese routes found in the build stay shut (hopping an

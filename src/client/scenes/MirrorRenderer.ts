@@ -91,7 +91,7 @@ export class MirrorRenderer {
       const pair = this.level.portals?.[idx];
       if (!pair) return;
       const color = PAIR_COLORS[idx % PAIR_COLORS.length]!;
-      // Daily 66: a sliding ring flashes where it is now.
+      // daily-066: a sliding ring flashes where it is now.
       const from = ringAt(pair, b === 'a' ? 'a' : 'b', sim.tick);
       const to = ringAt(pair, b === 'a' ? 'b' : 'a', sim.tick);
       this.flashes.push({ x: from.x, y: from.y, age: 0, color });
@@ -125,9 +125,9 @@ export class MirrorRenderer {
     }
     (this.level.portals ?? []).forEach((pair, i) => {
       const color = PAIR_COLORS[i % PAIR_COLORS.length]!;
-      // Daily 70: a switch-gated pair is dark until its circuits hold.
+      // daily-070: a switch-gated pair is dark until its circuits hold.
       const lit = portalLit(pair, sim.activeSwitches);
-      // Daily 66: a sliding ring's gear track, then the ring where it is.
+      // daily-066: a sliding ring's gear track, then the ring where it is.
       for (const track of [pair.aTrack, pair.bTrack]) {
         if (track) this.drawTrack(track, color);
       }
@@ -314,7 +314,7 @@ export class MirrorRenderer {
   }
 
   /**
-   * Daily 70: a switch-gated ring while its circuits don't all hold: dull
+   * daily-070: a switch-gated ring while its circuits don't all hold: dull
    * brass round clear air, no glow, no ripples (it carries nothing).
    */
   private drawDarkRing(at: Point): void {
@@ -329,7 +329,7 @@ export class MirrorRenderer {
   }
 
   /**
-   * Daily 66: a sliding ring's gear track, a dashed rail in its pair's
+   * daily-066: a sliding ring's gear track, a dashed rail in its pair's
    * colour with a brass cap at each end.
    */
   private drawTrack(track: PortalTrack, color: number): void {

@@ -3,7 +3,7 @@ import type { LevelSolutionScript } from '../presets';
 import { block, spawnOn } from './build';
 
 /**
- * Daily 2 · The Relay Baton (plans/daily/challenges/daily_002.md). A ward
+ * daily-002 · The Relay Baton (plans/daily/challenges/daily_002.md). A ward
  * beam fills the tunnel under the curtain wall; only a shatter on its mouth
  * stops it. Slot 1 is the day's relay ghost: whatever it did, it shorts the
  * beam once (2 s). Your echo sprints the tunnel inside that short onto

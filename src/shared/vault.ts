@@ -76,7 +76,7 @@ const liftRaised = (state: SimulationState, switchId: string): boolean =>
  */
 export const beaconReady = (state: SimulationState): boolean => {
   const seg = state.level.segments?.[state.segment];
-  // Daily 88: a sundial can't be read in the dark (`eclipse.ts`).
+  // daily-088: a sundial can't be read in the dark (`eclipse.ts`).
   if (seg?.requiresLight && eclipseDark(state)) return false;
   const req = seg?.requires;
   if (!req) return true;

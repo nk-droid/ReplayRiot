@@ -23,7 +23,7 @@ import {
 import { waterSurfaceY } from '../shared/water';
 
 /**
- * Daily 51 · Flood Control places no gold or other secret. These checks pin
+ * daily-051 · Flood Control places no gold or other secret. These checks pin
  * the one dry spell (echo 1 holds SE's drain, echo 2 crosses D1, you shoot
  * L-SW through the sill slit) and keep the shortcuts found in the build
  * closed: you holding and shooting, echo 2 shooting the lever itself (from

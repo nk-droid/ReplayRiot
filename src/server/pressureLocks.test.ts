@@ -10,7 +10,7 @@ import {
 import { waterSurfaceY } from '../shared/water';
 
 /**
- * Daily 51: pressure locks (`LevelDef.pressureLocks`, `water.ts`). A lock's
+ * daily-051: pressure locks (`LevelDef.pressureLocks`, `water.ts`). A lock's
  * circuit is on while its two volumes' surfaces are within its tolerance,
  * from the first tick, and a `retract` door wired to it is open only then.
  */

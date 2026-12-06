@@ -286,7 +286,7 @@ import {
   stepMachines,
   type CrusherStroke,
 } from './machines';
-// Daily 85: slamming crushers snap arrows; the relay guard reads gates.
+// daily-085: slamming crushers snap arrows; the relay guard reads gates.
 import { crusherSnapsShot } from './machines';
 import { gateLiftById } from './pulleys';
 import {
@@ -335,7 +335,7 @@ import {
   stepGateSeals,
   type GateSealsState,
 } from './gateSeals';
-// Daily 90: crown points that tell held from kept.
+// daily-090: crown points that tell held from kept.
 import {
   createCrownState,
   crownBeaconReady,
@@ -377,10 +377,10 @@ import {
   type SwimInfo,
   type WaterLevel,
 } from './water';
-// Daily 51: pressure locks (`water.ts`).
+// daily-051: pressure locks (`water.ts`).
 import { publishPressureLocks, stepPressureLocks } from './water';
 import { hasElectricWater, stepElectricWater } from './electricWater';
-// Daily 56: flywheels turned by a sluice's flow.
+// daily-056: flywheels turned by a sluice's flow.
 import {
   createFlywheelState,
   stepFlywheels,
@@ -513,7 +513,7 @@ import {
   nearestPortalCrossing,
   stepPortals,
   portalShot,
-  // Daily 70: switch-gated rings.
+  // daily-070: switch-gated rings.
   livePortals,
   type PortalCrossing,
   type PortalState,
@@ -926,7 +926,7 @@ export type SimulationState = {
   /** Which phase of a multi-phase chamber this run plays (0 otherwise). */
   segment: number;
   /**
-   * Daily 88: the chamber tick this segment's tick 0 falls on (the earlier
+   * daily-088: the chamber tick this segment's tick 0 falls on (the earlier
    * segments' lengths summed), for a sky that persists across beacons.
    */
   skyStartTick?: number;
@@ -1002,7 +1002,7 @@ export type SimulationState = {
   slowField?: SlowFieldState | null;
   /** Sluices: each ring's pull and open/shut (`sluices.ts`). */
   sluices?: SluiceWorldState | null;
-  /** Daily 56: each flywheel's spin (`flywheels.ts`). */
+  /** daily-056: each flywheel's spin (`flywheels.ts`). */
   flywheels?: FlywheelWorldState | null;
   /** Linked cisterns: which load each holds, valve levers (`cisterns.ts`). */
   cisterns?: CisternWorldState | null;
@@ -1079,7 +1079,7 @@ export type SimulationState = {
   keyParts?: KeyPartsState | null;
   /** Stage 138: seal locks on a door (`gateSeals.ts`). */
   gateSeals?: GateSealsState | null;
-  /** Daily 90: crown points' lamps, held or kept (`crownPoints.ts`). */
+  /** daily-090: crown points' lamps, held or kept (`crownPoints.ts`). */
   crown?: CrownState | null;
   /** Stage 148: scripted frozen echoes, the Kneeling Keeper (`frozenEchoes.ts`). */
   frozenEchoes?: FrozenEchoState[] | null;
@@ -1215,7 +1215,7 @@ export type SimulationOptions = {
   /** Stage 100: play without the Memory Echo (its own recording). */
   noMemoryEcho?: boolean;
   /**
-   * Daily 88: the chamber tick this segment starts on (the committed
+   * daily-088: the chamber tick this segment starts on (the committed
    * segments' ticks summed), read by an eclipse with `persistAcrossBeacons`.
    */
   skyStartTick?: number;
@@ -1443,7 +1443,7 @@ export const createInitialSimulation = (
   for (const lv of level.levers ?? []) {
     activeSwitches[lv.id] = lv.state === 'right';
   }
-  // Daily 51: a pressure lock's circuit is live from the first tick.
+  // daily-051: a pressure lock's circuit is live from the first tick.
   publishPressureLocks(level, activeSwitches, segment);
 
   const activeLasers: Record<string, boolean> = {};
@@ -1494,7 +1494,7 @@ export const createInitialSimulation = (
     nextShotId: 1,
     targetsLit,
     segment,
-    // Daily 88: the sky runs on across beacons (`eclipse.ts`).
+    // daily-088: the sky runs on across beacons (`eclipse.ts`).
     ...(options.skyStartTick ? { skyStartTick: options.skyStartTick } : {}),
     ...(options.loadout ? { loadout: options.loadout } : {}),
     lastEcho,
@@ -1537,7 +1537,7 @@ export const createInitialSimulation = (
     pendulums: createPendulumStates(level),
     waterLevels: createWaterLevels(level, crates, segment),
     sluices: createSluiceState(level, activeSwitches, levers),
-    // Daily 56: flywheels (after the levers: a brake reads its circuit).
+    // daily-056: flywheels (after the levers: a brake reads its circuit).
     flywheels: createFlywheelState(level, activeSwitches),
     cisterns: createCisternState(level, levers),
     fire: createFireState(level),
@@ -1567,13 +1567,13 @@ export const createInitialSimulation = (
     drawbridges,
     crates,
     sentinels,
-    // Daily 53: a key a beacon required stays in your hand (`keyReturn.ts`).
+    // daily-053: a key a beacon required stays in your hand (`keyReturn.ts`).
     keyCollected: keyCarriedInto(level, segment),
     ...(keyCarriedInto(level, segment) ? { keyCarrier: -1 } : {}),
     // Stage 85: a chrono-key split into parts (`keyParts.ts`).
     keyParts: createKeyPartsState(level, segment),
     gateSeals: createGateSealsState(level, segment),
-    // Daily 90: crown points; earlier beacons' kept points stay kept.
+    // daily-090: crown points; earlier beacons' kept points stay kept.
     crown: createCrownState(level, segment),
     frozenEchoes: createFrozenEchoes(level, (id, at) =>
       makeActor(
@@ -1625,7 +1625,7 @@ const recordingPath = (
       options.shadeInputs,
       options.carriedCrates,
       options.loadout,
-      // Daily 88: a persistent sky changes what an echo meets.
+      // daily-088: a persistent sky changes what an echo meets.
       options.skyStartTick ?? 0,
     ],
     () => {
@@ -2753,7 +2753,7 @@ const stepShots = (
         done = true;
         break;
       }
-      // Daily 66: a sliding ring is where it is at this sub-step.
+      // daily-066: a sliding ring is where it is at this sub-step.
       if (bend === 'none') {
         portalShot(state, shot, px, { step, of: SHOT_SUBSTEPS });
       }
@@ -2831,7 +2831,7 @@ const stepShots = (
         done = true;
         break;
       }
-      // Daily 85: a slamming crusher's block snaps it (`machines.ts`).
+      // daily-085: a slamming crusher's block snaps it (`machines.ts`).
       if (level.crushers && crusherSnapsShot(state, x, y)) {
         state.events.push(`arrow-snap:${Math.round(x)}:${Math.round(y)}`);
         done = true;
@@ -2965,7 +2965,7 @@ const stepShots = (
                 planarDistance(x - sen.x, y - sen.y) <= sen.radius
             )
           : undefined;
-      // Daily 55: a braced hound shrugs off a close shot (`hounds.ts`).
+      // daily-055: a braced hound shrugs off a close shot (`hounds.ts`).
       if (sleeper && houndGlances(level, sleeper.id, shot.travelled)) {
         state.events.push(
           `hound-glance:${sleeper.id}`,
@@ -3024,7 +3024,7 @@ const stepShots = (
       const panel = (level.panels ?? []).find(
         (pn) => x > pn.x && x < pn.x + pn.width && y > pn.y && y < pn.y + pn.height
       );
-      // Ironwood (daily 37) holds only a long shot; a close one snaps.
+      // Ironwood (daily-037) holds only a long shot; a close one snaps.
       if (panel?.minFlight !== undefined && shot.travelled < panel.minFlight) {
         state.events.push(`arrow-snap:${Math.round(x)}:${Math.round(y)}`);
         done = true;
@@ -3200,7 +3200,7 @@ const inWater = (a: ActorState, w: WaterDef): boolean =>
   a.y < w.y + w.height;
 
 /**
- * Time-sand contact: still sand by its rect, rising sand (daily 37) by its
+ * Time-sand contact: still sand by its rect, rising sand (daily-037) by its
  * live surface, both 4 px deep, and only in its segment (`water.ts`).
  */
 const inTimesand = (
@@ -3647,8 +3647,8 @@ const stepArrows = (
       }
     }
     if (horiz && level.portals?.length) {
-      // Daily 70: only lit rings carry a trap's arrow.
-      // Daily 66: sliding rings where they are this step.
+      // daily-070: only lit rings carry a trap's arrow.
+      // daily-066: sliding rings where they are this step.
       const cross = nearestPortalCrossing(
         livePortals(state),
         x0,
@@ -4183,11 +4183,11 @@ export const stepSimulation = (
       if (sw.tetherPlate && !feralRestrained(state, actor)) continue;
       // A feral plate feels only feral echoes (stage 115's pen).
       if (sw.feralOnly && actor.strain !== 'feral') continue;
-      // A loop plate feels only Loop echoes (daily 30).
+      // A loop plate feels only Loop echoes (daily-030).
       if (sw.loopOnly && actor.strain !== 'loop') continue;
-      // A mirror plate feels only Mirror echoes (daily 35).
+      // A mirror plate feels only Mirror echoes (daily-035).
       if (sw.mirrorOnly && actor.strain !== 'mirror') continue;
-      // Daily 67: a clean plate feels you and uncorrupted echoes only.
+      // daily-067: a clean plate feels you and uncorrupted echoes only.
       if (sw.cleanOnly && actor.strain !== 'none') continue;
       // A block plate feels only crates and blocks (stage 112).
       if (sw.blocksOnly) continue;
@@ -4199,7 +4199,7 @@ export const stepSimulation = (
       if (stoneOnly && !crateIsStone(level, crate.id)) continue;
       // A brake plate feels only a block a chain holds (`bind.ts`).
       if (sw.blocksOnly === 'bound' && !crateBound(state, crate.id)) continue;
-      // Daily 71: a gauge plate feels only a block at rest, not one sliding.
+      // daily-071: a gauge plate feels only a block at rest, not one sliding.
       if (sw.blocksOnly === 'resting' && (crate.slideVx ?? 0) !== 0) continue;
       // A bellows pedal needs treading: crates and barrels don't work it.
       // A stone block weighs two bodies (`heavyCrates.ts`).
@@ -4248,11 +4248,11 @@ export const stepSimulation = (
   }
   // Sluices open or shut, publish their circuits, drive water (`sluices.ts`).
   if (state.sluices) stepSluices(state);
-  // Daily 56: flywheels turn with the flow the sluices let through.
+  // daily-056: flywheels turn with the flow the sluices let through.
   if (state.flywheels) stepFlywheels(state);
   // Valve levers move loads between cisterns, which drain and fill.
   if (state.cisterns) stepCisterns(state);
-  // Daily 51: pressure locks open while the water on both sides matches.
+  // daily-051: pressure locks open while the water on both sides matches.
   if (level.pressureLocks) stepPressureLocks(state);
 
   // Braziers heat chains (hot chains burn ropes) and light clock-bombs;
@@ -5181,7 +5181,7 @@ export const stepSimulation = (
 
   // Gate seals snap on this tick's circuits; the door follows (`gateSeals.ts`).
   if (state.gateSeals) stepGateSeals(state);
-  // Daily 90: crown points read every circuit: dark, held or kept.
+  // daily-090: crown points read every circuit: dark, held or kept.
   if (state.crown) stepCrownPoints(state);
 
   // Check if Exit Door is unlocked (the Last Echo's chamber has no door:
@@ -5254,7 +5254,7 @@ export const stepSimulation = (
     state.player.alive &&
     beaconReady(state) &&
     keyPartsBeaconReady(state) &&
-    // Daily 90: a beacon that wants points kept (`crownPoints.ts`).
+    // daily-090: a beacon that wants points kept (`crownPoints.ts`).
     crownBeaconReady(state)
   ) {
     const pCenterX = state.player.x + ACTOR_WIDTH / 2;
@@ -5269,7 +5269,7 @@ export const stepSimulation = (
     }
   }
 
-  // Timed beacons (daily 39): the segment's sand runs out at its budget.
+  // Timed beacons (daily-039): the segment's sand runs out at its budget.
   const budget = level.segments?.[state.segment]?.budgetTicks;
   if (
     budget !== undefined &&
@@ -5361,7 +5361,7 @@ export const buildGhostRunFromState = (
     moves: Math.max(1, state.player.moveCount),
     roleLabel,
     skinId: state.player.skinId,
-    // Daily 86: who replayed while it was recorded (`strains.ts`).
+    // daily-086: who replayed while it was recorded (`strains.ts`).
     ...(state.level.recordedLineups
       ? { recordedWith: recordedLineup(state.ghostRuns) }
       : {}),
@@ -5453,12 +5453,12 @@ const segmentRunOptions = (
   ...(part.shadeInputs ? { shadeInputs: part.shadeInputs } : {}),
   ...(carriedCrates.length > 0 ? { carriedCrates: [...carriedCrates] } : {}),
   ...(loadout ? { loadout } : {}),
-  // Daily 88: the sky starts where the committed phases left it.
+  // daily-088: the sky starts where the committed phases left it.
   ...(skyStartTick > 0 ? { skyStartTick } : {}),
 });
 
 /**
- * Daily 88: the chamber tick phase `upTo` of a segmented run starts on (the
+ * daily-088: the chamber tick phase `upTo` of a segmented run starts on (the
  * phases before it replayed in order, their lengths summed), for an eclipse
  * that persists across beacons; 0 otherwise or if one of them doesn't clear.
  */
@@ -5503,7 +5503,7 @@ export const carriedCratesInto = (
   // phase without a beacon (nothing crosses out of it).
   let start = upTo;
   while (start > 0 && level.segments?.[start - 1]?.beacon) start -= 1;
-  // Daily 88: a persistent sky needs every phase's length, from the first.
+  // daily-088: a persistent sky needs every phase's length, from the first.
   const sky = Boolean(level.eclipse?.persistAcrossBeacons);
   let skyStartTick = sky
     ? skyStartTickInto(level, segments, start, options)
@@ -5558,7 +5558,7 @@ export const verifySegmentedRun = (
         failReason: `Phase ${segment + 1} uses too many clones`,
       };
     }
-    // Daily 88: a persistent sky starts each phase where the last ended.
+    // daily-088: a persistent sky starts each phase where the last ended.
     const skyStartTick = level.eclipse?.persistAcrossBeacons ? ticks : 0;
     const result = verifyRun(
       level,
@@ -5646,7 +5646,7 @@ export const ghostDoesUsefulWork = (
     }
   }
   if (sim.status !== 'running') return false;
-  // Daily 85: the job also leaves these plates held and these gates shut.
+  // daily-085: the job also leaves these plates held and these gates shut.
   if (
     level.relayJob?.heldAtEnd?.some((id) => !sim.activeSwitches[id]) ||
     level.relayJob?.shutAtEnd?.some((id) => gateLiftById(sim, id) > 0)

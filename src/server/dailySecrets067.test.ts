@@ -18,7 +18,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 67 · Looking-Glass Ferals: no secrets (the doc places no gold).
+ * daily-067 · Looking-Glass Ferals: no secrets (the doc places no gold).
  * These checks pin the design instead: echo A holds the clean plate for
  * your climb and turns feral, echo B breaks Mirror on the dais and walks
  * the exact reflection of its west recording through the crimson hall

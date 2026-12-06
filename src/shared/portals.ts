@@ -25,7 +25,7 @@ import type { ShotState, SimulationState } from './simulation';
  * make them drift. Every rule reads positions only, so the server replays
  * it exactly.
  *
- * Daily 66 adds sliding rings (`aTrack` / `bTrack`: a ring end runs back
+ * daily-066 adds sliding rings (`aTrack` / `bTrack`: a ring end runs back
  * and forth on a gear track, so a shot comes out wherever its twin is when
  * the arrow arrives) and arrow-gauge pairs (`arrowsOnly`).
  */
@@ -36,12 +36,12 @@ export type PortalDef = {
   a: Point;
   b: Point;
   /**
-   * Daily 70: a switch-gated pair. Its rings are lit only while every one
+   * daily-070: a switch-gated pair. Its rings are lit only while every one
    * of these circuits is on (plates, receivers, bullseyes); dark, they are
    * inert brass hoops that bodies, arrows and chains pass straight by.
    */
   requiredSwitchIds?: string[];
-  // Daily 66: sliding rings and arrow-gauge pairs.
+  // daily-066: sliding rings and arrow-gauge pairs.
   /** Ring a slides on this track (it starts at the track's first point). */
   aTrack?: PortalTrack;
   /** Ring b slides on this track (it starts at the track's first point). */
@@ -54,7 +54,7 @@ export type PortalDef = {
   arrowsOnly?: boolean;
 };
 
-// Daily 66: sliding rings.
+// daily-066: sliding rings.
 /**
  * A ring end's gear track: it runs back and forth along `path` at `speed`
  * px/s (pingpong, like a `pingpong` mover with no deck), starting at the
@@ -103,7 +103,7 @@ const ACTOR_H = 38;
 
 /**
  * A ring where it is now (`at`) and where it was when the mover was at x0
- * (`was`: the same unless it slides, Daily 66), and its twin now (`to`).
+ * (`was`: the same unless it slides, daily-066), and its twin now (`to`).
  */
 type Ring = {
   portal: PortalDef;
@@ -113,7 +113,7 @@ type Ring = {
   to: Point;
 };
 
-// Daily 70: switch-gated rings (`PortalDef.requiredSwitchIds`).
+// daily-070: switch-gated rings (`PortalDef.requiredSwitchIds`).
 /** Whether a pair's rings are lit: every circuit it needs is on. */
 export const portalLit = (
   p: PortalDef,
@@ -125,7 +125,9 @@ export const portalLit = (
 export const livePortals = (state: SimulationState): PortalDef[] =>
   (state.level.portals ?? []).filter((p) => portalLit(p, state.activeSwitches));
 
-/** Every ring at world tick `now` (and, Daily 66, where each was at `then`). */
+/**
+ * Every ring at world tick `now` (and, daily-066, where each was at `then`).
+ */
 const ringsOf = (portals: readonly PortalDef[], now = 0, then = now): Ring[] =>
   portals.flatMap((p) => {
     const a = ringAt(p, 'a', now);
@@ -161,7 +163,7 @@ const crossedRing = (
 ): Ring | null =>
   rings.find((r) => {
     if (Math.abs(y - r.at.y) > PORTAL_RADIUS) return false;
-    // Daily 66: measured against the ring where it was, then where it is.
+    // daily-066: measured against the ring where it was, then where it is.
     const before = x0 - r.was.x;
     const after = x - r.at.x;
     return (before < 0 && after >= 0) || (before > 0 && after <= 0);
@@ -260,10 +262,10 @@ export const stepPortals = (state: SimulationState): void => {
   const portals = state.level.portals ?? [];
   if (portals.length === 0) return;
   const st = (state.portals ??= { lastX: {}, cooldown: {} });
-  // Daily 70: dark rings carry nothing (every centre is still tracked).
-  // Daily 66: this step moves the world from tick to tick + 1 (as movers do).
+  // daily-070: dark rings carry nothing (every centre is still tracked).
+  // daily-066: this step moves the world from tick to tick + 1 (as movers do).
   const rings = ringsOf(livePortals(state), state.tick + 1, state.tick);
-  // Daily 66: arrow-gauge rings carry no bodies.
+  // daily-066: arrow-gauge rings carry no bodies.
   const bodyRings = rings.filter((r) => !r.portal.arrowsOnly);
   for (const key of Object.keys(st.cooldown)) {
     if ((st.cooldown[key] ?? 0) > 0) st.cooldown[key] = st.cooldown[key]! - 1;
@@ -312,10 +314,10 @@ export const portalShot = (
   x0: number,
   sub: { step: number; of: number } = { step: 0, of: 1 }
 ): boolean => {
-  // Daily 70: a dark ring lets the arrow fly straight by.
+  // daily-070: a dark ring lets the arrow fly straight by.
   const portals = livePortals(state);
   if (portals.length === 0) return false;
-  // Daily 66: sliding rings where they were and are this sub-step.
+  // daily-066: sliding rings where they were and are this sub-step.
   const then = state.tick + sub.step / sub.of;
   const now = state.tick + (sub.step + 1) / sub.of;
   const ring = crossedRing(ringsOf(portals, now, then), x0, shot.x, shot.y);

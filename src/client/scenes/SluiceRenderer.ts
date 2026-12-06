@@ -52,7 +52,7 @@ export class SluiceRenderer {
   private readonly fx: Phaser.GameObjects.Graphics;
   private readonly defs: SluiceDef[];
   private readonly gates: Array<{ p: PlatformDef; sluice: string }>;
-  /** Daily 51: pressure-lock doors and the lock each is wired to. */
+  /** daily-051: pressure-lock doors and the lock each is wired to. */
   private readonly locks: Array<{ def: PressureLockDef; door: PlatformDef }>;
   private bubbles: Bubble[] = [];
   private labels: Phaser.GameObjects.Text[] = [];
@@ -60,7 +60,7 @@ export class SluiceRenderer {
   private seed = 1;
 
   public static wanted(level: LevelDef): boolean {
-    // Daily 51: pressure locks are drawn here too.
+    // daily-051: pressure locks are drawn here too.
     return Boolean(level.sluices?.length || level.pressureLocks?.length);
   }
 
@@ -84,7 +84,7 @@ export class SluiceRenderer {
 
   public onEvent(ev: string): void {
     const [kind, id] = ev.split(':');
-    // Daily 51: a pressure lock unseals or slams.
+    // daily-051: a pressure lock unseals or slams.
     if (kind === 'lock-open' || kind === 'lock-shut') {
       const lock = this.locks.find((l) => l.def.id === id);
       if (!lock) return;
@@ -249,7 +249,7 @@ export class SluiceRenderer {
     const y = waterSurfaceY(sim, def.waterId) ?? shut;
     const lo = Math.max(shut, open);
     const hi = Math.min(shut, open);
-    // Daily 56: a gate-only sluice (both levels the same) has no gauge.
+    // daily-056: a gate-only sluice (both levels the same) has no gauge.
     if (lo === hi) return;
     const frac = lo === hi ? 0 : (lo - y) / (lo - hi);
     const x = at.x - GAUGE_W / 2;
@@ -263,7 +263,7 @@ export class SluiceRenderer {
     g.fillRect(x, top + GAUGE_H - fill, GAUGE_W, fill);
     // Where it's heading: a small arrow beside the tube.
     const isOpen = Boolean(sim.sluices?.[def.id]?.open);
-    // Daily 56: a coupling sluice heads for the other volume, or holds.
+    // daily-056: a coupling sluice heads for the other volume, or holds.
     const target =
       def.couples !== undefined
         ? sluiceTargetY(sim, def.id)
@@ -282,7 +282,7 @@ export class SluiceRenderer {
   }
 
   /**
-   * Daily 51: a brass plate over a pressure lock's door with one dial per
+   * daily-051: a brass plate over a pressure lock's door with one dial per
    * side. Each needle reads its water's surface on a scale shared by both
    * volumes, so the two needles line up exactly when the door may open.
    */

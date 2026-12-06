@@ -19,7 +19,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 52 · Live Current places no gold or other secret. These checks pin
+ * daily-052 · Live Current places no gold or other secret. These checks pin
  * the circuit (three links, each relay passing on only what it is fed), the
  * order (both hounds fried in the live canal, then the last link), and the
  * shortcuts found in the build stay closed: tying early and swimming past

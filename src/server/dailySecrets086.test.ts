@@ -16,7 +16,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 86 · Two Echoes, Six Jobs: no secrets (the doc places no gold).
+ * daily-086 · Two Echoes, Six Jobs: no secrets (the doc places no gold).
  * These checks pin the rewrite instead: a scaffold of echo 1, echo 2
  * recorded behind it, echo 1 recorded over the scaffold, and echo 2 still
  * on the bridge the pushed-out scaffold promised it (`recordedLineups`).

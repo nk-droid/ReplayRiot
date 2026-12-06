@@ -14,7 +14,7 @@ const G3X = 1515;
 const L3X = 1750;
 
 /**
- * Daily 30 · Metronome (plans/daily/challenges/daily_030.md), Week 5 day 2.
+ * daily-030 · Metronome (plans/daily/challenges/daily_030.md), Week 5 day 2.
  * The corridor lock under the balcony: each plate slams its gate and cuts
  * its beam, so a plate held forever blocks you and a plate never held fries
  * you. P2 and P3 are loop plates: only an echo under the Loop strain weighs

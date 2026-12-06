@@ -22,7 +22,7 @@ const SPARK = 0xffd27a;
 const TAU = Math.PI * 2;
 
 /**
- * Flywheels (`shared/flywheels.ts`, daily 56), code-drawn: an iron wheel on
+ * Flywheels (`shared/flywheels.ts`, daily-056), code-drawn: an iron wheel on
  * the background layer whose spokes turn with the engine (cyan hub lamp
  * forward, red backward, dark idle); a brass brake shoe clamped on the rim
  * while the brake is on (it sparks when water runs against it); a spin-down

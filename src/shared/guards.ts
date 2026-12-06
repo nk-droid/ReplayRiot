@@ -33,7 +33,7 @@ export const sanitizeText = (raw: unknown, maxLength: number): string => {
 
 /**
  * Every bit an input bitmask can hold: left | right | jump, and the tools
- * (fire, swap, chain). Daily 58 (no echoes: the bow and chain do every job)
+ * (fire, swap, chain). daily-058 (no echoes: the bow and chain do every job)
  * found the old 3-bit rule refused any run that loosed an arrow or threw
  * the chain.
  */
@@ -81,12 +81,12 @@ const parseKeyframes = (raw: unknown, maxLength: number): GhostKeyframe[] => {
   return out;
 };
 
-/** Daily 86: line-ups kept per recording, and how deep they nest. */
+/** daily-086: line-ups kept per recording, and how deep they nest. */
 const MAX_LINEUP = 6;
 const LINEUP_DEPTH = 2;
 
 /**
- * Daily 86: an untrusted recorded line-up (`GhostRun.recordedWith`), or
+ * daily-086: an untrusted recorded line-up (`GhostRun.recordedWith`), or
  * undefined when absent, too long, too deep or malformed (the snag then
  * falls back to slot order).
  */
@@ -140,7 +140,7 @@ export const parseGhostRun = (
 };
 
 /**
- * Validates untrusted ghost runs. Recorded line-ups (daily 86) are kept
+ * Validates untrusted ghost runs. Recorded line-ups (daily-086) are kept
  * only when `lineups` is set (a chamber with `LevelDef.recordedLineups`);
  * everywhere else they're dropped, so they're never stored or replayed.
  */

@@ -28,7 +28,7 @@ import type { ConveyorDef, CrusherDef } from './machines';
 import type { PendulumDef } from './pendulums';
 import type { CurrentDef, RiseDef, TideDef } from './water';
 import type { SluiceDef } from './sluices';
-// Daily 51: pressure-lock doors (`water.ts`).
+// daily-051: pressure-lock doors (`water.ts`).
 import type { PressureLockDef } from './water';
 import type { CisternDef, CisternLoadDef, ValveDef } from './cisterns';
 import type { RackDef } from './racks';
@@ -47,7 +47,7 @@ import type { PlatformMaterial } from './anchorArrow';
 import type { GateDef, PulleyDef } from './pulleys';
 import type { CageLiftDef, WinchDef } from './lifts';
 import type { DriveGearDef } from './driveGears';
-// Daily 56: the drowned engine's flywheel.
+// daily-056: the drowned engine's flywheel.
 import type { FlywheelDef } from './flywheels';
 import type { RookDef } from './rooks';
 import type { TurretDef } from './turrets';
@@ -57,7 +57,7 @@ import type { BoulderDef } from './boulders';
 import type { BindMarkDef } from './bind';
 import type { BloomDef } from './blooms';
 import type { VentDef } from './vents';
-// Daily 90: crown points that tell held from kept.
+// daily-090: crown points that tell held from kept.
 import type { CrownPointDef } from './crownPoints';
 import type { ChainBridgeDef } from './chainBridges';
 import type { BombDef, BrazierDef, BreakableDef } from './fire';
@@ -168,7 +168,7 @@ export type SwitchDef = {
    * and a sentinel asleep or tethered on it. 'restrained': only a stunned or
    * tethered enemy (a patrolling mite just walks over it). 'none': no enemy.
    * 'fed': only a sentinel dozing after it ate an echo (`vault.ts`).
-   * 'tethered' (daily 63): only an enemy a tied chain holds (a stunned
+   * 'tethered' (daily-063): only an enemy a tied chain holds (a stunned
    * mite doesn't count, so an arrow can't stand in for the tether).
    */
   enemyWeight?: 'restrained' | 'none' | 'fed' | 'tethered';
@@ -193,7 +193,7 @@ export type SwitchDef = {
    * A block plate (stage 112): only crates and ice blocks weigh it, never a
    * body. `'bound'`: a brake plate, weighed only by a block a tied chain or
    * a bind holds (`bind.ts`). Pair it with `enemyWeight: 'none'` where
-   * enemies roam. Daily 71's `'resting'`: a gauge plate, weighed only by a
+   * enemies roam. daily-071's `'resting'`: a gauge plate, weighed only by a
    * block at rest on it (one sliding across never lights it).
    */
   blocksOnly?: boolean | 'bound' | 'resting';
@@ -204,19 +204,19 @@ export type SwitchDef = {
    */
   feralOnly?: boolean;
   /**
-   * A loop plate (daily 30's metronome): only echoes under the Loop strain
+   * A loop plate (daily-030's metronome): only echoes under the Loop strain
    * weigh it (crates as usual). Pair it with `enemyWeight: 'none'` where
    * enemies roam.
    */
   loopOnly?: boolean;
   /**
-   * A mirror plate (daily 35): only echoes under the Mirror strain weigh it
+   * A mirror plate (daily-035): only echoes under the Mirror strain weigh it
    * (crates as usual). Pair it with `enemyWeight: 'none'` where enemies
    * roam.
    */
   mirrorOnly?: boolean;
   /**
-   * Daily 67: a clean plate. You and uncorrupted echoes weigh it; an echo
+   * daily-067: a clean plate. You and uncorrupted echoes weigh it; an echo
    * under any strain (Mirror, Loop, Feral, Stall) doesn't (crates as usual).
    */
   cleanOnly?: boolean;
@@ -332,7 +332,7 @@ export type KeyDef = {
    */
   returnsIfCarrierDies?: boolean;
   /**
-   * Daily 53: once a beacon that requires the key lights, the segments
+   * daily-053: once a beacon that requires the key lights, the segments
    * after it start with the key in your hand (`keyReturn.ts`).
    */
   carried?: boolean;
@@ -386,7 +386,7 @@ export type PanelDef = {
   /** How long a stuck arrow stays before it drops out (default 300). */
   stuckTicks?: number;
   /**
-   * Daily 37's ironwood: only an arrow that has flown at least this far
+   * daily-037's ironwood: only an arrow that has flown at least this far
    * (px) bites deep enough to hold; a closer one snaps on it.
    */
   minFlight?: number;
@@ -591,7 +591,7 @@ export type BatDef = {
    */
   swoop?: true | { margin?: number; above?: number; below?: number };
   /**
-   * Daily 59: a chain hook flies straight past it (it's no chain target),
+   * daily-059: a chain hook flies straight past it (it's no chain target),
    * so nobody leashes or dazes it: only a Stun Arrow stops it.
    */
   hookProof?: boolean;
@@ -719,12 +719,12 @@ export type WaterDef = {
   /** Electric water: the arc node that charges it (always live without). */
   chargedBy?: string;
   /**
-   * Daily 56: electric water is live only while its surface is at or
+   * daily-056: electric water is live only while its surface is at or
    * above its `chargedBy` node (y ≤ the node's y): it must cover the node.
    */
   nodeLine?: boolean;
   /**
-   * Daily 52: electric water that, while live, destroys a Medium enemy (a
+   * daily-052: electric water that, while live, destroys a Medium enemy (a
    * gear hound or sentinel) touching it instead of putting it to sleep
    * (`electricWater.ts`).
    */
@@ -748,7 +748,7 @@ export type WaterDef = {
   /** The segment(s) this volume is wet in; dry in every other one. */
   segment?: number | number[];
   /**
-   * Daily 53: electric water that is live only once its surface has risen
+   * daily-053: electric water that is live only once its surface has risen
    * to this y (y ≤ it), where a storm cable's tip dips into it
    * (`electricWater.ts`). Below it the water is plain water.
    */
@@ -770,13 +770,13 @@ export type SegmentDef = {
    */
   beacon?: Point;
   /**
-   * Daily 39's timed beacons: the segment's sand runs out after this many
+   * daily-039's timed beacons: the segment's sand runs out after this many
    * ticks. Reach the beacon (or the exit) inside it; at the budget the run
    * fails (`'sundial'`). Without it a segment has no clock.
    */
   budgetTicks?: number;
   /**
-   * Daily 88: a Sundial Beacon that reads the sun: it can't commit on a dark
+   * daily-088: a Sundial Beacon that reads the sun: it can't commit on a dark
    * eclipse tick (its gnomon casts no shadow). Without an eclipse, no effect.
    */
   requiresLight?: boolean;
@@ -792,7 +792,7 @@ export type SegmentDef = {
     /** Gate seals it needs broken (`gateSeals.ts`); later segments keep them. */
     seals?: string[];
     /**
-     * Daily 90: crown points (`LevelDef.crownPoints`) it needs *kept*, held
+     * daily-090: crown points (`LevelDef.crownPoints`) it needs *kept*, held
      * by the world alone (`crownPoints.ts`); later segments keep them.
      */
     kept?: string[];
@@ -847,7 +847,7 @@ export type LevelDef = {
   bgAssetUrl: string;
   maxClones: number;
   /**
-   * Daily 57 (Week 9, Scarcity): this many clone slots shown sealed in brass
+   * daily-057 (Week 9, Scarcity): this many clone slots shown sealed in brass
    * after the open ones. Display only: `maxClones` still counts the open.
    */
   sealedSlots?: number;
@@ -897,10 +897,10 @@ export type LevelDef = {
   currents?: CurrentDef[];
   /** Sluices: chain, lever or switch driven water levels (`sluices.ts`). */
   sluices?: SluiceDef[];
-  /** Daily 56: engine flywheels turned by a sluice's flow (`flywheels.ts`). */
+  /** daily-056: engine flywheels turned by a sluice's flow (`flywheels.ts`). */
   flywheels?: FlywheelDef[];
   /**
-   * Daily 51: pressure locks, circuits on while two volumes' surfaces match
+   * daily-051: pressure locks, circuits on while two volumes' surfaces match
    * (`water.ts`); a `retract` door wired to one opens only then.
    */
   pressureLocks?: PressureLockDef[];
@@ -914,7 +914,7 @@ export type LevelDef = {
   rifts?: RiftFieldDef[];
   /** Rift fields of static, with nodes and exposure rings (`corruption.ts`). */
   riftFields?: RiftZoneDef[];
-  /** Reflection glyphs: display-only marks of a mirrored hall (daily 31). */
+  /** Reflection glyphs: display-only marks of a mirrored hall (daily-031). */
   reflectionGlyphs?: ReflectionGlyphDef[];
   /** Stage 135: the eclipse cycle: dark doubles exposure, lamps go out. */
   eclipse?: EclipseDef;
@@ -942,7 +942,7 @@ export type LevelDef = {
    */
   corruption?: boolean;
   /**
-   * Daily 86: paradox snags re-record each echo behind the echoes that
+   * daily-086: paradox snags re-record each echo behind the echoes that
    * replayed while it was recorded (`GhostRun.recordedWith`), not merely
    * the slots before it. When a full set of slots pushes its oldest echo
    * out, the echo it was recorded behind is gone, but its promises stand:
@@ -1009,7 +1009,7 @@ export type LevelDef = {
   /** Altars that fill a toucher's quiver once (stage 111's Heavy Arrows). */
   arrowShrines?: ArrowShrineDef[];
   /**
-   * Daily 76: enemies on ice skate until something stops them
+   * daily-076: enemies on ice skate until something stops them
    * (`skating.ts`): a hound's charge doesn't run down on ice, a Heavy
    * Arrow stuns a hound on ice and throws it past its band, and a toppled
    * rook on ice slides toward the pull (and lies on where it can't stand).
@@ -1020,7 +1020,7 @@ export type LevelDef = {
   /** Updraft vents: columns of rising air that lift Light things (`vents.ts`). */
   vents?: VentDef[];
   /**
-   * Daily 90: crown points, named circuits whose lamps tell held from
+   * daily-090: crown points, named circuits whose lamps tell held from
    * kept; a beacon can require them kept (`crownPoints.ts`).
    */
   crownPoints?: CrownPointDef[];
@@ -1102,9 +1102,11 @@ export type LevelDef = {
   relayJob?: {
     event: string;
     beforeTick: number;
-    /** Daily 85: these plates are held once its recording ends (+90 settle). */
+    /**
+     * daily-085: these plates are held once its recording ends (+90 settle).
+     */
     heldAtEnd?: string[];
-    /** Daily 85: and these portcullises (`gates`) are shut then. */
+    /** daily-085: and these portcullises (`gates`) are shut then. */
     shutAtEnd?: string[];
   };
   /**

@@ -18,7 +18,7 @@ import {
 } from '../shared/simulation';
 
 /**
- * Daily 63 · Scarcity: no secrets (the doc places no gold). These checks
+ * daily-063 · Scarcity: no secrets (the doc places no gold). These checks
  * pin the design (one echo tethers the mite, baits the hound, crosses the
  * rook, locks the turret with its reforged chain and is eaten on P3; you
  * draw the rook's second swing and spend one arrow on the bat) and keep

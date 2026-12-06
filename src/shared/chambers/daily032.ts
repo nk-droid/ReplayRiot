@@ -3,7 +3,7 @@ import type { LevelSolutionScript } from '../presets';
 import { block, ledge, spawnOn } from './build';
 
 /**
- * Daily 32 · Feral Escort (plans/daily/challenges/daily_032.md), Week 5
+ * daily-032 · Feral Escort (plans/daily/challenges/daily_032.md), Week 5
  * day 4. The vault plate HP already carries bolted crate C and wants one
  * more body, and only a feral weighs it: the hunter is the key. A feral
  * runs at the nearest clean actor, so you are its leash. Lead it three
