@@ -70,9 +70,8 @@ import {
 } from '../../shared/presets';
 import {
   beaconCarriedCrates,
-  carriedCratesInto,
-  skyStartTickInto,
   lockedSlotCount,
+  replayEntryInto,
   ticksToMs,
   type CarriedCrate,
   type SimulationState,
@@ -837,14 +836,12 @@ export class GameController {
     this.replayGhostRuns = ghostRuns;
     this.replayPlayerInputs = playerInputs;
     this.replayShadeInputs = shadeInputs;
-    this.replayCarriedCrates =
+    const entry =
       segments && this.currentLevel.segments
-        ? carriedCratesInto(this.currentLevel, segments, segments.length - 1)
-        : [];
-    this.replaySkyStartTick =
-      segments && this.currentLevel.segments
-        ? skyStartTickInto(this.currentLevel, segments, segments.length - 1)
-        : 0;
+        ? replayEntryInto(this.currentLevel, segments, segments.length - 1)
+        : null;
+    this.replayCarriedCrates = entry?.carriedCrates ?? [];
+    this.replaySkyStartTick = entry?.skyStartTick ?? 0;
     this.pausedForModal = false;
     this.resetScene();
     this.notifyUi();

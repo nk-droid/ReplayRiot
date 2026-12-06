@@ -5612,6 +5612,53 @@ export const carriedCratesInto = (
 };
 
 /**
+ * What phase `upTo` of a segmented replay starts with, in one pass over the
+ * committed phases before it: the crates their beacons carried in (as
+ * `carriedCratesInto`) and a persistent sky's start tick (as
+ * `skyStartTickInto`). Replays nothing when no crate can cross into `upTo`
+ * and the sky doesn't persist, so a replay starts without a long frame.
+ */
+export const replayEntryInto = (
+  level: LevelDef,
+  segments: readonly SegmentRun[],
+  upTo: number,
+  options: SimulationOptions = {}
+): { carriedCrates: CarriedCrate[]; skyStartTick: number } => {
+  const none = { carriedCrates: [], skyStartTick: 0 };
+  const sky = Boolean(level.eclipse?.persistAcrossBeacons);
+  let start = upTo;
+  while (start > 0 && level.segments?.[start - 1]?.beacon) start -= 1;
+  let cratesCanCross = false;
+  for (let segment = start; segment < upTo && !cratesCanCross; segment += 1) {
+    const part = segments[segment];
+    if (!part) return none;
+    cratesCanCross =
+      createInitialSimulation(level, part.ghostRuns, 'hooded-runner', {
+        segment,
+      }).crates.length > 0;
+  }
+  if (!sky && !cratesCanCross) return none;
+  // A persistent sky needs every phase's length, from the first; nothing
+  // crosses out of a phase without a beacon, so the crates come out the same.
+  let carried: CarriedCrate[] = [];
+  let skyStartTick = 0;
+  for (let segment = sky ? 0 : start; segment < upTo; segment += 1) {
+    const part = segments[segment];
+    if (!part) return none;
+    const result = verifyRun(
+      level,
+      part.ghostRuns,
+      part.winningInputs,
+      segmentRunOptions(part, segment, carried, options.loadout, skyStartTick)
+    );
+    if (!result.escaped) return none;
+    carried = result.carriedCrates ?? [];
+    if (sky) skyStartTick += result.ticks;
+  }
+  return { carriedCrates: carried, skyStartTick };
+};
+
+/**
  * Verifies a multi-phase clear (stage 150): every phase replayed from its own
  * spawn with its own clones (and shade), each one cleared, in order.
  */
