@@ -118,7 +118,8 @@ const staticField = (
  * Rules used (all already in the engine, no new code): a rook turns at a
  * stalled echo (stall bodies are in its wall check); `offWhileHeld` is the
  * doc's `switchMode: 'offWhileHeld'`; `controlledBySwitchIds` for G-A; a
- * drive gear publishes its id while halted (AD, the exit).
+ * drive gear publishes its id while halted (AD, the exit). AD, G-A and H-B
+ * are bridges, so the client draws them opening and closing.
  *
  * Changes from the doc:
  * - The brace is a 40 px plinth (top y 960) and the rook's ring is at
@@ -228,7 +229,7 @@ export const STAGE_147: LevelDef = {
       y: 40,
       width: 20,
       height: 420,
-      style: 'stone',
+      style: 'bridge',
       skin: 'portcullis',
       material: 'metal',
       controlledBySwitchId: 'GG',
@@ -243,7 +244,7 @@ export const STAGE_147: LevelDef = {
       y: 540,
       width: 20,
       height: 460,
-      style: 'stone',
+      style: 'bridge',
       skin: 'portcullis',
       material: 'metal',
       controlledBySwitchId: 'HP-A',
@@ -260,7 +261,7 @@ export const STAGE_147: LevelDef = {
       y: 460,
       width: 100,
       height: 20,
-      style: 'stone',
+      style: 'bridge',
       material: 'metal',
       controlledBySwitchId: 'PR-B',
       behavior: 'retract',

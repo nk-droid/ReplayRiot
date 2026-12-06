@@ -16,7 +16,8 @@ const gearGate = (
   y,
   width,
   height,
-  style: 'stone',
+  // A bridge, so the client draws it rising and falling with its gear.
+  style: 'bridge',
   skin: 'portcullis',
   material: 'metal',
   controlledBySwitchId: gearId,
