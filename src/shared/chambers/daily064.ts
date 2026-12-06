@@ -120,7 +120,7 @@ export const DAILY_064: LevelDef = {
   height: 540,
   maxClones: 2,
   parAttempts: 10,
-  parTimeMs: 18000,
+  parTimeMs: 9000,
   parMoves: 40,
   echoVault: false,
   corruption: true,
