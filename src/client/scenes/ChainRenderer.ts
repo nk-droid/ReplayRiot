@@ -77,6 +77,12 @@ type CellKey = keyof typeof CELL;
 /** Display scale so the cell's art is `width` world px wide. */
 const scaleFor = (key: CellKey, width: number): number => width / CELL[key].w;
 
+/** A crusher's face is at most this wide; a wider crusher is a row of faces. */
+const CRUSHER_FACE_MAX = 64;
+/** How many faces a crusher of this width shows (they slam as one). */
+const crusherFaces = (width: number): number =>
+  Math.max(1, Math.ceil(width / CRUSHER_FACE_MAX));
+
 const ORANGE = 0xff8a2a;
 const RED = 0xff3048;
 const CYAN = 0x38e0ff;
@@ -131,7 +137,8 @@ export class ChainRenderer {
   private labels: Phaser.GameObjects.Text[] = [];
   private beltTiles: Phaser.GameObjects.Image[] = [];
   private beltOf: ConveyorDef[] = [];
-  private crusherImgs = new Map<string, Phaser.GameObjects.Image>();
+  /** Each crusher's row of small faces, left to right. */
+  private crusherImgs = new Map<string, Phaser.GameObjects.Image[]>();
   /** Each chain's angle last frame (a break burst lies along it). */
   private angles = new Map<number, number>();
   /** Cannon tells, bolted crates and the two-pusher rule (`IronRenderer`). */
@@ -213,9 +220,14 @@ export class ChainRenderer {
       }
     }
     for (const def of level.crushers ?? []) {
+      const faces = crusherFaces(def.width ?? CRUSHER_WIDTH);
       this.crusherImgs.set(
         def.id,
-        scene.add.image(def.x, def.topY, ATLAS, CELL.crusher.frame).setDepth(19)
+        Array.from({ length: faces }, () =>
+          scene.add
+            .image(def.x, def.topY, ATLAS, CELL.crusher.frame)
+            .setDepth(19)
+        )
       );
     }
     for (const c of level.crates) {
@@ -637,14 +649,21 @@ export class ChainRenderer {
     }
   }
 
-  /** Crushers: the rod, the head (up, glowing before a slam, or down). */
+  /**
+   * Crushers: a row of small faces, each on its own rod (up, glowing before
+   * a slam, or down); a wide crusher shows several faces that move as one,
+   * never one giant face. While down, a faint trail fills the rest of the
+   * lethal column above the faces.
+   */
   private drawCrushers(
     sim: SimulationState,
     g: Phaser.GameObjects.Graphics
   ): void {
     for (const def of this.level.crushers ?? []) {
-      const img = this.crusherImgs.get(def.id);
+      const imgs = this.crusherImgs.get(def.id) ?? [];
       const w = def.width ?? CRUSHER_WIDTH;
+      const faces = Math.max(1, imgs.length);
+      const seg = w / faces;
       // A drop-hammer reads its current stroke (it has no cycle).
       const stroke = sim.crusherStrokes?.[def.id];
       const down =
@@ -656,22 +675,37 @@ export class ChainRenderer {
         : glow
           ? 'crusher-glow'
           : 'crusher';
-      const scale = scaleFor(key, w + 8);
+      const scale = scaleFor(key, faces === 1 ? w + 8 : seg + 4);
       const headH = CELL[key].h * scale;
-      // The rod from the ceiling to the head.
-      g.fillStyle(0x2a2238, 1);
-      g.fillRect(def.x + w / 2 - 5, 0, 10, bottom - headH + 4);
-      g.fillStyle(0x4a4466, 1);
-      g.fillRect(def.x + w / 2 - 2, 0, 3, bottom - headH + 4);
       if (glow) {
         g.fillStyle(RED, 0.12 + 0.1 * Math.sin(this.clock * 20));
         g.fillRect(def.x - 2, def.topY, w + 4, def.bottomY - def.topY);
       }
-      if (img) {
-        img
-          .setFrame(CELL[key].frame)
+      if (down && bottom - headH > def.topY + 4) {
+        // The slam's trail over the rest of the column it fills.
+        g.fillStyle(0xd8cfee, 0.08);
+        g.fillRect(def.x, def.topY, w, bottom - headH - def.topY);
+        g.fillStyle(0xd8cfee, 0.16);
+        for (let k = 0; k <= faces; k += 1) {
+          g.fillRect(
+            def.x + seg * k - 1,
+            def.topY,
+            2,
+            bottom - headH - def.topY
+          );
+        }
+      }
+      for (let k = 0; k < faces; k += 1) {
+        const cx = def.x + seg * (k + 0.5);
+        // The rod from the ceiling to the face.
+        g.fillStyle(0x2a2238, 1);
+        g.fillRect(cx - 5, 0, 10, bottom - headH + 4);
+        g.fillStyle(0x4a4466, 1);
+        g.fillRect(cx - 2, 0, 3, bottom - headH + 4);
+        imgs[k]
+          ?.setFrame(CELL[key].frame)
           .setScale(scale)
-          .setPosition(def.x + w / 2, bottom - headH / 2);
+          .setPosition(cx, bottom - headH / 2);
       }
     }
   }
@@ -1158,7 +1192,9 @@ export class ChainRenderer {
     }
     for (const b of this.bursts) b.img.destroy();
     for (const img of this.beltTiles) img.destroy();
-    for (const img of this.crusherImgs.values()) img.destroy();
+    for (const imgs of this.crusherImgs.values()) {
+      for (const img of imgs) img.destroy();
+    }
     for (const l of this.labels) l.destroy();
     this.cannons.clear();
   }
