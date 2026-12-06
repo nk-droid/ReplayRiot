@@ -41,7 +41,7 @@ export const DAILY_N09: LevelDef = {
   bgKey: 'bg-sunken-clock-harbor',
   bgAssetUrl: 'assets/backgrounds/sunken-clock-harbor.jpg',
   width: 960,
-  maxClones: 2,
+  maxClones: 1,
   parAttempts: 5,
   parTimeMs: 10000,
   parMoves: 12,
