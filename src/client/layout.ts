@@ -5,8 +5,9 @@
  *   portrait) get the whole stage rotated 90° so the game is always landscape:
  *   turn the phone sideways and play. Real landscape needs no rotation.
  * - The canvas covers the entire stage edge to edge. The scene draws the
- *   level full width and anchored to the bottom edge, keeping its gameplay
- *   below `safeTop` (the bottom of the HUD); backdrop art fills the rest.
+ *   level anchored to the bottom edge, keeping its gameplay below `safeTop`
+ *   (the bottom of the HUD) and above `safeBottom` (the top of the touch
+ *   buttons); backdrop art fills the rest.
  *
  * Phaser runs in Scale.NONE and never measures the DOM itself: rotated boxes
  * report swapped sizes, which would break its fit maths and pointer mapping.
@@ -21,6 +22,11 @@ export type StageLayout = {
   stageHeight: number;
   /** Stage y (CSS px) below which gameplay must stay: the HUD's bottom. */
   safeTop: number;
+  /**
+   * Stage y (CSS px) above which gameplay must stay: the top of the touch
+   * buttons (the stage's height when there are none).
+   */
+  safeBottom: number;
   /** Canvas pixels per CSS px (canvas covers the whole stage). */
   renderScale: number;
   controls: ControlsLayout;
@@ -39,6 +45,7 @@ let current: StageLayout = {
   stageWidth: 0,
   stageHeight: 0,
   safeTop: 0,
+  safeBottom: 0,
   renderScale: 1,
   controls: 'keyboard',
 };
@@ -59,11 +66,52 @@ const isTouchDevice = (): boolean =>
   typeof window.matchMedia === 'function' &&
   window.matchMedia('(hover: none) and (pointer: coarse)').matches;
 
+/** Top edge of an element inside the (unrotated) stage. */
+const stageTop = (el: HTMLElement): number => {
+  let top = 0;
+  for (
+    let at: HTMLElement | null = el;
+    at && at !== document.body;
+    at = at.offsetParent instanceof HTMLElement ? at.offsetParent : null
+  ) {
+    top += at.offsetTop;
+  }
+  return top;
+};
+
 /** Bottom edge of a visible element inside the (unrotated) stage. */
 const visibleBottom = (selector: string): number | null => {
   const el = document.querySelector<HTMLElement>(selector);
   if (!el || el.offsetParent === null) return null;
   return el.offsetTop + el.offsetHeight;
+};
+
+/**
+ * The HUD's bottom: its bar, and the tool pill that hangs under the timer
+ * (keyboard layouts, chambers with a bow or chain).
+ */
+const hudBottomEdge = (): number => {
+  const bar = document.querySelector<HTMLElement>('.rr-topbar');
+  if (!bar || bar.offsetParent === null) return 0;
+  let bottom = bar.offsetTop + bar.offsetHeight;
+  for (const el of bar.querySelectorAll<HTMLElement>('.rr-tool-pill')) {
+    if (el.offsetParent === null) continue;
+    bottom = Math.max(bottom, stageTop(el) + el.offsetHeight);
+  }
+  return bottom;
+};
+
+/** Top of the touch buttons floating over the bottom of the stage. */
+const touchControlsTop = (): number | null => {
+  const bar = document.querySelector<HTMLElement>('.rr-bottombar');
+  if (!bar || bar.offsetParent === null) return null;
+  let top: number | null = null;
+  for (const el of bar.querySelectorAll<HTMLElement>('button')) {
+    if (el.offsetParent === null || el.offsetHeight === 0) continue;
+    const at = stageTop(el);
+    top = top === null ? at : Math.min(top, at);
+  }
+  return top;
 };
 
 export const applyStageLayout = (): StageLayout => {
@@ -102,8 +150,13 @@ export const applyStageLayout = (): StageLayout => {
         visibleBottom('.rr-editor-bar.top') ?? 0,
         visibleBottom('.rr-editor-bar.bottom') ?? 0
       )
-    : (visibleBottom('.rr-topbar') ?? 0);
+    : hudBottomEdge();
   const safeTop = hudBottom + GAP;
+  const buttonsTop = controls === 'touch' ? touchControlsTop() : null;
+  const safeBottom = Math.max(
+    safeTop + 1,
+    Math.min(stageHeight, buttonsTop ?? stageHeight)
+  );
 
   const renderScale = Math.min(
     3,
@@ -131,6 +184,7 @@ export const applyStageLayout = (): StageLayout => {
     stageWidth,
     stageHeight,
     safeTop,
+    safeBottom,
     renderScale,
     controls,
   };

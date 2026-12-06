@@ -39,9 +39,6 @@ import {
   type EditorObjectKind,
 } from '../../shared/editor';
 import {
-  levelHeight,
-  levelWidth,
-  segmentSpawn,
   WORLD_HEIGHT,
   WORLD_WIDTH,
   type ArrowTrapDef,
@@ -50,6 +47,14 @@ import {
   type PlatformDef,
   type TripwireDef,
 } from '../../shared/levels';
+import {
+  frameChamber,
+  levelBand,
+  levelContentBottom,
+  levelContentTop,
+  levelFrame,
+  type LevelFrame,
+} from '../../shared/framing';
 import { canRecordInTutorial } from '../../shared/tutorial';
 import {
   clientToGame,
@@ -206,86 +211,6 @@ type LaserVisual = {
 
 let sharedGameUiInstance: GameUI | null = null;
 
-/**
- * Highest thing the player must always be able to see (world y): the exit
- * arch, the key, sentinels and the spawn. Sky and laser-mount ceilings above
- * it may sit under the floating HUD pills or just off the top edge.
- */
-/** Runner x limits enforced by the engine (it can never go past these). */
-const RUNNER_MIN_X = 32;
-const RUNNER_EDGE = 32;
-
-type LevelFrame = { left: number; right: number; bottom: number };
-
-/**
- * The chamber's real extent: outer walls (or the runner's movement limits,
- * whichever reaches further) and its lowest floor. Framing this instead of
- * the full 960x540 world puts the walls on the screen's left/right edges
- * and the floor on the bottom edge, without hiding anything reachable.
- */
-/**
- * Multi-phase chambers (stage 150) stack their phases in 540px bands, one
- * above the other; a phase is framed on its own band (null otherwise).
- */
-const levelBand = (
-  level: LevelDef,
-  segment: number
-): { top: number; bottom: number } | null => {
-  // Stage 23's phases share one 1440 x 810 arena (no bands).
-  if (!level.segments || level.orrery) return null;
-  // Tall beacon chambers (92, 99) scroll like any tall chamber.
-  if (
-    levelHeight(level) > WORLD_HEIGHT &&
-    level.segments.some((s) => s.beacon)
-  ) {
-    return null;
-  }
-  const top =
-    Math.floor(segmentSpawn(level, segment).y / WORLD_HEIGHT) * WORLD_HEIGHT;
-  return { top, bottom: top + WORLD_HEIGHT };
-};
-
-const levelFrame = (level: LevelDef, segment = 0): LevelFrame => {
-  const band = levelBand(level, segment);
-  const plats = band
-    ? level.platforms.filter((p) => p.y >= band.top && p.y < band.bottom)
-    : level.platforms;
-  const width = levelWidth(level);
-  const left = Math.min(RUNNER_MIN_X, ...plats.map((p) => p.x));
-  const right = Math.max(
-    width - RUNNER_EDGE,
-    ...plats.map((p) => p.x + p.width)
-  );
-  const bottom = band
-    ? Math.min(
-        band.bottom,
-        Math.max(band.top + 480, ...plats.map((p) => p.y + p.height))
-      )
-    : Math.min(
-        levelHeight(level),
-        Math.max(480, ...plats.map((p) => p.y + p.height))
-      );
-  return {
-    left: Math.max(0, left),
-    right: Math.min(width, right),
-    bottom,
-  };
-};
-
-const levelGuardTop = (level: LevelDef, segment = 0): number => {
-  // A phase band is shown whole (the boss towers over the hall).
-  const band = levelBand(level, segment);
-  if (band) return band.top;
-  const tops = [
-    level.spawn.y - 20,
-    level.exit.y - 125,
-    ...level.sentinels.map((sen) => sen.y - sen.radius),
-    ...(level.key ? [level.key.y - 30] : []),
-    ...(level.boss ? [level.boss.y - level.boss.height - 14] : []),
-  ];
-  return Phaser.Math.Clamp(Math.min(...tops) - 16, 0, WORLD_HEIGHT - 120);
-};
-
 const RELAY_TINT = 0xffd166;
 /** A gear hound stands this tall (world px; about its sheet's native size). */
 const HOUND_HEIGHT = 70;
@@ -391,6 +316,13 @@ const RUNNER_MARGIN = 60;
 const MAX_ACTION_ZOOM_OUT = 2;
 /** How long the camera glides to the next segment after a beacon commit. */
 const BEACON_PAN_SEC = 1.1;
+/** The boss shot: glide to the boss and back, and where it's framed. */
+const BOSS_SHOT_GLIDE_SEC = 0.6;
+const BOSS_SHOT_EYE_LINE = 0.4;
+/** The title card covers the screen below this share of its height. */
+const BOSS_SHOT_CARD_TOP = 0.68;
+/** The longest a chamber waits for its lazily loaded art before it starts. */
+const LEVEL_ART_WAIT_MS = 5000;
 /** The stage preview: holds on the exit and each beacon, and sweep speed. */
 const PREVIEW_EXIT_HOLD = 0.5;
 const PREVIEW_BEACON_HOLD = 0.25;
@@ -587,9 +519,23 @@ export class Game extends Scene {
   private houndRenderer: HoundRenderer | null = null;
   /** Iron rooks: sprite, mace tell, topple and lying block (`RookRenderer`). */
   private rookRenderer: RookRenderer | null = null;
+  /** The chamber whose lazily loaded art is still on its way (`ensureLevelAssets`). */
+  private artPendingFor: LevelDef | null = null;
+  /** Until when (performance.now()) the run waits for that art. */
+  private artWaitUntil = 0;
+  /** That art arrived: rebuild the chamber if its run hasn't started. */
+  private artArrived = false;
+  /** The exit opens on the first step: drawn open before it too. */
+  private exitOpenAtStart = false;
   /** The boss title card plays once per visit to a boss chamber (and once per phase). */
   private bossIntroShownFor: string | null = null;
   private bossIntroUntil = 0;
+  /** The camera's visit to the boss during its entrance (`startBossShot`). */
+  private bossShot: {
+    at: { x: number; y: number };
+    start: number;
+    until: number;
+  } | null = null;
 
   private particles: DustParticle[] = [];
   private assistRings: AssistRing[] = [];
@@ -626,7 +572,7 @@ export class Game extends Scene {
    * spawn (time stands still; any key or tap skips).
    */
   private preview: {
-    points: Array<{ x: number; y: number; hold: number }>;
+    points: Array<{ at: { x: number; y: number } | null; hold: number }>;
     leg: number;
     t: number;
     holding: boolean;
@@ -639,8 +585,17 @@ export class Game extends Scene {
     fromX: number;
     fromY: number;
   } | null = null;
-  /** Tall chambers (taller than a screen) follow the runner up and down. */
+  /**
+   * Chambers taller than the screen shows (most of them on a phone) follow
+   * the runner up and down.
+   */
   private vScroll: { minY: number; maxY: number } | null = null;
+  /** World y of the view's bottom when the camera rests (no vScroll). */
+  private restBottomY = WORLD_HEIGHT;
+  /** World px of the view under the HUD. */
+  private hudWorld = 0;
+  /** The runner's centre y when last on firm footing (a jump keeps it). */
+  private camGroundY = WORLD_HEIGHT;
   private lookAhead = 0;
   /**
    * Stretches of the chamber where a tripwire's gargoyles are acting (the
@@ -1317,6 +1272,10 @@ export class Game extends Scene {
       : null;
     const panKept = panGoesOn ? this.camPan : null;
     const panKeptAt = { x: this.camCenterX, y: this.camCenterY };
+    // A new chamber doesn't wait on the last one's boss entrance.
+    if (prev?.level.id !== gameController.currentLevel.id) {
+      this.bossIntroUntil = 0;
+    }
     this.sim = createInitialSimulation(
       gameController.currentLevel,
       activeGhosts,
@@ -1336,6 +1295,7 @@ export class Game extends Scene {
     this.snapCamera();
     this.camPan = null;
     this.linkTour = null;
+    this.bossShot = null;
     this.clearPreview();
     if (panFrom) {
       this.camPan = { fromX: panFrom.x, fromY: panFrom.y, age: 0 };
@@ -1358,11 +1318,22 @@ export class Game extends Scene {
         if (this.sim?.level === level) sharedGameUiInstance?.refreshStaticHud();
       });
     }
-    ensureLevelAssets(this, level, this.sim.player.skinId, () => {
-      if (this.sim?.level === level && this.sim.tick < 180) {
-        this.resetLevelSimulation();
+    // Art that loads on first visit: the stage preview, the boss's entrance
+    // and the run wait for it (a few seconds at most), and the chamber is
+    // rebuilt with it before anything moves. Art that arrives once the run
+    // is going shows from the next attempt; a run is never restarted.
+    this.artArrived = false;
+    const artReady = ensureLevelAssets(
+      this,
+      level,
+      this.sim.player.skinId,
+      () => {
+        if (this.artPendingFor === level) this.artPendingFor = null;
+        if (this.sim?.level === level) this.artArrived = true;
       }
-    });
+    );
+    this.artPendingFor = artReady ? null : level;
+    if (!artReady) this.artWaitUntil = performance.now() + LEVEL_ART_WAIT_MS;
 
     // 1. Create High-DPI Painted Stone Platform & Walkway Slab Sprites (depth 10)
     // (a multi-phase chamber shows only its phase's band: the hall's floor
@@ -1426,9 +1397,16 @@ export class Game extends Scene {
     // 2. Create Painted Ornate Gothic Archway Exit Door (depth 12). The
     // Last Echo has no door: breaking its seals ends each phase. The
     // Copycat's exit is its cog-hatch (drawn by CopycatStage).
+    // A door with nothing left to unlock opens on the first step: it shows
+    // open from the start (the stage preview included), not padlocked.
+    this.exitOpenAtStart = this.exitOpensOnFirstStep();
     if (!level.lastEcho && !level.copycat && !level.wraith) {
+      const doorKey =
+        this.exitOpenAtStart && this.textures.exists('prop-door-unlocked')
+          ? 'prop-door-unlocked'
+          : 'prop-door-locked';
       this.exitDoorSprite = this.add
-        .image(level.exit.x, level.exit.y + 3, 'prop-door-locked')
+        .image(level.exit.x, level.exit.y + 3, doorKey)
         .setOrigin(0.5, 1)
         .setDisplaySize(108, 118)
         .setDepth(12);
@@ -2138,6 +2116,18 @@ export class Game extends Scene {
     this.renderWorldAndActors(0);
   }
 
+  /** Whether the exit opens on the run's first step (in a copy of the world). */
+  private exitOpensOnFirstStep(): boolean {
+    if (this.sim.exitUnlocked) return true;
+    try {
+      const ahead = structuredClone(this.sim);
+      stepSimulation(ahead, INPUT_NONE);
+      return ahead.exitUnlocked;
+    } catch {
+      return false;
+    }
+  }
+
   /** An artifact sprite at a set width or height, keeping its aspect. */
   private addArt(
     key: string,
@@ -2347,6 +2337,8 @@ export class Game extends Scene {
 
   override update(): void {
     if (!this.sim) return;
+    // A title card (boss, phase, segment, shrine) never sits over a modal.
+    if (sharedGameUiInstance?.isModalOpen()) this.dropTitleCard();
 
     // Real elapsed time, not Phaser's smoothed delta: after a slow frame
     // Phaser clamps its delta to 16.7ms for up to 120 frames, which made the
@@ -2360,15 +2352,30 @@ export class Game extends Scene {
       return;
     }
 
-    this.maybeStartPreview();
-    // The boss's entrance (or a segment's card) waits for the preview.
-    if (!this.preview) this.maybeShowBossIntro();
+    const now = performance.now();
+    // Late art for a chamber whose run hasn't started: rebuild it with it
+    // (after the stage preview or the boss's entrance, if one is playing).
+    if (this.artArrived && this.sim.tick > 0) this.artArrived = false;
+    if (this.artArrived && !this.preview && now >= this.bossIntroUntil) {
+      this.artArrived = false;
+      this.resetLevelSimulation();
+    }
+    const artWaiting =
+      this.artPendingFor === this.sim.level &&
+      this.sim.tick === 0 &&
+      now < this.artWaitUntil;
+    if (!artWaiting) {
+      this.maybeStartPreview();
+      // The boss's entrance (or a segment's card) waits for the preview.
+      if (!this.preview) this.maybeShowBossIntro();
+    }
     const bossIntroPlaying = performance.now() < this.bossIntroUntil;
 
     if (
       !gameController.pausedForModal &&
       this.sim.status === 'running' &&
       !this.replayHalted &&
+      !artWaiting &&
       !bossIntroPlaying &&
       !this.preview &&
       !this.linkTourActive()
@@ -2913,6 +2920,7 @@ export class Game extends Scene {
     this.keepLastEchoCoreInView();
     if (
       !this.updatePreview(dtSec) &&
+      !this.updateBossShot() &&
       !this.updateLinkTour(dtSec) &&
       !this.updateBeaconPan(dtSec)
     ) {
@@ -3211,9 +3219,9 @@ export class Game extends Scene {
 
     // 7. Update Painted Exit Archway Door
     if (this.exitDoorSprite) {
-      const doorTex = this.sim.exitUnlocked
-        ? 'prop-door-unlocked'
-        : 'prop-door-locked';
+      const open =
+        this.sim.exitUnlocked || (this.sim.tick === 0 && this.exitOpenAtStart);
+      const doorTex = open ? 'prop-door-unlocked' : 'prop-door-locked';
       if (this.textures.exists(doorTex)) {
         this.exitDoorSprite.setTexture(doorTex);
       }
@@ -4309,23 +4317,43 @@ export class Game extends Scene {
     });
   }
 
-  /** Centres the camera on (camCenterX, camCenterY) and records the view. */
   /**
-   * Tall chambers: the camera eases after the runner vertically, keeping a
-   * little more room above than below, inside the chamber's height.
+   * Chambers taller than the view: the camera eases after the runner
+   * vertically, keeping a little more room above than below.
    */
   private updateVerticalCamera(dtSec: number): void {
     const v = this.vScroll;
     if (!v) return;
-    const cam = this.cameras.main;
-    const viewHeight = cam.height / cam.zoom;
-    const py = this.sim.player.y + ACTOR_HEIGHT / 2;
-    const target = Phaser.Math.Clamp(py - viewHeight * 0.08, v.minY, v.maxY);
+    const p = this.sim.player;
+    const py = p.y + ACTOR_HEIGHT / 2;
+    if (p.onGround || p.rideIdx >= 0 || !p.alive || py > this.camGroundY) {
+      this.camGroundY = py;
+    }
+    const target = this.verticalRestY();
     this.camCenterY += (target - this.camCenterY) * (1 - Math.exp(-dtSec * 6));
     this.camCenterY = Phaser.Math.Clamp(this.camCenterY, v.minY, v.maxY);
     this.placeCamera();
   }
 
+  /**
+   * Where the camera rests vertically on the runner: framed on the ledge it
+   * last stood on (a jump doesn't drag the view up and down), unless it
+   * climbs to within reach of the HUD.
+   */
+  private verticalRestY(): number {
+    const v = this.vScroll;
+    const cam = this.cameras.main;
+    const viewHeight = cam.height / cam.zoom;
+    if (!v) return this.restBottomY - viewHeight / 2;
+    const py = this.sim.player.y + ACTOR_HEIGHT / 2;
+    const onLedge = Math.max(py, this.camGroundY) - viewHeight * 0.08;
+    // Keep the runner's head at least this far below the HUD.
+    const headroom = this.hudWorld + 40 + ACTOR_HEIGHT / 2;
+    const target = Math.min(onLedge, py - headroom + viewHeight / 2);
+    return Phaser.Math.Clamp(target, v.minY, v.maxY);
+  }
+
+  /** Centres the camera on (camCenterX, camCenterY) and records the view. */
   private placeCamera(): void {
     const cam = this.cameras.main;
     const viewWidth = cam.width / cam.zoom;
@@ -4412,7 +4440,7 @@ export class Game extends Scene {
     cam.setZoom(this.baseZoom / this.camZoomOut);
     const viewWidth = cam.width / cam.zoom;
     const viewHeight = cam.height / cam.zoom;
-    if (!this.vScroll) this.camCenterY = this.frame.bottom - viewHeight / 2;
+    if (!this.vScroll) this.camCenterY = this.restBottomY - viewHeight / 2;
 
     const rate = acting ? 9 : 7;
     this.camCenterX +=
@@ -4562,8 +4590,6 @@ export class Game extends Scene {
 
   /** Where the camera rests on the runner (clamped to the chamber). */
   private runnerRestCenter(): { x: number; y: number } {
-    const cam = this.cameras.main;
-    const viewHeight = cam.height / cam.zoom;
     const s = this.scroll;
     const x = s
       ? Phaser.Math.Clamp(
@@ -4572,15 +4598,7 @@ export class Game extends Scene {
           s.maxCenter
         )
       : (this.frame.left + this.frame.right) / 2;
-    const v = this.vScroll;
-    const y = v
-      ? Phaser.Math.Clamp(
-          this.sim.player.y + ACTOR_HEIGHT / 2 - viewHeight * 0.08,
-          v.minY,
-          v.maxY
-        )
-      : this.frame.bottom - viewHeight / 2;
-    return { x, y };
+    return { x, y: this.verticalRestY() };
   }
 
   /** A camera centre on `p`, kept inside the chamber's scroll range. */
@@ -4617,38 +4635,47 @@ export class Game extends Scene {
       (_, i) => levelBand(level, i)?.top !== band0?.top
     );
     if ((!this.scroll && !this.vScroll) || stacked) return;
-    const rest = this.runnerRestCenter();
-    const stops = [
-      {
-        ...this.clampedCenter({
-          x: level.exit.x + level.exit.width / 2,
-          y: level.exit.y + level.exit.height / 2,
-        }),
-        hold: PREVIEW_EXIT_HOLD,
-      },
-      ...[...(level.segments ?? [])]
-        .reverse()
-        .flatMap((seg) =>
-          seg.beacon
-            ? [{ ...this.clampedCenter(seg.beacon), hold: PREVIEW_BEACON_HOLD }]
-            : []
-        ),
-      { ...rest, hold: 0 },
-    ];
+    // Stops are world points (null: the runner), placed as the camera
+    // goes, so a re-fit of the screen mid-sweep still lands on them.
+    const stops: Array<{ at: { x: number; y: number } | null; hold: number }> =
+      [
+        // The door's middle (it stands 118 tall on the exit's floor).
+        {
+          at: { x: level.exit.x, y: level.exit.y - 57 },
+          hold: PREVIEW_EXIT_HOLD,
+        },
+        ...[...(level.segments ?? [])]
+          .reverse()
+          .flatMap((seg) =>
+            seg.beacon ? [{ at: seg.beacon, hold: PREVIEW_BEACON_HOLD }] : []
+          ),
+        { at: null, hold: 0 },
+      ];
     const points: typeof stops = [];
     for (const p of stops) {
       const last = points[points.length - 1];
-      if (!last || Math.hypot(p.x - last.x, p.y - last.y) > 60) points.push(p);
+      const a = last && this.previewStop(last);
+      const b = this.previewStop(p);
+      if (!a || Math.hypot(b.x - a.x, b.y - a.y) > 60) points.push(p);
     }
     // The exit is already on screen from the spawn: no preview.
     if (points.length < 2) return;
     this.preview = { points, leg: 0, t: 0, holding: true };
-    this.camCenterX = points[0]!.x;
-    this.camCenterY = points[0]!.y;
+    const first = this.previewStop(points[0]!);
+    this.camCenterX = first.x;
+    this.camCenterY = first.y;
     this.placeCamera();
     sharedGameUiInstance?.showPreviewChip(() => this.clearPreview());
     this.input.keyboard?.on('keydown', this.skipPreview, this);
     this.input.on('pointerdown', this.skipPreview, this);
+  }
+
+  /** Where the camera centres for a preview stop. */
+  private previewStop(stop: { at: { x: number; y: number } | null }): {
+    x: number;
+    y: number;
+  } {
+    return stop.at ? this.clampedCenter(stop.at) : this.runnerRestCenter();
   }
 
   /** Any key or tap during the preview jumps straight to the spawn. */
@@ -4674,12 +4701,14 @@ export class Game extends Scene {
     const pv = this.preview;
     if (!pv) return false;
     pv.t += dtSec;
-    const cur = pv.points[pv.leg]!;
-    const next = pv.points[pv.leg + 1];
-    if (!next) {
+    const curStop = pv.points[pv.leg]!;
+    const nextStop = pv.points[pv.leg + 1];
+    if (!nextStop) {
       this.clearPreview();
       return true;
     }
+    const cur = { ...this.previewStop(curStop), hold: curStop.hold };
+    const next = this.previewStop(nextStop);
     if (pv.holding) {
       this.camCenterX = cur.x;
       this.camCenterY = cur.y;
@@ -5285,9 +5314,10 @@ export class Game extends Scene {
   }
 
   /**
-   * Sizes the canvas to the screen and lays the level out full width with
-   * its floor on the bottom edge (centred with backdrop on the sides only in
-   * the editor, or on extreme ultra-wide screens).
+   * Sizes the canvas to the screen and frames the chamber (`framing.ts`):
+   * its floor on the bottom edge and everything you play with clear of the
+   * HUD and touch buttons, scrolling across anything wider or taller than
+   * the screen. The editor frames its whole grid below its toolbars.
    */
   private applyViewport(layout: StageLayout): void {
     const scale = layout.renderScale;
@@ -5299,56 +5329,59 @@ export class Game extends Scene {
     const cam = this.cameras.main;
     cam.setSize(width, height);
 
-    // The chamber's walls span the screen width and its floor sits on the
-    // bottom edge. The editor must keep every grid row clear of its
-    // toolbars; play only guarantees the exit, key, sentinels and spawn stay
-    // on screen (true for every chamber on common phones and desktops).
     const level = this.sim?.level ?? gameController.currentLevel;
+    const segment = this.sim?.segment ?? 0;
     const editing = gameController.mode === 'edit';
     const frame: LevelFrame = editing
       ? { left: 0, right: WORLD_WIDTH, bottom: EDITOR_ROWS * EDITOR_CELL }
-      : levelFrame(level, this.sim?.segment ?? 0);
+      : levelFrame(level, segment);
     this.frame = frame;
     const frameWidth = frame.right - frame.left;
-    // Every chamber, boss arenas included, is drawn at the same scale: one
-    // screen at a time, scrolling across anything wider or taller.
-    const tall =
-      !editing &&
-      levelHeight(level) > WORLD_HEIGHT &&
-      !levelBand(level, this.sim?.segment ?? 0);
-    const screenWidth = editing
-      ? frameWidth
-      : Math.min(frameWidth, WORLD_WIDTH);
-    // The editor frames its whole grid below the HUD.
-    const belowHud = editing;
-    const cssPerWorld = belowHud
-      ? Math.min(
-          layout.stageWidth / frameWidth,
-          Math.max(1, layout.stageHeight - layout.safeTop) / frame.bottom
-        )
-      : Math.min(
-          layout.stageWidth / screenWidth,
-          layout.stageHeight /
-            Math.max(
-              1,
-              Math.min(
-                frame.bottom - levelGuardTop(level, this.sim?.segment ?? 0),
-                tall ? WORLD_HEIGHT : Infinity
-              )
-            )
-        );
+    let cssPerWorld: number;
+    let minCenterY: number;
+    let maxCenterY: number;
+    if (editing) {
+      cssPerWorld = Math.min(
+        layout.stageWidth / frameWidth,
+        Math.max(1, layout.stageHeight - layout.safeTop) / frame.bottom
+      );
+      minCenterY = maxCenterY =
+        frame.bottom - layout.stageHeight / cssPerWorld / 2;
+    } else {
+      const framing = frameChamber(
+        {
+          width: layout.stageWidth,
+          height: layout.stageHeight,
+          safeTop: layout.safeTop,
+          safeBottom: layout.safeBottom,
+          fillWidth: layout.controls === 'touch',
+        },
+        frame,
+        levelContentTop(level, segment),
+        levelContentBottom(level, segment)
+      );
+      cssPerWorld = framing.scale;
+      minCenterY = framing.minCenterY;
+      maxCenterY = framing.maxCenterY;
+    }
     const zoom = cssPerWorld * scale;
     this.baseZoom = zoom;
     this.camZoomOut = 1;
     cam.setZoom(zoom);
+    this.hudWorld = layout.safeTop / cssPerWorld;
 
     const viewWidth = width / zoom;
     const viewHeight = height / zoom;
-    this.camCenterY = frame.bottom - viewHeight / 2;
-    if (tall && viewHeight < frame.bottom - 1) {
-      this.vScroll = { minY: viewHeight / 2, maxY: frame.bottom - viewHeight / 2 };
-      const py = this.sim ? this.sim.player.y + ACTOR_HEIGHT / 2 : frame.bottom;
-      this.camCenterY = Phaser.Math.Clamp(py, this.vScroll.minY, this.vScroll.maxY);
+    // Where the view's bottom rests when the chamber doesn't scroll
+    // vertically (it stays put as the camera widens for an action).
+    this.restBottomY = maxCenterY + viewHeight / 2;
+    this.camCenterY = maxCenterY;
+    if (maxCenterY - minCenterY > 1) {
+      this.vScroll = { minY: minCenterY, maxY: maxCenterY };
+      if (this.sim) {
+        this.camGroundY = this.sim.player.y + ACTOR_HEIGHT / 2;
+        this.camCenterY = this.verticalRestY();
+      }
     } else {
       this.vScroll = null;
     }
@@ -5549,6 +5582,7 @@ export class Game extends Scene {
     // The boss performs its entrance (emerge → rise → roar → taunt) while
     // the title card is up; the run starts once it has finished.
     this.bossIntroUntil = performance.now() + 2300;
+    this.startBossShot();
     this.bossStage?.playEntrance();
     if (this.sim.level.lastEcho) {
       // Each phase opens with its own card.
@@ -5929,6 +5963,67 @@ export class Game extends Scene {
   }
 
   /**
+   * The boss's entrance plays on camera: when it stands off screen (or
+   * under the HUD or the title card), the camera glides to it, holds while
+   * it rises, and is back on the runner by the time the run starts.
+   */
+  private startBossShot(): void {
+    this.bossShot = null;
+    const boss = this.sim.level.boss;
+    if (!boss) return;
+    const band = levelBand(this.sim.level, this.sim.segment);
+    if (band && (boss.y <= band.top || boss.y > band.bottom)) return;
+    const v = this.viewRect;
+    const half = Math.min(boss.height * 0.35, v.width * 0.3);
+    const inView =
+      boss.x - half >= v.x &&
+      boss.x + half <= v.x + v.width &&
+      boss.y - boss.height >= v.y + this.hudWorld &&
+      boss.y <= v.y + v.height * BOSS_SHOT_CARD_TOP;
+    if (inView) return;
+    const now = performance.now();
+    this.bossShot = {
+      at: { x: boss.x, y: boss.y - boss.height / 2 },
+      start: now,
+      until: this.bossIntroUntil,
+    };
+  }
+
+  /** Steps the boss shot (see `startBossShot`). True while it runs. */
+  private updateBossShot(): boolean {
+    const shot = this.bossShot;
+    if (!shot) return false;
+    const now = performance.now();
+    if (now >= shot.until || this.sim.tick > 0) {
+      this.bossShot = null;
+      return false;
+    }
+    const cam = this.cameras.main;
+    const viewHeight = cam.height / cam.zoom;
+    // The boss a little above the middle, clear of the title card below.
+    const on = this.clampedCenter({
+      x: shot.at.x,
+      y: shot.at.y + viewHeight * (0.5 - BOSS_SHOT_EYE_LINE),
+    });
+    const rest = this.runnerRestCenter();
+    const total = (shot.until - shot.start) / 1000;
+    const glide = Math.min(BOSS_SHOT_GLIDE_SEC, total / 3);
+    const t = (now - shot.start) / 1000;
+    const ease = (u: number): number =>
+      u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    const k =
+      t < glide
+        ? ease(t / glide)
+        : t < total - glide
+          ? 1
+          : 1 - ease((t - (total - glide)) / glide);
+    this.camCenterX = rest.x + (on.x - rest.x) * k;
+    this.camCenterY = rest.y + (on.y - rest.y) * k;
+    this.placeCamera();
+    return true;
+  }
+
+  /**
    * Stage 150: keep what the boss is about to do on camera (the Grasp's
    * target, the clone the Undertow is coming for, the open hourglass).
    */
@@ -6012,6 +6107,11 @@ export class Game extends Scene {
       undefined,
       'segment'
     );
+  }
+
+  /** Takes down the title card (`GameUI.showTitleCard`) if one is up. */
+  private dropTitleCard(): void {
+    document.querySelector('.rr-boss-intro')?.remove();
   }
 
   /** Which title card has been shown: per chamber, and per phase of stage 150. */
