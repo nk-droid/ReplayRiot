@@ -19,7 +19,7 @@ export const DAILY_010: LevelDef = {
   dayLabel: 'Daily 31 • Volley',
   title: 'Batfall Staircase',
   subtitle: 'A ladder made of falling bats.',
-  bgKey: 'bg-long-way-round',
+  bgKey: 'bg-the-long-way-round',
   bgAssetUrl: 'assets/backgrounds/the-long-way-round.jpg',
   width: 960,
   height: 1080,

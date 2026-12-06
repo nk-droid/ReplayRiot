@@ -16,7 +16,7 @@ export const STAGE_004: LevelDef = {
   title: 'Echo Step',
   subtitle: 'Stand on your own shoulders, then send yourself to work.',
   bgKey: 'bg-moonlit-courtyard',
-  bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.png',
+  bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.jpg',
   maxClones: 1,
   parAttempts: 2,
   parTimeMs: 6000,

@@ -33,7 +33,7 @@ export const STAGE_008: LevelDef = {
   title: 'The Copycat Automaton',
   subtitle: 'It copies whoever leads. Choose who leads.',
   bgKey: 'bg-moonlit-courtyard',
-  bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.png',
+  bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.jpg',
   width: 1440,
   maxClones: 2,
   parAttempts: 9,

@@ -16,7 +16,7 @@ export const STAGE_005: LevelDef = {
   title: 'Crate Expectations',
   subtitle: 'One crate, one echo, two needs. Choose who goes where.',
   bgKey: 'bg-moonlit-courtyard',
-  bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.png',
+  bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.jpg',
   width: 1920,
   maxClones: 1,
   teaches: ['crate-push'],

@@ -29,7 +29,7 @@ export const DAILY_007: LevelDef = {
   title: 'Final Exam',
   subtitle: 'Six jobs. Two echoes. One mine that naps on the scale.',
   bgKey: 'bg-moonlit-courtyard',
-  bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.png',
+  bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.jpg',
   width: 2880,
   maxClones: 2,
   parAttempts: 10,

@@ -154,7 +154,7 @@ const IDLE_STAGE: LevelDef = {
   title: 'Replay Riot',
   subtitle: '',
   bgKey: 'clocktower-bg',
-  bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.png',
+  bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.jpg',
   maxClones: 0,
   parAttempts: 1,
   parTimeMs: 0,

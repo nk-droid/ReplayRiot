@@ -45,7 +45,7 @@ export const DAILY_018: LevelDef = {
   dayLabel: 'Daily 14 • Links of Iron',
   title: 'Chained Lightning',
   subtitle: 'One bolt. Two circuits. Cross the lane together.',
-  bgKey: 'bg-long-way-round',
+  bgKey: 'bg-the-long-way-round',
   bgAssetUrl: 'assets/backgrounds/the-long-way-round.jpg',
   width: 1920,
   maxClones: 2,

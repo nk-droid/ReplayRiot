@@ -16,7 +16,7 @@ export const STAGE_001: LevelDef = {
   title: 'First Echo',
   subtitle: 'Stand on the plate, record, and let your past self hold the gate.',
   bgKey: 'bg-moonlit-courtyard',
-  bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.png',
+  bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.jpg',
   maxClones: 1,
   parAttempts: 2,
   parTimeMs: 10000,

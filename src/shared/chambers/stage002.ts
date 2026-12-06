@@ -16,7 +16,7 @@ export const STAGE_002: LevelDef = {
   title: 'One Echo, Two Jobs',
   subtitle: 'Your echo keeps its schedule. Give it two shifts.',
   bgKey: 'bg-moonlit-courtyard',
-  bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.png',
+  bgAssetUrl: 'assets/backgrounds/moonlit-courtyard.jpg',
   width: 1920,
   maxClones: 1,
   teaches: ['echo-scheduling'],

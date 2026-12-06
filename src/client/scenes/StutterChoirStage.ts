@@ -93,6 +93,28 @@ const GLYPH_NAME: Record<ChoirGlyph, string> = {
   bell: 'BELL',
 };
 
+/** The hymn wall on the nave's west wall (world px). */
+const HYMN = { x: 80, y: 80, w: 240, h: 240 };
+/** Slack around the camera's view for shake, sway and a lagging pan. */
+const CULL_PAD = 64;
+/** The handbell glyph's outline, in half sizes. */
+const BELL: ReadonlyArray<readonly [number, number]> = [
+  [-0.25, -1],
+  [0.25, -1],
+  [0.6, -0.2],
+  [1, 0.6],
+  [-1, 0.6],
+  [-0.6, -0.2],
+];
+
+/**
+ * Segments for an arc of `sweep` radians at radius `r`, so the chord sits
+ * within a quarter pixel of the curve. Phaser's own `arc` always lays ~100
+ * points, re-triangulated every frame, whatever the size.
+ */
+const arcSteps = (r: number, sweep: number): number =>
+  Math.max(2, Math.ceil(Math.abs(sweep) * Math.sqrt(Math.max(r, 0.5) / 2)));
+
 /**
  * Stage 118's boss on stage: the Stutter Choir. A code-drawn organ (slate
  * pipes, brass slots, the cyan/magenta skip fringe) on the console, and
@@ -104,6 +126,11 @@ const GLYPH_NAME: Record<ChoirGlyph, string> = {
  * the Amen's light, the Chorus aim lines and shards, the Refrain's amber
  * ring, each stuttering echo's skip flicker, the hymn wall and the plate
  * glyphs. Presentation only: `stutterChoir.ts` decides.
+ *
+ * Everything is redrawn each frame, so it stays cheap: rounded rects,
+ * circles and arcs are laid with just enough points (`arcSteps`), and the
+ * hymn wall, organ and masks are skipped while off camera (the chamber is
+ * twice the screen wide, with the wall and the organ at either end).
  */
 export class StutterChoirStage {
   private readonly back: Phaser.GameObjects.Graphics;
@@ -128,6 +155,11 @@ export class StutterChoirStage {
   private skips: Skip[] = [];
   private labels: Phaser.GameObjects.Text[] = [];
   private mendShown = false;
+  /** Reused points for the shapes below (`beginShape` … `fillShape`). */
+  private readonly pts: Phaser.Math.Vector2[] = [];
+  private ptsN = 0;
+  /** This frame's visible world area (`visibleArea`). */
+  private vis: ViewRect = { x: 0, y: 0, width: 0, height: 0 };
   private readonly onLoaded = (): void => this.makeSprites();
 
   constructor(
@@ -381,7 +413,8 @@ export class StutterChoirStage {
 
   // ── Per frame ──────────────────────────────────────────────────────────
 
-  public update(sim: SimulationState, dtSec: number, _view: ViewRect): void {
+  public update(sim: SimulationState, dtSec: number, view: ViewRect): void {
+    this.vis = this.visibleArea(view);
     this.clock += dtSec;
     this.tauntT = Math.max(0, this.tauntT - dtSec);
     this.shake = Math.max(0, this.shake - dtSec);
@@ -397,7 +430,7 @@ export class StutterChoirStage {
     const power = this.power;
     const def = g ? choirPhase(this.level, g.phase) : null;
     if (!g || !power || !def) return;
-    this.drawHymnWall(g, def);
+    if (this.sees(HYMN.x, HYMN.y, HYMN.w, HYMN.h)) this.drawHymnWall(g, def);
     this.drawPlateGlyphs(sim);
     this.drawOrgan(g, def, power);
     this.drawMasks(sim, g, def, power);
@@ -410,6 +443,31 @@ export class StutterChoirStage {
     this.drawSkips(sim, dtSec);
     this.drawRings(dtSec);
     this.drawSparks(dtSec);
+  }
+
+  /**
+   * The world area on screen: the scene's view (which also takes in any
+   * lesson-picture capture) and the camera's own, padded.
+   */
+  private visibleArea(view: ViewRect): ViewRect {
+    const wv = this.scene.cameras.main.worldView;
+    const x0 = Math.min(view.x, wv.width > 0 ? wv.x : view.x);
+    const y0 = Math.min(view.y, wv.height > 0 ? wv.y : view.y);
+    const x1 = Math.max(view.x + view.width, wv.x + wv.width);
+    const y1 = Math.max(view.y + view.height, wv.y + wv.height);
+    return {
+      x: x0 - CULL_PAD,
+      y: y0 - CULL_PAD,
+      width: x1 - x0 + CULL_PAD * 2,
+      height: y1 - y0 + CULL_PAD * 2,
+    };
+  }
+
+  private sees(x: number, y: number, w: number, h: number): boolean {
+    const v = this.vis;
+    return (
+      x < v.x + v.width && x + w > v.x && y < v.y + v.height && y + h > v.y
+    );
   }
 
   /** The masks are hidden until the entrance; then they wake in turn. */
@@ -430,7 +488,13 @@ export class StutterChoirStage {
     const n = 11;
     const span = 270;
     const w = span / n;
-    for (let i = 0; i < n; i += 1) {
+    const pipesShown = this.sees(
+      feet.x - span / 2 - 8,
+      feet.y - 310,
+      span + 16,
+      314
+    );
+    for (let i = 0; i < n && pipesShown; i += 1) {
       const k = Math.abs(i - (n - 1) / 2) / ((n - 1) / 2);
       const top = feet.y - 300 + k * k * 120 + (i % 2) * 12;
       const x = feet.x - span / 2 + i * w + jitter * (i % 2 ? 1 : -1);
@@ -452,9 +516,9 @@ export class StutterChoirStage {
       // A brass mouth slot two-thirds down.
       const slotY = top + (feet.y - top) * 0.64;
       this.back.fillStyle(amen ? AMEN : BRASS, 1);
-      this.back.fillEllipse(x + w / 2 - 1, slotY, w - 8, 14);
+      this.ellipse(this.back, x + w / 2 - 1, slotY, w - 8, 14);
       this.back.fillStyle(amen ? AMEN_CORE : BRASS_LIGHT, 0.9);
-      this.back.fillEllipse(x + w / 2 - 2, slotY - 2, w - 14, 6);
+      this.ellipse(this.back, x + w / 2 - 2, slotY - 2, w - 14, 6);
       if (amen) {
         this.light.fillStyle(AMEN, 0.18 + 0.1 * Math.sin(this.clock * 8 + i));
         this.light.fillRect(x + 2, top, w - 6, slotY - top);
@@ -462,7 +526,11 @@ export class StutterChoirStage {
     }
     // The Amen's rays from the Star.
     const star = this.boxes.find((b) => b.mask === 'star');
-    if (amen && star) {
+    if (
+      amen &&
+      star &&
+      this.sees(star.centre.x - 145, star.centre.y - 165, 290, 290)
+    ) {
       const t = g.clock - (g.amen?.at ?? g.clock);
       const reach = Math.min(1, t / power.amen.telegraph);
       for (let r = 0; r < 12; r += 1) {
@@ -539,16 +607,18 @@ export class StutterChoirStage {
         img.setTint(
           hit !== undefined && this.clock - hit < 0.15 ? 0xfff3c4 : WHITE
         );
-      } else {
+      }
+      if (alpha <= 0 || !this.seesMask(box)) return;
+      if (!img) {
         this.back.fillStyle(0xecebf5, alpha);
-        this.back.fillEllipse(
+        this.ellipse(
+          this.back,
           box.centre.x,
           box.centre.y - 16,
           box.face.w,
           box.face.h
         );
       }
-      if (alpha <= 0) return;
       // Its glyph on the brow.
       this.glyph(
         this.front,
@@ -567,31 +637,37 @@ export class StutterChoirStage {
         const vx = box.centre.x + sway;
         const vy = box.centre.y - 4;
         this.front.fillStyle(VISOR, 0.62);
-        this.front.fillRoundedRect(
+        this.roundRect(
+          this.front,
           vx - box.face.w / 2 + 3,
           vy - 14,
           box.face.w - 6,
           36,
-          10
+          10,
+          true
         );
         this.front.lineStyle(2, VISOR_EDGE, 0.95);
-        this.front.strokeRoundedRect(
+        this.roundRect(
+          this.front,
           vx - box.face.w / 2 + 3,
           vy - 14,
           box.face.w - 6,
           36,
-          10
+          10,
+          false
         );
         this.glyph(this.front, m, vx, vy + 4, 6, 0x7cc6ea, 0.9);
       } else if (visor && !g.silenced.includes(m) && !g.defeated) {
         // Lifted: a thin rim of ice above the brow.
         this.front.lineStyle(2, VISOR_EDGE, 0.6);
-        this.front.strokeRoundedRect(
+        this.roundRect(
+          this.front,
           box.centre.x - box.face.w / 2 + 5,
           box.face.y - 6,
           box.face.w - 10,
           6,
-          3
+          3,
+          false
         );
       }
       // The mouth rim while it sings: gold for the hymn's next line.
@@ -600,12 +676,14 @@ export class StutterChoirStage {
         const color = wanted ? GOLD : STITCH_RED;
         const pulse = 0.6 + 0.4 * Math.sin(this.clock * 14);
         this.light.lineStyle(3, color, 0.85 * pulse);
-        this.light.strokeRoundedRect(
+        this.roundRect(
+          this.light,
           box.face.x + 6,
           box.mouth.y0,
           box.face.w - 12,
           box.mouth.y1 - box.mouth.y0,
-          6
+          6,
+          false
         );
       }
     });
@@ -614,17 +692,31 @@ export class StutterChoirStage {
       const star = this.boxes.find((b) => b.mask === 'star');
       const hits = g.hits.star ?? {};
       const cut = Object.values(hits).reduce((n, k) => (k >= 2 ? n + k : n), 0);
-      if (star) {
+      if (star && this.seesMask(star)) {
         for (let k = 0; k < power.amen.stitches; k += 1) {
           this.front.fillStyle(k < cut ? AMEN : OUTLINE, 1);
-          this.front.fillCircle(
+          this.circle(
+            this.front,
             star.centre.x - 21 + k * 14,
             star.face.y - 12,
-            5
+            5,
+            true
           );
         }
       }
     }
+  }
+
+  /** A mask's face, visor, brow glyph, mouth rim and Amen count. */
+  private seesMask(box: ChoirMaskBox): boolean {
+    const half = Math.max(box.face.w / 2 + 12, 40);
+    const top = Math.min(box.face.y, box.centre.y - 16 - box.face.h / 2) - 24;
+    const bottom = Math.max(
+      box.centre.y + 30,
+      box.mouth.y1 + 6,
+      box.face.y + box.face.h + 6
+    );
+    return this.sees(box.centre.x - half, top, half * 2, bottom - top);
   }
 
   private drawChorus(
@@ -643,11 +735,11 @@ export class StutterChoirStage {
           continue;
         this.dashed(this.fx, box.centre, c.aim, STITCH_RED, 0.35 + 0.5 * t, 2);
         this.light.fillStyle(STITCH_RED, 0.5 + 0.4 * t);
-        this.light.fillCircle(box.centre.x - 9, box.face.y + 30, 3);
-        this.light.fillCircle(box.centre.x + 9, box.face.y + 30, 3);
+        this.circle(this.light, box.centre.x - 9, box.face.y + 30, 3, true);
+        this.circle(this.light, box.centre.x + 9, box.face.y + 30, 3, true);
       }
       this.fx.lineStyle(2, STITCH_RED, 0.8);
-      this.fx.strokeCircle(c.aim.x, c.aim.y, 18 - 8 * t);
+      this.circle(this.fx, c.aim.x, c.aim.y, 18 - 8 * t, false);
     }
     void sim;
   }
@@ -668,11 +760,13 @@ export class StutterChoirStage {
     );
     const c = this.centreOf(echo);
     this.fx.lineStyle(3, AMBER, 0.5 + 0.5 * t);
-    this.fx.strokeCircle(c.x, c.y, 34 - 14 * t);
-    this.fx.lineStyle(1, AMBER, 0.6);
-    this.fx.beginPath();
-    this.fx.arc(c.x, c.y, 40, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * t);
-    this.fx.strokePath();
+    this.circle(this.fx, c.x, c.y, 34 - 14 * t, false);
+    if (t > 0) {
+      this.fx.lineStyle(1, AMBER, 0.6);
+      this.beginShape();
+      this.addArc(c.x, c.y, 40, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * t);
+      this.strokeShape(this.fx, false);
+    }
   }
 
   private drawShards(g: ChoirState): void {
@@ -728,21 +822,18 @@ export class StutterChoirStage {
 
   /** The hymn wall on the nave's west wall: three rows, this verse glowing. */
   private drawHymnWall(g: ChoirState, def: ChoirPhaseDef): void {
-    const x = 80;
-    const y = 80;
-    const w = 240;
-    const h = 240;
+    const { x, y, w, h } = HYMN;
     this.wall.fillStyle(0xbfe9ff, 0.16);
-    this.wall.fillRoundedRect(x, y, w, h, 14);
+    this.roundRect(this.wall, x, y, w, h, 14, true);
     this.wall.lineStyle(2, VISOR_EDGE, 0.45);
-    this.wall.strokeRoundedRect(x, y, w, h, 14);
+    this.roundRect(this.wall, x, y, w, h, 14, false);
     const verses = (this.level.choir ?? []).map((p) => p.verse);
     verses.forEach((verse, row) => {
       const ry = y + 46 + row * 74;
       const now = row === g.phase;
       if (now) {
         this.wall.fillStyle(GOLD, 0.16 + 0.06 * Math.sin(this.clock * 3));
-        this.wall.fillRoundedRect(x + 10, ry - 28, w - 20, 56, 10);
+        this.roundRect(this.wall, x + 10, ry - 28, w - 20, 56, 10, true);
       }
       const items = verse.flatMap((line: ChoirLine, k) =>
         (Array.isArray(line) ? line : [line]).map((m, j) => ({
@@ -784,16 +875,10 @@ export class StutterChoirStage {
             ? 'bell'
             : null;
       if (!m) continue;
+      const gx = sw.x + sw.width / 2;
+      if (!this.sees(gx - 12, sw.y - 42, 24, 24)) continue;
       const on = Boolean(sim.activeSwitches[sw.id]);
-      this.glyph(
-        this.fx,
-        m,
-        sw.x + sw.width / 2,
-        sw.y - 30,
-        9,
-        on ? GOLD : GLYPH,
-        0.9
-      );
+      this.glyph(this.fx, m, gx, sw.y - 30, 9, on ? GOLD : GLYPH, 0.9);
     }
   }
 
@@ -810,44 +895,125 @@ export class StutterChoirStage {
     alpha: number
   ): void {
     gfx.fillStyle(color, alpha);
+    this.beginShape();
     if (m === 'crescent') {
-      gfx.beginPath();
-      gfx.arc(x, y, r, Math.PI * 0.35, Math.PI * 1.65, false);
-      gfx.arc(
+      this.addArc(x, y, r, Math.PI * 0.35, Math.PI * 1.65);
+      this.addArc(
         x + r * 0.45,
         y - r * 0.1,
         r * 0.78,
         Math.PI * 1.55,
-        Math.PI * 0.45,
-        true
+        Math.PI * 0.45
       );
-      gfx.closePath();
-      gfx.fillPath();
+      this.fillShape(gfx);
     } else if (m === 'star') {
-      const pts: Phaser.Math.Vector2[] = [];
       for (let k = 0; k < 10; k += 1) {
         const a = -Math.PI / 2 + (k * Math.PI) / 5;
         const rr = k % 2 === 0 ? r : r * 0.45;
-        pts.push(
-          new Phaser.Math.Vector2(x + Math.cos(a) * rr, y + Math.sin(a) * rr)
-        );
+        this.addPoint(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
       }
-      gfx.fillPoints(pts, true);
+      this.fillShape(gfx);
     } else {
-      const bell: Array<[number, number]> = [
-        [-0.25, -1],
-        [0.25, -1],
-        [0.6, -0.2],
-        [1, 0.6],
-        [-1, 0.6],
-        [-0.6, -0.2],
-      ];
-      gfx.fillPoints(
-        bell.map(([dx, dy]) => new Phaser.Math.Vector2(x + dx * r, y + dy * r)),
-        true
-      );
-      gfx.fillCircle(x, y + r * 0.85, r * 0.25);
+      for (const [dx, dy] of BELL) this.addPoint(x + dx * r, y + dy * r);
+      this.fillShape(gfx);
+      this.circle(gfx, x, y + r * 0.85, r * 0.25, true);
     }
+  }
+
+  // ── Shapes with just enough points ─────────────────────────────────────
+
+  private beginShape(): void {
+    this.ptsN = 0;
+  }
+
+  private addPoint(x: number, y: number): void {
+    let v = this.pts[this.ptsN];
+    if (!v) {
+      v = new Phaser.Math.Vector2();
+      this.pts.push(v);
+    }
+    v.set(x, y);
+    this.ptsN += 1;
+  }
+
+  /** From `a0` to `a1` (either way round), both ends included. */
+  private addArc(
+    x: number,
+    y: number,
+    r: number,
+    a0: number,
+    a1: number
+  ): void {
+    const n = arcSteps(r, a1 - a0);
+    for (let k = 0; k <= n; k += 1) {
+      const a = a0 + ((a1 - a0) * k) / n;
+      this.addPoint(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    }
+  }
+
+  private fillShape(gfx: Phaser.GameObjects.Graphics): void {
+    if (this.ptsN >= 3) gfx.fillPoints(this.pts, false, false, this.ptsN);
+  }
+
+  private strokeShape(gfx: Phaser.GameObjects.Graphics, closed: boolean): void {
+    if (this.ptsN >= 2) gfx.strokePoints(this.pts, closed, closed, this.ptsN);
+  }
+
+  private circle(
+    gfx: Phaser.GameObjects.Graphics,
+    x: number,
+    y: number,
+    r: number,
+    fill: boolean
+  ): void {
+    if (r <= 0) return;
+    const n = Math.max(8, arcSteps(r, Math.PI * 2));
+    this.beginShape();
+    for (let k = 0; k < n; k += 1) {
+      const a = (k / n) * Math.PI * 2;
+      this.addPoint(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    }
+    if (fill) this.fillShape(gfx);
+    else this.strokeShape(gfx, true);
+  }
+
+  /** Centred on (`x`, `y`), `w` × `h` across. */
+  private ellipse(
+    gfx: Phaser.GameObjects.Graphics,
+    x: number,
+    y: number,
+    w: number,
+    h: number
+  ): void {
+    const rx = w / 2;
+    const ry = h / 2;
+    const n = Math.max(8, arcSteps(Math.max(rx, ry), Math.PI * 2));
+    this.beginShape();
+    for (let k = 0; k < n; k += 1) {
+      const a = (k / n) * Math.PI * 2;
+      this.addPoint(x + Math.cos(a) * rx, y + Math.sin(a) * ry);
+    }
+    this.fillShape(gfx);
+  }
+
+  private roundRect(
+    gfx: Phaser.GameObjects.Graphics,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    radius: number,
+    fill: boolean
+  ): void {
+    const r = Math.min(radius, w / 2, h / 2);
+    const q = Math.PI / 2;
+    this.beginShape();
+    this.addArc(x + w - r, y + r, r, -q, 0);
+    this.addArc(x + w - r, y + h - r, r, 0, q);
+    this.addArc(x + r, y + h - r, r, q, 2 * q);
+    this.addArc(x + r, y + r, r, 2 * q, 3 * q);
+    if (fill) this.fillShape(gfx);
+    else this.strokeShape(gfx, true);
   }
 
   private dashed(
@@ -888,18 +1054,21 @@ export class StutterChoirStage {
         continue;
       }
       // A skipping-groove ring: dashes.
-      this.fx.lineStyle(3 * (1 - t) + 1, r.color, 0.75 * (1 - t));
       const rad = 10 + t * r.radius;
+      if (!this.sees(r.x - rad - 4, r.y - rad - 4, rad * 2 + 8, rad * 2 + 8)) {
+        continue;
+      }
+      this.fx.lineStyle(3 * (1 - t) + 1, r.color, 0.75 * (1 - t));
       for (let k = 0; k < 16; k += 2) {
-        this.fx.beginPath();
-        this.fx.arc(
+        this.beginShape();
+        this.addArc(
           r.x,
           r.y,
           rad,
           (k / 16) * Math.PI * 2,
           ((k + 1) / 16) * Math.PI * 2
         );
-        this.fx.strokePath();
+        this.strokeShape(this.fx, false);
       }
     }
   }
