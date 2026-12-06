@@ -8,12 +8,13 @@
  *   bottom. Everything you play with (spawn, exit, keys, plates, enemies,
  *   the boss...) is kept below the HUD and above the touch buttons; sky,
  *   ceilings and the floor's body may sit under them.
- * - Desktop-shaped screens show a whole chamber at once: one that has
- *   something right at its top is drawn a little smaller so the view starts
- *   above the world top and that row clears the HUD.
- * - Wide, short screens (phones) can't show a chamber's full height that
- *   way without shrinking it to a postage stamp, so every chamber is drawn
- *   at the same width-filling scale and the camera scrolls vertically.
+ * - Keyboard screens show a whole chamber at once: one that has something
+ *   right at its top is drawn a little smaller so the view starts above the
+ *   world top and that row clears the HUD.
+ * - Touch screens (phones) can't fit a chamber's full height between the
+ *   HUD and the buttons without shrinking it to a postage stamp, so every
+ *   chamber is drawn at the same width-filling scale and the camera
+ *   scrolls vertically.
  */
 import { BELL_SIZES } from './bells';
 import {
@@ -192,6 +193,11 @@ export type FramingViewport = {
   safeTop: number;
   /** Stage y above which gameplay must stay (touch buttons; else height). */
   safeBottom: number;
+  /**
+   * Touch layouts: one width-filling scale for every chamber, scrolling
+   * vertically (else each chamber is fitted whole when it can be).
+   */
+  fillWidth: boolean;
 };
 
 export type ChamberFraming = {
@@ -209,16 +215,11 @@ export type ChamberFraming = {
 };
 
 /**
- * A full chamber's height plus room for a door at its very top: what a
- * desktop-shaped screen fits below the HUD.
+ * A full chamber's height plus room for a door at its very top: fitted
+ * chambers are never drawn smaller than this would need (taller ones
+ * scroll instead).
  */
 export const STANDARD_SPAN = WORLD_HEIGHT + 24;
-/**
- * Fitting a standard chamber may shrink it to this share of the
- * width-filling scale at most; screens that can't (phones) fill their
- * width instead and scroll vertically.
- */
-export const FIT_SLACK = 0.75;
 
 /**
  * Frames a chamber (or a phase's band): its scale on this screen and the
@@ -246,10 +247,9 @@ export const frameChamber = (
     playHeight / Math.max(1, contentBottom - contentTop)
   );
   const standard = playHeight / STANDARD_SPAN;
-  const scale =
-    standard >= FIT_SLACK * widthFit
-      ? Math.min(widthFit, Math.max(fitAll, standard))
-      : widthFit;
+  const scale = viewport.fillWidth
+    ? widthFit
+    : Math.min(widthFit, Math.max(fitAll, standard));
   const viewWidth = width / scale;
   const viewHeight = height / scale;
   // The view's top when the top row sits just under the HUD, and its

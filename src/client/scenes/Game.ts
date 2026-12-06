@@ -5255,7 +5255,8 @@ export class Game extends Scene {
         layout.stageWidth / frameWidth,
         Math.max(1, layout.stageHeight - layout.safeTop) / frame.bottom
       );
-      minCenterY = maxCenterY = frame.bottom - layout.stageHeight / cssPerWorld / 2;
+      minCenterY = maxCenterY =
+        frame.bottom - layout.stageHeight / cssPerWorld / 2;
     } else {
       const framing = frameChamber(
         {
@@ -5263,6 +5264,7 @@ export class Game extends Scene {
           height: layout.stageHeight,
           safeTop: layout.safeTop,
           safeBottom: layout.safeBottom,
+          fillWidth: layout.controls === 'touch',
         },
         frame,
         levelContentTop(level, segment),

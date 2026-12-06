@@ -23,6 +23,7 @@ const DESKTOP: FramingViewport = {
   height: 720,
   safeTop: 54,
   safeBottom: 720,
+  fillWidth: false,
 };
 const DESKTOP_TOOLS: FramingViewport = { ...DESKTOP, safeTop: 88 };
 /** An 844 x 390 phone held sideways: HUD on top, touch buttons below. */
@@ -31,6 +32,7 @@ const PHONE: FramingViewport = {
   height: 390,
   safeTop: 50,
   safeBottom: 306,
+  fillWidth: true,
 };
 
 const ALL: Array<[string, LevelDef]> = [
