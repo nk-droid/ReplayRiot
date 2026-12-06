@@ -275,6 +275,7 @@ export const finalizeDaily = async (
           date: record.date,
           entries,
           runners,
+          relay: Boolean(record.relay),
           ...(nextPostUrl ? { nextPostUrl } : {}),
         }),
       });

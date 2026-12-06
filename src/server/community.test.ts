@@ -23,6 +23,7 @@ import {
   pickDailyLevelId,
   pickRelayGhost,
   previousUtcDate,
+  renderDailyResultsComment,
   renderDailyScoreboard,
 } from '../shared/daily';
 import { computeRiotFlair, isRiotFlairText } from '../shared/flair';
@@ -480,7 +481,9 @@ void describe('Daily Relay Chain', () => {
       'user text is markdown-escaped'
     );
     assert.ok(md.includes('| 🥇 |'));
-    assert.ok(md.includes('**3 runners**'));
+    assert.ok(
+      md.includes('**3 runners** escaped with the relay ghost so far.')
+    );
 
     const final = renderDailyScoreboard({
       date: '2026-11-13',
@@ -493,6 +496,24 @@ void describe('Daily Relay Chain', () => {
     });
     assert.ok(final.includes('Final results'));
     assert.ok(final.includes('https://reddit.com/r/x/comments/abc'));
+    assert.ok(
+      final.includes('**0 runners** escaped.'),
+      'no relay talk on a solo day'
+    );
+
+    const solo = renderDailyResultsComment({
+      date: '2026-11-13',
+      entries,
+      runners: 3,
+    });
+    assert.ok(solo.endsWith('3 runners escaped.'));
+    const relayDay = renderDailyResultsComment({
+      date: '2026-11-13',
+      entries,
+      runners: 3,
+      relay: true,
+    });
+    assert.ok(relayDay.endsWith('3 runners escaped with a relay ghost.'));
   });
 });
 

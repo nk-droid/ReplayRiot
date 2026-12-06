@@ -161,7 +161,7 @@ export const renderDailyScoreboard = (input: ScoreboardInput): string => {
   }
   lines.push('');
   lines.push(
-    `**${runners} runner${runners === 1 ? '' : 's'}** escaped with the relay ghost${final ? '' : ' so far'}.`
+    `**${runners} runner${runners === 1 ? '' : 's'}** escaped${relay ? ' with the relay ghost' : ''}${final ? '' : ' so far'}.`
   );
   lines.push('');
   if (final && input.nextPostUrl) {
@@ -179,11 +179,13 @@ export const renderDailyResultsComment = (input: {
   date: string;
   entries: readonly DailyBoardEntry[];
   runners: number;
+  /** Whether the day ran with a community relay ghost in slot 1. */
+  relay?: boolean;
   nextPostUrl?: string;
 }): string => {
   const top = input.entries[0];
   const head = top
-    ? `🏁 **Replay Riot Daily results, ${formatDailyDate(input.date)}.** ${describeFastest(top)}. ${input.runners} runner${input.runners === 1 ? '' : 's'} escaped with a relay ghost.`
+    ? `🏁 **Replay Riot Daily results, ${formatDailyDate(input.date)}.** ${describeFastest(top)}. ${input.runners} runner${input.runners === 1 ? '' : 's'} escaped${input.relay ? ' with a relay ghost' : ''}.`
     : `🏁 **Replay Riot Daily, ${formatDailyDate(input.date)} is closed.** Nobody escaped this one, but the chamber stays open for practice.`;
   return input.nextPostUrl
     ? `${head}\n\nToday's chamber is live: ${input.nextPostUrl}`
