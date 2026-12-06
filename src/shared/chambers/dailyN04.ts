@@ -98,7 +98,7 @@ export const DAILY_N04: LevelDef = {
     'Only you on a two-echo tower on the raised lift reach the exit.',
     'Both echoes are in the tower, so the crate must hold the lift plate.',
     'The tower stands by the shelf first. Climb it and shove the crate down to the belt.',
-    'Then the tower walks onto the lift, and you climb on before the crate arrives.',
+    'The crate takes its time on the belt. That is time for the tower to move.',
   ],
 };
 

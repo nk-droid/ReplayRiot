@@ -251,7 +251,7 @@ export const DAILY_N08: LevelDef = {
     'Lens Room: only the spawn side can click the lens. Four clicks bring it round to east, and the second laser gate opens with the light.',
     'Two beams cross your road, and each echo can short one once, from home: the lens beam on the fuse ledge, the back beam behind the spawn.',
     'Eclipse Bridge: only echoes stand on the glass shelf. One holds the plate so the other can walk into the ring and the fuse room.',
-    'Your one fuse must already stand in the dark beam when it returns: the dark beat and the short run together.',
+    'Eclipse Bridge: one dark beat is too short to cross, and so is one short. Can they come back to back?',
   ],
 };
 
