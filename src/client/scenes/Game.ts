@@ -512,6 +512,8 @@ export class Game extends Scene {
   private houndRenderer: HoundRenderer | null = null;
   /** Iron rooks: sprite, mace tell, topple and lying block (`RookRenderer`). */
   private rookRenderer: RookRenderer | null = null;
+  /** The exit opens on the first step: drawn open before it too. */
+  private exitOpenAtStart = false;
   /** The boss title card plays once per visit to a boss chamber (and once per phase). */
   private bossIntroShownFor: string | null = null;
   private bossIntroUntil = 0;
@@ -1270,9 +1272,16 @@ export class Game extends Scene {
     // 2. Create Painted Ornate Gothic Archway Exit Door (depth 12). The
     // Last Echo has no door: breaking its seals ends each phase. The
     // Copycat's exit is its cog-hatch (drawn by CopycatStage).
+    // A door with nothing left to unlock opens on the first step: it shows
+    // open from the start (the stage preview included), not padlocked.
+    this.exitOpenAtStart = this.exitOpensOnFirstStep();
     if (!level.lastEcho && !level.copycat && !level.wraith) {
+      const doorKey =
+        this.exitOpenAtStart && this.textures.exists('prop-door-unlocked')
+          ? 'prop-door-unlocked'
+          : 'prop-door-locked';
       this.exitDoorSprite = this.add
-        .image(level.exit.x, level.exit.y + 3, 'prop-door-locked')
+        .image(level.exit.x, level.exit.y + 3, doorKey)
         .setOrigin(0.5, 1)
         .setDisplaySize(108, 118)
         .setDepth(12);
@@ -1980,6 +1989,18 @@ export class Game extends Scene {
     }
 
     this.renderWorldAndActors(0);
+  }
+
+  /** Whether the exit opens on the run's first step (in a copy of the world). */
+  private exitOpensOnFirstStep(): boolean {
+    if (this.sim.exitUnlocked) return true;
+    try {
+      const ahead = structuredClone(this.sim);
+      stepSimulation(ahead, INPUT_NONE);
+      return ahead.exitUnlocked;
+    } catch {
+      return false;
+    }
   }
 
   /** An artifact sprite at a set width or height, keeping its aspect. */
@@ -3055,9 +3076,9 @@ export class Game extends Scene {
 
     // 7. Update Painted Exit Archway Door
     if (this.exitDoorSprite) {
-      const doorTex = this.sim.exitUnlocked
-        ? 'prop-door-unlocked'
-        : 'prop-door-locked';
+      const open =
+        this.sim.exitUnlocked || (this.sim.tick === 0 && this.exitOpenAtStart);
+      const doorTex = open ? 'prop-door-unlocked' : 'prop-door-locked';
       if (this.textures.exists(doorTex)) {
         this.exitDoorSprite.setTexture(doorTex);
       }
