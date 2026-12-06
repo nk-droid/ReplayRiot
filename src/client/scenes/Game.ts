@@ -58,6 +58,7 @@ import {
   type StageLayout,
 } from '../layout';
 import {
+  PLATE_TEXTURES,
   getOrCreatePlatformTexture,
   ghostVariantForSkin,
   type CharacterFrame,
@@ -102,9 +103,10 @@ import {
   circuitColor,
   drawCarvedGlyph,
   drawFaintGlyph,
-  glyphOrder,
   glyphFor,
+  glyphOrder,
 } from './SwitchLinkRenderer';
+import { TiledStrip } from './TiledStrip';
 import { isGrate } from '../../shared/grates';
 import { SealRenderer } from './SealRenderer';
 // Daily 90: crown points' lamps, held or kept.
@@ -351,6 +353,11 @@ const drawWhiteArrow = (
 
 /** Tint that turns painted stone into iron for metal platforms. */
 const METAL_TINT = 0xaeb8d4;
+/** A pressure plate's art height, up and pressed (world px). */
+const PLATE_HEIGHT = 22;
+const PLATE_PRESSED_HEIGHT = 16;
+/** The plate art's sloped ends (fractions of its 240 px frame). */
+const PLATE_CUTS = { left: 0.3, right: 0.3 };
 /** A crystal spike cluster's height, and its natural width at that height. */
 const SPIKE_CLUSTER_HEIGHT = 30;
 const SPIKE_CLUSTER_WIDTH = 70;
@@ -439,7 +446,7 @@ export class Game extends Scene {
   /** Current (smoothed) rider lift per sprite. */
   private spriteLift = new Map<Phaser.GameObjects.Image, number>();
   private frameDtSec = 0;
-  private switchSprites: Phaser.GameObjects.Image[] = [];
+  private switchSprites: TiledStrip[] = [];
   private spikeSprites: Phaser.GameObjects.Image[] = [];
   private crateSprites: Phaser.GameObjects.Image[] = [];
   private laserVisuals: LaserVisual[] = [];
@@ -1345,27 +1352,25 @@ export class Game extends Scene {
         .setDepth(12);
     }
 
-    // 3. Create Flat Orthogonal 2D Pressure Switch Sprites (depth 13)
-    this.switchSprites = level.switches.map((sw) => {
-      const sprite = this.add
-        .image(sw.x + sw.width / 2, sw.y + 3, 'prop-switch')
-        .setOrigin(0.5, 1)
-        .setDisplaySize(sw.width + 14, 22)
-        .setDepth(13);
-      // Daily 80: a ceiling plate hangs face down under the vault.
-      if (sw.ceiling) {
-        sprite
-          .setPosition(sw.x + sw.width / 2, sw.y - 3)
-          .setOrigin(0.5, 0)
-          .setFlipY(true);
-      }
-      if (sw.color === 'cyan') {
-        sprite.setTint(0x80ffea);
-      } else if (sw.color === 'magenta') {
-        sprite.setTint(0xff85b3);
-      }
-      return sprite;
-    });
+    // 3. Pressure plates (depth 13): the plate art in its circuit's own
+    // colour at one scale, its sloped ends as caps and its flat middle
+    // repeated to the plate's width. Daily 80: a ceiling plate hangs face
+    // down under the vault.
+    this.switchSprites = level.switches.map(
+      (sw) =>
+        new TiledStrip(
+          this,
+          PLATE_TEXTURES[sw.color],
+          PLATE_CUTS,
+          sw.x - 8,
+          sw.width + 16,
+          sw.ceiling ? sw.y - 3 : sw.y + 3,
+          PLATE_HEIGHT,
+          sw.ceiling ? 0 : 1,
+          13,
+          Boolean(sw.ceiling)
+        )
+    );
 
     // 4. Crystal spike strips (depth 13): a row of crystal clusters at
     // their natural width side by side, never one stretched cluster.
@@ -3046,17 +3051,9 @@ export class Game extends Scene {
     for (let i = 0; i < level.switches.length; i += 1) {
       const sw = level.switches[i]!;
       const isPressed = Boolean(this.sim.activeSwitches[sw.id]);
-      const swSprite = this.switchSprites[i];
-      if (swSprite) {
-        swSprite.setDisplaySize(sw.width + 14, isPressed ? 16 : 22);
-        if (sw.color === 'cyan') {
-          swSprite.setTint(0x80ffea);
-        } else if (sw.color === 'magenta') {
-          swSprite.setTint(0xff85b3);
-        } else {
-          swSprite.clearTint();
-        }
-      }
+      this.switchSprites[i]?.setDisplayHeight(
+        isPressed ? PLATE_PRESSED_HEIGHT : PLATE_HEIGHT
+      );
       const swGlowCol =
         sw.color === 'cyan'
           ? 0x00f5d4
