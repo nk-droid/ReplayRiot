@@ -34,6 +34,8 @@ import {
 } from '../../shared/satchel';
 import {
   getDailyLevelIdForDate,
+  getDailyChallengeForDate,
+  canRankDailyChallenge,
   formatDailyDayLabel,
   isDailyLevelAvailable,
   previousUtcDate,
@@ -80,9 +82,10 @@ import {
 } from '../core/customLevels';
 import {
   getDailyRecordForPost,
+  getDailyRecord,
+  getDailySelection,
   recordDailyResult,
   refreshScoreboardComment,
-  toDailyInfo,
 } from '../core/daily';
 import { applyRiotFlair, removeRiotFlair } from '../core/flair';
 import { getSplashSummary } from '../core/splash';
@@ -166,16 +169,28 @@ api.get('/init', async (c) => {
         customLevel = await toCustomLevelInfo(stored);
         postKind = 'custom';
       }
-    } else if (context.postId) {
-      const record = await getDailyRecordForPost(context.postId);
-      if (
-        record &&
-        isDailyLevelAvailable(record.levelId, todayUtc) &&
-        record.date <= todayUtc
-      ) {
-        daily = await toDailyInfo(record);
-        postKind = 'daily';
-      }
+    }
+
+    const postData = isRecord(context.postData) ? context.postData : null;
+    const postRecord = context.postId
+      ? await getDailyRecordForPost(context.postId)
+      : null;
+    const postDate =
+      postRecord?.date ??
+      (postData?.kind === 'daily' && typeof postData.date === 'string'
+        ? postData.date
+        : null);
+    const postDailyChallenge =
+      postDate && postDate <= todayUtc
+        ? getDailyChallengeForDate(postDate)
+        : null;
+    if (postDailyChallenge) {
+      postKind = 'daily';
+      const selection = await getDailySelection(
+        postDailyChallenge.date,
+        todayUtc
+      );
+      daily = selection?.daily ?? null;
     }
 
     const customLevels = customLevel
@@ -190,7 +205,8 @@ api.get('/init', async (c) => {
     const communityClears = rawClears ? parseInt(rawClears, 10) : 0;
 
     const todayDailyId = getDailyLevelIdForDate(todayUtc);
-    const resolvedDailyId = daily?.levelId ?? todayDailyId;
+    const resolvedDailyId =
+      postDailyChallenge?.levelId ?? daily?.levelId ?? todayDailyId;
     const dailyLevel = resolvedDailyId
       ? getLevelById(resolvedDailyId)
       : undefined;
@@ -199,7 +215,7 @@ api.get('/init', async (c) => {
       dailyLevel?.subtitle ??
       'Co-op time-clone puzzle with a community relay ghost.';
     const todayDailyDayLabel = formatDailyDayLabel(
-      daily?.date ?? todayUtc,
+      postDailyChallenge?.date ?? daily?.date ?? todayUtc,
       dailyLevel?.dayLabel
     ).replace(/\s*[\u2022\u00b7]\s*/g, ' — ');
     const todayDailyBg =
@@ -208,9 +224,14 @@ api.get('/init', async (c) => {
     return c.json<InitResponse>({
       type: 'init',
       dailyDate: todayUtc,
+      postDailyChallenge,
       postId,
       username: runner.name,
-      dailyLevelId: customLevel?.id ?? boundLevelId ?? todayDailyId,
+      dailyLevelId:
+        customLevel?.id ??
+        postDailyChallenge?.levelId ??
+        boundLevelId ??
+        todayDailyId,
       todayDailyTitle,
       todayDailySubtitle,
       todayDailyDayLabel,
@@ -274,6 +295,18 @@ api.get('/init', async (c) => {
   }
 });
 
+api.get('/daily', async (c) => {
+  const date = c.req.query('date');
+  if (!date || !getDailyChallengeForDate(date))
+    return c.json(fail('Unknown daily challenge date'), 400);
+  if (date > utcDateString())
+    return c.json(fail('This daily challenge has not been released yet'), 403);
+  const selection = await getDailySelection(date, utcDateString());
+  return selection
+    ? c.json(selection)
+    : c.json(fail('Unknown daily challenge'), 404);
+});
+
 /**
  * Every escape is replayed on the server with the shared deterministic engine.
  * Attempts, time and stars come from that replay, never from the client.
@@ -290,6 +323,18 @@ api.post('/submit-run', async (c) => {
         fail('This daily challenge has not been released yet'),
         403
       );
+
+    const challenge =
+      typeof body.challengeDate === 'string'
+        ? getDailyChallengeForDate(body.challengeDate)
+        : null;
+    if (
+      body.challengeDate !== undefined &&
+      (!challenge ||
+        challenge.levelId !== level.id ||
+        challenge.date > utcDateString())
+    )
+      return c.json(fail('Daily date and chamber do not match'), 400);
 
     const runner = await getRunner();
     const profile = await getProfile(runner.name);
@@ -452,14 +497,23 @@ api.post('/submit-run', async (c) => {
       ...(segments ? { segments } : {}),
     };
 
-    // The daily board: runs on the daily post, on its chamber. On a relay day
+    // The daily board follows the selected date, even on an archived post. On a relay day
     // a run counts only if it includes a community ghost (matched by recorded
     // inputs, not by id); on other days every clear counts.
     let daily: SubmitRunResponse['daily'] = null;
-    const record = context.postId
-      ? await getDailyRecordForPost(context.postId)
-      : null;
-    if (record && record.levelId === level.id) {
+    const record = challenge
+      ? await getDailyRecord(challenge.date)
+      : context.postId
+        ? await getDailyRecordForPost(context.postId)
+        : null;
+    const rankedChallenge =
+      challenge ?? (record ? getDailyChallengeForDate(record.date) : null);
+    if (
+      record &&
+      rankedChallenge &&
+      rankedChallenge.levelId === level.id &&
+      canRankDailyChallenge(rankedChallenge, utcDateString(), record)
+    ) {
       const community = await getCommunityGhosts();
       const relayPool: CommunityGhost[] = [
         ...(record.relay ? [record.relay] : []),

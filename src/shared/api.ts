@@ -202,6 +202,12 @@ export type DailyBoardEntry = {
 };
 
 /** Present when the post is an automatic daily Relay Chain challenge. */
+export type DailyChallenge = {
+  date: string;
+  dayNumber: number;
+  levelId: string;
+};
+
 export type DailyInfo = {
   date: string;
   levelId: string;
@@ -209,6 +215,14 @@ export type DailyInfo = {
   relay: CommunityGhost | null;
   board: DailyBoardEntry[];
   runners: number;
+  finalized?: boolean;
+};
+
+export type DailySelectionResponse = {
+  type: 'daily-selection';
+  challenge: DailyChallenge;
+  daily: DailyInfo | null;
+  ranked: boolean;
 };
 
 /** Present when the post is a player-made chamber. */
@@ -250,6 +264,8 @@ export type InitResponse = {
   type: 'init';
   /** Server UTC date controls daily releases, independent of the device clock. */
   dailyDate: string;
+  /** Exact dated challenge represented by this post, independent of today. */
+  postDailyChallenge?: DailyChallenge | null;
   postId: string;
   username: string;
   /** The chamber this post is about, or today's relay chamber; null if neither. */
@@ -278,6 +294,7 @@ export type ErrorResponse = {
 
 export type SubmitRunRequest = {
   levelId: string;
+  challengeDate?: string;
   attempts: number;
   timeMs: number;
   moves: number;

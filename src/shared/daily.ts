@@ -1,9 +1,11 @@
-import type { CommunityGhost, DailyBoardEntry } from './api';
+import type { CommunityGhost, DailyBoardEntry, DailyChallenge } from './api';
 import {
   dailyDayIndex,
   dailyNumberForDate,
   formatDailyDate,
   formatDailyDayLabel,
+  DAILY_START_DATE,
+  utcDateString,
 } from './dates';
 import { DAILY_LEVELS, LEVELS, type LevelDef } from './levels';
 import { solveCampaignLevel } from './presets';
@@ -91,6 +93,48 @@ export const pickDailyLevelId = (
 /** Today's relay chamber, or null while no chamber has room for a relay. */
 export const getDailyLevelIdForDate = (date: string): string | null =>
   pickDailyLevelId(date, getDailyEligibleLevels());
+
+/** A daily's identity travels as a date and level, never a pointer to today. */
+export const getDailyChallengeForDate = (
+  date: string
+): DailyChallenge | null => {
+  const levelId = getDailyLevelIdForDate(date);
+  const dayNumber = dailyNumberForDate(date);
+  return levelId && dayNumber !== null ? { date, dayNumber, levelId } : null;
+};
+
+export const getReleasedDailyChallenges = (today: string): DailyChallenge[] => {
+  const last = dailyDayIndex(today);
+  if (last === null) return [];
+  const start = Date.parse(`${DAILY_START_DATE}T00:00:00Z`);
+  const challenges: DailyChallenge[] = [];
+  for (let index = 0; index <= last; index += 1) {
+    const challenge = getDailyChallengeForDate(
+      utcDateString(start + index * 86400000)
+    );
+    if (challenge) challenges.push(challenge);
+  }
+  return challenges;
+};
+
+export const sameDailyChallenge = (
+  a: DailyChallenge | null,
+  b: DailyChallenge | null
+): boolean =>
+  a !== null && b !== null && a.date === b.date && a.levelId === b.levelId;
+
+/** Practice and finalized boards can never become today's ranked submission. */
+export const canRankDailyChallenge = (
+  challenge: DailyChallenge,
+  today: string,
+  record: { date: string; levelId: string; finalized: boolean } | null
+): boolean =>
+  challenge.date === today &&
+  record !== null &&
+  !record.finalized &&
+  record.date === challenge.date &&
+  record.levelId === challenge.levelId &&
+  getDailyLevelIdForDate(challenge.date) === challenge.levelId;
 
 export const isBotName = (username: string): boolean =>
   username.startsWith('[BOT]');

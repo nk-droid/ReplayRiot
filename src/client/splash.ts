@@ -115,8 +115,10 @@ const readSplashInit = async (): Promise<SplashSummary | null> => {
 
 const stripDots = (text: string): string =>
   text.replace(/\s*[\u2022\u00b7]\s*/g, ' — ');
+let dailyPostDate: string | null = null;
 
 const applyPostContext = (data: SplashSummary): void => {
+  dailyPostDate = data.postKind === 'daily' ? (data.daily?.date ?? null) : null;
   splashCard?.classList.remove('is-unresolved');
   const players = Math.max(0, data.daily?.runners ?? data.playersToday ?? 0);
   const streak = data.profile?.streak ?? 0;
@@ -219,6 +221,9 @@ const applyPostContext = (data: SplashSummary): void => {
 export const openGameWithModal = (e: MouseEvent, modalName: string): void => {
   e.stopPropagation();
   try {
+    const dailyKey = `rr_initial_daily:${context.postId}`;
+    if (dailyPostDate) localStorage.setItem(dailyKey, dailyPostDate);
+    else localStorage.removeItem(dailyKey);
     if (modalName) {
       localStorage.setItem('rr_initial_modal', modalName);
     } else {
@@ -232,16 +237,22 @@ export const openGameWithModal = (e: MouseEvent, modalName: string): void => {
 
 if (splashCard) {
   splashCard.addEventListener('click', (e) =>
-    openGameWithModal(e, splashCard.classList.contains('is-daily') ? 'daily' : '')
+    openGameWithModal(
+      e,
+      splashCard.classList.contains('is-daily') ? 'daily' : ''
+    )
   );
 }
 if (startButton) {
   startButton.addEventListener('click', (e) =>
-    openGameWithModal(e, splashCard?.classList.contains('is-daily') ? 'daily' : '')
+    openGameWithModal(
+      e,
+      splashCard?.classList.contains('is-daily') ? 'daily' : ''
+    )
   );
 }
 if (btnDaily) {
-  btnDaily.addEventListener('click', (e) => openGameWithModal(e, 'daily'));
+  btnDaily.addEventListener('click', (e) => openGameWithModal(e, 'today'));
 }
 if (btnCreate) {
   btnCreate.addEventListener('click', (e) => openGameWithModal(e, 'create'));

@@ -5,6 +5,8 @@ import { DAILY_002 } from '../shared/chambers/daily002';
 import type { PostKind, ReplayRiotPostData } from '../shared/api';
 import { mergeSplashSummary, splashFromPostData } from '../shared/splash';
 import { getSplashSummary } from './core/splash';
+import { getDailyChallengeForDate } from '../shared/daily';
+import { getLevelById } from '../shared/levels';
 
 const date = '2026-11-17';
 const postId = 't3_daily';
@@ -78,8 +80,15 @@ void describe('daily feed splash', () => {
       postId,
       postData,
     });
-    assert.equal(refreshed.todayDailyDayLabel, 'Daily 1 • Echo Drills');
-    assert.equal(refreshed.daily?.levelId, legacyPostData.levelId);
+    const day = getDailyChallengeForDate(postData.date);
+    assert.ok(day);
+    const level = getLevelById(day.levelId);
+    assert.ok(level);
+    assert.match(refreshed.todayDailyDayLabel ?? '', /^Daily 1/);
+    assert.equal(refreshed.daily?.levelId, day.levelId);
+    assert.equal(refreshed.todayDailyTitle, level.title);
+    assert.equal(refreshed.daily?.relayAuthor, '');
+    assert.equal(refreshed.daily?.runners, 0);
   });
 
   void it('keeps a daily card when a refresh falls back to a generic post', () => {

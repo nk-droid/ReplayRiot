@@ -5,10 +5,16 @@ import {
   navigateTo,
   showToast,
 } from '@devvit/web/client';
-import type { GhostRun, RelicId, SegmentRun, SkinId } from '../../shared/api';
+import type {
+  DailyChallenge,
+  GhostRun,
+  RelicId,
+  SegmentRun,
+  SkinId,
+} from '../../shared/api';
 import { RELIC_IDS, RELIC_META, SKIN_META } from '../../shared/collection';
 import { dailyUsesRelay } from '../../shared/daily';
-import { formatDailyDate } from '../../shared/dates';
+import { formatDailyDate, formatDailyDayLabel } from '../../shared/dates';
 import {
   CUSTOM_LEVEL_PREFIX,
   EDITOR_COLORS,
@@ -394,6 +400,7 @@ export type ChamberCategory = 'campaign' | 'daily' | 'community';
 
 type ChamberItem = {
   level: LevelDef;
+  dailyChallenge?: DailyChallenge;
   badge: string | null;
   tone: 'gold' | 'cyan';
   /** A relay day's Relay Chain badge, under a Starter Drill or Today's one. */
@@ -3334,7 +3341,10 @@ export class GameUI {
       : undefined;
 
     const dailyLine = (() => {
-      if (!victory.daily) return '';
+      if (!victory.daily)
+        return victory.dailyChallenge
+          ? `<div class="rr-result-chip muted">Daily ${victory.dailyChallenge.dayNumber} · Practice — ${escapeHtml(formatDailyDate(victory.dailyChallenge.date))}</div>`
+          : '';
       if (victory.daily.qualified) {
         const rank = victory.daily.rank;
         const board = gameController.daily?.relay
@@ -3480,17 +3490,20 @@ export class GameUI {
 
     const campaignIdx = LEVELS.findIndex((l) => l.id === victory.level.id);
     if (victoryDailyIdx !== -1) {
-      const released = gameController.releasedDailyLevels();
-      const nextDaily =
-        released[released.findIndex((l) => l.id === victory.level.id) + 1];
+      const completedDay = victory.dailyChallenge;
+      const nextDaily = completedDay
+        ? gameController
+            .releasedDailyChallenges()
+            .find((day) => day.dayNumber === completedDay.dayNumber + 1)
+        : undefined;
       const nextBtn = document.createElement('button');
       nextBtn.type = 'button';
       nextBtn.className = 'rr-btn-gold';
       if (nextDaily) {
-        nextBtn.innerHTML = `<span>Next Daily: ${escapeHtml(nextDaily.title)}</span>${SVG_ICONS.play}`;
+        nextBtn.innerHTML = `<span>Daily ${nextDaily.dayNumber}: ${escapeHtml(gameController.resolveLevel(nextDaily.levelId).title)}</span>${SVG_ICONS.play}`;
         nextBtn.addEventListener('click', () => {
           this.closeModal();
-          gameController.selectLevel(nextDaily.id);
+          gameController.selectDailyChallenge(nextDaily);
         });
       } else {
         nextBtn.innerHTML = `${SVG_ICONS.flame}<span>Daily Challenges · More Tomorrow</span>`;
@@ -3555,12 +3568,17 @@ export class GameUI {
   /** Chambers to offer for the selected category. */
   private chamberItems(category: ChamberCategory): ChamberItem[] {
     if (category === 'daily') {
-      const todayId = gameController.todayDailyLevelId();
-      return gameController.releasedDailyLevels().map((level) => {
+      return gameController.releasedDailyChallenges().map((dailyChallenge) => {
+        const base = gameController.resolveLevel(dailyChallenge.levelId);
+        const level = {
+          ...base,
+          dayLabel: formatDailyDayLabel(dailyChallenge.date, base.dayLabel),
+        };
         const relay = dailyUsesRelay(level);
-        if (level.id === todayId) {
+        if (dailyChallenge.date === gameController.dailyDate) {
           return {
             level,
+            dailyChallenge,
             badge: 'Today’s Daily',
             tone: 'gold',
             relay,
@@ -3572,7 +3590,8 @@ export class GameUI {
         if (isStarterDaily(level.id) && !cleared) {
           return {
             level,
-            badge: 'Starter Drill',
+            dailyChallenge,
+            badge: 'Practice · Starter Drill',
             tone: 'gold',
             relay,
             category,
@@ -3580,7 +3599,8 @@ export class GameUI {
         }
         return {
           level,
-          badge: relay ? 'Relay Chain' : null,
+          dailyChallenge,
+          badge: 'Practice',
           tone: 'cyan',
           category,
         };
@@ -3697,6 +3717,8 @@ export class GameUI {
         : `<small>USER</small>${SVG_ICONS.users}`;
 
     const card = document.createElement('div');
+    card.dataset.levelId = level.id;
+    if (item.dailyChallenge) card.dataset.dailyDate = item.dailyChallenge.date;
     card.className = `rr-car-card${cleared ? ' cleared' : ''}${boss ? ' boss' : ''}${dailyNumber ? ' is-daily' : ''}${isCommunity ? ' is-community' : ''}`;
     card.setAttribute('role', 'button');
     card.setAttribute(
@@ -3915,7 +3937,12 @@ export class GameUI {
         </div>
       `;
       const enterMode = (): void => {
-        this.openChambersPage({ category: m.category });
+        this.openChambersPage({
+          category: m.category,
+          ...(m.category === 'daily'
+            ? { dailyDate: gameController.dailyDate }
+            : {}),
+        });
       };
       card.addEventListener('click', enterMode);
       card.addEventListener('keydown', (e) => {
@@ -3939,7 +3966,11 @@ export class GameUI {
    * category (`campaign`, `daily`, or `community`).
    */
   public openChambersPage(
-    options: { withSound?: boolean; category?: ChamberCategory } = {}
+    options: {
+      withSound?: boolean;
+      category?: ChamberCategory;
+      dailyDate?: string;
+    } = {}
   ): void {
     if (options.withSound !== false) soundManager.playUiClick();
     this.beginModal();
@@ -3972,7 +4003,12 @@ export class GameUI {
 
     let index = Math.max(
       0,
-      items.findIndex((item) => item.level.id === preferredId)
+      items.findIndex((item) =>
+        category === 'daily'
+          ? item.dailyChallenge?.date ===
+            (options.dailyDate ?? gameController.dailyFocusChallenge()?.date)
+          : item.level.id === preferredId
+      )
     );
 
     const titleByCat: Record<ChamberCategory, string> = {
@@ -4000,7 +4036,7 @@ export class GameUI {
           <h2 class="rr-modal-title">${titleByCat[category]}</h2>
           <div class="rr-cat-tabs" role="tablist" aria-label="Chamber category">
             <button type="button" class="rr-cat-tab${category === 'campaign' ? ' active' : ''}" data-cat="campaign">Campaign</button>
-            <button type="button" class="rr-cat-tab${category === 'daily' ? ' active' : ''}" data-cat="daily">Daily (${gameController.releasedDailyLevels().length})</button>
+            <button type="button" class="rr-cat-tab${category === 'daily' ? ' active' : ''}" data-cat="daily">Daily (${gameController.releasedDailyChallenges().length})</button>
             <button type="button" class="rr-cat-tab${category === 'community' ? ' active' : ''}" data-cat="community">Reddit (${gameController.customLevels.length})</button>
           </div>
         </div>
@@ -4067,6 +4103,11 @@ export class GameUI {
 
     const play = (item: ChamberItem): void => {
       const id = item.level.id;
+      if (item.dailyChallenge) {
+        gameController.selectDailyChallenge(item.dailyChallenge);
+        this.closeModal();
+        return;
+      }
       // A sealed Vault can't be cleared (the server refuses the run).
       if (!vaultOpenFor(item.level, gameController.profile)) {
         soundManager.playUiClick();
@@ -4124,6 +4165,10 @@ export class GameUI {
       if (existing) return existing;
       const item = items[i]!;
       const card = this.buildChamberCard(item);
+      card.querySelector('.rr-car-play')?.addEventListener('click', (event) => {
+        event.stopPropagation();
+        if (!dragged) play(item);
+      });
       // Position before inserting into track so freshly mounted cards animate
       // smoothly from their entering edge instead of snapping from x=0.
       positionCardEl(card, i - index);
@@ -4400,14 +4445,21 @@ export class GameUI {
         const head = document.createElement('div');
         head.className = 'rr-board-heading';
         const relayDay = Boolean(daily.relay);
-        head.innerHTML = `${SVG_ICONS.link}<span>${relayDay ? 'Today’s Relay Board' : 'Today’s Daily Board'} — ${escapeHtml(formatDailyDate(daily.date))}</span><small>${daily.runners} runner${daily.runners === 1 ? '' : 's'}</small>`;
+        const label = gameController.isDailyPractice()
+          ? 'Archived Daily Board · Practice'
+          : relayDay
+            ? 'Today’s Relay Board'
+            : 'Today’s Daily Board';
+        head.innerHTML = `${SVG_ICONS.link}<span>${label} — ${escapeHtml(formatDailyDate(daily.date))}</span><small>${daily.runners} runner${daily.runners === 1 ? '' : 's'}</small>`;
         listContainer.appendChild(head);
         if (daily.board.length === 0) {
           const empty = document.createElement('div');
           empty.className = 'rr-lb-row empty';
-          empty.textContent = relayDay
-            ? 'No escapes yet. Finish with the relay ghost to take #1.'
-            : 'No escapes yet. Be the first to clear it.';
+          empty.textContent = gameController.isDailyPractice()
+            ? 'This board is closed. Replays are practice only.'
+            : relayDay
+              ? 'No escapes yet. Finish with the relay ghost to take #1.'
+              : 'No escapes yet. Be the first to clear it.';
           listContainer.appendChild(empty);
         }
         daily.board.forEach((entry, idx) => {
@@ -5197,6 +5249,13 @@ export class GameUI {
 
   private renderPostContextHtml(levelId: string): string {
     const daily = gameController.daily;
+    const selected = gameController.selectedDailyChallenge;
+    if (selected?.levelId === levelId && gameController.isDailyPractice()) {
+      return `<div class="rr-context-box relay">
+        <div class="rr-context-head">${SVG_ICONS.flame}<strong>Daily ${selected.dayNumber} · Practice — ${escapeHtml(formatDailyDate(selected.date))}</strong></div>
+        <p>Replay this challenge for practice. Today’s leaderboard accepts today’s challenge only.</p>
+      </div>`;
+    }
     if (daily && daily.levelId === levelId) {
       const relay = gameController.relayGhost;
       const top = daily.board

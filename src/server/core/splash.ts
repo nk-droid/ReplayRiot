@@ -1,6 +1,7 @@
 import { isRecord } from '../../shared/guards';
 import { getLevelById } from '../../shared/levels';
 import { formatDailyDayLabel, utcDateString } from '../../shared/dates';
+import { dailyUsesRelay, getDailyLevelIdForDate } from '../../shared/daily';
 import { splashFromPostData, type SplashSummary } from '../../shared/splash';
 
 type SplashStore = {
@@ -55,25 +56,37 @@ export const getSplashSummary = async (
   const date = summary.daily?.date ?? storedDate;
   if (date) {
     const record = readObject(await get(`daily:${date}`));
-    const levelId =
+    const savedLevelId =
       summary.daily?.levelId ??
       (typeof record?.levelId === 'string' ? record.levelId : boundLevelId);
+    const scheduledId =
+      date <= utcDateString() ? getDailyLevelIdForDate(date) : null;
+    const levelId = scheduledId ?? savedLevelId;
     const level = levelId ? getLevelById(levelId) : null;
-    const relay = isRecord(record?.relay) ? record.relay : null;
+    const matchingBoard = !scheduledId || record?.levelId === scheduledId;
+    const matchingMetadata =
+      !scheduledId || summary.daily?.levelId === scheduledId;
+    const relay =
+      matchingBoard && isRecord(record?.relay) ? record.relay : null;
     const relayAuthor =
-      summary.daily?.relayAuthor ??
+      (matchingMetadata ? summary.daily?.relayAuthor : undefined) ??
       (typeof relay?.username === 'string' ? relay.username : '');
-    const runners = await store
-      .zCard(`daily:${date}:board`)
-      .catch(() => undefined);
+    const runners = matchingBoard
+      ? await store.zCard(`daily:${date}:board`).catch(() => undefined)
+      : 0;
     summary.postKind = 'daily';
     summary.daily = {
       ...summary.daily,
       date,
       ...(levelId ? { levelId } : {}),
+      ...(level ? { levelTitle: level.title } : {}),
       relayAuthor,
       ...(runners !== undefined ? { runners } : {}),
-      ...(record ? { usesRelay: relay !== null } : {}),
+      ...(record && matchingBoard
+        ? { usesRelay: relay !== null }
+        : level
+          ? { usesRelay: dailyUsesRelay(level) }
+          : {}),
     };
     if (level) {
       summary.todayDailyTitle = level.title;

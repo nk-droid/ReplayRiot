@@ -9,6 +9,9 @@ import {
   getDailyLevelIdForDate,
   getReleasedDailyLevels,
   isDailyLevelAvailable,
+  getDailyChallengeForDate,
+  getReleasedDailyChallenges,
+  canRankDailyChallenge,
 } from '../shared/daily';
 import { utcDateString } from '../shared/dates';
 import { DAILY_LEVELS } from '../shared/levels';
@@ -105,5 +108,52 @@ void describe('Daily release calendar', () => {
       assert.equal(getDailyLevelIdForDate(date), null);
       assert.deepEqual(getReleasedDailyLevels(date), []);
     }
+  });
+
+  void it('keeps dates and numbers attached to each card, including repeated chambers', () => {
+    const days = getReleasedDailyChallenges('2026-12-07');
+    assert.equal(days.length, 5);
+    assert.deepEqual(days[0], {
+      date: '2026-12-03',
+      dayNumber: 1,
+      levelId: DAILY_LEVELS[0]?.id,
+    });
+    assert.deepEqual(days[4], getDailyChallengeForDate('2026-12-07'));
+    const day91 = utcDateString(
+      Date.parse(`${DAILY_START_DATE}T00:00:00Z`) + 90 * 86400000
+    );
+    const repeated = getReleasedDailyChallenges(day91);
+    assert.equal(repeated.length, 91);
+    assert.equal(repeated[90]?.levelId, repeated[0]?.levelId);
+    assert.notEqual(repeated[90]?.date, repeated[0]?.date);
+    assert.equal(repeated[90]?.dayNumber, 91);
+  });
+
+  void it('ranks only today’s exact chamber on an open matching board', () => {
+    const today = getDailyChallengeForDate('2026-12-07');
+    const past = getDailyChallengeForDate('2026-12-03');
+    assert.ok(today && past);
+    const record = { ...today, finalized: false };
+    assert.equal(canRankDailyChallenge(today, today.date, record), true);
+    assert.equal(
+      canRankDailyChallenge(past, today.date, { ...past, finalized: false }),
+      false
+    );
+    assert.equal(
+      canRankDailyChallenge(today, today.date, { ...record, finalized: true }),
+      false
+    );
+    assert.equal(
+      canRankDailyChallenge(today, today.date, {
+        ...record,
+        levelId: past.levelId,
+      }),
+      false
+    );
+    assert.equal(
+      canRankDailyChallenge(today, today.date, { ...record, date: past.date }),
+      false
+    );
+    assert.equal(canRankDailyChallenge(today, today.date, null), false);
   });
 });

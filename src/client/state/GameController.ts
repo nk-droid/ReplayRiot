@@ -9,6 +9,8 @@ import {
   type CommunityGhost,
   type CustomLevelInfo,
   type DailyInfo,
+  type DailyChallenge,
+  type DailySelectionResponse,
   type FlairPreferenceResponse,
   type GhostRun,
   type InitResponse,
@@ -53,12 +55,17 @@ import {
 import {
   dailyUsesRelay,
   getDailyLevelIdForDate,
+  getDailyChallengeForDate,
+  getReleasedDailyChallenges,
+  sameDailyChallenge,
+  formatDailyDayLabel,
   getReleasedDailyLevels,
   isDailyLevelAvailable,
   pickRelayGhost,
   utcDateString,
 } from '../../shared/daily';
 import { postJson } from '../../shared/http';
+import { isRecord } from '../../shared/guards';
 import {
   DAILY_LEVELS,
   getLevelById,
@@ -87,6 +94,7 @@ import { soundManager } from '../audio/SoundManager';
 
 export type VictorySummary = {
   level: LevelDef;
+  dailyChallenge?: DailyChallenge;
   attempts: number;
   timeMs: number;
   moves: number;
@@ -241,6 +249,11 @@ export class GameController {
   public postKind: PostKind = 'none';
   public daily: DailyInfo | null = null;
   public dailyDate = utcDateString();
+  public postDailyChallenge: DailyChallenge | null = null;
+  public selectedDailyChallenge: DailyChallenge | null = null;
+  public dailyRanked = false;
+  private dailySelections = new Map<string, DailySelectionResponse>();
+  private dailySelectionRevision = 0;
   public customLevel: CustomLevelInfo | null = null;
   public customLevels: CustomLevelInfo[] = buildSeedCustomLevels();
   private postLevelIdFromInit: string | null = null;
@@ -276,6 +289,115 @@ export class GameController {
 
   public todayDailyLevelId(): string | null {
     return getDailyLevelIdForDate(this.dailyDate);
+  }
+
+  public seedDailyDate(date: string): void {
+    const challenge = getDailyChallengeForDate(date);
+    if (challenge && date <= this.dailyDate)
+      this.postDailyChallenge = challenge;
+  }
+
+  public seedDailyPost(data: unknown): void {
+    if (
+      isRecord(data) &&
+      data.kind === 'daily' &&
+      typeof data.date === 'string'
+    )
+      this.seedDailyDate(data.date);
+  }
+
+  public releasedDailyChallenges(): DailyChallenge[] {
+    return getReleasedDailyChallenges(this.dailyDate);
+  }
+
+  public dailyFocusChallenge(): DailyChallenge | null {
+    return (
+      this.selectedDailyChallenge ??
+      this.postDailyChallenge ??
+      getDailyChallengeForDate(this.dailyDate)
+    );
+  }
+
+  public isDailyPractice(): boolean {
+    return (
+      this.selectedDailyChallenge !== null &&
+      (this.selectedDailyChallenge.date !== this.dailyDate || !this.dailyRanked)
+    );
+  }
+
+  private dailyChallengeForLevel(levelId: string): DailyChallenge | null {
+    if (this.selectedDailyChallenge?.levelId === levelId)
+      return this.selectedDailyChallenge;
+    if (this.postDailyChallenge?.levelId === levelId)
+      return this.postDailyChallenge;
+    return (
+      this.releasedDailyChallenges()
+        .reverse()
+        .find((day) => day.levelId === levelId) ?? null
+    );
+  }
+
+  private applyDailySelection(): void {
+    const selected = this.selectedDailyChallenge;
+    const cached = selected ? this.dailySelections.get(selected.date) : null;
+    const matching =
+      cached && sameDailyChallenge(cached.challenge, selected) ? cached : null;
+    this.daily = matching?.daily ?? null;
+    this.dailyRanked = Boolean(
+      matching?.ranked && selected?.date === this.dailyDate
+    );
+    this.serverRelayGhost = this.daily?.relay ?? null;
+  }
+
+  private async refreshDailySelection(
+    challenge: DailyChallenge,
+    revision: number
+  ): Promise<void> {
+    const abort = new AbortController();
+    const timeout = setTimeout(() => abort.abort(), 5000);
+    try {
+      const response = await fetch(
+        `/api/daily?date=${encodeURIComponent(challenge.date)}`,
+        { signal: abort.signal }
+      );
+      if (!response.ok) return;
+      const selection: DailySelectionResponse = await response.json();
+      if (
+        revision !== this.dailySelectionRevision ||
+        !sameDailyChallenge(selection.challenge, this.selectedDailyChallenge)
+      )
+        return;
+      this.dailySelections.set(challenge.date, selection);
+      this.applyDailySelection();
+      this.notifyUi();
+    } catch {
+      // Keep the exact selected chamber playable as practice while offline.
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  public selectDailyChallenge(challenge: DailyChallenge): void {
+    const canonical = getDailyChallengeForDate(challenge.date);
+    if (
+      !sameDailyChallenge(canonical, challenge) ||
+      challenge.date > this.dailyDate
+    )
+      return;
+    const resume =
+      sameDailyChallenge(this.selectedDailyChallenge, challenge) &&
+      this.currentLevel.id === challenge.levelId &&
+      this.mode === 'play' &&
+      !this.isWatchingReplay;
+    soundManager.playUiClick();
+    this.leaveTutorialIfActive();
+    this.hasSelectedLevelManually = true;
+    this.selectedDailyChallenge = canonical;
+    this.mode = 'play';
+    if (!resume) this.loadLevel(challenge.levelId);
+    else this.applyDailySelection();
+    this.notifyUi();
+    void this.refreshDailySelection(challenge, ++this.dailySelectionRevision);
   }
 
   public releasedDailyLevels(): LevelDef[] {
@@ -318,6 +440,7 @@ export class GameController {
   /** Where "Back" from a replay returns to. */
   private replayReturn: {
     level: LevelDef;
+    dailyChallenge: DailyChallenge | null;
     ghostRuns: GhostRun[];
     mode: PlayMode;
   } | null = null;
@@ -392,7 +515,7 @@ export class GameController {
   public postLevelId(): string | null {
     return (
       this.customLevel?.id ??
-      this.daily?.levelId ??
+      this.postDailyChallenge?.levelId ??
       this.postLevelIdFromInit ??
       this.nextCampaignLevelId()
     );
@@ -542,8 +665,23 @@ export class GameController {
       this.leaderboard = data.leaderboard;
       this.communityGhosts = data.communityGhosts;
       this.postKind = data.postKind;
-      this.daily = data.daily;
-      this.serverRelayGhost = data.daily?.relay ?? null;
+      const postChallenge =
+        data.postDailyChallenge ??
+        (data.daily ? getDailyChallengeForDate(data.daily.date) : null);
+      if (postChallenge && postChallenge.date <= this.dailyDate)
+        this.postDailyChallenge = postChallenge;
+      if (data.daily) {
+        const challenge = getDailyChallengeForDate(data.daily.date);
+        if (challenge && challenge.levelId === data.daily.levelId) {
+          this.dailySelections.set(challenge.date, {
+            type: 'daily-selection',
+            challenge,
+            daily: data.daily,
+            ranked: challenge.date === this.dailyDate && !data.daily.finalized,
+          });
+        }
+      }
+      this.applyDailySelection();
       this.customLevel = data.customLevel;
       // Only posts bound to a chamber (mod challenge posts) pin a chamber;
       // plain posts start from the player's next uncleared chamber.
@@ -598,7 +736,18 @@ export class GameController {
 
   /** Loads a chamber. Pausing is owned by pages: closing one unpauses. */
   private loadLevel(levelId: string): void {
+    this.selectedDailyChallenge = this.dailyChallengeForLevel(levelId);
+    this.applyDailySelection();
     this.currentLevel = this.resolveLevel(levelId);
+    if (this.selectedDailyChallenge) {
+      this.currentLevel = {
+        ...this.currentLevel,
+        dayLabel: formatDailyDayLabel(
+          this.selectedDailyChallenge.date,
+          this.currentLevel.dayLabel
+        ),
+      };
+    }
     if (this.daily && this.serverRelayGhost && this.daily.levelId === levelId) {
       this.relayGhost = this.serverRelayGhost;
     } else if (
@@ -627,6 +776,12 @@ export class GameController {
 
   public selectLevel(levelId: string): void {
     if (!this.isLevelAvailable(levelId)) return;
+    const challenge = this.dailyChallengeForLevel(levelId);
+    if (challenge) {
+      this.selectDailyChallenge(challenge);
+      return;
+    }
+    this.dailySelectionRevision += 1;
     soundManager.playUiClick();
     this.leaveTutorialIfActive();
     this.hasSelectedLevelManually = true;
@@ -637,6 +792,10 @@ export class GameController {
 
   /** Loads the post's chamber, or the idle backdrop when there is none. */
   public goToPostLevel(): void {
+    if (this.postDailyChallenge) {
+      this.selectDailyChallenge(this.postDailyChallenge);
+      return;
+    }
     this.selectLevel(this.postLevelId() ?? IDLE_STAGE.id);
   }
 
@@ -796,15 +955,15 @@ export class GameController {
     if (segmentMaxClones(this.resolveLevel(cg.levelId), 0) === 0) return;
     soundManager.playRecordClone();
     this.leaveTutorialIfActive();
+    const switching = this.currentLevel.id !== cg.levelId;
+    if (switching) this.loadLevel(cg.levelId);
     if (this.daily && cg.levelId === this.daily.levelId) {
       // On the daily chamber a recruited ghost becomes the relay (slot 1).
       this.mode = 'play';
       this.relayGhost = cg;
-      this.currentLevel = this.resolveLevel(cg.levelId);
       this.ghostRuns = [cg.ghostRun];
-    } else if (this.currentLevel.id !== cg.levelId) {
+    } else if (switching) {
       this.mode = 'play';
-      this.currentLevel = this.resolveLevel(cg.levelId);
       this.ghostRuns = [cg.ghostRun];
     } else {
       const maxClones =
@@ -841,6 +1000,7 @@ export class GameController {
     if (!this.isWatchingReplay) {
       this.replayReturn = {
         level: this.currentLevel,
+        dailyChallenge: this.selectedDailyChallenge,
         ghostRuns: this.ghostRuns,
         mode: this.mode === 'tutorial' ? 'tutorial' : 'play',
       };
@@ -871,6 +1031,8 @@ export class GameController {
     if (back) {
       this.mode = back.mode;
       this.currentLevel = back.level;
+      this.selectedDailyChallenge = back.dailyChallenge;
+      this.applyDailySelection();
       this.ghostRuns = back.ghostRuns;
     } else {
       this.ghostRuns = this.baseGhostsFor(this.currentLevel.id);
@@ -888,15 +1050,22 @@ export class GameController {
     this.lastWinningInputs = winningInputs;
     const shade = this.shadeInputs();
     const { attempts, timeMs, segments } = this.runTotals(sim);
+    const level = this.currentLevel;
+    const ghostRuns = [...this.ghostRuns];
+    const dailyChallenge =
+      this.selectedDailyChallenge?.levelId === level.id
+        ? this.selectedDailyChallenge
+        : undefined;
 
     const result = await postJson<SubmitRunResponse>('/api/submit-run', {
-      levelId: this.currentLevel.id,
+      levelId: level.id,
+      ...(dailyChallenge ? { challengeDate: dailyChallenge.date } : {}),
       attempts,
       timeMs,
       moves,
       stars,
       skinId: this.profile.selectedSkin,
-      ghostRuns: this.ghostRuns,
+      ghostRuns,
       winningInputs,
       ...(segments ? { segments } : {}),
     });
@@ -904,12 +1073,18 @@ export class GameController {
       const data = result.data;
       this.profile = data.profile;
       this.leaderboard = data.leaderboard;
-      if (this.daily && data.daily?.qualified) {
+      if (
+        this.daily &&
+        dailyChallenge &&
+        sameDailyChallenge(dailyChallenge, this.selectedDailyChallenge) &&
+        data.daily?.qualified
+      ) {
         this.daily = { ...this.daily, runners: data.daily.runners };
       }
       this.notifyUi();
       return {
-        level: this.currentLevel,
+        level,
+        ...(dailyChallenge ? { dailyChallenge } : {}),
         attempts: data.attempts,
         timeMs: data.timeMs,
         moves,
@@ -918,7 +1093,7 @@ export class GameController {
         fragmentEarned: data.fragmentEarned,
         newlyUnlockedRelic: data.newlyUnlockedRelic,
         newlyUnlockedSkin: data.newlyUnlockedSkin,
-        ghostRuns: [...this.ghostRuns],
+        ghostRuns,
         winningInputs,
         ...(shade ? { shadeInputs: shade } : {}),
         daily: data.daily,
@@ -931,7 +1106,8 @@ export class GameController {
     // nothing is granted, locally or on the server.
     if (!result.offline) {
       return {
-        level: this.currentLevel,
+        level,
+        ...(dailyChallenge ? { dailyChallenge } : {}),
         attempts,
         timeMs,
         moves,
@@ -940,7 +1116,7 @@ export class GameController {
         fragmentEarned: 0,
         newlyUnlockedRelic: null,
         newlyUnlockedSkin: null,
-        ghostRuns: [...this.ghostRuns],
+        ghostRuns,
         winningInputs,
         ...(shade ? { shadeInputs: shade } : {}),
         daily: null,
@@ -951,21 +1127,19 @@ export class GameController {
     }
 
     // Local fallback update (offline / outside Reddit)
-    const prevStars = this.profile.starsByLevel[this.currentLevel.id] ?? 0;
-    this.profile.starsByLevel[this.currentLevel.id] = Math.max(
-      prevStars,
-      stars
-    );
+    const prevStars = this.profile.starsByLevel[level.id] ?? 0;
+    this.profile.starsByLevel[level.id] = Math.max(prevStars, stars);
     this.profile.spiritInk += 50;
     this.profile.mapFragments += 1;
     const { newlyUnlockedSkin, newlyUnlockedRelic } = grantCollectionReward(
       this.profile,
-      this.currentLevel
+      level
     );
     this.notifyUi();
 
     return {
-      level: this.currentLevel,
+      level,
+      ...(dailyChallenge ? { dailyChallenge } : {}),
       attempts,
       timeMs,
       moves,
@@ -974,7 +1148,7 @@ export class GameController {
       fragmentEarned: 1,
       newlyUnlockedRelic,
       newlyUnlockedSkin,
-      ghostRuns: [...this.ghostRuns],
+      ghostRuns,
       winningInputs,
       ...(shade ? { shadeInputs: shade } : {}),
       daily: null,

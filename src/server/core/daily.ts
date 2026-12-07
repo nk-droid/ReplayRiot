@@ -4,6 +4,7 @@ import type {
   CommunityGhost,
   DailyBoardEntry,
   DailyInfo,
+  DailySelectionResponse,
   ReplayRiotPostData,
 } from '../../shared/api';
 import {
@@ -12,6 +13,8 @@ import {
   formatDailyDayLabel,
   getDailyLevelIdForDate,
   dailyUsesRelay,
+  getDailyChallengeForDate,
+  canRankDailyChallenge,
   pickRelayGhost,
   renderDailyResultsComment,
   renderDailyScoreboard,
@@ -55,7 +58,8 @@ export const getDailyRecordForPost = async (
   postId: string
 ): Promise<DailyRecord | null> => {
   const date = await redis.get(postDateKey(postId));
-  return date ? getDailyRecord(date) : null;
+  const record = date ? await getDailyRecord(date) : null;
+  return record?.postId === postId ? record : null;
 };
 
 const saveDailyRecord = async (record: DailyRecord): Promise<void> => {
@@ -96,6 +100,28 @@ export const toDailyInfo = async (record: DailyRecord): Promise<DailyInfo> => {
     relay: record.relay,
     board: entries,
     runners,
+    finalized: record.finalized,
+  };
+};
+
+/** Reading a day never creates posts or changes historical score records. */
+export const getDailySelection = async (
+  date: string,
+  today: string
+): Promise<DailySelectionResponse | null> => {
+  const challenge = getDailyChallengeForDate(date);
+  if (!challenge || date > today) return null;
+  const record = await getDailyRecord(date);
+  // An old rotation's board belongs to its original chamber, not this edition.
+  const matching =
+    record?.date === date && record.levelId === challenge.levelId
+      ? record
+      : null;
+  return {
+    type: 'daily-selection',
+    challenge,
+    daily: matching ? await toDailyInfo(matching) : null,
+    ranked: canRankDailyChallenge(challenge, today, matching),
   };
 };
 

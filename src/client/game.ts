@@ -62,6 +62,15 @@ document.addEventListener('DOMContentLoaded', () => {
   const initialModal = readInitialModal();
   // Post identity is available before /api/init, even when iframe storage is blocked.
   const postSummary = splashFromPostData(context?.postData);
+  gameController.seedDailyPost(context?.postData);
+  try {
+    const key = `rr_initial_daily:${context.postId}`;
+    const date = localStorage.getItem(key);
+    localStorage.removeItem(key);
+    if (date) gameController.seedDailyDate(date);
+  } catch {
+    // Reddit postData supplies the same date when iframe storage is blocked.
+  }
 
   const initReady = Promise.race([
     gameController.fetchInitData(),
@@ -82,7 +91,13 @@ document.addEventListener('DOMContentLoaded', () => {
   void Promise.race([readyForFirstScreen, postTexturesCap]).then(() => {
     if (ui) {
       const hash = window.location.hash;
-      if (initialModal === 'daily' || hash === '#daily') {
+      if (initialModal === 'today') {
+        ui.openChambersPage({
+          withSound: false,
+          category: 'daily',
+          dailyDate: gameController.dailyDate,
+        });
+      } else if (initialModal === 'daily' || hash === '#daily') {
         ui.openChambersPage({ withSound: false, category: 'daily' });
       } else if (initialModal === 'create' || hash === '#create') {
         ui.closeModal();
@@ -101,7 +116,8 @@ document.addEventListener('DOMContentLoaded', () => {
       ) {
         ui.openChambersPage({ withSound: false, category: 'community' });
       } else if (
-        gameController.postKind === 'daily' || postSummary?.postKind === 'daily'
+        gameController.postKind === 'daily' ||
+        postSummary?.postKind === 'daily'
       ) {
         ui.openChambersPage({ withSound: false, category: 'daily' });
       } else {
