@@ -5,6 +5,10 @@
 Replay Riot is a time-clone puzzle platformer that runs right inside Reddit posts. Every attempt you make is recorded. Rewind, and your earlier runs play back beside you as **echoes**. They hold switches, become steps, short out lasers and get eaten by sentinels while you make it to the exit.
 
 <p align="center">
+  <img src="docs/media/overview.gif" width="800" alt="Replay Riot: a runner records an attempt, rewinds, and escapes while its echo holds the way open" />
+</p>
+
+<p align="center">
   <img alt="Built on Reddit Devvit Web" src="https://img.shields.io/badge/Reddit-Devvit%20Web-FF4500?logo=reddit&logoColor=white" />
   <img alt="Phaser 4" src="https://img.shields.io/badge/Phaser-4-8A2BE2" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white" />
@@ -95,6 +99,10 @@ The Clocktower keeps finding new ways to stop you. Each region brings its own:
 | 143–149 | Sovereign Throne | One-way grates, keys that return, frozen echoes | Wardens' Reprise · The Sovereign of Hours |
 | 150 | The Undertime | Everything | **The Last Echo** |
 
+<p align="center">
+  <img src="docs/media/boss.jpg" width="720" alt="A Replay Riot boss fight" />
+</p>
+
 **Bosses** mostly fight in phases, and each phase is cleared and saved on its own. Every boss bends time differently:
 - the Lagwarden freezes your echoes on a beat;
 - the Rewind Wraith pulls the world back three seconds, but not you;
@@ -108,6 +116,10 @@ Each exit seal is chained to the boss. Break them all to bring it down.
 ## Heroes and relics
 
 Clearing chambers unlocks heroes and relics in your **Collection**. All heroes share the same movement and collision rules, and your echoes take on your hero's look.
+
+<p align="center">
+  <img src="docs/media/collection.jpg" width="720" alt="The Collection page with heroes and relics" />
+</p>
 
 | Hero | Unlock |
 | --- | --- |
@@ -144,6 +156,10 @@ Halloween outfits can be earned all year.
 ### Daily challenges
 
 A new daily chamber opens every day at 00:05 UTC, with its own post and leaderboard. Past dailies stay open for practice.
+
+<p align="center">
+  <img src="docs/media/daily.jpg" width="720" alt="The daily challenges carousel" />
+</p>
 
 - **A climb in difficulty.** Dailies get harder as the days go on, through four tiers: Novice, Adept, Expert and Master.
 - **15 themes**, each with its own kit: Echo Works, Lightworks, Echo Drills, Wind-Up Menagerie, Links of Iron, Iron & Tide, Volley, Hunting Season, Scarcity, Static Bloom, Deep Water, Hall of Glass, Frost & Bloom, Clockwork Gauntlet and The Rift Crown.
