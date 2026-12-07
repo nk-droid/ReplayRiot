@@ -1,241 +1,227 @@
 # Replay Riot
 
-**Cooperate with your past selves — and Reddit's time-clones — to escape the Clocktower.**
+**Team up with your past selves to escape the Clocktower.**
 
-Replay Riot is a deterministic 2D time-clone puzzle-platformer built for Reddit using **Devvit Web**, **Phaser 4**, **TypeScript**, **Hono**, and **Redis**. Every attempt is recorded at 60 Hz as a bitmask input stream: rewind and your previous runs materialize alongside you as echo clones that hold switches, become steps you can climb, short out lasers, turn to stone on spikes and feed patrolling sentinels.
+Replay Riot is a time-clone puzzle platformer that runs right inside Reddit posts. Every attempt you make is recorded. Rewind, and your earlier runs play back beside you as **echoes**. They hold switches, become steps, short out lasers and get eaten by sentinels while you make it to the exit.
 
----
+<p align="center">
+  <img alt="Built on Reddit Devvit Web" src="https://img.shields.io/badge/Reddit-Devvit%20Web-FF4500?logo=reddit&logoColor=white" />
+  <img alt="Phaser 4" src="https://img.shields.io/badge/Phaser-4-8A2BE2" />
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white" />
+  <img alt="License: BSD-3-Clause" src="https://img.shields.io/badge/license-BSD--3--Clause-blue" />
+</p>
 
-## Core Time-Clone Mechanic
-
-1. **Attempt 1 (Record Clone):** Run to a pressure plate, a spot where you'll need a step, or straight into a hazard, then press **Record Clone (`R`)**. The clone joins at once and your next attempt starts; a toast offers **Undo (`U`)** for a few seconds. A run that dies opens a card instead, where you keep it as a clone or throw it away.
-2. **Attempt 2+ (Synchronize):** Your previous attempts replay frame-for-frame alongside you from the chamber spawn. Hold gates open together, stabilize disappearing stone bridges, collect the Chrono-Key, and escape through the unlocked exit portal.
-3. **Reddit Community Ghosts:** Recruit recorded ghost clones shared by other Redditors into your squad, upvote helpful ghosts, race ghost replays on per-chamber leaderboards, or publish your victory scorecard straight into the post's Reddit comment thread.
-
----
-
-## Clone powers
-
-Clones are solid and mortal, so every run you record is a tool:
-
-- **Echo step:** clones are solid underfoot. Stand on a clone's head to reach higher; a walking clone carries you. A clone can stand on any clone recorded before it (never a later one, so every replay stays exact), so clones stack into towers.
-- **Short circuit:** a clone that runs into a live laser shatters and shorts it out for 2 seconds. Lasers no plate controls can only be crossed this way.
-- **Stone step:** a clone that falls on spikes turns to stone. Statues are solid, safe to stand on and weigh down plates.
-- **Sentinel food:** a sentinel that catches a clone eats it and sleeps for 3 seconds, harmless. Asleep on a plate, it weighs the plate down like a body.
-- **Stun arrows** put a sentinel or gear hound to sleep for 2 seconds. A second stun within 2 seconds of it waking lasts 1 second, and a third is shrugged off.
-- **Gear hounds leap:** a ledge above a hound's lane is no free pass. When it sees someone standing up there (within 120 px up and 200 px across, inside its patrol band), it growls for half a second, then pounces where they'll be. With nobody left up there it hops back down.
-- **Heavy plates** need two bodies at once: you, clones, statues or crates.
-- **Grounded mounts (campaign stages 1–58 and the dailies, `echoVault: false`):** you can jump off an echo only while it stands on something, is a statue, or is held still. Leaping off a jumping echo at the top of its jump (the Echo Vault) only works in chambers that allow it, so early towers really need two echoes.
-
-Two hazards test timing: **crumbling ledges** fall half a second after anyone (clones too) lands on them and grow back 5 seconds later, and **pulsing lasers** switch on and off by themselves, with a flicker before they fire.
-
-**Tripwires and arrows:** walking through a tripwire fires the gargoyles wired to it (a colour pip on each gargoyle matches its wire); jumping over it doesn't. Anyone trips a wire: you, clones, statues or crates. Arrows fly straight and stop at the first thing in their way. They kill you and shoot a clone dead. They snap on stone, statues and crates. They stick in wooden panels as one-way steps that drop out after a few seconds. An arrow that crosses a **drawbridge** rope cuts it, and the bridge falls across its gap and stays down.
-
-**World machines** (`src/shared/fields.ts`, drawn by `src/client/scenes/WorldExtras.ts`):
-- **Echo glass** holds your clones but not you, so a run that falls into its gap comes back standing on it as a step. **Now glass** is the reverse.
-- **Bullseyes** hold their id like a pressed plate, so doors can be wired to them. A timer bullseye stays lit for a while; a latch stays lit for good.
-- **Haste fields** speed up anyone inside them.
-- **Rift wakes** drift along a rail and corrupt clean clones they touch. A crate on the rail halts and smothers them; crates can hang on a rope an arrow cuts.
-- **Lifts** rise while their plate is held.
-- **Levers** are knocked over by anyone walking through them the way they're armed (a chevron shows which). Stepping in and turning back doesn't count, so the last body *through* decides. A lever's circuit is on while it's armed right, and gates are wired to it like plates.
-- **Gear platforms** orbit a hub or shuttle along a path, carrying whoever stands on them. Their decks stop arrows. The path is a pure function of time, using a deterministic sine, so every replay matches the server.
-- **Ropes** can bend over pulleys: an arrow anywhere along one cuts it. A hanging weight is solid to stand on, can't be pushed, and drops when its rope goes.
-- **Arrows come back:** a bow arrow that sticks in a wooden panel is a step until it drops out. An arrow that drops out, flies its full range or stuns an enemy falls as a pickup for 6 s, and touching it puts it back in your (or your echo's) quiver. A chamber that counts arrows turns this off (`quiver.recover: false`).
-- **Spring pads** throw whoever (or whatever crate) stands on them about 265 px straight up; a sprung crate rises through one-way ledges.
-- **Tick mites** scuttle along floors, turning at walls, edges, crates and statues. Touch one from the side and it stings; ride on its back safely. It springs up to 90 px onto a ledge where someone stands, trips wires and weighs plates. Bow and trap arrows stun it.
-- **The Gaol Chain** (`src/shared/chain.ts`; dailies 15–21 and stages 37–50): throw a hook (level, or 45° with jump held), hold to reel, tap to tie off at a post, ring or socket. Light things come to you and heavy things haul you, unless you stand on a brace. Swing from rings and let go to launch. Tie a mite to hold a plate until it chews free. Chains carry cannon bolts' charge between arc nodes and sockets; over-tension turns a chain red, then it snaps.
-- **Machines** (`src/shared/machines.ts`): carts that pause at each end and carry crates, conveyor belts, and crushers that slam on a beat and cut chains.
-- **Chime bats** fly a sine wave and kill on touch. A Stun Arrow drops one onto the floor below as a 3 s step, then it rises back to its path. Swooping bats flare at anyone in the air inside their zone, then dive at them.
-- **Cracking glass** (`style: 'glass'`) holds like stone until something stands on it: it cracks after 1.5 s and breaks after 2.5 s, then regrows 6 s later once its space is clear.
-- **Quiver racks** refill each body's Stun Arrows once.
-- **Pendulum blades** swing on a fixed beat and cut down anyone they touch. A statue, a stalled echo or an iron or stone crate stops a blade where it first touches; take the stopper away and it swings on.
-- **Switch-driven gear platforms** (`mode: 'onSwitch'`) advance along their track while their switch is on and run home when it's off.
-- **Foundry machines:** belts can run off a switch (reversing while it's off), weigh belts slide under a crate held on a chain, and a drop-hammer strikes once each time someone crosses its lever. A forged key appears only when the hammer flattens its crate: that's how stage 37 hands you the Gaol Chain.
-- **Enemies on the chain** (`src/shared/enemyChain.ts`): a sentinel is too heavy for one chain while awake but light once stunned, so stun it, then reel it off a ledge. Tie any enemy to a post and it strains at the chain's length until it works free (mites in 6 s, sentinels in 5 s). A plate can say which enemies weigh it.
-- **Chime bats on the chain** (`src/shared/bats.ts`): a hook bites a bat in flight; a reel drags it off its path, still deadly to touch, and it arrives dazed for half a second 40 px from your hand. Held, tied or bound, it flies on at the end of its link and never works free, and a bat bound to a bell rings it every time its link snaps taut.
-- **Pulleys and fire** (`src/shared/pulleys.ts`, `src/shared/fire.ts`): hook through a pulley wheel to lift a portcullis or hoist a crate, and tie it off to hold it. A chain run through a burning brazier turns red-hot and burns the ropes it touches. Clock-bomb barrels light in a flame, burn a 3 s fuse and blow open cracked walls; the blast kills anyone close.
-- **Iron crates** (`src/shared/ironCrates.ts`) don't move for one pusher: two bodies pushing the same way shove one at 120 px/s. Bolted crates never move.
-- **Timer switches** (`src/shared/timers.ts`): an hourglass button holds its circuit for 5 s and a second press refills it. A body resting on it keeps it full; awake enemies never press it. Slit buttons in walls take only an arrow on their line.
-- **Magnetism** (`src/shared/magnetism.ts`): the Magnet Prior's breaths pull and push iron (arrows, crates, chains) and tear untied chains away; grounding rods short his field.
-- **Vault locks** (`src/shared/vault.ts`): a beacon can require its seals and the key before it lights, a key can hang on a rope you shoot down, and a sentinel dozing after a meal is the only enemy heavy enough for glass and fed plates.
-- **Corruption** (`src/shared/corruption.ts`, from stage 59): rift fields fill an exposure ring on an echo inside them and then freeze it (a Stall echo is solid stone); a crate or statue smothers a field's node; clarity lamps purify, and a purified echo carries on its recording from where it stands. From stage 59 the Echo Vault is on: you can jump off an echo in mid-air.
-- **Strains** (from stage 61): a **paradox snag** freezes an echo held more than 48 px off its recorded path for a second (the server rebuilds each echo's path by re-recording it, so submitted keyframes are never trusted); the **Loop** strain repeats the 2 s of input before the fracture forever (`src/shared/strains.ts`); **rift motes** drift and break any echo they touch, and an arrow disperses a mote or darkens a field's node for 4 s (`src/shared/motes.ts`); the **Feral** strain hunts the nearest uncorrupted body and spreads to echoes it touches (`src/shared/feral.ts`); the **Mirror** strain swaps an echo's left and right while its recording plays on.
-- **Mirrors and portals** (`src/shared/mirrors.ts`, `src/shared/portals.ts`): mirror blocks turn level and vertical arrows and lasers 90° (bank shots, one laser folded across floors); portal ring pairs carry bodies, crates, enemies and arrows through with their speed, and snap any chain that crosses them.
-- **Hall of Mirrors and the Archives** (stages 71–80): ferals follow you through a portal ring you used in the last 3 s; the **Resonance Arrow** (granted in stage 72) purifies an echo at range and destroys rift motes; **chain bridges** sag between anchor rings and collapse if their anchor chain is cut (`src/shared/chainBridges.ts`); ferals can be hooked, tied to posts and wrench free 3 s after they first strain (`src/shared/feralTether.ts`); the **gear hound** patrols, sees 240 px ahead, growls, charges at 300 px/s, smashes wooden crates and dazes itself on iron, stone and stalled echoes (`src/shared/hounds.ts`).
-- **Water** (`src/shared/water.ts`, from stage 81): a jump is a swim stroke, you sink slowly and never drown, and a stroke at the surface climbs a ledge about a crate's height up. Tides rise and fall on a fixed clock, wooden crates float and ride the surface while iron sinks, currents push swimmers and floating crates, and Chain II reels an iron crate to you.
-- **The Drowned Works** (stages 81–90): the **Anchor Arrow** (granted in stage 83) turns into a chain ring where it hits wood or stone, rusts away after 6 s and snaps on metal and glass (`src/shared/anchorArrow.ts`); **live water** kills you, shatters echoes and fizzes mites and bats while its arc node is live, and a plate wired to the node cuts it (`src/shared/electricWater.ts`); a **split chrono-key** is collected part by part, and beacons and the exit can ask for its parts (`src/shared/keyParts.ts`); lighthouse lamps sweep on a clock (`src/shared/corruption.ts`); a **heavy pulley load** rises only while two Chain II reels pull together and falls back unless held (`src/shared/pulleys.ts`); a **sluice** fills or drains its lock while a chain holds its handle, and its gates are interlocked so nobody inside can work it (`src/shared/sluices.ts`); **slow pools** run echoes on a half clock while you wade at full speed (`src/shared/slowField.ts`); ferals swim at 117 px/s to your 153, so a current between the two holds them back while you get through (`src/shared/feral.ts`).
-- **The Neon Aqueduct** (stages 91–95): a **stone block** can't be pushed and weighs a plate like two bodies; it slides only while two Chain II reels pull it together, and tipping over an edge tears every chain off it (`src/shared/heavyCrates.ts`); **rising water** climbs at a steady speed from a set second, with the seconds painted up the wall (`src/shared/water.ts`); **linked cisterns** each hold a load of water or none, clean or live, and every flip of a valve lever moves a load from one cistern to the other (`src/shared/cisterns.ts`).
-- **The Bell Sanctum** (stages 96–100): a **sanctum bell** rings when you jump up into it, shoot it, yank its crown ring with the chain or let a chime bat fly through it, and each stroke stuns nearby enemies for 1.5 s, shatters glass (it regrows 6 s later) and purifies corrupted echoes (`src/shared/bells.ts`); a **winch post** pulls with the strength of four while someone stands on its treadle, dragging a **counterweight lift**'s cage down as its bell rises, and holds it until it's untied (`src/shared/lifts.ts`); stage 100's **Memory Echo** locks your first echo from stage 1 into clone slot 1 (`src/shared/simulation.ts`).
-- **The Bell Sanctum's finale** (stages 101–102): a **silent bell** fails the attempt the moment anything rings it (`src/shared/bells.ts`); every ring of the Bellringer's bell that isn't hushed brings a **reversal**: Turnabout swaps Left and Right for you and every echo alike, Upfall makes loose crates fall up, Counterlever flips every lever and Unring turns echoes near the bell into Loops, while two chains tied to his crown loop and clapper ring at the strike hush it (`src/shared/bellringer.ts`).
-- **The Frostbloom Reaches** (Crystal Caverns, stages 103–110): **crystal prisms** send a **ray laser** on along their bright spoke; an arrow turns a prism one spoke clockwise, a chain reel on its brass collar turns it one spoke toward you, and a **beam receiver** holds its circuit while a live ray shines into its lens (`src/shared/prisms.ts`); **gloom** hides spikes, beams and enemies everywhere but near a light, you and every echo carry a small glow, and a shot **lantern crystal** lights everything around it for 6 s (`src/shared/gloom.ts`); smooth **crystal** walls take no hook and snap Anchor Arrows (`src/shared/anchorArrow.ts`); **iron rooks** march, turn at walls and swing a mace at anyone in front of or over them, and two chains pulling from behind topple one into a block you can climb that weighs two bodies on a plate for 5 s (`src/shared/rooks.ts`); **bolt turrets** shoot the nearest body inside their circle, a Stun Arrow darkens one for 2.5 s, and a turret tied by its tail ring fires along that line (`src/shared/turrets.ts`); the Lantern Shepherd's **Feral Beam** turns an echo that stands in it for ¾ s Feral (and costs you the attempt), and in his Darkness ferals sense only what's near them or lit (`src/shared/lanternShepherd.ts`).
-- **The Frozen Spire** (stages 111–118): on an **ice floor** you speed up and slow down slowly, so letting go at a run slides you about 90 px and a wall stops you dead; an **ice block** weighs a plate like a body and slides on at the speed you push it until something stops it, and a sliding block that strikes a resting one stops dead while the struck one slides on (**curling**) (`src/shared/ice.ts`); the **Heavy Arrow** (granted at the altar in stage 111) shatters ice blocks, cracked ice walls and glass and knocks small and medium foes back two tiles, and on ice they keep sliding (`src/shared/heavyArrow.ts`); Chain III's **Bind** fires a second hook from a chain you hold and ties the two things together with the length you paid out, the link holds on its own until anyone taps at either end, block plates take only crates and blocks, and brake plates only one that a tied chain or a bind holds (`src/shared/bind.ts`); a **rolling boulder** chases you at a little under your speed once you walk through its wire, crushes anyone it reaches and stops for good at a wall, a shut gate, a stalled echo or iron (`src/shared/boulders.ts`); on ice a feral can't brake, so at a gap it hops at the lip or slides in, and a **feral plate** counts only feral echoes (`src/shared/feral.ts`); the Twinswap Jesters trade places with each other and with your bodies and take seals only when both masks are hit inside half a second (`src/shared/jesters.ts`); every note the Stutter Choir sings snaps each echo back half a second to replay it, and its masks fall silent only in the hymn's order (`src/shared/stutterChoir.ts`).
-- **The Moonbloom Conservatory** (stages 119–120): a **bloom platform** opens and shuts on its own clock; open, it is a floor that trembles for half a second before it closes and drops you, an arrow snaps it shut for 2 s, and a shut bud is a round-topped wall that nothing stands on and that stops arrows, bolts, hooks and a turret's sight (`src/shared/blooms.ts`); an **updraft vent** lifts you, your echoes, wooden crates and loose arrows to the top of its column, where they bob, but never ferals, statues, iron or stone, and from the draft whatever you hook below you holds you at the chain's length (`src/shared/vents.ts`).
-- **The Moonbloom Conservatory's finale** (stages 121–126): the Phase Duchess lives in two **phase layers**: in the now-layer only you can touch her and her orbs hunt only you, in the echo-layer only your echoes can and her wail takes only echoes, and a run you record is the now-layer while you play it and the echo-layer when it replays; arrows and hooks of the other layer pass straight through her, a chain tied to her train ring **tears** her at her next layer change so that you and an echo strike her solid and ghost selves together, and ringing the wedding bell while her echo-self is near it rings her out into the now-layer with her veil torn away (`src/shared/phaseDuchess.ts`); **Quick-Release** (granted in stage 126) recalls your tied or bound chain from anywhere when you hold the chain button half a second with nothing in hand (`src/shared/chain.ts`).
-- **The Eclipse Crown's Rift Bridge** (stages 127–130): amber **now glass** holds you but not your echoes, as cyan echo glass holds your echoes but not you, and arrows fly through both (`src/shared/simulation.ts`); a **haste field** runs you and your echoes on a 1.5× clock, more steps a tick on the same input, so you run, fall, reel and draw faster on the same jump arcs, a hasted echo covers half again the ground before it snags, and a field can run only while its switch is on (`src/shared/fields.ts`); a **drifting rift field** rides a brass carriage along a floor rail: an echo that meets it head-on passes clean, one that walks with it or stands under it fractures, a body in its way makes it wait, and a crate, statue or stalled echo halts it and smothers its node (`src/shared/corruption.ts`).
-- **The Rift Bridge's end** (stages 132–134): a **drive gear** turns on its own and stops where the chains tied or bound to its brass rim rings go taut; their strengths add up (a tie or bind 2, a winch with its treadle held 4), short of the number on its dial every chain on it glows red and snaps in 2 s, at that number it is halted for good, and a small governor opens its gate whenever it stands still (`src/shared/driveGears.ts`); a **spring-drum weight** hangs free under a gantry: a reel brings it in a straight line to the floor beside you, a drag takes it anywhere, nobody stands on it, and its drum winds it home whenever no chain holds it (`src/shared/springDrums.ts`); the Quickhand Regent catches the first arrow that enters his reach while a hand is free and throws it back at its archer, swats a second arrow from the same bow, and while his hands reset an arrow from another bow gets through to his mainspring; the hand that holds an arrow can be tied to a post, his **Lag Hex** runs the nearest echo at half speed for 4 s, and hasted he dashes along the floor until a wall, an iron or stone crate, a statue or a stalled echo stops him (`src/shared/quickhandRegent.ts`).
-- **The Eclipse Gate** (stages 135–141): the **eclipse** darkens the sky on a clock; in the dark a rift field fills an echo's ring twice as fast and every clarity lamp goes out, so a stalled echo stays stone until the light returns, and each echo replays under the sky it was recorded in (`src/shared/eclipse.ts`); a **moon lattice** is a ring of metal discs wheeling round a hub that only arrows meet, so a shot through it waits for its window, and an **arrow slit** in a gate or floor slab lets arrows and hooks through while every body meets it whole (`src/shared/lattices.ts`); **gate seals** lock a door, each breaking for good the first time its own input holds (a circuit on, several at once, a plate pressed a number of times, a bullseye lit, some only by a turret bolt, or a circuit held for a while) (`src/shared/gateSeals.ts`); a bullseye frozen in an **ice block** can't be lit until a Heavy Arrow shatters the block (`src/shared/ice.ts`); a gear hound knocked past a floor's edge falls (`src/shared/hounds.ts`); and a beacon's plate counts as held while the lift it drives stands raised (`src/shared/vault.ts`).
-- **The Eclipse Gate's finale** (stage 142): the Paradox Seer reads only your echoes. Each cycle she marks where an echo's recording puts it 2 s on (3 s in her last phase) and her lance falls there; an echo more than 48 px off its mark when it falls, stopped by a gate or stalled, **breaks her prophecy** and staggers her, opening her crown and heart dials to arrows. An echo that broke a prophecy isn't read again until a Resonance Arrow purifies it, a prophecy that holds inside her own body is a self-fulfilling strike, once a cycle she marks where you stand, and her tail ring tied while she casts stops her reading (`src/shared/paradoxSeer.ts`).
-- **The Sovereign Throne** (stages 143–149): a **one-way grate** (a ledge with `oneWay: 'down'`) is a ledge's opposite: bodies drop through it, nobody stands on it, and its underside stops anyone rising, by a jump, a spring, a vent, a haul or a lift, while crates, enemies, arrows and hooks pass it like air (`src/shared/grates.ts`); a key that **returns if its carrier dies** counts only while whoever took it lives, and flies back to its stand, locking the door again, when its carrier dies (`src/shared/keyReturn.ts`); a **quiver cap** (`quiver.total`) lets each actor hold at most that many arrows at once, of any kind it owns, picked with SWAP: firing spends one, pickups stay on the floor for anyone with room, and racks refill only to the cap (`src/shared/quiverCap.ts`); in **Wardens' Reprise** the Lagwarden, the Ironchain Gaoler and the Mirror Matron come back as memories, each broken with a tool it never faced (tie the Lagwarden's lantern cuff in a wind-up and his stop freezes him, not your echoes; Bind the Gaoler's two flails to each other, which his shears can't cut; a Heavy Arrow into the Matron's heartglass while she reels), and in the **encore** all three at once fall only when the Lagwarden's dial, the Gaoler's keyhole and the Matron's back face are struck within one second of each other (`src/shared/wardensReprise.ts`); a **frozen echo**, the Kneeling Keeper, is a stone body you can stand on that rides its slab and weighs plates, and a Resonance Arrow, a sanctum bell's pulse or half a second in a lit lamp's cone frees it once to play its short recording along its gold memory-line, then it stands for good (`src/shared/frozenEchoes.ts`); and the Sovereign of Hours fights in **four hours**, one per phase, with one arrow each (two in the Rewound Hour): in the Frozen Hour an echo frozen in his heartbeat pendulum's arc jams it and opens his chest, in the Rewound Hour the world snaps back 3 s but arrows in flight fly on, so an arrow loosed before a rewind flies again beside the live ones, in the Hasted Hour he catches lone arrows and throws them back unless his staff ring is tied in the wind-up, and in the Last Hour every chime snaps your echoes back, so an arrow an echo looses just before it is loosed again on every chime; gear rain and scythe waves sweep the hall between (`src/shared/sovereign.ts`).
-- **Hunting Season and Static Bloom** (dailies 23–30): a **wary** rook's back stuns wear thin as a sentinel's do: a second stun while it is still stunned or within 2 s of it waking lasts half a second, and a third is shrugged off; a rook that **pushes crates** shoves a wooden crate ahead of it, off a floor's edge too, turning only when a wall, another crate or a body holds the crate (`src/shared/rooks.ts`); a turret can carry its tail ring fixed on a **bracket**, where it stays whatever the turret aims at, and lock at any angle when tied, so a ceiling turret fires upward; a turret bolt through a standing drawbridge's rope cuts it as an arrow does (`src/shared/turrets.ts`); a chime bat a reel **drags into spikes** dies there, as a reeled mite does (`src/shared/bats.ts`); and a **loop plate** (`loopOnly`, with an amber rim) is weighed only by crates and echoes under the Loop strain (`src/shared/simulation.ts`).
-- **Live wires** (`src/shared/belfry.ts`): an arc node's lug is a safe hook point, a chain charged by a cannon bolt or a node stuns the bats, mites and sentinels that touch it, and lifts can run only while their circuit is on.
-- **Beacons** split a long chamber into segments that are each committed and verified on their own.
-
-A chamber can introduce a power with a "New" card in its briefing (`LevelDef.teaches`). Every campaign chamber gets a scripted solution in `presets.ts`, and a test checks that each solution needs every clone it uses.
+<p align="center">
+  <b>150 campaign chambers</b> · <b>24 bosses</b> · <b>a new daily challenge every day</b> · <b>15 heroes</b> · <b>16 relics</b> · <b>player-made chambers</b>
+</p>
 
 ---
+
+## How it plays
+
+1. **Attempt 1: do one job.** Run to a pressure plate, a ledge you can't reach alone, or straight into a trap. Then press **Record** (`R`).
+2. **Rewind.** The chamber resets, and the run you just made becomes an echo. Your echo replays it frame for frame.
+3. **Escape together.** While your echo holds the door, you grab the Chrono-Key and run for the exit. Hard chambers need two echoes working in sync.
+
+Fewer attempts and a faster time earn more stars. Clear within the chamber's par attempts and par time for three stars. One extra attempt still earns two.
+
+## Your echoes
+
+Echoes are solid and mortal, so every run you record is a tool:
+
+| Trick | What it does |
+| --- | --- |
+| **Hold the way** | An echo standing on a pressure plate or timer button keeps its door open for as long as its recording stays there. One walking through a lever flips it. |
+| **Echo step** | Stand on an echo's head to reach higher. A walking echo carries you, and echoes stack into towers. |
+| **Stone step** | An echo that falls on spikes turns to stone. A statue is safe to stand on and weighs down plates. |
+| **Short circuit** | An echo that runs into a laser shatters and shorts it out for two seconds. |
+| **Sentinel food** | A sentinel that catches an echo eats it and falls asleep for three seconds. |
+| **Bait** | Hounds charge it, ferals chase it, bosses aim at it. |
+| **Second pair of hands** | Echoes replay everything you did: their arrows fly again, and their chains hook and tie again. |
+
+Each echo replays your inputs exactly, not your path, so if the world it runs through has changed, it can end up somewhere new. In later regions, an echo dragged too far off its recorded path **snags** in a paradox. Most chambers give you up to two echoes. On relay days, another Redditor's ghost takes one slot.
+
+## Hurdles
+
+The Clocktower keeps finding new ways to stop you. Each region brings its own:
+
+| Kind | What you'll face |
+| --- | --- |
+| **Traps** | Spikes, steady and pulsing lasers, crumbling ledges, cracking glass, pendulum blades, crushers, tripwires wired to arrow-firing gargoyles, rolling boulders, live water. |
+| **Enemies** | Sentinels, gear hounds that leap at ledges, tick mites, chime bats, iron rooks, bolt turrets, and ferals: corrupted echoes that hunt you. |
+| **Machines** | Plates and heavy plates that need two bodies, levers, hourglass timers, lifts, gear platforms, carts, conveyors, spring pads, drawbridges, pulleys, sluice locks, winches, drive gears, portal rings, mirrors and prisms. |
+| **Elements** | Tides and currents, ice that slides blocks into each other, darkness lit only by lanterns, eclipses, updraft vents, haste fields, night blooms that open on a clock, magnetism, fire and clock bombs. |
+| **Glass** | **Echo glass** holds your echoes but not you. **Now glass** holds you but not your echoes. |
+| **Corruption** | Rift fields freeze echoes into stone. The **Loop** strain makes an echo repeat its last two seconds forever, **Mirror** swaps its left and right, and **Feral** turns it against you. Lamps and Resonance Arrows purify them. |
+
+### Tools you earn
+
+| Tool | Found in | What it adds |
+| --- | --- | --- |
+| Meridian Bow | Lv 23 | Stun Arrows: put enemies to sleep, cut ropes, light bullseyes, bank shots off mirrors. |
+| Gaol Chain | Lv 37 | Throw a hook, reel things in or haul yourself, tie off to posts, swing from rings. |
+| Echo Vault | Lv 59 | Jump off an echo in mid-air. |
+| Resonance Arrow | Lv 72 | Purifies corrupted echoes at range and destroys rift motes. |
+| Chain II | Lv 80 | A stronger chain that reels in iron. |
+| Anchor Arrow | Lv 83 | Turns into a chain ring wherever it sticks in wood or stone. |
+| Heavy Arrow | Lv 111 | Shatters ice and glass and knocks enemies back. |
+| Bind | Frozen Spire | Ties any two things together with a second hook. |
+| Quick-Release | Lv 126 | Recalls a tied chain from anywhere. |
+
+## The campaign
+
+150 hand-built chambers climb the Clocktower region by region. Most regions end in a boss and hide a vault. Every chamber ships with a scripted solution, and tests check that each solution needs every echo it uses.
+
+| Chambers | Region | Introduces | Boss |
+| --- | --- | --- | --- |
+| 1–16 | Moonlit Courtyard · Clockmaker's Workshop | Echoes, crates, spring pads, lasers, sentinels, beacons | The Copycat Automaton · The Lagwarden |
+| 17–23 | Starlit Reach · Observatory | Tripwires, gargoyle arrows, drawbridges, cracking glass | The Orrery Archer |
+| 24–30 | Moonlit Rooftops | Bow shots, chime bats, tick mites, ropes | The Rewind Wraith |
+| 31–36 | Pendulum Gallery | Pendulum blades, statues, gear rides | The Stoneheart Knight |
+| 37–44 | Foundry | The Gaol Chain, pulleys, counterweights | Shacklejaw · The Ironchain Gaoler |
+| 45–51 | Storm Engine Belfry | Iron weights, live wires, cannons, bombs | The Magnet Prior |
+| 52–58 | Hourglass Vault | Timer buttons, arrow slits, crushers | The Hourglass Leech |
+| 59–66 | Phantom Catacombs | Corruption, purifying lamps, Loop echoes | The Hollow Twin · The Gravebound Bishop |
+| 67–73 | Hall of Mirrors | Mirrors, portal rings, ferals | The Mirror Matron |
+| 74–80 | Arcane Archives | Chain bridges, tethered ferals, gear hounds | The Echo Thief |
+| 81–88 | Sunken Clock Harbor | Swimming, tides, currents, live water | The Slowtide Abbot |
+| 89–95 | Neon Aqueduct | Sluice locks, stone blocks, rising floods | The Leaden Collector |
+| 96–102 | Bell Sanctum | Bells, winches, counterweight lifts, the Memory Echo | The Bellringer of Reversal |
+| 103–110 | Crystal Caverns | Prisms, darkness, iron rooks, turrets | The Lantern Shepherd |
+| 111–118 | Frozen Spire | Ice, curling blocks, binds, boulders | The Twinswap Jesters · The Stutter Choir |
+| 119–126 | Moonbloom Conservatory | Night blooms, updraft vents | The Phase Duchess |
+| 127–134 | Rift Bridge | Echo glass and now glass, haste fields, drive gears | The Quickhand Regent |
+| 135–142 | Eclipse Gate | Eclipses, moon lattices, gate seals | The Paradox Seer |
+| 143–149 | Sovereign Throne | One-way grates, keys that return, frozen echoes | Wardens' Reprise · The Sovereign of Hours |
+| 150 | The Undertime | Everything | **The Last Echo** |
+
+**Bosses** mostly fight in phases, and each phase is cleared and saved on its own. Every boss bends time differently:
+- the Lagwarden freezes your echoes on a beat;
+- the Rewind Wraith pulls the world back three seconds, but not you;
+- the Paradox Seer strikes wherever your echoes' recordings say they'll be;
+- the Sovereign of Hours fights in four hours with one arrow each.
+
+Each exit seal is chained to the boss. Break them all to bring it down.
+
+**Vaults and secrets.** There are 16 vault chambers, each locked behind Gold Fragments hidden across its part of the tower; 88 chambers hide a fragment. 14 Spirit Ink caches are hidden too.
+
+## Heroes and relics
+
+Clearing chambers unlocks heroes and relics in your **Collection**. All heroes share the same movement and collision rules, and your echoes take on your hero's look.
+
+| Hero | Unlock |
+| --- | --- |
+| Hooded Runner · Neon Cyber-Cat · Chrono Mage · Void Rift Knight | Available from the start |
+| Starfall Fox | Clear Lv 3 |
+| Clockwork Automaton | Clear Lv 8 |
+| Brass Hare | Clear Lv 12 |
+| Pumpkin Trickster (Halloween) | Clear Lv 16 |
+| Midnight Witch (Halloween) | Clear Lv 21 |
+| Pocket Golem | Clear Lv 36 |
+| Ember Scout | Clear Lv 44 |
+| Tide Runner | Clear Lv 88 |
+| Frost Warden | Clear Lv 118 |
+| Bloom Keeper | Clear Lv 124 |
+| Crowned Sovereign | Clear Lv 150 |
+
+**Relics** are trophies from each stretch of the climb. They show up in your Collection and don't change gameplay.
+
+| Relic | Unlock | Relic | Unlock |
+| --- | --- | --- | --- |
+| Echo Hourglass | Lv 1 | Chrono Prism Shard | Lv 58 |
+| Grand Sovereign Key | Lv 16 | Mirror Charm | Lv 68 |
+| Astral Relay Compass | Lv 21 | Arcane Grimoire | Lv 80 |
+| Pendulum Sigil | Lv 24 | Tide Pearl | Lv 88 |
+| Starlight Lens | Lv 36 | Alchemical Vial | Lv 102 |
+| Foundry Core | Lv 44 | Phantom Lantern | Lv 110 |
+| Lodestone Heart | Lv 51 | Frost Medallion | Lv 118 |
+| Moonbloom Seed | Lv 126 | Sovereign Crown | Lv 150 |
+
+Halloween outfits can be earned all year.
+
+## Built for Reddit
+
+### Daily challenges
+
+A new daily chamber opens every day at 00:05 UTC, with its own post and leaderboard. Past dailies stay open for practice.
+
+- **A climb in difficulty.** Dailies get harder as the days go on, through four tiers: Novice, Adept, Expert and Master.
+- **15 themes**, each with its own kit: Echo Works, Lightworks, Echo Drills, Wind-Up Menagerie, Links of Iron, Iron & Tide, Volley, Hunting Season, Scarcity, Static Bloom, Deep Water, Hall of Glass, Frost & Bloom, Clockwork Gauntlet and The Rift Crown.
+- **The board** ranks fewer clones first, then the faster time.
+- **Relay days.** Echo slot 1 holds a ghost recorded by another Redditor: the most-upvoted ghost that actually does a job when it replays alone.
+
+### Community
+
+- **Ghosts & Ranks.** Every chamber has a leaderboard, and you can watch any run on it as a replay. Upvote helpful ghosts, or recruit one into your own run.
+- **Live scoreboard.** A stickied comment on each daily post updates as the top five change. At the end of the day it becomes the final results, with a link to the next day's chamber.
+- **Share to the thread.** Post your clone or star scorecard to the post's comments in one tap.
+- **Flair.** Streak and clear-count flair, such as `⏳ 7-Day Riot | 🏁 12 Clears`. It never replaces flair you or a moderator set, and it can be turned off in Settings.
+
+### Create your own chambers
+
+The **Create** editor is a 24×13 grid of stone, one-way ledges, switches, lasers, the start and the exit.
+- To publish, you have to beat your own chamber first. The server replays that run before it creates the post, so every published chamber is provably solvable.
+- Each published chamber gets its own Reddit post, a leaderboard, a clear counter and a "Watch Creator's Run" spoiler.
 
 ## Controls
 
-| Action | Keyboard | Touch / On-Screen |
-| :--- | :--- | :--- |
-| Move Left / Right | `A` / `D` or `←` / `→` | Bottom-left directional buttons |
-| Jump (variable height) | `W`, `↑`, or `Space` | Bottom-right Jump button |
-| Record Clone & Rewind | `R` (undo with `U`) | `Record Clone (R)` HUD pill |
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Move | `A` `D` or `←` `→` | ◀ ▶ buttons |
+| Jump (hold for higher) | `W`, `↑` or `Space` | Jump button |
+| Record an echo and rewind | `R` (undo with `U`) | Record |
 | Fire the bow (tap: level, hold: 45°) | `F` | Bow button |
-| Swap Stun / Resonance / Anchor / Heavy arrows | `Q` | Swap button |
-| Gaol Chain: throw / hold to reel / tap to tie or let go (Chain III: tap again to bind; Quick-Release: hold with nothing in hand to recall a tie) | `E` (hold Jump for 45°) | Chain button |
-| Reset All Clones | UI Button | `Full Reset` HUD pill |
+| Swap arrow type | `Q` | Swap button |
+| Chain: throw, hold to reel, tap to tie or let go | `E` (hold Jump to throw at 45°) | Chain button |
+| Restart with no echoes | Full Reset button | ↺ button |
 
----
+On phones the game always plays in landscape, even inside the Reddit app's portrait view.
 
-## Features
+## Fair play
 
-- **Campaign:** chambers go in `src/shared/campaign.ts` (`LEVELS` in `src/shared/levels.ts` is that list), and chambers built from `plans/` live one per file in `src/shared/chambers/` with their scripted solutions. The 150-stage campaign is now complete:
-  - Lv 1–10, the **Moonlit Courtyard** and the **Clockmaker's Workshop**: the guided first echo, one echo with two jobs, fetching the Chrono-Key from a well, echo steps, crates, a two-echo tower, a crumbling colonnade, the Copycat Automaton (the first boss), a heavy scale pan, and a lever that remembers who went through last.
-  - Lv 11–16, the rest of the Workshop: spring pads, laser shorts, the sentinel's supper, the Escapement (the first beacon), the Clockmaker's Drawer vault, and **the Lagwarden** (region boss: time-stops freeze your echoes, seals are plates chained to him, levers reset on every stop).
-  - Lv 17–20, the **Starlit Reach**: a tripwire promenade, a ladder of trap arrows in wood, a drawbridge dropped from a tunnel, and a garden of stone steps.
-  - Lv 21–23, the **Observatory**: the Celestial Observatory (the old Lv 9, with its ceiling fixed), a dome of cracking glass, and **the Orrery Archer** (a boss riding a turning orrery arm: steer its shots with echoes behind oak, cut its planets loose and brake the arm).
-  - Lv 24–30, the **Moonlit Rooftops**: the bow and its first 45° shot, a ladder of your own arrows, swooping bats, tick mites, washline ropes, the Moonlit Skyline vault, and **the Rewind Wraith** (it pulls the whole world back 3 s, but not you or your echoes).
-  - Lv 31–36, the **Pendulum Gallery**: blades only statues can stop, switch-driven gear rides, a hall of statues, a climb up the great clock's hands, the Curator's puzzle-box vault, and **the Stoneheart Knight** (its gaze turns echoes to statues that stop its charge; stun its exposed heart, and free a jammed blade to knock it down).
-  - Lv 37–44, the **Foundry**: forging the Gaol Chain under a drop-hammer, first hooks, hauls and tie-offs, **Shacklejaw** (tie the hound's collar to rings while an echo guards each knot), reeling mites and sentinels into traps, pulleys and a counterweight, and **the Ironchain Gaoler** (bait his flails short of the posts, tie both, then shoot the keyhole).
-  - Lv 45–50, the **Storm Engine Belfry**: iron weights that take two, live wires, a cannonade, swinging across bell shafts on echo stairs, bellows and bombs, and the Lightning Organ vault.
-  - Lv 51, **the Magnet Prior** (the Belfry's finale: bend arrows on his in-breath, ram him with iron while he's staggered, then short his field with copper).
-  - Lv 52–58, the **Hourglass Vault**: hourglass timer buttons shot through slits, the vault lock (beacon seals, a key on a rope), breaking glass under fed sentinels, a crusher jammed by a statue, the counting room, the Grains of Eternity vault, and **the Hourglass Leech** (each drink lurches everyone a second ahead and drains any echo whose recording ran out).
-  - Lv 59–66, the **Phantom Catacombs**: corruption arrives. Rift fields freeze echoes into stone steps, lamps purify them, and crates smother the fields' nodes; then paradox snags, looping echoes, rift motes in the ossuary, the Bone Choir vault of two phase-locked loops, **the Hollow Twin** (it hunts echoes first and kneels in lamplight while you pin its ankle) and **the Gravebound Bishop** (he blesses the stillest body with his censer; pin it and shoot his face, but his Loop smoke can untie your work).
-  - Lv 67–73, the **Hall of Mirrors**: mirrored echoes, bank shots off mirror blocks, portal ring pairs, the Feral strain (bait a hunting echo into a cage), a funhouse where ferals follow you through rings, the Resonance Arrow, and **the Mirror Matron** (her reflections copy every body, the Waltz swaps whoever she watches, and only a banked arrow or her own beam breaks her Looking Pools).
-  - Lv 74–80, the **Arcane Archives**: chain bridges in the lending library, choosing strains in the index, shepherding ferals on tethers, looping echoes as lift engines, gear hounds in the restricted section, the Forbidden Folio vault, and **the Echo Thief** (he steals echoes into his sack as puppets; stagger him and free the loot with a Resonance arrow into the sack).
-  - Lv 81–88, the **Sunken Clock Harbor**: the first water and its tide, currents that carry floating crates, the Anchor Arrow over the open harbor, live water in Barnacle Bay, a shipwreck with a three-part chrono-key, a lighthouse lamp that sweeps on a clock, the Drowned Bell vault (two looping echoes haul a sunken bell you ride up), and **the Slowtide Abbot** (echoes in his basin fall behind their own memory and stall; drain the basin under him while no other is full and he's stranded).
-  - Lv 89–90, the **Neon Aqueduct**: a flight of sluice locks you open with your chain, and a chase where a feral swims slower than you against the current.
-  - Lv 91–95, the rest of the **Neon Aqueduct**: a stone block two chains drag onto a heavy plate, a spillway whose flood climbs faster than your echoes live, a canal worked by two looping pump echoes, the Overflow vault (two loads of water, one of them live, moved between four cisterns by valve levers), and **the Leaden Collector** (in his water he takes anything loose: arrows, the key, a chain held untied; tie his own anchors to buoys and raise the water to haul him out).
-  - Lv 96–99, the **Bell Sanctum**: bells that stun, shatter glass and wake frozen echoes, choir stalls where a bat strikes a bell on the beat, a cathedral of winch-driven counterweight lifts, and a three-storey belfry with two ways up every storey.
-  - Lv 100, **The Hundredth Hour**: your first echo from stage 1 comes back as the Memory Echo, locked into clone slot 1.
-  - Lv 101–102, the rest of the **Bell Sanctum**: the Silent Bell vault (any ring fails it, so an echo stuns the chime bat into live water before it reaches the bell), and **the Bellringer of Reversal** (every ring you don't hush turns something backwards; tie his crown loop and clapper ring as he strikes, shoot the crack in the hushed bell, and drop the great weight on it).
-  - Lv 103–110, the **Crystal Caverns** of the Frostbloom Reaches: prisms that steer a ray laser, dark seams lit by lantern crystals and your echoes' glow, a garrison of iron rooks toppled by two chains, a geode descent where crystal takes no hook and an echo frozen mid-fall is the last step, bolt turrets you blind, lock with a chain and feed a target they can never kill, one bell that opens two doors, the Heart Geode vault (a winch topples a sleeping rook onto its plate inside a cage of light), and **the Lantern Shepherd** (his eye-lantern turns anyone in its light Feral; put it out and he walks blind to a light or to his flock, where his antlers can be tied).
-  - Lv 111–118, the **Frozen Spire** of the Frostbloom Reaches: black ice where one push curls the far block onto its plate and an altar hands out the Heavy Arrow, the first binds (three links at once hold a crate and two ice blocks on brake plates), an avalanche run where a shut gate, a stalled echo and an iron crate reeled off its shelf stop three boulders, **the Twinswap Jesters** (they trade places with each other and with your bodies; hit both masks inside half a second, tie an ankle to a post as they swap, then Bind their ankles together), a feral that can't brake on ice baited across a pit into its pen, the Spire Stair, climbed on bound blocks and counterweights, the Glacier Clock vault (an ice block starts the clock and you ride its hands past icicles and a spike crown to the door at noon), and **the Stutter Choir** (every note snaps your echoes back half a second to replay it; silence its three masks in the hymn's order, and loose an echo's arrow just before a note to fire it twice).
-  - Lv 119–120, the **Moonbloom Conservatory**: night blooms that open and shut on a clock, where an arrow that snaps a bloom shut splits a tower of echoes onto a plate, and updraft gardens where vents lift you and a wooden crate but never the feral behind you.
-  - Lv 121–126, the rest of the **Moonbloom Conservatory**: Pollinators (an echo hooks a chime bat through an open bloom and drags it down through a bell's grille to wake a frozen echo, then binds a second bat to a bell so it rings on every flutter and the lift shaft's panes never grow back), the Root Cellar (an echo frozen on a shy bloom is a stone step, and a crate shot off a bloom smothers a feral field and is bound in place), the Conservatory Gardens (three glasshouses and three seals: an echo tower vaulted from a vent's ledge, a stunned bat as a step, an echo slid to a stop on the frozen pond), the Gardener's Riddle (one screen and every Frostbloom power: a Heavy Arrow through an ice wall, a bound ice block on a brake plate, a bloom shut through a slit and a turret hooded by a bloom), the Midnight Bloom vault (three blooms open seconds apart once a minute, echoes frozen over the first two are the steps to the third, and a swooping bat is hooked and bound to the clock case out of the way), and **the Phase Duchess** (only you touch her in the now-layer and only your echoes in the echo-layer; tie her train to tear her into both selves, ring the wedding bell to call her echo-self into the now-layer, and tie both brides with two echoes).
-  - Lv 127–130, the **Rift Bridge** of the Eclipse Crown: Echo Glass (cyan glass holds your past and amber glass holds you), the Broken Span (each span stands only while its keystone plate is held, and the last is held by a feral that chases you and falls into the well), Haste Fields (a run that falls through echo glass in a hasted lane comes back running ahead of its memory onto its plate), and Paradox Wake (static that rides carriages on rails: an echo that overtakes a wake freezes on its plate and stops the carriage dead, and one that halts the Mirror wake is mirrored and walks back onto a second plate).
-  - Lv 131, **The Long Way Round**: eight screens wide, five beacon segments, and something to do on every screen. You fall onto echo glass, race a hasted lane against a 4 s door, stun a gear hound that leaps onto its catwalk after you and smother a rift wake with a falling crate, then cross a beam, a pit and spikes to a lift your echo holds. Then you run home along the top through beams, spikes, tripwires, gargoyle posts, bullseye doors and two more hounds, with a beacon halfway.
-  - Lv 132–134, the end of the **Rift Bridge**: Two Hands, One Chain (the Great Escapement halts only at strength six: one echo ties the governor so its gate stands open for 2 s, then ties the wheel to a winch and holds its treadle, the other binds a wheel ring to a post from outside the static, and you hook through the open jaw), the Unfinished Bridge vault (four fatal gaps, each spanned by leaving yourself behind: an echo holding the plate under a stepping stone, a spring-drum weight reeled onto a plate and bound there, an echo stalled on echo glass, and a weight bound to an Anchor Arrow ring), and **the Quickhand Regent** (he catches any arrow that comes alone and throws it back; tie the wrist that holds a bait arrow to a post, stall an echo in his dash lane so he slams into it, and volley his open mainspring from two bows at once, three in the last phase).
-  - Lv 135–141, the **Eclipse Gate**: Penumbra (an echo that jumps into the pit in the dark stalls mid-fall as your step, and the returning light frees it onto its plate), Totality (three timer locks behind wheeling moon lattices must burn at once, and a Loop-struck echo sealed in a cellar keeps refilling one through an arrow slit), Gatekeepers (two gear hounds and an iron rook on four arrows apiece: reel a stunned hound over the spike trench, knock the other off its walkway with a Heavy Arrow, and topple the rook with two chains onto the door's heavy plate), Seven Seals (one door, seven seals across a beacon, each snapped by a different skill: a walk through now glass, a Loop echo pacing a plate, a hasted lane, two binds to sockets, a bullseye freed from ice, a mote unmade by a Resonance Arrow, and a turret tied so its bolt lights the last target), the Inverted Gate (a hall mirrored about its seam in amber and cyan glass, where a walk rehearsed on the left plays out mirrored on the right), the Ascension Shaft (five storeys in three segments: an echo frozen at the top of its leap with you aboard, a lift held up by a bound spring-drum weight, and a double vault off two echoes), and the Dark Side vault (echoes that hop into the pit in the dark freeze into a stair, the light lets them fall onto the lift's heavy plate, and a lamp frees a frozen echo to walk on until it freezes again as a weight).
-  - Lv 142, **the Paradox Seer**, the Eclipse Gate's boss: she strikes where your echoes' recordings say they'll be, so make them arrive somewhere else (a gate closed by a lever shot stops an echo short of its mark and its stone back snags the next, two echoes stopped at one strike are a double paradox, and an echo waiting where she'll stand when her lance falls makes her strike herself).
-  - Lv 143–149, the **Sovereign Throne**: the Long Hall (six screens on one 2 s beat: echoes frozen in grey fields stop two pendulums, two shoulders jam iron crates under the crushers, and two chains topple each rook of the honour guard), Crown Jewels (only an echo can reach the key in its glass cupola, and the key needs a living hand: tie the turret's tail ring before it fires, then drop down the one-way grate), the Last Lesson (one arrow and one chain each: six jobs, six spends), **Wardens' Reprise** (the Lagwarden, the Ironchain Gaoler and the Mirror Matron again, each beaten with a tool it never faced, then all three at once in the encore), the Sovereign's Archive vault (behind 14 Eclipse Crown gold fragments: three locks where the order you record in is the key), the Hour Before (three hour-plates and two echoes: a Resonance Arrow frees the Kneeling Keeper as its memory-line ends on the third), and **the Sovereign of Hours** (four hours with one arrow each: jam his heartbeat with a frozen echo, loose arrows before a rewind so they fly again, tie his staff ring before he hastes, and loose your echoes' arrows before the Last Hour so every chime looses them again).
-  - Lv 150, **The Last Echo**, the final boss. 20 backdrops and 20 boss sheets are ready for the new chambers; backdrops that aren't preloaded load the first time their chamber opens. Chamber art for tripwires, gargoyles, arrows and panels is cut from `public/assets/sprites/artifacts-sheet.jpg`.
-- **Deterministic 60 Hz Physics Engine (`src/shared/simulation.ts`):** Identical shared simulation logic drives client gameplay, ghost playback, replay scrubbing, and headless solvability tests.
-- **Reddit-Native Social Loops (`src/server/routes/api.ts`):**
-  - Per-chamber leaderboards backed by Redis with watchable ghost + winning input replays.
-  - Community Relay Ghosts that can be recruited directly into a player's active run or upvoted.
-  - One-click posting of helpful ghosts and star scorecards to the Reddit post comments via `reddit.submitComment`.
-  - UTC-date-keyed daily player activity (`stats:<YYYY-MM-DD>:players`), daily streak tracking, Spirit Ink, biome Relics, and unlockable runner skins.
-- **Dedicated Feed Inline Splash (`splash.html`) + Expanded Game View (`game.html`):** Keeps the initial Reddit feed load fast before launching the full Phaser canvas.
+All gameplay runs on one deterministic 60 Hz simulation, and the client and the server use the same code.
+- A run is recorded as an input stream. Every escape is replayed on the server before it counts, and attempts, time and stars come from that replay, never from the client.
+- When the physics changes, stored leaderboard runs are verified again and any that no longer reach the exit are dropped.
 
-### Player-made chambers (`Create`)
+## Development
 
-- A grid editor (24×13 cells) for stone, one-way ledges, switches, lasers, the exit and the start point. A laser turns off while every switch of its colour is held; the portal opens while every switch is held.
-- **Test & Publish:** the creator must beat their own chamber first. That run (clones + inputs) becomes the official solution, and the server replays it with the shared engine before it creates the post, so every published chamber is provably solvable.
-- Each chamber gets its own Reddit post (`postData.kind = 'custom'`), its own leaderboard, a clear counter, and a "Watch Creator's Run" spoiler. Limit: 5 publishes per creator per day.
-- New chambers are stored with `rules: 'echo'` and play with solid, mortal clones. Chambers published before that keep the classic, intangible clones (`classicClones`), so their stored solutions still replay.
+**Stack:**
+- [Devvit Web](https://developers.reddit.com/docs) 0.15 for the Reddit app, posts, Redis and the scheduler;
+- [Phaser 4](https://phaser.io) for rendering;
+- [Hono](https://hono.dev) for the server;
+- TypeScript, built with Vite.
 
-### Daily challenges (automatic)
+```
+src/shared/   Deterministic simulation, chambers, bosses, scripted solutions, daily rotation
+src/client/   Feed splash (splash.html), the game (game.html), Phaser scenes and the HUD
+src/server/   Hono API, daily scheduler, leaderboards, Reddit comments and flair, tests
+```
 
-- `devvit.json → scheduler.tasks.daily-challenge` runs at 00:05 UTC: it opens today's post and freezes yesterday's board. The mod menu item and the install trigger reuse the same idempotent path, so a day never gets two posts.
-- **The daily set:** each day is one of 90 daily chambers (`DAILY_LEVELS`, listed in `src/shared/chambers/index.ts`), ordered easiest to hardest. December 3, 2026 is Daily 1 (Glass Footing), followed by Daily 2 (Backlight), Daily 3 (The Relay Baton), Daily 4 (Stone Under the Hammer), and Daily 5 (Short Fuse). `pickDailyLevelId` advances one chamber per UTC day in that fixed order and wraps after 90; published edition numbers continue to 91, 92, and beyond. Reddit post titles, feed cards, and scoreboard comments derive their edition number from the post date, while chamber labels derive their number from the fixed list rather than their internal IDs. Only released chambers are offered; past ones stay available for practice. Their tier badges follow the quarters: Novice (Days 1–23), Adept (24–45), Expert (46–68) and Master (69–90). Every clear counts for the day's board: fewer clones first, then faster.
-  - Each is a self-contained chamber with its own kit, labelled "Daily N • Theme". The 15 themes are the original sets (Echo Drills, Volley, Links of Iron, Hunting Season, Scarcity, Static Bloom, Deep Water, Hall of Glass, Frost & Bloom, Clockwork Gauntlet, The Rift Crown) and four newer ones (Echo Works, Lightworks, Iron & Tide, Wind-Up Menagerie), which replaced the old boss-rehearsal dailies. There are no boss fights in the dailies.
-  - Ids (`daily-057`, `daily-n05`) never change when the order does, because posts and boards are keyed by them. Design notes are in `plans/daily/`.
-- **The relay (relay days only, `LevelDef.relay`):** clone slot 1 on the daily is a community ghost, snapshotted at rollover. It is the most-upvoted ghost for that chamber that actually does a job when replayed alone (holds a switch, baits or feeds a sentinel, grabs the key, shorts a laser or turns to stone). Redditors rank before seeded bots, and a bot relay is the fallback. Ghosts only work on the chamber they were recorded on, so candidates are always picked per chamber. Players can swap in another ghost for that chamber via **Ghosts → Use as Relay**.
-- On a relay day, only runs that include a community ghost (matched by recorded inputs) count for the daily board. Upvotes are one per Redditor per ghost.
+**Requirements:** Node.js 24+ and a Reddit account logged in to the Devvit CLI (`npm run login`).
 
-### Reddit-native rewards
+| Command | What it does |
+| --- | --- |
+| `npm install` | Installs dependencies. |
+| `npm run dev` | Playtests on your test subreddit (`devvit playtest`). |
+| `npm run build` | Builds the client and server bundles. |
+| `npm run test:types` | Type-checks the project. |
+| `npm run lint` | Runs ESLint. |
+| `npm run deploy` | Type-checks, lints, then uploads a new version (`devvit upload`). |
 
-- **Live scoreboard comment:** a stickied comment on each daily post is edited as the top 5 changes. At rollover it becomes "Final results", and a results comment is posted ("Fastest: u/x in 2 clones (12.40s)") that links today's chamber.
-- **User flair:** e.g. `⏳ 7-Day Riot · 🏁 12 Clears`, coloured by streak tier. It is applied only when it changes, and never replaces flair a user or mod set themselves. Players can turn it off in Settings.
-- Needs the app account to be a moderator with flair + posts permissions (for flair and stickying). Without that, these steps log a warning and gameplay is unaffected.
+**Tests.** The suite has about 2,000 `node:test` tests: the engine, every chamber's solution, the dailies and the server routes.
+- Node's type stripping doesn't resolve the repo's extensionless imports, so bundle the test files with esbuild first:
 
-### Heroes, skins and collection relics
+```sh
+mkdir -p /tmp/rr-tests
+for f in $(find src -name '*.test.ts'); do
+  npx esbuild "$f" --bundle --platform=node --format=esm --log-level=error \
+    --outfile="/tmp/rr-tests/$(basename "$f" .ts).mjs"
+done
+node --test /tmp/rr-tests/*.mjs
+```
 
-Collection contains 15 playable heroes/outfits and 16 time relics. The Characters and Halloween filters make the expanded roster easy to browse. New sheets load when Collection opens or a hero is equipped; the feed splash keeps its light bundle. All heroes use the same movement and collision rules, and their cyan/violet clones match the selected character.
+- **Installing on a subreddit:** the app account needs moderator permissions for posts and flair to sticky the scoreboard and set flair. Without them, gameplay still works and those steps only log a warning.
 
-| New hero or outfit            | Unlock       |
-| ----------------------------- | ------------ |
-| Starfall Fox                  | Clear Lv 3   |
-| Brass Hare                    | Clear Lv 12  |
-| Pumpkin Trickster (Halloween) | Clear Lv 16  |
-| Midnight Witch (Halloween)    | Clear Lv 21  |
-| Pocket Golem                  | Clear Lv 36  |
-| Ember Scout                   | Clear Lv 44  |
-| Tide Runner                   | Clear Lv 88  |
-| Frost Warden                  | Clear Lv 118 |
-| Bloom Keeper                  | Clear Lv 124 |
+## License
 
-New collection relics are Pendulum Sigil (Lv 24), Lodestone Heart (Lv 51), Mirror Charm (Lv 68), Tide Pearl (Lv 88), Frost Medallion (Lv 118), and Moonbloom Seed (Lv 126). The existing Arcane Grimoire is awarded at Lv 80. These are collection trophies; Satchel loadouts keep their existing effects. Existing positive-star clears receive the corresponding collection rewards on profile load, so players do not have to repeat completed stages. Halloween outfits remain earnable throughout the year.
-
-### First 30 seconds
-
-- New players start in a guided tutorial once the campaign has its tutorial chamber (`clocktower-tutorial`). **R only works while standing on the switch**, then the next attempt starts immediately so they watch their clone hold the switch while they walk out. Falls retry instantly without saving a junk clone.
-
-### Mobile & feel
-
-- **Always landscape on phones:** the Reddit app keeps its WebView in portrait, so on touch devices with a portrait viewport `src/client/layout.ts` rotates the whole stage 90°. You play with the phone held sideways. Real landscape (or rotation unlocked) needs no rotation. Phaser runs in `Scale.NONE` and the layout code sizes the canvas itself, because rotated elements report swapped sizes. Editor touches are mapped back through the rotation (`clientToGame`).
-- **Walls to the screen edges:** the canvas covers the whole screen, and the camera frames each chamber's real extent: its outer walls (or the runner's x-limits, whichever reaches further) span the screen width, and its lowest floor sits on the bottom edge. Backdrop art fills the height above. The camera only narrows the view on screens so wide that the exit, key, sentinels or spawn would leave the top edge. **Wide chambers** (`LevelDef.width` over 960) frame one screen at a time and the camera follows you with a little slack and look-ahead. **Tall chambers** (`LevelDef.height` over 540) frame one screen of height and the camera follows you up and down. Boss arenas wider than a screen are framed whole on screens wide enough to read them, and scroll on small phones. Clones off screen show as a chevron at the screen edge. When a tripwire fires, the camera moves and widens (up to two screens) to show you and the action together: the gargoyles firing, the arrows' flight and what they hit, and a drawbridge falling if they cut its rope. Then it settles back. The run never pauses for it, and it works the same in replays. The editor frames its 24×13 grid the same way, keeping every row below the toolbar.
-- **Nothing docked at the bottom:** Record Clone and Full Reset sit in the top HUD next to the clone slots. On touch screens, glass ◀ ▶ and Jump float over the bottom corners. The HUD is floating pills, not a full-width bar.
-- **Main screen (after Play):** a horizontal chamber carousel. The current chamber is large in the middle (today's relay, the post's player-made chamber, or Lv 1 "Start here" for new players), with earlier chambers stacked left and later ones right. With no chambers to show it says "No chambers yet" and points to Create. Browse by swipe (one chamber per swipe, mapped through the landscape rotation on phones), arrows, ←/→ or mouse wheel; tap a side card to centre it, and tap the centre card or press Enter to play. Picking the loaded chamber resumes it with its clones. ✕ closes the game (`exitExpandedMode`) and returns to the post's PLAY screen; Reddit only allows that from a tap, so Esc does nothing on this page. Under the carousel, one row of glass tiles holds everything else: Ghosts & Ranks, Create, Collection, How it works and Settings. Pages opened from there (and from the splash shortcuts) return to the main screen when closed. The loading screen stays up until both the sprites and the player's data are ready, then hands off straight to the first screen, so nothing flashes in between and every page shows real data (6 s fallback). Replays return to where they were started: leaderboard → leaderboard, result → result, creator's run → hints. Reddit actions (post scorecard, share clone or ghost) lock after one send, so a double tap can't post twice.
-- **Run HUD:** only run controls (clone slots, Record, Reset), the timer, chamber hints (?), sound (wide screens) and **Home**, which returns to the main screen.
-- **Compact screens** (stage ≤ 760px wide or ≤ 500px tall): Record and Reset shorten to "Record" and ↺, Home becomes an icon, and the editor's two toolbars merge into one icon row.
-- **One glass button style:** every in-game action shares the frosted-glass look of ◀ ▶ / Jump. That covers Record, Reset, the HUD buttons, the main-screen tiles, the editor tools and actions, and the carousel's arrows and close. Colour is kept only where it means something: Record has Jump's cyan rim and turns gold while you stand on a switch, gold also marks the selected tool and Publish, and Create has a gold rim. Touch controls They use `touch-action: none` and support multi-touch (hold → while tapping Jump). The tutorial says "tap Record" on touch.
-- Game pacing uses the real frame time (`game.loop.rawDelta`), so 30fps devices (e.g. iOS Low Power Mode) don't play in slow motion. The simulation itself still steps in fixed 1/60s ticks.
-- **Loading screen:** a progress bar tracks asset downloads, then sprite processing (`createTextureSteps`, one step per frame so the page repaints instead of freezing).
-- **Clone assist:** when a clone lands on a switch you get a distinct chime, a ring burst, a CLONE!/RELAY! tag, a pop on the clone and a glow on its HUD slot. If that opens the exit, the escape modal waits a beat so the moment is seen.
-- UI icons are inline SVGs (no emoji), so they render the same on every platform.
-
-### Boss chambers
-
-- **A chamber with `boss` set is a boss fight.** The first boss, the Lagwarden, holds your clones for 1.5s at the start, then stops time every 5s, freezing them for 1s. A frozen clone keeps its exact position and keeps holding any switch it stands on; its recording just pauses, so it replays the same run, later. Your run has to be timed around the stops.
-- Boss powers live in `src/shared/bosses.ts` as pure rules over the tick count (clones have their own replay clock, `ghostClock`), so runs stay deterministic and the server still verifies every escape by replaying it.
-- The boss is on stage behind the chamber (`src/client/scenes/BossStage.ts`), animated from a 16-frame sheet: it emerges from its time sigil, roars and taunts on your first visit, idles with a rim-light aura in a darkened, red-lit arena, winds up and casts each time-stop, and chains held clones and encases frozen ones.
-- Each exit **seal** is a chain from its switch to the boss. A clone (or you) on the switch snaps it and the boss recoils; with every seal gone it rages. It laughs when you fall and crumbles to sand when you escape.
-- A title card in the lower third names the boss as it roars, and the HUD boss bar shows its status and the seals as a health bar.
-- **Twenty-one more bosses** each live in their own module with a renderer in `src/client/scenes/`: the Orrery Archer (stage 23, `orrery.ts`), the Rewind Wraith (30, `wraith.ts`), the Stoneheart Knight (36, `stoneheart.ts`), Shacklejaw (41, `shacklejaw.ts`), the Ironchain Gaoler (44, `gaoler.ts`), the Magnet Prior (51, `magnetPrior.ts`), the Hourglass Leech (58, `hourglassLeech.ts`), the Hollow Twin (62, `hollowTwin.ts`), the Gravebound Bishop (66, `graveboundBishop.ts`), the Mirror Matron (73, `mirrorMatron.ts`), the Echo Thief (80, `echoThief.ts`), the Slowtide Abbot (88, `slowtideAbbot.ts`), the Leaden Collector (95, `leadenCollector.ts`), the Bellringer of Reversal (102, `bellringer.ts`), the Lantern Shepherd (110, `lanternShepherd.ts`), the Twinswap Jesters (114, `jesters.ts`), the Stutter Choir (118, `stutterChoir.ts`), the Phase Duchess (126, `phaseDuchess.ts`), the Quickhand Regent (134, `quickhandRegent.ts`), the Paradox Seer (142, `paradoxSeer.ts`) and the Sovereign of Hours (149, `sovereign.ts`). Each is a three-phase fight (the Sovereign of Hours has four, one per hour) whose phases are committed and verified on their own. Wardens' Reprise (146, `wardensReprise.ts`) is an encore of the Lagwarden, the Ironchain Gaoler and the Mirror Matron: one remembered warden a phase, then all three at once. Shacklejaw's collar and the Gaoler's flail rings are shackle points the Gaol Chain can hook and tie (`chain.ts`).
-- **The Last Echo** (stage 150, `src/shared/lastEcho.ts`, drawn by `src/client/scenes/LastEchoStage.ts`) is a three-phase final boss with 12 seals. Each phase is committed and verified on its own as a `SegmentRun`.
-  - **Phase 1:** it copies your clones two seconds behind, and its Grasp crushes those copies when the clone slips away.
-  - **Phase 2:** the Undertow corrupts your clone and a hand seizes it; purify it in the grip with the Meridian Bow's Resonance arrows to burn the hand.
-  - **Phase 3:** one clone, while your last thrown-away run returns as a hunting shade. Free your clone so it reaches the core while it breathes.
-  - Clearing it plays three ending plates and unlocks the Crowned Sovereign skin.
-- Boss art lives in `public/assets/bosses/` as 2048×2048 sheets on #00FF00: a 4×4 grid in the order idle ×4, emerge, rise, roar, taunt, wind-up, charged, cast, recover, hit, enraged, collapse, disintegrate. At load the frames are cut, keyed and aligned on a shared feet baseline (`src/client/assets/AssetGenerator.ts`); only bosses that appear in a chamber are downloaded.
-
-### Server-verified runs
-
-- Leaderboard boards are re-verified once per engine version (`LEADERBOARD_ENGINE_VERSION` in `src/shared/leaderboard.ts`). Stored runs that no longer reach the exit are dropped, and attempts, time and stars are recomputed from the replay. Bump the version whenever physics or chamber layouts change.
-- Watching a replay: the runner steps into the portal, the bar shows "✓ Escaped · time · clones · stars", and the replay loops. A replay that can't reach the exit stops with a message instead of looping. Run controls are hidden while watching.
-
-- Every escape is replayed on the server (`verifyRun`). Attempts, time (from ticks) and stars come from that replay, not the client. Untrusted payloads go through runtime guards (`src/shared/guards.ts`).
-
----
-
-## Project Structure
-
-- `src/shared/` — Shared deterministic 60 Hz simulation (`simulation.ts`), the campaign (`levels.ts`), seeded dev bot presets & physics solver (`presets.ts`), API contracts (`api.ts`), chamber editor model + compiler (`editor.ts`), boss powers (`bosses.ts`), daily rotation / relay pick / scoreboard text (`daily.ts`), flair rules (`flair.ts`), tutorial steps (`tutorial.ts`), and input guards (`guards.ts`).
-- `src/client/` — Entrypoints (`splash.html`, `game.html`), Phaser scenes (`Boot.ts`, `Preloader.ts`, `Game.ts`), procedural + sheet asset loaders (`AssetGenerator.ts`), Web Audio synthesizer (`SoundManager.ts`), and HUD/modals/editor chrome (`GameUI.ts`, `GameController.ts`).
-- `src/server/` — Hono backend API (`routes/api.ts`), scheduler task (`routes/scheduler.ts`), Redis/Reddit helpers (`core/store.ts`, `core/daily.ts`, `core/customLevels.ts`, `core/flair.ts`), Devvit lifecycle endpoints (`index.ts`), and tests (`simulation.test.ts`, `community.test.ts`).
-
----
-
-## Development & Verification Commands
-
-Requires **Node.js 24+** (`engines.node >= 24.0.0`).
-
-- `npm install` — Install dependencies
-- `npm run test:types` — Type-check TypeScript project references (`tsc --build`)
-- `npm run lint` — Run ESLint across `src/**/*.{ts,tsx}`
-- `npm run build` — Build client (`splash.html`, `game.html`) and server bundles with Vite
-- `for f in simulation community; do ./node_modules/.bin/esbuild src/server/$f.test.ts --bundle --platform=node --format=esm --outfile=/tmp/$f.test.mjs; done && node --test /tmp/simulation.test.mjs /tmp/community.test.mjs` — Run the engine, clone power and campaign solvability suite and the editor / relay / flair / tutorial suite
-- `npm run dev` — Launch Devvit live playtest on Reddit (`devvit playtest`)
+[BSD-3-Clause](LICENSE)
